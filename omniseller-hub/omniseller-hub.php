@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.0
+ * Version:     1.0.1
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,10 +18,12 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.0');
+define('OSH_VERSION', '1.0.1');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
+
+require_once OSH_DIR . 'includes/class-osh-pricing.php';
 
 final class OSH_Plugin
 {
@@ -218,6 +220,7 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'داشبورد', 'داشبورد', self::CAP, 'omniseller-hub', [self::class, 'pageDashboard']);
         add_submenu_page('omniseller-hub', 'محصولات و قیمت', 'محصولات و قیمت', self::CAP, 'osh-pricing', [self::class, 'pagePricing']);
         add_submenu_page('omniseller-hub', 'موجودی', 'موجودی', self::CAP, 'osh-inventory', [self::class, 'pageInventory']);
+        add_submenu_page('omniseller-hub', 'سفارش‌ها', 'سفارش‌ها', self::CAP, 'osh-orders', [self::class, 'pageOrders']);
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
         add_submenu_page('omniseller-hub', 'اتصال به ترب', 'اتصال به ترب', self::CAP, 'osh-torob', [self::class, 'pageTorob']);
         add_submenu_page('omniseller-hub', 'راهنمای افزونه', 'راهنمای افزونه', self::CAP, 'osh-guide', [self::class, 'pageGuide']);
@@ -353,6 +356,52 @@ final class OSH_Plugin
                 <?php foreach ($low as $product) : ?><tr><td><?php echo esc_html($product->get_name()); ?></td><td><?php echo esc_html($product->get_stock_quantity() ?? '—'); ?></td><td><?php echo wp_kses_post($product->get_price_html()); ?></td></tr><?php endforeach; ?>
                 </tbody></table></section>
             </div>
+            <?php
+        });
+    }
+
+    public static function pageOrders(): void
+    {
+        self::shell('سفارش‌ها', 'سفارش‌های ووکامرس در یک نگاه', function (): void {
+            if (!self::wooActive()) {
+                echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
+                return;
+            }
+            $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
+            $args = ['limit' => 30, 'orderby' => 'date', 'order' => 'DESC', 'paginate' => true];
+            if ($status !== '') {
+                $args['status'] = $status;
+            }
+            $result = wc_get_orders($args);
+            $all = wc_get_order_statuses();
+            echo '<div class="osh-inline">';
+            echo '<a class="button' . ($status === '' ? ' button-primary' : '') . '" href="' . esc_url(admin_url('admin.php?page=osh-orders')) . '">همه</a>';
+            foreach ($all as $key => $label) {
+                $slug = str_replace('wc-', '', $key);
+                echo '<a class="button' . ($status === $slug ? ' button-primary' : '') . '" href="' . esc_url(add_query_arg(['page' => 'osh-orders', 'status' => $slug], admin_url('admin.php'))) . '">' . esc_html($label) . '</a>';
+            }
+            echo '</div>';
+            ?>
+            <section class="osh-panel">
+                <table class="osh-table">
+                    <thead><tr><th>شماره</th><th>تاریخ</th><th>مشتری</th><th>وضعیت</th><th>مبلغ</th><th>اقلام</th><th></th></tr></thead>
+                    <tbody>
+                    <?php if (!$result->orders) : ?><tr><td colspan="7" class="muted">سفارشی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
+                    <?php foreach ($result->orders as $order) : ?>
+                        <tr>
+                            <td>#<?php echo esc_html($order->get_order_number()); ?></td>
+                            <td><?php echo esc_html(wc_format_datetime($order->get_date_created())); ?></td>
+                            <td><?php echo esc_html(trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()) ?: 'مهمان'); ?></td>
+                            <td><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?></td>
+                            <td><?php echo wp_kses_post($order->get_formatted_order_total()); ?></td>
+                            <td><?php echo esc_html($order->get_item_count()); ?></td>
+                            <td><a href="<?php echo esc_url($order->get_edit_order_url()); ?>">مدیریت</a></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <p class="osh-help">نمایش سفارش‌ها فقط‌خواندنی است؛ ویرایش و پرداخت از پنل ووکامرس انجام می‌شود تا داده تکراری یا ناسازگار ساخته نشود.</p>
+            </section>
             <?php
         });
     }
@@ -544,8 +593,7 @@ final class OSH_Plugin
             if ($old <= 0) {
                 continue;
             }
-            $new = $mode === 'percent' ? $old * (1 + $amount / 100) : $old + $amount;
-            $new = max(0, round($new / $round) * $round);
+            $new = OSH_Pricing::compute($old, $mode, $amount, $round);
             $preview[] = ['name' => $product->get_name(), 'old' => $old, 'new' => $new];
             if ($phase === 'apply') {
                 $product->set_regular_price((string) $new);
