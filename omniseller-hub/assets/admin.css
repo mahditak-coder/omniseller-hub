@@ -1,0 +1,45 @@
+/* OmniSeller Hub admin design system */
+.osh-wrap { --osh-ink:#14281d; --osh-muted:#5f6f63; --osh-green:#1f5f3a; --osh-gold:#d9a441; --osh-line:rgba(20,40,29,.12); --osh-surface:#fff; max-width:1180px; margin:1rem 1rem 2rem 0.2rem; color:var(--osh-ink); font-family:Vazirmatn,Tahoma,sans-serif; }
+.osh-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; background:linear-gradient(135deg,#123524,#1f5f3a); color:#fff; border-radius:20px; padding:1.1rem 1.3rem; margin-bottom:1rem; box-shadow:0 20px 40px -28px rgba(18,53,36,.8); }
+.osh-head h1 { margin:0; color:#fff; font-size:1.4rem; }
+.osh-sub { margin:.1rem 0 0; color:#c9e3cc; font-size:.85rem; }
+.osh-badge { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:.2rem .8rem; font-size:.78rem; color:#ffe9a8; white-space:nowrap; }
+.osh-grid { display:grid; gap:1rem; }
+.osh-grid.two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.osh-grid.cards { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:1rem; }
+.osh-card { background:var(--osh-surface); border:1px solid var(--osh-line); border-radius:16px; padding:.9rem 1rem; display:grid; gap:.2rem; box-shadow:0 14px 30px -26px rgba(18,53,36,.7); }
+.osh-card span { color:var(--osh-muted); font-size:.8rem; }
+.osh-card strong { font-size:1.5rem; color:var(--osh-green); }
+.osh-panel { background:var(--osh-surface); border:1px solid var(--osh-line); border-radius:18px; padding:1rem 1.1rem; margin-bottom:1rem; box-shadow:0 14px 30px -28px rgba(18,53,36,.6); }
+.osh-panel h2 { margin:0 0 .7rem; font-size:1rem; }
+.osh-table { width:100%; border-collapse:collapse; font-size:.84rem; }
+.osh-table th, .osh-table td { text-align:right; padding:.45rem .4rem; border-bottom:1px solid #eef1ee; vertical-align:middle; }
+.osh-table th { color:var(--osh-muted); font-weight:600; }
+.osh-pill { display:inline-block; border-radius:999px; padding:.05rem .6rem; font-size:.75rem; font-weight:700; }
+.osh-pill.ok { background:#e7f6ea; color:#1f7a3a; }
+.osh-pill.muted { background:#f0f2f5; color:#667085; }
+.osh-activity { list-style:none; margin:0; padding:0; display:grid; gap:.4rem; font-size:.82rem; }
+.osh-activity li { display:flex; justify-content:space-between; gap:.5rem; border-bottom:1px dashed #eef1ee; padding-bottom:.35rem; }
+.osh-activity span { color:var(--osh-muted); direction:ltr; font-size:.75rem; }
+.osh-form .osh-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:.7rem; margin-bottom:.8rem; }
+.osh-form label { display:grid; gap:.25rem; font-weight:700; font-size:.82rem; }
+.osh-form input, .osh-form select, .osh-search, .osh-copy input { border:1px solid var(--osh-line); border-radius:10px; padding:.45rem .6rem; font-family:inherit; background:#fff; color:var(--osh-ink); min-height:38px; }
+.osh-inline { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-top:.6rem; }
+.osh-wrap .button-primary { background:var(--osh-green) !important; border-color:var(--osh-green) !important; border-radius:10px !important; font-family:inherit !important; }
+.osh-wrap .button-secondary, .osh-wrap .button { border-radius:10px !important; font-family:inherit !important; }
+.osh-notice { border-radius:12px; padding:.6rem .9rem; margin-bottom:1rem; font-weight:700; font-size:.85rem; }
+.osh-notice.success { background:#e7f6ea; color:#1f7a3a; border:1px solid #b7e2c2; }
+.osh-notice.error { background:#fef3f2; color:#b42318; border:1px solid #fecdca; }
+.osh-help { color:var(--osh-muted); font-size:.82rem; }
+.osh-list { margin:.4rem 0; padding-inline-start:1.1rem; font-size:.84rem; }
+.osh-copy { display:flex; gap:.4rem; }
+.osh-copy input { flex:1; direction:ltr; text-align:left; }
+.osh-search { width:100%; margin-bottom:.8rem; }
+.osh-guide { display:grid; gap:.7rem; }
+.osh-guide-item { border:1px solid var(--osh-line); border-radius:14px; padding:.8rem .9rem; }
+.osh-guide-item h2 { margin:0 0 .3rem; font-size:.95rem; }
+.osh-guide-item p { margin:0 0 .4rem; color:#3f4d43; font-size:.84rem; line-height:1.9; }
+.osh-tags { display:flex; gap:.35rem; flex-wrap:wrap; font-size:.72rem; color:var(--osh-green); }
+.muted { color:var(--osh-muted); }
+@media (max-width:900px) { .osh-grid.cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .osh-grid.two { grid-template-columns:1fr; } }
+@media (max-width:560px) { .osh-grid.cards { grid-template-columns:1fr; } .osh-head { flex-direction:column; align-items:flex-start; } }
