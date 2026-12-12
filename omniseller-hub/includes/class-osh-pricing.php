@@ -95,4 +95,23 @@ final class OSH_Pricing
         }
         return round((($new - $old) / $old) * 100, 2);
     }
+
+    /** ((new - old) / old) * 100, rounded to 2 decimals. */
+    public static function marketChange(float $old, float $new): float
+    {
+        if ($old <= 0) {
+            return 0.0;
+        }
+        return round((($new - $old) / $old) * 100, 2);
+    }
+
+    /** Suggested product price from market change and dependency share (0..100). */
+    public static function suggestPrice(float $base, float $marketChangePercent, float $dependencyPercent = 100): float
+    {
+        if ($base <= 0) {
+            return 0.0;
+        }
+        $share = max(0.0, min(100.0, $dependencyPercent));
+        return round(max(0.0, $base * (1 + ($marketChangePercent * $share / 100) / 100)), 2);
+    }
 }

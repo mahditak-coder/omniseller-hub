@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.2.1
+ * Version:     1.3.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.2.1');
+define('OSH_VERSION', '1.3.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -45,6 +45,9 @@ final class OSH_Plugin
         add_action('admin_post_osh_delete_channel_rule', [self::class, 'deleteChannelRule']);
         add_action('admin_post_osh_apply_channel_rules', [self::class, 'applyChannelRulesHandler']);
         add_action('admin_post_osh_preview_channel_rules', [self::class, 'previewChannelRulesHandler']);
+        add_action('admin_post_osh_save_market_rate', [self::class, 'saveMarketRate']);
+        add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
+        add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
         add_action('admin_post_osh_save_rule', [self::class, 'saveRule']);
         add_action('admin_post_osh_delete_rule', [self::class, 'deleteRule']);
         add_action('admin_post_osh_toggle_rule', [self::class, 'toggleRule']);
@@ -114,6 +117,25 @@ final class OSH_Plugin
             reserved int(11) NOT NULL DEFAULT 0,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY product_variation_warehouse (product_id, variation_id, warehouse)
+        ) $charset;
+        CREATE TABLE {$p}market_rates (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            indicator varchar(20) NOT NULL,
+            rate decimal(18,4) NOT NULL DEFAULT 0,
+            unit varchar(20) NOT NULL DEFAULT 'toman',
+            source varchar(64) NOT NULL DEFAULT 'manual',
+            fetched_at datetime NOT NULL,
+            entered_by bigint(20) unsigned NOT NULL DEFAULT 0,
+            note text NULL,
+            PRIMARY KEY (id), KEY indicator (indicator), KEY fetched_at (fetched_at)
+        ) $charset;
+        CREATE TABLE {$p}product_market (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            product_id bigint(20) unsigned NOT NULL,
+            indicator varchar(20) NOT NULL DEFAULT 'none',
+            dependency_percent int(11) NOT NULL DEFAULT 100,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY product_id (product_id)
         ) $charset;
         CREATE TABLE {$p}price_history (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -619,6 +641,80 @@ final class OSH_Plugin
                     </tbody></table>
                 <?php endif; ?>
             </section>
+
+            <?php
+            $marketIndicators = self::MARKET_INDICATORS;
+            $marketRates = [];
+            foreach ($marketIndicators as $indicatorKey => $indicatorLabel) {
+                if ($indicatorKey !== 'none') {
+                    $marketRates[$indicatorKey] = self::latestRate($indicatorKey);
+                }
+            }
+            $marketSuggestions = self::marketSuggestions(20);
+            $marketProducts = wc_get_products(['limit' => 30, 'return' => 'objects', 'status' => 'publish']);
+            ?>
+            <section class="osh-panel">
+                <h2>قیمت‌گذاری بازار</h2>
+                <p class="osh-help">دریافت آنلاین نرخ: <span class="osh-pill muted">BLOCKED</span> (API معتبر در دسترس نیست). ورود دستی نرخ پشتیبانی می‌شود و هر نرخ به‌صورت Snapshot تاریخی ذخیره می‌شود؛ نرخ قدیمی بازنویسی نمی‌شود.</p>
+                <div class="osh-grid two">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                        <?php wp_nonce_field('osh_save_market_rate', 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_save_market_rate">
+                        <div class="osh-fields">
+                            <label>شاخص<select name="indicator"><?php foreach ($marketIndicators as $key => $label) : ?><?php if ($key === 'none') continue; ?><option value="<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                            <label>نرخ (تومان)<input type="number" name="rate" step="0.01" min="0" required></label>
+                            <label>واحد<select name="unit"><option value="toman">تومان</option><option value="toman_per_gram">تومان به ازای هر گرم</option></select></label>
+                            <label>منبع<input type="text" name="source" value="manual" maxlength="64"></label>
+                            <label>توضیح<input type="text" name="note" maxlength="120" placeholder="اختیاری"></label>
+                        </div>
+                        <button class="button button-secondary">ثبت نرخ بازار</button>
+                    </form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                        <?php wp_nonce_field('osh_save_product_market', 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_save_product_market">
+                        <div class="osh-fields">
+                            <label>محصول<select name="product_id"><?php foreach ($marketProducts as $marketProduct) : ?><option value="<?php echo esc_attr($marketProduct->get_id()); ?>"><?php echo esc_html($marketProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                            <label>شاخص وابستگی<select name="indicator"><?php foreach ($marketIndicators as $key => $label) : ?><option value="<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                            <label>سهم وابستگی (٪)<input type="number" name="dependency" min="0" max="100" value="100" required></label>
+                        </div>
+                        <button class="button button-secondary">ذخیره وابستگی محصول</button>
+                    </form>
+                </div>
+                <table class="osh-table"><thead><tr><th>شاخص</th><th>آخرین نرخ</th><th>واحد</th><th>منبع</th><th>زمان ثبت</th><th>تغییر بازار</th></tr></thead><tbody>
+                <?php foreach ($marketRates as $indicatorKey => $rateRow) : $rateChange = self::marketChangeFor($indicatorKey); ?>
+                    <tr>
+                        <td><?php echo esc_html($marketIndicators[$indicatorKey]); ?></td>
+                        <td><?php echo $rateRow ? esc_html(number_format_i18n((float) $rateRow->rate)) : '—'; ?></td>
+                        <td><?php echo $rateRow ? esc_html($rateRow->unit === 'toman_per_gram' ? 'تومان/گرم' : 'تومان') : '—'; ?></td>
+                        <td><?php echo $rateRow ? esc_html($rateRow->source) : '—'; ?></td>
+                        <td><?php echo $rateRow ? esc_html($rateRow->fetched_at) : '—'; ?></td>
+                        <td><?php echo $rateChange === null ? '—' : esc_html(($rateChange > 0 ? '+' : '') . $rateChange . '٪'); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <h3>پیشنهاد قیمت (نیازمند تأیید مدیر)</h3>
+                <table class="osh-table"><thead><tr><th>محصول</th><th>شاخص</th><th>سهم</th><th>قیمت پایه</th><th>تغییر بازار</th><th>قیمت پیشنهادی</th><th></th></tr></thead><tbody>
+                <?php if (!$marketSuggestions) : ?><tr><td colspan="7" class="muted">هنوز وابستگی‌ای تعریف نشده است.</td></tr><?php endif; ?>
+                <?php foreach ($marketSuggestions as $suggestion) : ?>
+                    <tr>
+                        <td><?php echo esc_html($suggestion['name']); ?></td>
+                        <td><?php echo esc_html($marketIndicators[$suggestion['indicator']] ?? $suggestion['indicator']); ?></td>
+                        <td><?php echo esc_html($suggestion['share']); ?>٪</td>
+                        <td><?php echo wp_kses_post(wc_price($suggestion['base'])); ?></td>
+                        <td><?php echo $suggestion['change'] === null ? '—' : esc_html(($suggestion['change'] > 0 ? '+' : '') . $suggestion['change'] . '٪'); ?></td>
+                        <td><?php echo wp_kses_post(wc_price($suggestion['suggested'])); ?></td>
+                        <td>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                                <?php wp_nonce_field('osh_apply_market_price', 'osh_nonce'); ?>
+                                <input type="hidden" name="action" value="osh_apply_market_price">
+                                <input type="hidden" name="product_id" value="<?php echo esc_attr($suggestion['product_id']); ?>">
+                                <button class="button">اعمال</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+            </section>
             <?php
         });
     }
@@ -1120,6 +1216,67 @@ final class OSH_Plugin
         return trim(implode("\n", $lines));
     }
 
+    public const MARKET_INDICATORS = [
+        'usd' => 'دلار آمریکا',
+        'eur' => 'یورو',
+        'aed' => 'درهم امارات',
+        'gold18' => 'طلای ۱۸ عیار (هر گرم)',
+        'gold24' => 'طلای ۲۴ عیار (هر گرم)',
+        'none' => 'بدون وابستگی'
+    ];
+
+    public static function latestRate(string $indicator): ?object
+    {
+        global $wpdb;
+        return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('market_rates') . ' WHERE indicator = %s ORDER BY id DESC LIMIT 1', $indicator)) ?: null;
+    }
+
+    public static function previousRate(string $indicator, int $beforeId): ?object
+    {
+        global $wpdb;
+        return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('market_rates') . ' WHERE indicator = %s AND id < %d ORDER BY id DESC LIMIT 1', $indicator, $beforeId)) ?: null;
+    }
+
+    /** Market change percent from the two latest snapshots, or null if unknown. */
+    public static function marketChangeFor(string $indicator): ?float
+    {
+        $latest = self::latestRate($indicator);
+        if (!$latest) {
+            return null;
+        }
+        $previous = self::previousRate($indicator, (int) $latest->id);
+        if (!$previous) {
+            return null;
+        }
+        return OSH_Pricing::marketChange((float) $previous->rate, (float) $latest->rate);
+    }
+
+    /** @return array<int, array{product_id:int, name:string, indicator:string, share:int, base:float, change:?float, suggested:float}> */
+    public static function marketSuggestions(int $limit = 30): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('product_market') . ' WHERE indicator <> %s ORDER BY id DESC LIMIT %d', 'none', $limit));
+        $out = [];
+        foreach ($rows as $row) {
+            $product = wc_get_product((int) $row->product_id);
+            if (!$product) {
+                continue;
+            }
+            $base = (float) $product->get_regular_price();
+            $change = self::marketChangeFor($row->indicator);
+            $out[] = [
+                'product_id' => (int) $row->product_id,
+                'name' => $product->get_name(),
+                'indicator' => $row->indicator,
+                'share' => (int) $row->dependency_percent,
+                'base' => $base,
+                'change' => $change,
+                'suggested' => $change === null ? $base : OSH_Pricing::suggestPrice($base, $change, (float) $row->dependency_percent)
+            ];
+        }
+        return $out;
+    }
+
     /** Final channel price text. Never falls back to the WooCommerce price. */
     public static function channelPriceText($product, string $channel): string
     {
@@ -1364,6 +1521,109 @@ public static function applyPricing(): void
             }
         }
         return ['batchId' => $batchId, 'rows' => $rows, 'applied' => !$dryRun];
+    }
+
+    public static function saveMarketRate(): void
+    {
+        self::guard('osh_nonce', 'osh_save_market_rate');
+        global $wpdb;
+        $indicator = sanitize_key(wp_unslash($_POST['indicator'] ?? ''));
+        if (!array_key_exists($indicator, self::MARKET_INDICATORS) || $indicator === 'none') {
+            self::redirect('osh-pricing', 'شاخص نامعتبر است.', 'error');
+        }
+        $rate = (float) ($_POST['rate'] ?? 0);
+        if (!is_finite($rate) || $rate <= 0) {
+            self::redirect('osh-pricing', 'نرخ باید عددی مثبت باشد.', 'error');
+        }
+        $unit = in_array($_POST['unit'] ?? '', ['toman', 'toman_per_gram'], true) ? $_POST['unit'] : 'toman';
+        $wpdb->insert(self::table('market_rates'), [
+            'indicator' => $indicator,
+            'rate' => $rate,
+            'unit' => $unit,
+            'source' => sanitize_text_field(wp_unslash($_POST['source'] ?? 'manual')) ?: 'manual',
+            'fetched_at' => current_time('mysql'),
+            'entered_by' => get_current_user_id(),
+            'note' => sanitize_textarea_field(wp_unslash($_POST['note'] ?? ''))
+        ], ['%s', '%f', '%s', '%s', '%s', '%d', '%s']);
+        self::audit('market_rate_saved', 'market_rate', (int) $wpdb->insert_id, ['indicator' => $indicator, 'rate' => $rate, 'unit' => $unit]);
+        self::redirect('osh-pricing', 'نرخ بازار ثبت شد (Snapshot).');
+    }
+
+    public static function saveProductMarket(): void
+    {
+        self::guard('osh_nonce', 'osh_save_product_market');
+        global $wpdb;
+        $productId = (int) ($_POST['product_id'] ?? 0);
+        if ($productId <= 0 || !wc_get_product($productId)) {
+            self::redirect('osh-pricing', 'محصول نامعتبر است.', 'error');
+        }
+        $indicator = sanitize_key(wp_unslash($_POST['indicator'] ?? 'none'));
+        if (!array_key_exists($indicator, self::MARKET_INDICATORS)) {
+            $indicator = 'none';
+        }
+        $share = max(0, min(100, (int) ($_POST['dependency'] ?? 100)));
+        $wpdb->replace(self::table('product_market'), [
+            'product_id' => $productId,
+            'indicator' => $indicator,
+            'dependency_percent' => $share,
+            'updated_at' => current_time('mysql')
+        ]);
+        self::audit('product_market_saved', 'product', $productId, ['indicator' => $indicator, 'dependency' => $share]);
+        self::redirect('osh-pricing', 'وابستگی بازار محصول ذخیره شد.');
+    }
+
+    public static function applyMarketPriceHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_apply_market_price');
+        $result = self::applyMarketSuggestion((int) ($_POST['product_id'] ?? 0));
+        if (empty($result['ok'])) {
+            self::redirect('osh-pricing', $result['error'] ?? 'اعمال پیشنهاد ناموفق بود.', 'error');
+        }
+        self::redirect('osh-pricing', sprintf('قیمت محصول از %s به %s تغییر کرد (بازار %s٪، سهم %s٪).', number_format_i18n($result['old']), number_format_i18n($result['new']), $result['change'], $result['share']));
+    }
+
+    /** Applies the market-based suggested price to one product with full history. */
+    public static function applyMarketSuggestion(int $productId): array
+    {
+        global $wpdb;
+        $dependency = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('product_market') . ' WHERE product_id = %d', $productId));
+        if (!$dependency || $dependency->indicator === 'none') {
+            return ['ok' => false, 'error' => 'وابستگی بازار برای این محصول تعریف نشده است'];
+        }
+        $change = self::marketChangeFor($dependency->indicator);
+        if ($change === null) {
+            return ['ok' => false, 'error' => 'حداقل دو نرخ ثبت‌شده برای این شاخص لازم است'];
+        }
+        $product = wc_get_product($productId);
+        if (!$product) {
+            return ['ok' => false, 'error' => 'محصول پیدا نشد'];
+        }
+        $old = (float) $product->get_regular_price();
+        if ($old <= 0) {
+            return ['ok' => false, 'error' => 'قیمت پایه محصول نامعتبر است'];
+        }
+        $share = (float) $dependency->dependency_percent;
+        $suggested = OSH_Pricing::suggestPrice($old, $change, $share);
+        if ($suggested <= 0) {
+            return ['ok' => false, 'error' => 'قیمت پیشنهادی نامعتبر است'];
+        }
+        $product->set_regular_price((string) $suggested);
+        $product->save();
+        $batchId = 'mk_' . gmdate('YmdHis');
+        $wpdb->insert(self::table('price_history'), [
+            'batch_id' => $batchId,
+            'created_at' => current_time('mysql'),
+            'user_id' => get_current_user_id(),
+            'channel_key' => 'market',
+            'rule_id' => 0,
+            'product_id' => $productId,
+            'variation_id' => 0,
+            'old_price' => $old,
+            'new_price' => $suggested,
+            'status' => 'applied'
+        ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']);
+        self::audit('market_price_applied', 'product', $productId, ['old' => $old, 'new' => $suggested, 'change' => $change, 'share' => $share, 'batch' => $batchId]);
+        return ['ok' => true, 'old' => $old, 'new' => $suggested, 'change' => $change, 'share' => $share, 'batch' => $batchId];
     }
 
     public static function saveChannelRule(): void
