@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.7
+ * Version:     1.0.8
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.7');
+define('OSH_VERSION', '1.0.8');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -49,6 +49,8 @@ final class OSH_Plugin
         add_action('admin_post_osh_toggle_rule', [self::class, 'toggleRule']);
         add_action('admin_post_osh_run_rules', [self::class, 'runRules']);
         add_action('admin_post_osh_update_order', [self::class, 'updateOrder']);
+        add_action('admin_post_osh_save_automation_schedule', [self::class, 'saveAutomationSchedule']);
+        add_action('osh_run_automation', [OSH_Automation::class, 'run']);
         add_action('woocommerce_order_status_processing', [self::class, 'reserveOrder']);
         add_action('woocommerce_order_status_completed', [self::class, 'reserveOrder']);
         add_action('woocommerce_order_status_cancelled', [self::class, 'releaseOrder']);
@@ -588,6 +590,25 @@ final class OSH_Plugin
             $channels = OSH_Automation::channels();
             $rules = $wpdb->get_results('SELECT * FROM ' . self::table('rules') . ' ORDER BY id DESC');
             ?>
+            <?php $interval = get_option('osh_automation_interval', 'off'); $nextRun = function_exists('as_next_scheduled_action') ? as_next_scheduled_action('osh_run_automation', [], 'omniseller-hub') : false; ?>
+            <section class="osh-panel">
+                <h2>زمان‌بندی اجرای خودکار</h2>
+                <p class="osh-help">اجرای بعدی: <strong><?php echo esc_html($nextRun ? wp_date('Y-m-d H:i', (int) $nextRun) : 'زمان‌بندی نشده'); ?></strong></p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_save_automation_schedule', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_save_automation_schedule">
+                    <div class="osh-fields">
+                        <label>فاصله اجرا<select name="interval">
+                            <option value="off" <?php selected($interval, 'off'); ?>>خاموش</option>
+                            <option value="hourly" <?php selected($interval, 'hourly'); ?>>هر ساعت</option>
+                            <option value="twicedaily" <?php selected($interval, 'twicedaily'); ?>>هر ۱۲ ساعت</option>
+                            <option value="daily" <?php selected($interval, 'daily'); ?>>روزانه</option>
+                        </select></label>
+                    </div>
+                    <button class="button button-primary">ذخیره زمان‌بندی</button>
+                </form>
+                <p class="osh-help">اجرا فقط وقتی سرور وردپرس فعال است انجام می‌شود؛ Action Scheduler وظایف را از دست نمی‌دهد.</p>
+            </section>
             <section class="osh-panel">
                 <h2>قاعده جدید</h2>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
@@ -1098,6 +1119,33 @@ final class OSH_Plugin
         $order->update_status($status, 'تغییر از OmniSeller Hub');
         self::audit('order_status_changed', 'order', $order->get_id(), ['status' => $status]);
         self::redirect('osh-orders', 'وضعیت سفارش به‌روزرسانی شد.');
+    }
+
+    /** Schedules (or clears) the recurring automation run on Action Scheduler. */
+    public static function scheduleAutomation(): void
+    {
+        if (!function_exists('as_schedule_recurring_action')) {
+            return;
+        }
+        as_unschedule_all_actions('osh_run_automation', [], 'omniseller-hub');
+        $interval = (string) get_option('osh_automation_interval', 'off');
+        $seconds = ['hourly' => HOUR_IN_SECONDS, 'twicedaily' => 12 * HOUR_IN_SECONDS, 'daily' => DAY_IN_SECONDS][$interval] ?? 0;
+        if ($seconds > 0) {
+            as_schedule_recurring_action(time() + $seconds, $seconds, 'osh_run_automation', [], 'omniseller-hub');
+        }
+    }
+
+    public static function saveAutomationSchedule(): void
+    {
+        self::guard('osh_nonce', 'osh_save_automation_schedule');
+        $interval = sanitize_key(wp_unslash($_POST['interval'] ?? 'off'));
+        if (!in_array($interval, ['off', 'hourly', 'twicedaily', 'daily'], true)) {
+            $interval = 'off';
+        }
+        update_option('osh_automation_interval', $interval, false);
+        self::scheduleAutomation();
+        self::audit('automation_schedule_saved', 'rule', 0, ['interval' => $interval]);
+        self::redirect('osh-automation', 'زمان‌بندی اتوماسیون ذخیره شد.');
     }
 
     public static function saveRule(): void
