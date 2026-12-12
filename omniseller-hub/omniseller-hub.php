@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.9
+ * Version:     1.1.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.9');
+define('OSH_VERSION', '1.1.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -118,10 +118,12 @@ final class OSH_Plugin
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             order_id bigint(20) unsigned NOT NULL,
             product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            warehouse varchar(64) NOT NULL DEFAULT 'main',
             qty int(11) NOT NULL DEFAULT 0,
             status varchar(20) NOT NULL DEFAULT 'reserved',
             created_at datetime NOT NULL,
-            PRIMARY KEY (id), UNIQUE KEY order_product (order_id, product_id)
+            PRIMARY KEY (id), UNIQUE KEY order_product_variation (order_id, product_id, variation_id)
         ) $charset;
         CREATE TABLE {$p}price_rules (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -156,6 +158,11 @@ final class OSH_Plugin
             created_at datetime NOT NULL,
             PRIMARY KEY (id)
         ) $charset;");
+        $reservations = $wpdb->prefix . 'osh_reservations';
+        $legacyIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$reservations} WHERE Key_name = %s", 'order_product'));
+        if ($legacyIndex) {
+            $wpdb->query("ALTER TABLE {$reservations} DROP INDEX order_product");
+        }
         self::seedChannels();
         if (!get_option('osh_feed_key')) {
             update_option('osh_feed_key', wp_generate_password(24, false), false);
@@ -1177,9 +1184,10 @@ final class OSH_Plugin
         }
         foreach ($order->get_items() as $item) {
             $productId = (int) $item->get_product_id();
+            $variationId = (int) $item->get_variation_id();
             $qty = (int) $item->get_quantity();
-            $result = OSH_Inventory::reserve($productId, $qty, $orderId);
-            self::audit('order_reserved', 'order', $orderId, ['product' => $productId, 'qty' => $qty, 'result' => $result]);
+            $result = OSH_Inventory::reserve($productId, $qty, $orderId, $variationId);
+            self::audit('order_reserved', 'order', $orderId, ['product' => $productId, 'variation' => $variationId, 'qty' => $qty, 'result' => $result]);
         }
     }
 
@@ -1308,21 +1316,9 @@ final class OSH_Plugin
         if (!self::wooActive()) {
             self::redirect('osh-inventory', 'ووکامرس فعال نیست.', 'error');
         }
-        global $wpdb;
-        $products = wc_get_products(['limit' => -1, 'return' => 'objects']);
-        $now = current_time('mysql');
-        $count = 0;
-        foreach ($products as $product) {
-            $qty = $product->get_stock_quantity();
-            if ($qty === null) {
-                continue;
-            }
-            $wpdb->replace(self::table('inventory'), ['product_id' => $product->get_id(), 'variation_id' => 0, 'warehouse' => 'main', 'qty' => (int) $qty, 'reserved' => 0, 'updated_at' => $now]);
-            $count++;
-        }
-        update_option('osh_feed_last_build', current_time('mysql'), false);
-        self::audit('inventory_synced', 'inventory', 0, ['products' => $count]);
-        self::redirect('osh-inventory', sprintf('موجودی %d محصول همگام شد.', $count));
+        $result = OSH_Inventory::syncAll();
+        self::audit('inventory_synced', 'inventory', 0, $result);
+        self::redirect('osh-inventory', sprintf('موجودی %d محصول در %d صفحه همگام شد؛ %d ردیف (رزروها حفظ شدند).', $result['products'], $result['pages'], $result['rows']));
     }
 
     /* ---------- Torob feed ---------- */
