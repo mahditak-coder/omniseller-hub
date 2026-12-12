@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.8
+ * Version:     1.0.9
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.8');
+define('OSH_VERSION', '1.0.9');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -333,7 +333,32 @@ final class OSH_Plugin
 
     public static function shell(string $title, string $subtitle, callable $render): void
     {
-        echo '<div class="wrap osh-wrap"><header class="osh-head"><div><h1>' . esc_html($title) . '</h1><p class="osh-sub">' . esc_html($subtitle) . '</p></div><span class="osh-badge">نسخه ' . esc_html(OSH_VERSION) . '</span></header>';
+        $pages = [
+            'omniseller-hub' => ['داشبورد', '🏠'],
+            'osh-pricing' => ['محصولات و قیمت', '🏷️'],
+            'osh-inventory' => ['موجودی و انبارها', '📦'],
+            'osh-channels' => ['کانال‌ها', '🔌'],
+            'osh-orders' => ['سفارش‌ها', '🧾'],
+            'osh-automation' => ['اتوماسیون', '⚡'],
+            'osh-torob' => ['اتصال به ترب', '🛒'],
+            'osh-guide' => ['راهنما', '📘'],
+        ];
+        $current = sanitize_key(wp_unslash($_GET['page'] ?? 'omniseller-hub'));
+        echo '<div class="wrap osh-wrap osh-app">';
+        echo '<div class="osh-topbar">';
+        echo '<div class="osh-topbar-title"><span class="osh-logo-mark" aria-hidden="true">🌿</span><div><strong>OmniSeller Hub</strong><small>مدیریت یکپارچه فروش چندکاناله</small></div></div>';
+        echo '<nav class="osh-tabs" aria-label="بخش‌های افزونه">';
+        foreach ($pages as $slug => [$label, $icon]) {
+            printf(
+                '<a class="osh-tab%s" href="%s"><span aria-hidden="true">%s</span> %s</a>',
+                $slug === $current ? ' is-active' : '',
+                esc_url(admin_url('admin.php?page=' . $slug)),
+                $icon,
+                esc_html($label)
+            );
+        }
+        echo '</nav></div>';
+        echo '<div class="osh-page-head"><div><h1>' . esc_html($title) . '</h1><p class="osh-sub">' . esc_html($subtitle) . '</p></div><span class="osh-badge">نسخه ' . esc_html(OSH_VERSION) . '</span></div>';
         self::notice();
         $render();
         echo '</div>';
@@ -343,43 +368,99 @@ final class OSH_Plugin
 
     public static function pageDashboard(): void
     {
-        self::shell('OmniSeller Hub', 'مرکز فرماندهی فروش چندکاناله', function (): void {
+        self::shell('داشبورد', 'همه چیز در یک نگاه', function (): void {
             global $wpdb;
-            $products = self::wooActive() ? wp_count_posts('product') : null;
-            $published = $products ? (int) ($products->publish ?? 0) : 0;
+            $published = self::wooActive() ? (int) wp_count_posts('product')->publish : 0;
             $channels = $wpdb->get_results('SELECT * FROM ' . self::table('channels') . ' ORDER BY id');
+            $activeChannels = count(array_filter($channels, static fn ($c) => $c->status === 'active'));
+            $pendingJobs = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('jobs') . " WHERE status IN ('pending','running')");
+            $failedJobs = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('jobs') . " WHERE status = 'failed'");
+            $outOfStock = self::wooActive() ? count(wc_get_products(['limit' => -1, 'return' => 'ids', 'stock_status' => 'outofstock'])) : 0;
             $audit = $wpdb->get_results('SELECT * FROM ' . self::table('audit') . ' ORDER BY id DESC LIMIT 8');
-            $jobs = $wpdb->get_results('SELECT status, COUNT(*) n FROM ' . self::table('jobs') . ' GROUP BY status');
-            $low = self::wooActive() ? wc_get_products(['limit' => -1, 'return' => 'ids', 'stock_status' => 'outofstock']) : [];
+            $daily = $wpdb->get_results('SELECT DATE(created_at) d, COUNT(*) n FROM ' . self::table('audit') . ' WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) GROUP BY DATE(created_at) ORDER BY d');
+            $byDay = [];
+            foreach ($daily as $row) {
+                $byDay[$row->d] = (int) $row->n;
+            }
+            $days = [];
+            for ($i = 6; $i >= 0; $i--) {
+                $date = wp_date('Y-m-d', strtotime("-{$i} days"));
+                $days[] = ['label' => wp_date('l', strtotime($date)), 'value' => $byDay[$date] ?? 0];
+            }
+            $max = max(1, ...array_column($days, 'value'));
+            $healthChecks = [
+                'ووکامرس' => self::wooActive(),
+                'اتصال تلگرام' => self::telegramToken() !== '',
+                'کلید فید ترب' => (bool) get_option('osh_feed_key'),
+                'Action Scheduler' => function_exists('as_enqueue_async_action'),
+                'زمان‌بندی اتوماسیون' => get_option('osh_automation_interval', 'off') !== 'off'
+            ];
+            $health = (int) round(count(array_filter($healthChecks)) / count($healthChecks) * 100);
+            $quick = [
+                ['osh-pricing', '🏷️', 'قیمت‌گذاری'],
+                ['osh-inventory', '📦', 'موجودی'],
+                ['osh-channels', '🔌', 'کانال‌ها'],
+                ['osh-orders', '🧾', 'سفارش‌ها'],
+                ['osh-automation', '⚡', 'اتوماسیون'],
+                ['osh-guide', '📘', 'راهنما']
+            ];
             ?>
-            <div class="osh-grid cards">
-                <div class="osh-card"><span>محصولات منتشرشده</span><strong><?php echo esc_html(number_format_i18n($published)); ?></strong></div>
-                <div class="osh-card"><span>کانال‌ها</span><strong><?php echo esc_html(count($channels)); ?></strong></div>
-                <div class="osh-card"><span>ناموجودها</span><strong><?php echo esc_html(count($low)); ?></strong></div>
-                <div class="osh-card"><span>عملیات در صف</span><strong><?php echo esc_html(array_sum(array_map(fn ($j) => (int) $j->n, $jobs))); ?></strong></div>
+            <div class="osh-stats">
+                <div class="osh-stat stat-purple"><span>محصولات منتشرشده</span><strong><?php echo esc_html(number_format_i18n($published)); ?></strong><small>در ووکامرس</small></div>
+                <div class="osh-stat stat-blue"><span>کانال‌های فعال</span><strong><?php echo esc_html(number_format_i18n($activeChannels)); ?></strong><small>از <?php echo esc_html(number_format_i18n(count($channels))); ?> کانال</small></div>
+                <div class="osh-stat stat-green"><span>عملیات در صف</span><strong><?php echo esc_html(number_format_i18n($pendingJobs)); ?></strong><small><?php echo esc_html($failedJobs); ?> ناموفق</small></div>
+                <div class="osh-stat stat-gold"><span>محصولات ناموجود</span><strong><?php echo esc_html(number_format_i18n($outOfStock)); ?></strong><small>نیازمند بررسی</small></div>
             </div>
+
             <div class="osh-grid two">
-                <section class="osh-panel"><h2>وضعیت کانال‌ها</h2><table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت</th></tr></thead><tbody>
-                <?php foreach ($channels as $channel) : ?>
-                    <tr><td><?php echo esc_html($channel->label); ?></td><td><span class="osh-pill <?php echo esc_attr($channel->status === 'active' ? 'ok' : 'muted'); ?>"><?php echo esc_html($channel->status === 'active' ? 'فعال' : 'غیرفعال'); ?></span></td></tr>
-                <?php endforeach; ?>
-                </tbody></table></section>
-                <section class="osh-panel"><h2>آخرین فعالیت‌ها</h2><ul class="osh-activity">
-                <?php if (!$audit) : ?><li class="muted">هنوز فعالیتی ثبت نشده است.</li><?php endif; ?>
-                <?php foreach ($audit as $row) : ?>
-                    <li><strong><?php echo esc_html($row->action); ?></strong><span><?php echo esc_html($row->created_at); ?></span></li>
-                <?php endforeach; ?>
-                </ul></section>
+                <section class="osh-panel">
+                    <h2>فعالیت هفت روز گذشته</h2>
+                    <div class="osh-chart" role="img" aria-label="نمودار فعالیت هفت روز گذشته">
+                        <?php foreach ($days as $day) : ?>
+                            <div class="osh-bar"><span class="osh-bar-value"><?php echo esc_html($day['value']); ?></span><div class="osh-bar-fill" style="height:<?php echo esc_attr((int) round(($day['value'] / $max) * 100)); ?>%"></div><small><?php echo esc_html(mb_substr($day['label'], 0, 3)); ?></small></div>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+                <section class="osh-panel">
+                    <h2>سلامت سیستم</h2>
+                    <div class="osh-health">
+                        <div class="osh-ring" style="--p:<?php echo esc_attr($health); ?>"><span><?php echo esc_html($health); ?>٪</span></div>
+                        <ul class="osh-checks">
+                            <?php foreach ($healthChecks as $label => $ok) : ?>
+                                <li><span class="<?php echo $ok ? 'ok-dot' : 'off-dot'; ?>"></span><?php echo esc_html($label); ?><em><?php echo $ok ? 'آماده' : 'نیاز به تنظیم'; ?></em></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                </section>
             </div>
+
+            <div class="osh-grid two">
+                <section class="osh-panel">
+                    <h2>وضعیت کانال‌ها</h2>
+                    <table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت</th></tr></thead><tbody>
+                    <?php foreach ($channels as $channel) : ?>
+                        <tr><td><?php echo esc_html($channel->label); ?></td><td><span class="osh-pill <?php echo esc_attr($channel->status === 'active' ? 'ok' : 'muted'); ?>"><?php echo esc_html($channel->status === 'active' ? 'فعال' : 'غیرفعال'); ?></span></td></tr>
+                    <?php endforeach; ?>
+                    </tbody></table>
+                </section>
+                <section class="osh-panel">
+                    <h2>آخرین فعالیت‌ها</h2>
+                    <ul class="osh-activity">
+                    <?php if (!$audit) : ?><li class="muted">هنوز فعالیتی ثبت نشده است.</li><?php endif; ?>
+                    <?php foreach ($audit as $row) : ?>
+                        <li><strong><?php echo esc_html($row->action); ?></strong><span><?php echo esc_html($row->created_at); ?></span></li>
+                    <?php endforeach; ?>
+                    </ul>
+                </section>
+            </div>
+
             <section class="osh-panel">
-                <h2>تنظیمات عمومی</h2>
-                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                    <?php wp_nonce_field('osh_save_general', 'osh_nonce'); ?>
-                    <input type="hidden" name="action" value="osh_save_general">
-                    <label><input type="checkbox" name="delete_data" <?php checked(get_option('osh_delete_data_on_uninstall'), 'yes'); ?>> هنگام حذف افزونه، تمام داده‌ها (محصولات کانال، رزروها، قواعد قیمت و لاگ‌ها) پاک شوند.</label>
-                    <p class="osh-help">به‌صورت پیش‌فرض داده‌ها نگه داشته می‌شوند. این گزینه فقط با انتخاب آگاهانه مدیر فروشگاه فعال می‌شود.</p>
-                    <button class="button button-primary">ذخیره تنظیمات</button>
-                </form>
+                <h2>مدیریت سریع</h2>
+                <div class="osh-quick">
+                    <?php foreach ($quick as [$slug, $icon, $label]) : ?>
+                        <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=' . $slug)); ?>"><span aria-hidden="true"><?php echo $icon; ?></span><?php echo esc_html($label); ?></a>
+                    <?php endforeach; ?>
+                </div>
             </section>
             <?php
         });
