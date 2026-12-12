@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.5
+ * Version:     1.0.6
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,13 +18,14 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.5');
+define('OSH_VERSION', '1.0.6');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
 
 require_once OSH_DIR . 'includes/class-osh-pricing.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
+require_once OSH_DIR . 'includes/class-osh-automation.php';
 
 final class OSH_Plugin
 {
@@ -43,6 +44,10 @@ final class OSH_Plugin
         add_action('admin_post_osh_save_channel_rule', [self::class, 'saveChannelRule']);
         add_action('admin_post_osh_delete_channel_rule', [self::class, 'deleteChannelRule']);
         add_action('admin_post_osh_apply_channel_rules', [self::class, 'applyChannelRulesHandler']);
+        add_action('admin_post_osh_save_rule', [self::class, 'saveRule']);
+        add_action('admin_post_osh_delete_rule', [self::class, 'deleteRule']);
+        add_action('admin_post_osh_toggle_rule', [self::class, 'toggleRule']);
+        add_action('admin_post_osh_run_rules', [self::class, 'runRules']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
@@ -128,6 +133,20 @@ final class OSH_Plugin
             price decimal(18,2) NOT NULL DEFAULT 0,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY product_channel (product_id, channel_key)
+        ) $charset;
+        CREATE TABLE {$p}rules (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            name varchar(190) NOT NULL,
+            channel_key varchar(64) NOT NULL,
+            category_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            operator varchar(10) NOT NULL DEFAULT 'lte',
+            threshold int(11) NOT NULL DEFAULT 0,
+            action varchar(32) NOT NULL DEFAULT 'notify',
+            active tinyint(1) NOT NULL DEFAULT 1,
+            last_run datetime NULL,
+            last_actions int(11) NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL,
+            PRIMARY KEY (id)
         ) $charset;");
         self::seedChannels();
         if (!get_option('osh_feed_key')) {
@@ -273,6 +292,7 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'محصولات و قیمت', 'محصولات و قیمت', self::CAP, 'osh-pricing', [self::class, 'pagePricing']);
         add_submenu_page('omniseller-hub', 'موجودی', 'موجودی', self::CAP, 'osh-inventory', [self::class, 'pageInventory']);
         add_submenu_page('omniseller-hub', 'سفارش‌ها', 'سفارش‌ها', self::CAP, 'osh-orders', [self::class, 'pageOrders']);
+        add_submenu_page('omniseller-hub', 'اتوماسیون', 'اتوماسیون', self::CAP, 'osh-automation', [self::class, 'pageAutomation']);
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
         add_submenu_page('omniseller-hub', 'اتصال به ترب', 'اتصال به ترب', self::CAP, 'osh-torob', [self::class, 'pageTorob']);
         add_submenu_page('omniseller-hub', 'راهنمای افزونه', 'راهنمای افزونه', self::CAP, 'osh-guide', [self::class, 'pageGuide']);
@@ -537,6 +557,63 @@ final class OSH_Plugin
                     </tbody>
                 </table>
                 <p class="osh-help">نمایش سفارش‌ها فقط‌خواندنی است؛ ویرایش و پرداخت از پنل ووکامرس انجام می‌شود تا داده تکراری یا ناسازگار ساخته نشود.</p>
+            </section>
+            <?php
+        });
+    }
+
+    public static function pageAutomation(): void
+    {
+        self::shell('اتوماسیون', 'قواعد خودکار روی کاتالوگ', function (): void {
+            global $wpdb;
+            if (!self::wooActive()) {
+                echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
+                return;
+            }
+            $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true]);
+            $channels = OSH_Automation::channels();
+            $rules = $wpdb->get_results('SELECT * FROM ' . self::table('rules') . ' ORDER BY id DESC');
+            ?>
+            <section class="osh-panel">
+                <h2>قاعده جدید</h2>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_save_rule', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_save_rule">
+                    <div class="osh-fields">
+                        <label>نام قاعده<input type="text" name="name" required placeholder="مثلاً توقف تلگرام برای کالای کم‌موجود"></label>
+                        <label>کانال هدف<select name="channel"><?php foreach ($channels as $channel) : ?><option value="<?php echo esc_attr($channel->channel_key); ?>"><?php echo esc_html($channel->label); ?></option><?php endforeach; ?></select></label>
+                        <label>دسته‌بندی<select name="category"><option value="0">همه محصولات</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                        <label>شرط<select name="operator"><option value="lte">موجودی کمتر یا مساوی</option><option value="eq">موجودی دقیقاً</option></select></label>
+                        <label>مقدار<input type="number" name="threshold" value="5" required></label>
+                        <label>اقدام<select name="rule_action"><option value="block_channel">توقف انتشار در کانال</option><option value="notify">ثبت هشدار</option></select></label>
+                    </div>
+                    <button class="button button-primary">ذخیره قاعده</button>
+                </form>
+            </section>
+            <section class="osh-panel">
+                <h2>قواعد</h2>
+                <table class="osh-table"><thead><tr><th>نام</th><th>کانال</th><th>شرط</th><th>اقدام</th><th>آخرین اجرا</th><th>تطبیق</th><th></th></tr></thead><tbody>
+                <?php if (!$rules) : ?><tr><td colspan="7" class="muted">قاعده‌ای ثبت نشده است.</td></tr><?php endif; ?>
+                <?php foreach ($rules as $rule) : ?>
+                    <tr>
+                        <td><?php echo esc_html($rule->name); ?><?php if (!$rule->active) : ?> <span class="osh-pill muted">غیرفعال</span><?php endif; ?></td>
+                        <td><?php echo esc_html($rule->channel_key); ?></td>
+                        <td>موجودی <?php echo esc_html($rule->operator === 'eq' ? '=' : '≤'); ?> <?php echo esc_html($rule->threshold); ?></td>
+                        <td><?php echo esc_html($rule->action === 'block_channel' ? 'توقف انتشار' : 'هشدار'); ?></td>
+                        <td><?php echo esc_html($rule->last_run ?: '—'); ?></td>
+                        <td><?php echo esc_html($rule->last_actions); ?></td>
+                        <td class="osh-row-actions">
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_toggle_rule', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_toggle_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button"><?php echo $rule->active ? 'غیرفعال' : 'فعال'; ?></button></form>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_rule', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button">حذف</button></form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                    <?php wp_nonce_field('osh_run_rules', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_run_rules">
+                    <button class="button button-primary">اجرای همه قواعد</button>
+                </form>
             </section>
             <?php
         });
@@ -973,6 +1050,57 @@ final class OSH_Plugin
         self::guard('osh_nonce', 'osh_apply_channel_rules');
         $result = self::applyChannelRules();
         self::redirect('osh-pricing', isset($result['error']) ? $result['error'] : sprintf('%d قیمت کانال از %d قاعده به‌روزرسانی شد.', $result['updated'], $result['rules']), isset($result['error']) ? 'error' : 'success');
+    }
+
+    public static function saveRule(): void
+    {
+        self::guard('osh_nonce', 'osh_save_rule');
+        global $wpdb;
+        $operator = in_array($_POST['operator'] ?? '', OSH_Automation::OPERATORS, true) ? $_POST['operator'] : 'lte';
+        $ruleAction = in_array($_POST['rule_action'] ?? '', OSH_Automation::ACTIONS, true) ? $_POST['rule_action'] : 'notify';
+        $wpdb->insert(self::table('rules'), [
+            'name' => sanitize_text_field(wp_unslash($_POST['name'] ?? '')),
+            'channel_key' => sanitize_key(wp_unslash($_POST['channel'] ?? '')),
+            'category_id' => (int) ($_POST['category'] ?? 0),
+            'operator' => $operator,
+            'threshold' => (int) ($_POST['threshold'] ?? 0),
+            'action' => $ruleAction,
+            'active' => 1,
+            'created_at' => current_time('mysql')
+        ]);
+        self::audit('rule_saved', 'rule', (int) $wpdb->insert_id, ['operator' => $operator, 'action' => $ruleAction]);
+        self::redirect('osh-automation', 'قاعده ذخیره شد.');
+    }
+
+    public static function deleteRule(): void
+    {
+        self::guard('osh_nonce', 'osh_delete_rule');
+        global $wpdb;
+        $id = (int) ($_POST['rule_id'] ?? 0);
+        if ($id) {
+            $wpdb->delete(self::table('rules'), ['id' => $id], ['%d']);
+            self::audit('rule_deleted', 'rule', $id);
+        }
+        self::redirect('osh-automation', 'قاعده حذف شد.');
+    }
+
+    public static function toggleRule(): void
+    {
+        self::guard('osh_nonce', 'osh_toggle_rule');
+        global $wpdb;
+        $id = (int) ($_POST['rule_id'] ?? 0);
+        if ($id) {
+            $wpdb->query($wpdb->prepare('UPDATE ' . self::table('rules') . ' SET active = 1 - active WHERE id = %d', $id));
+            self::audit('rule_toggled', 'rule', $id);
+        }
+        self::redirect('osh-automation', 'وضعیت قاعده تغییر کرد.');
+    }
+
+    public static function runRules(): void
+    {
+        self::guard('osh_nonce', 'osh_run_rules');
+        $result = OSH_Automation::run();
+        self::redirect('osh-automation', sprintf('%d قاعده اجرا شد؛ %d اقدام انجام شد.', $result['rules'], $result['actions']));
     }
 
     public static function undoPricing(): void
