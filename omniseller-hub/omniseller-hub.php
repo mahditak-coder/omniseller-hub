@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.3
+ * Version:     1.0.4
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.3');
+define('OSH_VERSION', '1.0.4');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -40,6 +40,9 @@ final class OSH_Plugin
         add_action('admin_post_osh_apply_pricing', [self::class, 'applyPricing']);
         add_action('admin_post_osh_undo_pricing', [self::class, 'undoPricing']);
         add_action('admin_post_osh_preview_telegram', [self::class, 'previewTelegram']);
+        add_action('admin_post_osh_save_channel_rule', [self::class, 'saveChannelRule']);
+        add_action('admin_post_osh_delete_channel_rule', [self::class, 'deleteChannelRule']);
+        add_action('admin_post_osh_apply_channel_rules', [self::class, 'applyChannelRulesHandler']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
@@ -104,6 +107,25 @@ final class OSH_Plugin
             status varchar(20) NOT NULL DEFAULT 'reserved',
             created_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY order_product (order_id, product_id)
+        ) $charset;
+        CREATE TABLE {$p}price_rules (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            channel_key varchar(64) NOT NULL,
+            category_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            mode varchar(20) NOT NULL DEFAULT 'percent',
+            amount decimal(18,2) NOT NULL DEFAULT 0,
+            round_to int(11) NOT NULL DEFAULT 1000,
+            active tinyint(1) NOT NULL DEFAULT 1,
+            created_at datetime NOT NULL,
+            PRIMARY KEY (id), KEY channel_key (channel_key)
+        ) $charset;
+        CREATE TABLE {$p}channel_prices (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            product_id bigint(20) unsigned NOT NULL,
+            channel_key varchar(64) NOT NULL,
+            price decimal(18,2) NOT NULL DEFAULT 0,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY product_channel (product_id, channel_key)
         ) $charset;");
         self::seedChannels();
         if (!get_option('osh_feed_key')) {
@@ -382,6 +404,36 @@ final class OSH_Plugin
                     <button class="button">↩ بازگردانی آخرین تغییر قیمت</button>
                 </form>
             <?php endif; ?>
+
+            <?php $rules = $wpdb->get_results('SELECT * FROM ' . OSH_Plugin::table('price_rules') . ' ORDER BY id DESC'); ?>
+            <section class="osh-panel">
+                <h2>قیمت اختصاصی هر کانال</h2>
+                <p class="osh-help">مثلاً تلگرام ۵٪ گران‌تر از سایت. پس از ذخیره قاعده، «اعمال همه قواعد» را بزن.</p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_save_channel_rule', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_save_channel_rule">
+                    <div class="osh-fields">
+                        <label>کانال<select name="channel"><option value="telegram">تلگرام</option><option value="torob">ترب</option><option value="woocommerce">ووکامرس</option></select></label>
+                        <label>دسته‌بندی<select name="category"><option value="0">همه محصولات</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                        <label>نوع<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option></select></label>
+                        <label>مقدار<input type="number" name="amount" step="0.01" value="5" required></label>
+                        <label>گردکردن به<input type="number" name="round" step="1" min="1" value="1000"></label>
+                    </div>
+                    <button class="button button-secondary">ذخیره قاعده کانال</button>
+                </form>
+                <table class="osh-table"><thead><tr><th>کانال</th><th>دسته</th><th>نوع</th><th>مقدار</th><th>گرد</th><th></th></tr></thead><tbody>
+                <?php if (!$rules) : ?><tr><td colspan="6" class="muted">قاعده‌ای ثبت نشده است.</td></tr><?php endif; ?>
+                <?php foreach ($rules as $rule) : $ruleCat = (int) $rule->category_id ? get_term((int) $rule->category_id, 'product_cat') : null; ?>
+                    <tr><td><?php echo esc_html($rule->channel_key); ?></td><td><?php echo esc_html($ruleCat && !is_wp_error($ruleCat) ? $ruleCat->name : 'همه'); ?></td><td><?php echo esc_html($rule->mode === 'percent' ? 'درصدی' : 'ثابت'); ?></td><td><?php echo esc_html($rule->amount); ?></td><td><?php echo esc_html($rule->round_to); ?></td>
+                    <td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_channel_rule', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_channel_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button">حذف</button></form></td></tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                    <?php wp_nonce_field('osh_apply_channel_rules', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_apply_channel_rules">
+                    <button class="button button-primary">اعمال همه قواعد روی قیمت کانال‌ها</button>
+                </form>
+            </section>
             <?php
         });
     }
@@ -641,6 +693,50 @@ final class OSH_Plugin
         self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => $ok]);
     }
 
+    public static function channelPrice(int $productId, string $channel): ?float
+    {
+        global $wpdb;
+        $row = $wpdb->get_var($wpdb->prepare('SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND channel_key = %s', $productId, $channel));
+        return $row === null ? null : (float) $row;
+    }
+
+    /** Recomputes channel prices from every active rule. */
+    public static function applyChannelRules(): array
+    {
+        global $wpdb;
+        if (!self::wooActive()) {
+            return ['rules' => 0, 'updated' => 0, 'error' => 'ووکامرس فعال نیست'];
+        }
+        $rules = $wpdb->get_results('SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1');
+        $updated = 0;
+        foreach ($rules as $rule) {
+            $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
+            if ((int) $rule->category_id) {
+                $term = get_term((int) $rule->category_id, 'product_cat');
+                if (!$term || is_wp_error($term)) {
+                    continue;
+                }
+                $args['category'] = [$term->slug];
+            }
+            foreach (wc_get_products($args) as $product) {
+                $base = (float) $product->get_regular_price();
+                if ($base <= 0) {
+                    continue;
+                }
+                $price = OSH_Pricing::compute($base, $rule->mode, (float) $rule->amount, (int) $rule->round_to);
+                $wpdb->replace(self::table('channel_prices'), [
+                    'product_id' => $product->get_id(),
+                    'channel_key' => $rule->channel_key,
+                    'price' => $price,
+                    'updated_at' => current_time('mysql')
+                ]);
+                $updated++;
+            }
+        }
+        self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $updated]);
+        return ['rules' => count($rules), 'updated' => $updated];
+    }
+
     /** SEO-friendly Persian caption: title, trimmed summary, price, link and category hashtags. */
     public static function telegramCaption($product): string
     {
@@ -652,7 +748,10 @@ final class OSH_Plugin
         if (mb_strlen($short) > 180) {
             $short = mb_substr($short, 0, 177) . '…';
         }
-        $price = html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8');
+        $channelPrice = self::channelPrice($product->get_id(), 'telegram');
+        $price = $channelPrice !== null
+            ? html_entity_decode(wp_strip_all_tags(wc_price($channelPrice)), ENT_QUOTES, 'UTF-8')
+            : html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8');
         $terms = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'names']);
         $tags = implode(' ', array_map(static fn ($name) => '#' . preg_replace('/\s+/u', '_', trim($name)), array_slice((array) $terms, 0, 3)));
         $lines = [$title, '', $short, '', '💰 ' . trim($price), '🔗 ' . get_permalink($product->get_id())];
@@ -806,6 +905,49 @@ final class OSH_Plugin
         self::redirect('osh-pricing', sprintf('%d محصول با موفقیت به‌روزرسانی شد.', $applied));
     }
 
+    public static function saveChannelRule(): void
+    {
+        self::guard('osh_nonce', 'osh_save_channel_rule');
+        global $wpdb;
+        $channel = sanitize_key(wp_unslash($_POST['channel'] ?? ''));
+        if (!in_array($channel, ['telegram', 'torob', 'woocommerce'], true)) {
+            self::redirect('osh-pricing', 'کانال نامعتبر است.', 'error');
+        }
+        $mode = ($_POST['mode'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
+        $amount = (float) ($_POST['amount'] ?? 0);
+        $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
+        $wpdb->insert(self::table('price_rules'), [
+            'channel_key' => $channel,
+            'category_id' => (int) ($_POST['category'] ?? 0),
+            'mode' => $mode,
+            'amount' => $amount,
+            'round_to' => max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000))),
+            'active' => 1,
+            'created_at' => current_time('mysql')
+        ]);
+        self::audit('channel_rule_saved', 'price_rule', (int) $wpdb->insert_id, ['channel' => $channel, 'mode' => $mode, 'amount' => $amount]);
+        self::redirect('osh-pricing', 'قاعده کانال ذخیره شد.');
+    }
+
+    public static function deleteChannelRule(): void
+    {
+        self::guard('osh_nonce', 'osh_delete_channel_rule');
+        global $wpdb;
+        $id = (int) ($_POST['rule_id'] ?? 0);
+        if ($id) {
+            $wpdb->delete(self::table('price_rules'), ['id' => $id], ['%d']);
+            self::audit('channel_rule_deleted', 'price_rule', $id);
+        }
+        self::redirect('osh-pricing', 'قاعده حذف شد.');
+    }
+
+    public static function applyChannelRulesHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_apply_channel_rules');
+        $result = self::applyChannelRules();
+        self::redirect('osh-pricing', isset($result['error']) ? $result['error'] : sprintf('%d قیمت کانال از %d قاعده به‌روزرسانی شد.', $result['updated'], $result['rules']), isset($result['error']) ? 'error' : 'success');
+    }
+
     public static function undoPricing(): void
     {
         self::guard('osh_nonce', 'osh_undo_pricing');
@@ -873,7 +1015,8 @@ final class OSH_Plugin
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<rss version="2.0"><channel><title>' . esc_html(get_bloginfo('name')) . '</title><link>' . esc_url(home_url('/')) . '</link><description>فید محصولات برای ترب</description>';
         foreach ($products as $product) {
-            $price = $product->get_price();
+            $channelPrice = self::channelPrice($product->get_id(), 'torob');
+            $price = $channelPrice !== null ? (string) $channelPrice : $product->get_price();
             if ($price === '' || $product->get_image_id() === 0) {
                 continue; // incomplete products are intentionally excluded and reported in the admin
             }
