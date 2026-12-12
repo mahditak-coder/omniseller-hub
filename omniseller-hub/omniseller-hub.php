@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.6
+ * Version:     1.0.7
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.6');
+define('OSH_VERSION', '1.0.7');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -48,6 +48,12 @@ final class OSH_Plugin
         add_action('admin_post_osh_delete_rule', [self::class, 'deleteRule']);
         add_action('admin_post_osh_toggle_rule', [self::class, 'toggleRule']);
         add_action('admin_post_osh_run_rules', [self::class, 'runRules']);
+        add_action('admin_post_osh_update_order', [self::class, 'updateOrder']);
+        add_action('woocommerce_order_status_processing', [self::class, 'reserveOrder']);
+        add_action('woocommerce_order_status_completed', [self::class, 'reserveOrder']);
+        add_action('woocommerce_order_status_cancelled', [self::class, 'releaseOrder']);
+        add_action('woocommerce_order_status_refunded', [self::class, 'releaseOrder']);
+        add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
@@ -551,7 +557,15 @@ final class OSH_Plugin
                             <td><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?></td>
                             <td><?php echo wp_kses_post($order->get_formatted_order_total()); ?></td>
                             <td><?php echo esc_html($order->get_item_count()); ?></td>
-                            <td><a href="<?php echo esc_url($order->get_edit_order_url()); ?>">مدیریت</a></td>
+                            <td>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-order-form">
+                                    <?php wp_nonce_field('osh_update_order', 'osh_nonce'); ?>
+                                    <input type="hidden" name="action" value="osh_update_order">
+                                    <input type="hidden" name="order_id" value="<?php echo esc_attr($order->get_id()); ?>">
+                                    <select name="status"><?php foreach ($all as $key => $label) : ?><option value="<?php echo esc_attr(str_replace('wc-', '', $key)); ?>" <?php selected($order->get_status(), str_replace('wc-', '', $key)); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select>
+                                    <button class="button">تغییر</button>
+                                </form>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -1050,6 +1064,40 @@ final class OSH_Plugin
         self::guard('osh_nonce', 'osh_apply_channel_rules');
         $result = self::applyChannelRules();
         self::redirect('osh-pricing', isset($result['error']) ? $result['error'] : sprintf('%d قیمت کانال از %d قاعده به‌روزرسانی شد.', $result['updated'], $result['rules']), isset($result['error']) ? 'error' : 'success');
+    }
+
+    /** Reserves central stock for every line item of a paid order. */
+    public static function reserveOrder(int $orderId): void
+    {
+        $order = wc_get_order($orderId);
+        if (!$order) {
+            return;
+        }
+        foreach ($order->get_items() as $item) {
+            $productId = (int) $item->get_product_id();
+            $qty = (int) $item->get_quantity();
+            $result = OSH_Inventory::reserve($productId, $qty, $orderId);
+            self::audit('order_reserved', 'order', $orderId, ['product' => $productId, 'qty' => $qty, 'result' => $result]);
+        }
+    }
+
+    public static function releaseOrder(int $orderId): void
+    {
+        $result = OSH_Inventory::release($orderId);
+        self::audit('order_released', 'order', $orderId, $result);
+    }
+
+    public static function updateOrder(): void
+    {
+        self::guard('osh_nonce', 'osh_update_order');
+        $order = wc_get_order((int) ($_POST['order_id'] ?? 0));
+        $status = sanitize_key(wp_unslash($_POST['status'] ?? ''));
+        if (!$order || !array_key_exists('wc-' . $status, wc_get_order_statuses())) {
+            self::redirect('osh-orders', 'سفارش یا وضعیت نامعتبر است.', 'error');
+        }
+        $order->update_status($status, 'تغییر از OmniSeller Hub');
+        self::audit('order_status_changed', 'order', $order->get_id(), ['status' => $status]);
+        self::redirect('osh-orders', 'وضعیت سفارش به‌روزرسانی شد.');
     }
 
     public static function saveRule(): void
