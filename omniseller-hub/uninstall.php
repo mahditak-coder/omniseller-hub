@@ -15,7 +15,7 @@ if (get_option('osh_delete_data_on_uninstall') !== 'yes') {
 }
 
 global $wpdb;
-foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'price_rules', 'channel_prices'] as $table) {
+foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'price_rules', 'channel_prices', 'price_history', 'rules'] as $table) {
     $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}osh_{$table}");
 }
 foreach (['osh_db_version', 'osh_feed_key', 'osh_feed_last_build', 'osh_last_price_batch', 'osh_delete_data_on_uninstall'] as $option) {

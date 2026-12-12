@@ -17,7 +17,7 @@ final class OSH_Pricing
      * Applies a percentage or fixed change and rounds to the nearest step.
      * Prices are Toman amounts; the result is never negative.
      */
-    public static function compute(float $old, string $mode, float $amount, int $round = 1000): float
+    public static function compute(float $old, string $mode, float $amount, int $round = 1000, float $min = 0.0, ?float $max = null): float
     {
         if ($old <= 0) {
             return 0.0;
@@ -27,7 +27,50 @@ final class OSH_Pricing
             ? $old + $amount
             : $old * (1 + ($amount / 100));
         $value = max(0.0, $value);
-        return round($value / $round) * $round;
+        if ($max !== null) {
+            $value = min($value, max($min, $max));
+        }
+        return round(max($min, $value) / $round) * $round;
+    }
+
+    /** Toman value of one unit for each supported currency (IRR is 1/10 Toman). */
+    public const DEFAULT_RATES = ['IRT' => 1.0, 'IRR' => 0.1, 'USD' => 60000.0, 'EUR' => 65000.0, 'AED' => 16000.0];
+
+    public static function convert(float $amount, string $from, string $to, array $rates = self::DEFAULT_RATES): float
+    {
+        $from = strtoupper($from);
+        $to = strtoupper($to);
+        if (!isset($rates[$from], $rates[$to]) || $rates[$from] <= 0 || $rates[$to] <= 0) {
+            throw new InvalidArgumentException('ارز یا نرخ تبدیل نامعتبر است');
+        }
+        return round(($amount * $rates[$from]) / $rates[$to], 2);
+    }
+
+    /**
+     * Regular/sale price validation. Returns [ok, error].
+     *
+     * @return array{ok: bool, error: string}
+     */
+    public static function validatePrices(?float $regular, ?float $sale): array
+    {
+        if ($regular === null || $regular <= 0) {
+            return ['ok' => false, 'error' => 'قیمت عادی باید بزرگ‌تر از صفر باشد'];
+        }
+        if ($sale !== null && $sale < 0) {
+            return ['ok' => false, 'error' => 'قیمت حراج نمی‌تواند منفی باشد'];
+        }
+        if ($sale !== null && $sale > $regular) {
+            return ['ok' => false, 'error' => 'قیمت حراج نباید از قیمت عادی بیشتر باشد'];
+        }
+        return ['ok' => true, 'error' => ''];
+    }
+
+    public static function effectivePrice(?float $regular, ?float $sale): ?float
+    {
+        if ($regular === null) {
+            return null;
+        }
+        return $sale !== null && $sale > 0 && $sale <= $regular ? $sale : $regular;
     }
 
     /** @return array<int, array{name: string, old: float, new: float}> */
