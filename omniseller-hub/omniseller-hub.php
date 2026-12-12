@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.1
+ * Version:     1.0.2
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,12 +18,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.1');
+define('OSH_VERSION', '1.0.2');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
 
 require_once OSH_DIR . 'includes/class-osh-pricing.php';
+require_once OSH_DIR . 'includes/class-osh-inventory.php';
 
 final class OSH_Plugin
 {
@@ -41,6 +42,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
         add_action('admin_notices', [self::class, 'wooNotice']);
+        add_action('osh_process_job', [self::class, 'processJob']);
     }
 
     /* ---------- install ---------- */
@@ -91,6 +93,15 @@ final class OSH_Plugin
             reserved int(11) NOT NULL DEFAULT 0,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY product_variation_warehouse (product_id, variation_id, warehouse)
+        ) $charset;
+        CREATE TABLE {$p}reservations (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            order_id bigint(20) unsigned NOT NULL,
+            product_id bigint(20) unsigned NOT NULL,
+            qty int(11) NOT NULL DEFAULT 0,
+            status varchar(20) NOT NULL DEFAULT 'reserved',
+            created_at datetime NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY order_product (order_id, product_id)
         ) $charset;");
         self::seedChannels();
         if (!get_option('osh_feed_key')) {
@@ -516,6 +527,75 @@ final class OSH_Plugin
         });
     }
 
+    /* ---------- queue ---------- */
+
+    /** Persists a job and schedules it on Action Scheduler when available. */
+    public static function enqueue(string $channel, string $action, array $payload = []): int
+    {
+        global $wpdb;
+        $wpdb->insert(self::table('jobs'), [
+            'created_at' => current_time('mysql'),
+            'channel_key' => $channel,
+            'action' => $action,
+            'payload' => wp_json_encode($payload, JSON_UNESCAPED_UNICODE),
+            'status' => 'pending',
+            'attempts' => 0
+        ]);
+        $id = (int) $wpdb->insert_id;
+        if (function_exists('as_enqueue_async_action')) {
+            as_enqueue_async_action('osh_process_job', [$id], 'omniseller-hub');
+        } else {
+            self::processJob($id);
+        }
+        return $id;
+    }
+
+    public static function processJob(int $id): void
+    {
+        global $wpdb;
+        $job = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('jobs') . ' WHERE id = %d', $id));
+        if (!$job || $job->status === 'done') {
+            return;
+        }
+        $wpdb->update(self::table('jobs'), ['status' => 'running', 'attempts' => (int) $job->attempts + 1], ['id' => $id]);
+        $payload = json_decode((string) $job->payload, true) ?: [];
+        $ok = true;
+        $error = '';
+        if ($job->channel_key === 'telegram' && $job->action === 'publish_product') {
+            $result = self::sendTelegramProduct((int) ($payload['product_id'] ?? 0));
+            $ok = $result['ok'];
+            $error = $result['error'] ?? '';
+        }
+        $wpdb->update(
+            self::table('jobs'),
+            ['status' => $ok ? 'done' : 'failed', 'error' => $ok ? null : substr($error, 0, 300)],
+            ['id' => $id]
+        );
+        self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => $ok]);
+    }
+
+    private static function sendTelegramProduct(int $productId): array
+    {
+        $token = self::telegramToken();
+        $channel = self::channel('telegram');
+        $settings = $channel ? json_decode((string) $channel->settings, true) : [];
+        $chat = (string) ($settings['chat_id'] ?? '');
+        $product = function_exists('wc_get_product') ? wc_get_product($productId) : null;
+        if ($token === '' || $chat === '' || !$product) {
+            return ['ok' => false, 'error' => 'توکن، کانال یا محصول موجود نیست'];
+        }
+        $caption = $product->get_name() . "\n" . wp_strip_all_tags($product->get_price_html()) . "\n" . get_permalink($product->get_id());
+        $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/sendMessage', [
+            'timeout' => 20,
+            'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
+        ]);
+        if (is_wp_error($response)) {
+            return ['ok' => false, 'error' => $response->get_error_message()];
+        }
+        $code = wp_remote_retrieve_response_code($response);
+        return $code === 200 ? ['ok' => true] : ['ok' => false, 'error' => 'HTTP ' . $code . ' ' . substr((string) wp_remote_retrieve_body($response), 0, 200)];
+    }
+
     /* ---------- handlers ---------- */
 
     public static function saveTelegram(): void
@@ -561,13 +641,9 @@ final class OSH_Plugin
         if (!$product) {
             self::redirect('osh-channels', 'محصولی برای انتشار پیدا نشد.', 'error');
         }
-        $caption = $product->get_name() . "\n" . wp_strip_all_tags($product->get_price_html()) . "\n" . get_permalink($product->get_id());
-        $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/sendMessage', ['timeout' => 20, 'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]]);
-        $ok = !is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200;
-        global $wpdb;
-        $wpdb->insert(self::table('jobs'), ['created_at' => current_time('mysql'), 'channel_key' => 'telegram', 'action' => 'publish_product', 'payload' => wp_json_encode(['product_id' => $product->get_id()]), 'status' => $ok ? 'done' : 'failed', 'attempts' => 1, 'error' => $ok ? null : substr(is_wp_error($response) ? $response->get_error_message() : (string) wp_remote_retrieve_body($response), 0, 300)]);
-        self::audit('telegram_publish', 'product', $product->get_id(), ['ok' => $ok]);
-        self::redirect('osh-channels', $ok ? 'محصول در تلگرام منتشر شد.' : 'انتشار در تلگرام ناموفق بود.', $ok ? 'success' : 'error');
+        $jobId = self::enqueue('telegram', 'publish_product', ['product_id' => $product->get_id()]);
+        self::audit('telegram_publish_queued', 'product', $product->get_id(), ['job' => $jobId]);
+        self::redirect('osh-channels', 'انتشار محصول در صف قرار گرفت (شناسه ' . $jobId . ').');
     }
 
     public static function applyPricing(): void
