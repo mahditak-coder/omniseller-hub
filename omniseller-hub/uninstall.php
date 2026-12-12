@@ -1,0 +1,23 @@
+<?php
+/**
+ * Uninstall policy: keeps all data unless the store owner explicitly opted in
+ * to deletion from the OmniSeller Hub dashboard.
+ *
+ * @package OmniSellerHub
+ */
+
+if (!defined('WP_UNINSTALL_PLUGIN')) {
+    exit;
+}
+
+if (get_option('osh_delete_data_on_uninstall') !== 'yes') {
+    return; // customer data belongs to the customer
+}
+
+global $wpdb;
+foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'price_rules', 'channel_prices'] as $table) {
+    $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}osh_{$table}");
+}
+foreach (['osh_db_version', 'osh_feed_key', 'osh_feed_last_build', 'osh_last_price_batch', 'osh_delete_data_on_uninstall'] as $option) {
+    delete_option($option);
+}

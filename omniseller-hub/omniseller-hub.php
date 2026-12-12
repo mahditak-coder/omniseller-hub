@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.4
+ * Version:     1.0.5
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.4');
+define('OSH_VERSION', '1.0.5');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -46,6 +46,8 @@ final class OSH_Plugin
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
+        add_action('before_woocommerce_init', [self::class, 'declareHpos']);
+        add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
         add_action('admin_notices', [self::class, 'wooNotice']);
         add_action('osh_process_job', [self::class, 'processJob']);
     }
@@ -247,6 +249,21 @@ final class OSH_Plugin
         exit;
     }
 
+    public static function declareHpos(): void
+    {
+        if (class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')) {
+            \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', OSH_FILE, true);
+        }
+    }
+
+    public static function saveGeneral(): void
+    {
+        self::guard('osh_nonce', 'osh_save_general');
+        update_option('osh_delete_data_on_uninstall', isset($_POST['delete_data']) ? 'yes' : 'no', false);
+        self::audit('general_saved', 'settings', 0, ['delete_data_on_uninstall' => get_option('osh_delete_data_on_uninstall')]);
+        self::redirect('omniseller-hub', 'تنظیمات عمومی ذخیره شد.');
+    }
+
     /* ---------- admin shell ---------- */
 
     public static function menu(): void
@@ -326,6 +343,16 @@ final class OSH_Plugin
                 <?php endforeach; ?>
                 </ul></section>
             </div>
+            <section class="osh-panel">
+                <h2>تنظیمات عمومی</h2>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <?php wp_nonce_field('osh_save_general', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_save_general">
+                    <label><input type="checkbox" name="delete_data" <?php checked(get_option('osh_delete_data_on_uninstall'), 'yes'); ?>> هنگام حذف افزونه، تمام داده‌ها (محصولات کانال، رزروها، قواعد قیمت و لاگ‌ها) پاک شوند.</label>
+                    <p class="osh-help">به‌صورت پیش‌فرض داده‌ها نگه داشته می‌شوند. این گزینه فقط با انتخاب آگاهانه مدیر فروشگاه فعال می‌شود.</p>
+                    <button class="button button-primary">ذخیره تنظیمات</button>
+                </form>
+            </section>
             <?php
         });
     }
