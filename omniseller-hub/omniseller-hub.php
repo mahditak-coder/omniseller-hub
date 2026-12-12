@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.2
+ * Version:     1.3.3
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.2');
+define('OSH_VERSION', '1.3.3');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -47,6 +47,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_apply_channel_rules', [self::class, 'applyChannelRulesHandler']);
         add_action('admin_post_osh_preview_channel_rules', [self::class, 'previewChannelRulesHandler']);
         add_action('admin_post_osh_save_market_rate', [self::class, 'saveMarketRate']);
+        add_action('admin_post_osh_convert_currency', [self::class, 'convertCurrency']);
         add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
         add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
         add_action('admin_post_osh_undo_channel_prices', [self::class, 'undoChannelPricesHandler']);
@@ -758,6 +759,35 @@ final class OSH_Plugin
                     </tr>
                 <?php endforeach; ?>
                 </tbody></table>
+            </section>
+
+            <?php
+            $savedRates = get_option('osh_currency_rates', ['IRT' => 1, 'IRR' => 0.1, 'USD' => 60000, 'EUR' => 65000, 'AED' => 16000]);
+            $conversion = get_transient('osh_currency_preview_' . get_current_user_id());
+            $currencyLabels = ['IRT' => 'تومان', 'IRR' => 'ریال', 'USD' => 'دلار', 'EUR' => 'یورو', 'AED' => 'درهم'];
+            ?>
+            <section class="osh-panel">
+                <h2>تبدیل ارز</h2>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_convert_currency', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_convert_currency">
+                    <div class="osh-fields">
+                        <label>مبلغ<input type="number" name="amount" step="0.01" min="0" value="100" required></label>
+                        <label>از<select name="from"><?php foreach ($currencyLabels as $code => $label) : ?><option value="<?php echo esc_attr($code); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                        <label>به<select name="to"><?php foreach ($currencyLabels as $code => $label) : ?><option value="<?php echo esc_attr($code); ?>" <?php selected($code, 'IRT'); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                        <label>گردکردن به<select name="round"><option value="1">۱</option><option value="100">۱۰۰</option><option value="1000" selected>۱۰۰۰</option><option value="10000">۱۰۰۰۰</option></select></label>
+                        <label>نرخ دلار (تومان)<input type="number" name="rate_usd" step="1" min="1" value="<?php echo esc_attr($savedRates['USD'] ?? 60000); ?>"></label>
+                        <label>نرخ یورو (تومان)<input type="number" name="rate_eur" step="1" min="1" value="<?php echo esc_attr($savedRates['EUR'] ?? 65000); ?>"></label>
+                        <label>نرخ درهم (تومان)<input type="number" name="rate_aed" step="1" min="1" value="<?php echo esc_attr($savedRates['AED'] ?? 16000); ?>"></label>
+                    </div>
+                    <button class="button button-secondary">تبدیل و پیش‌نمایش</button>
+                </form>
+                <?php if ($conversion) : ?>
+                    <table class="osh-table"><thead><tr><th>مبلغ اولیه</th><th>از</th><th>به</th><th>نرخ مؤثر</th><th>نتیجه دقیق</th><th>نتیجه گردشده</th></tr></thead><tbody>
+                        <tr><td><?php echo esc_html(number_format_i18n($conversion['amount'], 2)); ?></td><td><?php echo esc_html($currencyLabels[$conversion['from']]); ?></td><td><?php echo esc_html($currencyLabels[$conversion['to']]); ?></td><td><?php echo esc_html(number_format($conversion['effective_rate'], 4)); ?></td><td><?php echo esc_html(number_format($conversion['raw'], 2)); ?></td><td><strong><?php echo esc_html(number_format_i18n($conversion['rounded'])); ?></strong></td></tr>
+                    </tbody></table>
+                <?php endif; ?>
+                <p class="osh-help">نرخ‌ها ذخیره می‌شوند و پس از بارگذاری مجدد صفحه باقی می‌مانند. اعمال گروهی ارزی هنوز متصل نشده است (PARTIAL).</p>
             </section>
             <?php
         });
@@ -1632,6 +1662,35 @@ public static function applyPricing(): void
             }
         }
         return ['batchId' => $batchId, 'rows' => $rows, 'applied' => !$dryRun];
+    }
+
+    public static function convertCurrency(): void
+    {
+        self::guard('osh_nonce', 'osh_convert_currency');
+        $currencies = ['IRT', 'IRR', 'USD', 'EUR', 'AED'];
+        $amount = (float) ($_POST['amount'] ?? 0);
+        $from = strtoupper(sanitize_key($_POST['from'] ?? 'USD'));
+        $to = strtoupper(sanitize_key($_POST['to'] ?? 'IRT'));
+        if (!in_array($from, $currencies, true) || !in_array($to, $currencies, true) || !is_finite($amount) || $amount < 0) {
+            self::redirect('osh-pricing', 'ورودی تبدیل ارز نامعتبر است.', 'error');
+        }
+        $rates = [
+            'IRT' => 1.0,
+            'IRR' => 0.1,
+            'USD' => max(1, (float) ($_POST['rate_usd'] ?? 60000)),
+            'EUR' => max(1, (float) ($_POST['rate_eur'] ?? 65000)),
+            'AED' => max(1, (float) ($_POST['rate_aed'] ?? 16000))
+        ];
+        update_option('osh_currency_rates', $rates, false);
+        $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
+        $raw = OSH_Pricing::convert($amount, $from, $to, $rates);
+        $rounded = round($raw / $round) * $round;
+        set_transient('osh_currency_preview_' . get_current_user_id(), [
+            'amount' => $amount, 'from' => $from, 'to' => $to, 'round' => $round,
+            'effective_rate' => $rates[$from] / $rates[$to], 'raw' => $raw, 'rounded' => $rounded, 'rates' => $rates
+        ], 10 * MINUTE_IN_SECONDS);
+        self::audit('currency_converted', 'pricing', 0, ['from' => $from, 'to' => $to, 'amount' => $amount, 'rounded' => $rounded]);
+        self::redirect('osh-pricing', 'تبدیل ارز محاسبه و نرخ‌ها ذخیره شدند.');
     }
 
     public static function saveMarketRate(): void
