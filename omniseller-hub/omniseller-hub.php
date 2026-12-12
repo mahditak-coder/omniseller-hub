@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.2.0
+ * Version:     1.2.1
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.2.0');
+define('OSH_VERSION', '1.2.1');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -44,6 +44,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_save_channel_rule', [self::class, 'saveChannelRule']);
         add_action('admin_post_osh_delete_channel_rule', [self::class, 'deleteChannelRule']);
         add_action('admin_post_osh_apply_channel_rules', [self::class, 'applyChannelRulesHandler']);
+        add_action('admin_post_osh_preview_channel_rules', [self::class, 'previewChannelRulesHandler']);
         add_action('admin_post_osh_save_rule', [self::class, 'saveRule']);
         add_action('admin_post_osh_delete_rule', [self::class, 'deleteRule']);
         add_action('admin_post_osh_toggle_rule', [self::class, 'toggleRule']);
@@ -143,6 +144,8 @@ final class OSH_Plugin
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             channel_key varchar(64) NOT NULL,
             category_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            priority int(11) NOT NULL DEFAULT 10,
             mode varchar(20) NOT NULL DEFAULT 'percent',
             amount decimal(18,2) NOT NULL DEFAULT 0,
             round_to int(11) NOT NULL DEFAULT 1000,
@@ -153,10 +156,12 @@ final class OSH_Plugin
         CREATE TABLE {$p}channel_prices (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
             channel_key varchar(64) NOT NULL,
             price decimal(18,2) NOT NULL DEFAULT 0,
+            rule_id bigint(20) unsigned NOT NULL DEFAULT 0,
             updated_at datetime NOT NULL,
-            PRIMARY KEY (id), UNIQUE KEY product_channel (product_id, channel_key)
+            PRIMARY KEY (id), UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key)
         ) $charset;
         CREATE TABLE {$p}rules (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -172,6 +177,16 @@ final class OSH_Plugin
             created_at datetime NOT NULL,
             PRIMARY KEY (id)
         ) $charset;");
+        $channelPrices = $wpdb->prefix . 'osh_channel_prices';
+        $legacyChannelIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$channelPrices} WHERE Key_name = %s", 'product_channel'));
+        if ($legacyChannelIndex) {
+            $wpdb->query("ALTER TABLE {$channelPrices} DROP INDEX product_channel");
+        }
+        $newChannelIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$channelPrices} WHERE Key_name = %s", 'product_variation_channel'));
+        if (!$newChannelIndex) {
+            $wpdb->query("DELETE c1 FROM {$channelPrices} c1 INNER JOIN {$channelPrices} c2 ON c1.product_id = c2.product_id AND c1.variation_id = c2.variation_id AND c1.channel_key = c2.channel_key AND c1.id < c2.id");
+            $wpdb->query("ALTER TABLE {$channelPrices} ADD UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key)");
+        }
         $reservations = $wpdb->prefix . 'osh_reservations';
         $legacyIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$reservations} WHERE Key_name = %s", 'order_product'));
         if ($legacyIndex) {
@@ -575,13 +590,15 @@ final class OSH_Plugin
                         <label>نوع<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option></select></label>
                         <label>مقدار<input type="number" name="amount" step="0.01" value="5" required></label>
                         <label>گردکردن به<input type="number" name="round" step="1" min="1" value="1000"></label>
+                        <label>محصول خاص (اختیاری)<input type="number" name="product" min="0" value="0"></label>
+                        <label>اولویت<input type="number" name="priority" min="0" max="1000" value="10"></label>
                     </div>
                     <button class="button button-secondary">ذخیره قاعده کانال</button>
                 </form>
-                <table class="osh-table"><thead><tr><th>کانال</th><th>دسته</th><th>نوع</th><th>مقدار</th><th>گرد</th><th></th></tr></thead><tbody>
-                <?php if (!$rules) : ?><tr><td colspan="6" class="muted">قاعده‌ای ثبت نشده است.</td></tr><?php endif; ?>
+                <table class="osh-table"><thead><tr><th>کانال</th><th>دسته</th><th>اولویت</th><th>نوع</th><th>مقدار</th><th>گرد</th><th></th></tr></thead><tbody>
+                <?php if (!$rules) : ?><tr><td colspan="7" class="muted">قاعده‌ای ثبت نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($rules as $rule) : $ruleCat = (int) $rule->category_id ? get_term((int) $rule->category_id, 'product_cat') : null; ?>
-                    <tr><td><?php echo esc_html($rule->channel_key); ?></td><td><?php echo esc_html($ruleCat && !is_wp_error($ruleCat) ? $ruleCat->name : 'همه'); ?></td><td><?php echo esc_html($rule->mode === 'percent' ? 'درصدی' : 'ثابت'); ?></td><td><?php echo esc_html($rule->amount); ?></td><td><?php echo esc_html($rule->round_to); ?></td>
+                    <tr><td><?php echo esc_html($rule->channel_key); ?></td><td><?php echo esc_html($ruleCat && !is_wp_error($ruleCat) ? $ruleCat->name : 'همه'); ?></td><td><?php echo esc_html($rule->priority); ?></td><td><?php echo esc_html($rule->mode === 'percent' ? 'درصدی' : 'ثابت'); ?></td><td><?php echo esc_html($rule->amount); ?></td><td><?php echo esc_html($rule->round_to); ?></td>
                     <td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_channel_rule', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_channel_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button">حذف</button></form></td></tr>
                 <?php endforeach; ?>
                 </tbody></table>
@@ -590,6 +607,17 @@ final class OSH_Plugin
                     <input type="hidden" name="action" value="osh_apply_channel_rules">
                     <button class="button button-primary">اعمال همه قواعد روی قیمت کانال‌ها</button>
                 </form>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                    <?php wp_nonce_field('osh_preview_channel_rules', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_preview_channel_rules">
+                    <button class="button">پیش‌نمایش قواعد کانال (با دلیل انتخاب)</button>
+                </form>
+                <?php $channelPreview = get_transient('osh_channel_preview_' . get_current_user_id()); ?>
+                <?php if ($channelPreview) : ?>
+                    <table class="osh-table"><thead><tr><th>مورد</th><th>کانال</th><th>قیمت پایه</th><th>قیمت نهایی</th><th>قانون برنده</th></tr></thead><tbody>
+                    <?php foreach ($channelPreview as $row) : ?><tr><td><?php echo esc_html($row['label']); ?></td><td><?php echo esc_html($row['channel']); ?></td><td><?php echo wp_kses_post(wc_price($row['base'])); ?></td><td><?php echo wp_kses_post(wc_price($row['price'])); ?></td><td><?php echo esc_html($row['reason']); ?></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                <?php endif; ?>
             </section>
             <?php
         });
@@ -934,48 +962,140 @@ final class OSH_Plugin
         self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => $ok]);
     }
 
-    public static function channelPrice(int $productId, string $channel): ?float
+    public static function channelPrice(int $productId, string $channel, int $variationId = 0): ?float
     {
         global $wpdb;
-        $row = $wpdb->get_var($wpdb->prepare('SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND channel_key = %s', $productId, $channel));
+        $row = $wpdb->get_var($wpdb->prepare(
+            'SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND variation_id = %d AND channel_key = %s',
+            $productId,
+            $variationId,
+            $channel
+        ));
         return $row === null ? null : (float) $row;
     }
 
-    /** Recomputes channel prices from every active rule. */
-    public static function applyChannelRules(): array
+    /** Is a product really publishable to a channel (price exists and is valid)? */
+    public static function canPublish(int $productId, string $channel): array
+    {
+        global $wpdb;
+        $product = wc_get_product($productId);
+        if (!$product) {
+            return ['ok' => false, 'reason' => 'محصول وجود ندارد'];
+        }
+        if ($product->is_type('variable')) {
+            $prices = $wpdb->get_col($wpdb->prepare(
+                'SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s',
+                $productId,
+                $channel
+            ));
+            if (!$prices) {
+                return ['ok' => false, 'reason' => 'هیچ Variation قیمت کانال ندارد'];
+            }
+            $invalid = array_filter($prices, static fn ($price) => (float) $price <= 0);
+            if ($invalid) {
+                return ['ok' => false, 'reason' => 'قیمت Variation نامعتبر است'];
+            }
+            return ['ok' => true, 'reason' => sprintf('%d Variation قیمت معتبر دارند', count($prices))];
+        }
+        $price = self::channelPrice($productId, $channel);
+        if ($price === null) {
+            return ['ok' => false, 'reason' => 'قیمت کانال تنظیم نشده است'];
+        }
+        if ($price <= 0) {
+            return ['ok' => false, 'reason' => 'قیمت کانال نامعتبر است'];
+        }
+        return ['ok' => true, 'reason' => 'آماده انتشار'];
+    }
+
+    /**
+     * Recomputes channel prices with predictable rule precedence:
+     * product rule > category rule > general rule, then priority desc, then id desc.
+     * Variations are priced independently from their parent.
+     */
+    public static function applyChannelRules(bool $dryRun = false, int $limit = 0): array
     {
         global $wpdb;
         if (!self::wooActive()) {
-            return ['rules' => 0, 'updated' => 0, 'error' => 'ووکامرس فعال نیست'];
+            return ['rules' => 0, 'updated' => 0, 'rows' => [], 'error' => 'ووکامرس فعال نیست'];
         }
-        $rules = $wpdb->get_results('SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1');
+        $rules = $wpdb->get_results('SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1 ORDER BY priority DESC, id DESC');
+        $channels = array_values(array_unique(array_column($rules, 'channel_key')));
+        $args = ['limit' => $limit > 0 ? $limit : -1, 'return' => 'objects', 'status' => 'publish'];
+        $rows = [];
         $updated = 0;
-        foreach ($rules as $rule) {
-            $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
-            if ((int) $rule->category_id) {
-                $term = get_term((int) $rule->category_id, 'product_cat');
-                if (!$term || is_wp_error($term)) {
-                    continue;
+        foreach (wc_get_products($args) as $product) {
+            $targets = [];
+            if ($product->is_type('variable')) {
+                foreach ($product->get_children() as $variationId) {
+                    $variation = wc_get_product($variationId);
+                    if ($variation) {
+                        $targets[] = [$variation, (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
+                    }
                 }
-                $args['category'] = [$term->slug];
+            } else {
+                $targets[] = [$product, 0, $product->get_name()];
             }
-            foreach (wc_get_products($args) as $product) {
-                $base = (float) $product->get_regular_price();
+            $categoryIds = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'ids']);
+            foreach ($targets as [$item, $variationId, $label]) {
+                $base = (float) $item->get_regular_price();
                 if ($base <= 0) {
                     continue;
                 }
-                $price = OSH_Pricing::compute($base, $rule->mode, (float) $rule->amount, (int) $rule->round_to);
-                $wpdb->replace(self::table('channel_prices'), [
-                    'product_id' => $product->get_id(),
-                    'channel_key' => $rule->channel_key,
-                    'price' => $price,
-                    'updated_at' => current_time('mysql')
-                ]);
-                $updated++;
+                foreach ($channels as $channel) {
+                    $winner = self::winningRule($rules, $channel, $product->get_id(), $categoryIds);
+                    if (!$winner) {
+                        continue;
+                    }
+                    $price = OSH_Pricing::compute($base, $winner->mode, (float) $winner->amount, (int) $winner->round_to);
+                    if ($price <= 0) {
+                        continue;
+                    }
+                    $reason = sprintf(
+                        'قانون #%d (%s، اولویت %d)',
+                        $winner->id,
+                        (int) $winner->product_id ? 'محصول' : ((int) $winner->category_id ? 'دسته‌بندی' : 'عمومی'),
+                        $winner->priority
+                    );
+                    $rows[] = ['label' => $label, 'channel' => $channel, 'base' => $base, 'price' => $price, 'rule' => (int) $winner->id, 'reason' => $reason];
+                    if (!$dryRun) {
+                        $wpdb->replace(self::table('channel_prices'), [
+                            'product_id' => $product->get_id(),
+                            'variation_id' => $variationId,
+                            'channel_key' => $channel,
+                            'price' => $price,
+                            'rule_id' => (int) $winner->id,
+                            'updated_at' => current_time('mysql')
+                        ]);
+                        $updated++;
+                    }
+                }
             }
         }
-        self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $updated]);
-        return ['rules' => count($rules), 'updated' => $updated];
+        if (!$dryRun) {
+            self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $updated]);
+        }
+        return ['rules' => count($rules), 'updated' => $updated, 'rows' => $rows];
+    }
+
+    /** Highest specificity+priority rule that matches a channel, product and its categories. */
+    private static function winningRule(array $rules, string $channel, int $productId, array $categoryIds): ?object
+    {
+        $matched = [];
+        foreach ($rules as $rule) {
+            if ($rule->channel_key !== $channel) {
+                continue;
+            }
+            if ((int) $rule->category_id && !in_array((int) $rule->category_id, array_map('intval', $categoryIds), true)) {
+                continue;
+            }
+            if ((int) $rule->product_id && (int) $rule->product_id !== $productId) {
+                continue;
+            }
+            $specificity = (int) $rule->product_id ? 100 : ((int) $rule->category_id ? 50 : 10);
+            $matched[] = ['rule' => $rule, 'score' => $specificity + (int) $rule->priority];
+        }
+        usort($matched, static fn ($a, $b) => ($b['score'] <=> $a['score']) ?: ((int) $b['rule']->id <=> (int) $a['rule']->id));
+        return $matched[0]['rule'] ?? null;
     }
 
     /** SEO-friendly Persian caption: title, trimmed summary, price, link and category hashtags. */
@@ -989,10 +1109,7 @@ final class OSH_Plugin
         if (mb_strlen($short) > 180) {
             $short = mb_substr($short, 0, 177) . '…';
         }
-        $channelPrice = self::channelPrice($product->get_id(), 'telegram');
-        $price = $channelPrice !== null
-            ? html_entity_decode(wp_strip_all_tags(wc_price($channelPrice)), ENT_QUOTES, 'UTF-8')
-            : html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8');
+        $price = self::channelPriceText($product, 'telegram');
         $terms = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'names']);
         $tags = implode(' ', array_map(static fn ($name) => '#' . preg_replace('/\s+/u', '_', trim($name)), array_slice((array) $terms, 0, 3)));
         $lines = [$title, '', $short, '', '💰 ' . trim($price), '🔗 ' . get_permalink($product->get_id())];
@@ -1001,6 +1118,31 @@ final class OSH_Plugin
             $lines[] = $tags;
         }
         return trim(implode("\n", $lines));
+    }
+
+    /** Final channel price text. Never falls back to the WooCommerce price. */
+    public static function channelPriceText($product, string $channel): string
+    {
+        global $wpdb;
+        $format = static fn ($value) => html_entity_decode(wp_strip_all_tags(wc_price($value)), ENT_QUOTES, 'UTF-8');
+        if ($product->is_type('variable')) {
+            $prices = $wpdb->get_col($wpdb->prepare(
+                'SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s ORDER BY price',
+                $product->get_id(),
+                $channel
+            ));
+            if (!$prices) {
+                return 'قیمت کانال تنظیم نشده';
+            }
+            $min = (float) min($prices);
+            $max = (float) max($prices);
+            return $min === $max ? $format($min) : $format($min) . ' تا ' . $format($max);
+        }
+        $price = self::channelPrice($product->get_id(), $channel);
+        if ($price === null || $price <= 0) {
+            return 'قیمت کانال تنظیم نشده';
+        }
+        return $format($price);
     }
 
     public static function previewTelegram(): void
@@ -1093,6 +1235,10 @@ final class OSH_Plugin
         }
         if (!$product) {
             self::redirect('osh-channels', 'محصولی برای انتشار پیدا نشد.', 'error');
+        }
+        $check = self::canPublish($product->get_id(), 'telegram');
+        if (!$check['ok']) {
+            self::redirect('osh-channels', 'انتشار انجام نشد: ' . $check['reason'], 'error');
         }
         $jobId = self::enqueue('telegram', 'publish_product', ['product_id' => $product->get_id()]);
         self::audit('telegram_publish_queued', 'product', $product->get_id(), ['job' => $jobId]);
@@ -1234,6 +1380,8 @@ public static function applyPricing(): void
         $wpdb->insert(self::table('price_rules'), [
             'channel_key' => $channel,
             'category_id' => (int) ($_POST['category'] ?? 0),
+            'product_id' => (int) ($_POST['product'] ?? 0),
+            'priority' => max(0, min(1000, (int) ($_POST['priority'] ?? 10))),
             'mode' => $mode,
             'amount' => $amount,
             'round_to' => max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000))),
@@ -1254,6 +1402,14 @@ public static function applyPricing(): void
             self::audit('channel_rule_deleted', 'price_rule', $id);
         }
         self::redirect('osh-pricing', 'قاعده حذف شد.');
+    }
+
+    public static function previewChannelRulesHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_preview_channel_rules');
+        $result = self::applyChannelRules(true, 12);
+        set_transient('osh_channel_preview_' . get_current_user_id(), $result['rows'], 10 * MINUTE_IN_SECONDS);
+        self::redirect('osh-pricing', sprintf('پیش‌نمایش %d ردیف کانال آماده است.', count($result['rows'])));
     }
 
     public static function applyChannelRulesHandler(): void
@@ -1441,6 +1597,7 @@ public static function undoPricing(): void
 
     public static function torobEndpoint(): void
     {
+        global $wpdb;
         if (empty($_GET['osh_torob_feed'])) {
             return;
         }
@@ -1459,8 +1616,23 @@ public static function undoPricing(): void
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<rss version="2.0"><channel><title>' . esc_html(get_bloginfo('name')) . '</title><link>' . esc_url(home_url('/')) . '</link><description>فید محصولات برای ترب</description>';
         foreach ($products as $product) {
-            $channelPrice = self::channelPrice($product->get_id(), 'torob');
-            $price = $channelPrice !== null ? (string) $channelPrice : $product->get_price();
+            if ($product->is_type('variable')) {
+                $variationPrices = $wpdb->get_col($wpdb->prepare(
+                    'SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s',
+                    $product->get_id(),
+                    'torob'
+                ));
+                if (!$variationPrices) {
+                    continue;
+                }
+                $price = (string) min($variationPrices);
+            } else {
+                $channelPrice = self::channelPrice($product->get_id(), 'torob');
+                if ($channelPrice === null || $channelPrice <= 0) {
+                    continue;
+                }
+                $price = (string) $channelPrice;
+            }
             if ($price === '' || $product->get_image_id() === 0) {
                 continue; // incomplete products are intentionally excluded and reported in the admin
             }
