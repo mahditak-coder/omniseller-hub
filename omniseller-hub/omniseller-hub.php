@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.0.2
+ * Version:     1.0.3
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.0.2');
+define('OSH_VERSION', '1.0.3');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -38,6 +38,8 @@ final class OSH_Plugin
         add_action('admin_post_osh_save_telegram', [self::class, 'saveTelegram']);
         add_action('admin_post_osh_test_telegram', [self::class, 'testTelegram']);
         add_action('admin_post_osh_apply_pricing', [self::class, 'applyPricing']);
+        add_action('admin_post_osh_undo_pricing', [self::class, 'undoPricing']);
+        add_action('admin_post_osh_preview_telegram', [self::class, 'previewTelegram']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
@@ -324,17 +326,61 @@ final class OSH_Plugin
                     <label>نوع تغییر<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option></select></label>
                     <label>مقدار<input type="number" name="amount" step="0.01" value="10" required></label>
                     <label>گردکردن به<input type="number" name="round" step="1" min="1" value="1000"></label>
+                    <label>قیمت قدیم طلا (تومان)<input type="number" id="gold-old" step="1" min="0" placeholder="مثلاً 3,500,000"></label>
+                    <label>قیمت جدید طلا (تومان)<input type="number" id="gold-new" step="1" min="0"></label>
+                    <label>قیمت قدیم دلار (تومان)<input type="number" id="usd-old" step="1" min="0" placeholder="مثلاً 60,000"></label>
+                    <label>قیمت جدید دلار (تومان)<input type="number" id="usd-new" step="1" min="0"></label>
                 </div>
                 <div class="osh-inline">
                     <button class="button button-secondary" name="phase" value="preview">پیش‌نمایش</button>
                     <button class="button button-primary" name="phase" value="apply" onclick="return confirm('تغییر قیمت‌ها اعمال شود؟');">اعمال تغییرات</button>
                 </div>
+                <div class="osh-inline osh-calc">
+                    <strong>درصد محاسبه‌شده از طلا/دلار:</strong>
+                    <span id="calc-percent">—</span>
+                    <button type="button" class="button" id="use-calc">قرار دادن در «مقدار»</button>
+                </div>
+                <script>
+                (function () {
+                    var ids = ['gold-old', 'gold-new', 'usd-old', 'usd-new'];
+                    var amount = document.querySelector('input[name="amount"]');
+                    function percent(oldV, newV) { return oldV > 0 ? ((newV - oldV) / oldV) * 100 : null; }
+                    function update() {
+                        var v = {};
+                        ids.forEach(function (id) { v[id] = parseFloat(document.getElementById(id).value) || 0; });
+                        var g = percent(v['gold-old'], v['gold-new']);
+                        var u = percent(v['usd-old'], v['usd-new']);
+                        var parts = [];
+                        if (g !== null) parts.push('طلا ' + g.toFixed(2) + '٪');
+                        if (u !== null) parts.push('دلار ' + u.toFixed(2) + '٪');
+                        document.getElementById('calc-percent').textContent = parts.length ? parts.join(' · ') : '—';
+                        window.__oshCalc = g !== null ? g : u;
+                    }
+                    ids.forEach(function (id) { document.getElementById(id).addEventListener('input', update); });
+                    document.getElementById('use-calc').addEventListener('click', function () {
+                        if (window.__oshCalc === null || window.__oshCalc === undefined) return;
+                        amount.value = window.__oshCalc.toFixed(2);
+                        amount.focus();
+                    });
+                })();
+                </script>
             </form>
             <?php if ($preview) : ?>
-                <section class="osh-panel"><h2>پیش‌نمایش (<?php echo esc_html(count($preview)); ?> محصول)</h2>
+                <?php $previewParams = $preview['params'] ?? null; $previewRows = $preview['rows'] ?? $preview; ?>
+                <section class="osh-panel"><h2>پیش‌نمایش (<?php echo esc_html(count($previewRows)); ?> محصول)</h2>
+                <?php if ($previewParams) : ?>
+                    <p class="osh-help">این پیش‌نمایش با این تنظیمات ساخته شده: <strong><?php echo esc_html(($previewParams['mode'] === 'percent' ? 'درصدی' : 'مبلغ ثابت') . ' ' . $previewParams['amount'] . ' · گردکردن ' . $previewParams['round'] . ' · ' . $previewParams['at']); ?></strong>. اگر مقدار فرم را تغییر دادی، دوباره پیش‌نمایش بگیر.</p>
+                <?php endif; ?>
                 <table class="osh-table"><thead><tr><th>محصول</th><th>قیمت فعلی</th><th>قیمت جدید</th></tr></thead><tbody>
-                <?php foreach (array_slice($preview, 0, 25) as $row) : ?><tr><td><?php echo esc_html($row['name']); ?></td><td><?php echo wp_kses_post(wc_price($row['old'])); ?></td><td><?php echo wp_kses_post(wc_price($row['new'])); ?></td></tr><?php endforeach; ?>
+                <?php foreach (array_slice($previewRows, 0, 25) as $row) : ?><tr><td><?php echo esc_html($row['name']); ?></td><td><?php echo wp_kses_post(wc_price($row['old'])); ?></td><td><?php echo wp_kses_post(wc_price($row['new'])); ?></td></tr><?php endforeach; ?>
                 </tbody></table></section>
+            <?php endif; ?>
+            <?php if (get_option('osh_last_price_batch')) : ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                    <?php wp_nonce_field('osh_undo_pricing', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_undo_pricing">
+                    <button class="button">↩ بازگردانی آخرین تغییر قیمت</button>
+                </form>
             <?php endif; ?>
             <?php
         });
@@ -438,8 +484,29 @@ final class OSH_Plugin
                 </form>
                 <div class="osh-inline">
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_test_telegram', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_test_telegram"><button class="button button-secondary" <?php disabled(!$token); ?>>آزمایش اتصال</button></form>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_publish_telegram', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_publish_telegram"><input type="hidden" name="product_id" value="<?php echo esc_attr((int) (wc_get_products(['limit' => 1, 'return' => 'ids'])[0] ?? 0)); ?>"><button class="button button-secondary" <?php disabled(!$token); ?>>انتشار محصول نمونه</button></form>
                 </div>
+                <?php $telegramProducts = wc_get_products(['limit' => 20, 'return' => 'objects', 'status' => 'publish']); ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_preview_telegram', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_preview_telegram">
+                    <div class="osh-fields">
+                        <label>محصول برای انتشار<select name="product_id"><?php foreach ($telegramProducts as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?></option><?php endforeach; ?></select></label>
+                    </div>
+                    <button class="button button-secondary">پیش‌نمایش پیام</button>
+                </form>
+                <?php $tgPreview = get_transient('osh_tg_preview_' . get_current_user_id()); ?>
+                <?php if ($tgPreview) : ?>
+                    <div class="osh-preview">
+                        <?php if (!empty($tgPreview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($tgPreview['image']); ?>" alt=""><?php endif; ?>
+                        <pre class="osh-caption"><?php echo esc_html($tgPreview['caption']); ?></pre>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                            <?php wp_nonce_field('osh_publish_telegram', 'osh_nonce'); ?>
+                            <input type="hidden" name="action" value="osh_publish_telegram">
+                            <input type="hidden" name="product_id" value="<?php echo esc_attr($tgPreview['id']); ?>">
+                            <button class="button button-primary" <?php disabled(!$token); ?>>ارسال این پیام به تلگرام</button>
+                        </form>
+                    </div>
+                <?php endif; ?>
             </section>
             <section class="osh-panel"><h2>کانال‌های برنامه‌ریزی‌شده</h2><table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت نسخه ۱</th></tr></thead><tbody>
                 <tr><td>بله</td><td><span class="osh-pill muted">BLOCKED — نیازمند API و توکن</span></td></tr>
@@ -574,6 +641,44 @@ final class OSH_Plugin
         self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => $ok]);
     }
 
+    /** SEO-friendly Persian caption: title, trimmed summary, price, link and category hashtags. */
+    public static function telegramCaption($product): string
+    {
+        $title = trim($product->get_name());
+        $short = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $product->get_short_description())));
+        if ($short === '') {
+            $short = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $product->get_description())));
+        }
+        if (mb_strlen($short) > 180) {
+            $short = mb_substr($short, 0, 177) . '…';
+        }
+        $price = html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8');
+        $terms = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'names']);
+        $tags = implode(' ', array_map(static fn ($name) => '#' . preg_replace('/\s+/u', '_', trim($name)), array_slice((array) $terms, 0, 3)));
+        $lines = [$title, '', $short, '', '💰 ' . trim($price), '🔗 ' . get_permalink($product->get_id())];
+        if ($tags !== '') {
+            $lines[] = '';
+            $lines[] = $tags;
+        }
+        return trim(implode("\n", $lines));
+    }
+
+    public static function previewTelegram(): void
+    {
+        self::guard('osh_nonce', 'osh_preview_telegram');
+        $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
+        if (!$product) {
+            self::redirect('osh-channels', 'محصول انتخاب‌شده پیدا نشد.', 'error');
+        }
+        set_transient('osh_tg_preview_' . get_current_user_id(), [
+            'id' => $product->get_id(),
+            'name' => $product->get_name(),
+            'caption' => self::telegramCaption($product),
+            'image' => wp_get_attachment_image_url($product->get_image_id(), 'large')
+        ], 10 * MINUTE_IN_SECONDS);
+        self::redirect('osh-channels', 'پیش‌نمایش پیام آماده است.');
+    }
+
     private static function sendTelegramProduct(int $productId): array
     {
         $token = self::telegramToken();
@@ -584,11 +689,19 @@ final class OSH_Plugin
         if ($token === '' || $chat === '' || !$product) {
             return ['ok' => false, 'error' => 'توکن، کانال یا محصول موجود نیست'];
         }
-        $caption = $product->get_name() . "\n" . wp_strip_all_tags($product->get_price_html()) . "\n" . get_permalink($product->get_id());
-        $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/sendMessage', [
-            'timeout' => 20,
-            'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
-        ]);
+        $caption = self::telegramCaption($product);
+        $image = wp_get_attachment_image_url($product->get_image_id(), 'large');
+        if ($image) {
+            $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/sendPhoto', [
+                'timeout' => 30,
+                'body' => ['chat_id' => $chat, 'photo' => $image, 'caption' => mb_substr($caption, 0, 1000)]
+            ]);
+        } else {
+            $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/sendMessage', [
+                'timeout' => 20,
+                'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
+            ]);
+        }
         if (is_wp_error($response)) {
             return ['ok' => false, 'error' => $response->get_error_message()];
         }
@@ -655,7 +768,11 @@ final class OSH_Plugin
         $category = (int) ($_POST['category'] ?? 0);
         $mode = ($_POST['mode'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
         $amount = (float) ($_POST['amount'] ?? 0);
-        $round = max(1, (int) ($_POST['round'] ?? 1000));
+        if (!is_finite($amount)) {
+            $amount = 0.0;
+        }
+        $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
+        $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
         $phase = ($_POST['phase'] ?? 'preview') === 'apply' ? 'apply' : 'preview';
         $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
         if ($category) {
@@ -663,6 +780,7 @@ final class OSH_Plugin
         }
         $products = wc_get_products($args);
         $preview = [];
+        $undo = [];
         $applied = 0;
         foreach ($products as $product) {
             $old = (float) $product->get_regular_price();
@@ -670,20 +788,44 @@ final class OSH_Plugin
                 continue;
             }
             $new = OSH_Pricing::compute($old, $mode, $amount, $round);
-            $preview[] = ['name' => $product->get_name(), 'old' => $old, 'new' => $new];
+            $preview[] = ['id' => $product->get_id(), 'name' => $product->get_name(), 'old' => $old, 'new' => $new];
             if ($phase === 'apply') {
+                $undo[] = ['id' => $product->get_id(), 'old' => $old];
                 $product->set_regular_price((string) $new);
                 $product->save();
                 $applied++;
             }
         }
         if ($phase === 'preview') {
-            set_transient('osh_price_preview_' . get_current_user_id(), $preview, 15 * MINUTE_IN_SECONDS);
+            set_transient('osh_price_preview_' . get_current_user_id(), ['params' => ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'at' => current_time('mysql')], 'rows' => $preview], 10 * MINUTE_IN_SECONDS);
             self::redirect('osh-pricing', sprintf('پیش‌نمایش %d محصول آماده است.', count($preview)));
         }
         delete_transient('osh_price_preview_' . get_current_user_id());
-        self::audit('pricing_applied', 'product_batch', 0, ['mode' => $mode, 'amount' => $amount, 'count' => $applied, 'category' => $category]);
+        update_option('osh_last_price_batch', array_slice($undo, 0, 500), false);
+        self::audit('pricing_applied', 'product_batch', 0, ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'count' => $applied, 'category' => $category, 'sample' => array_slice($preview, 0, 10)]);
         self::redirect('osh-pricing', sprintf('%d محصول با موفقیت به‌روزرسانی شد.', $applied));
+    }
+
+    public static function undoPricing(): void
+    {
+        self::guard('osh_nonce', 'osh_undo_pricing');
+        if (!self::wooActive()) {
+            self::redirect('osh-pricing', 'ووکامرس فعال نیست.', 'error');
+        }
+        $rows = (array) get_option('osh_last_price_batch', []);
+        $count = 0;
+        foreach ($rows as $row) {
+            $product = wc_get_product((int) ($row['id'] ?? 0));
+            if (!$product) {
+                continue;
+            }
+            $product->set_regular_price((string) $row['old']);
+            $product->save();
+            $count++;
+        }
+        delete_option('osh_last_price_batch');
+        self::audit('pricing_undone', 'product_batch', 0, ['count' => $count]);
+        self::redirect('osh-pricing', sprintf('%d محصول به قیمت قبلی بازگشت.', $count));
     }
 
     public static function syncInventory(): void
