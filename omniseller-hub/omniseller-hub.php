@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.0
+ * Version:     1.3.1
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.0');
+define('OSH_VERSION', '1.3.1');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -48,6 +48,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_save_market_rate', [self::class, 'saveMarketRate']);
         add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
         add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
+        add_action('admin_post_osh_undo_channel_prices', [self::class, 'undoChannelPricesHandler']);
         add_action('admin_post_osh_save_rule', [self::class, 'saveRule']);
         add_action('admin_post_osh_delete_rule', [self::class, 'deleteRule']);
         add_action('admin_post_osh_toggle_rule', [self::class, 'toggleRule']);
@@ -539,7 +540,7 @@ final class OSH_Plugin
                 <input type="hidden" name="action" value="osh_apply_pricing">
                 <div class="osh-fields">
                     <label>دسته‌بندی<select name="category"><option value="0">همه محصولات</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
-                    <label>نوع تغییر<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option></select></label>
+                    <label>نوع تغییر<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option><option value="set">تعیین مستقیم قیمت</option></select></label>
                     <label>مقدار<input type="number" name="amount" step="0.01" value="10" required></label>
                     <label>گردکردن به<input type="number" name="round" step="1" min="1" value="1000"></label>
                     <label>قیمت قدیم طلا (تومان)<input type="number" id="gold-old" step="1" min="0" placeholder="مثلاً 3,500,000"></label>
@@ -629,6 +630,13 @@ final class OSH_Plugin
                     <input type="hidden" name="action" value="osh_apply_channel_rules">
                     <button class="button button-primary">اعمال همه قواعد روی قیمت کانال‌ها</button>
                 </form>
+                <?php if (get_option('osh_last_channel_batch_id')) : ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                        <?php wp_nonce_field('osh_undo_channel_prices', 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_undo_channel_prices">
+                        <button class="button">↩ بازگردانی آخرین تغییر قیمت کانال‌ها</button>
+                    </form>
+                <?php endif; ?>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
                     <?php wp_nonce_field('osh_preview_channel_rules', 'osh_nonce'); ?>
                     <input type="hidden" name="action" value="osh_preview_channel_rules">
@@ -1115,6 +1123,7 @@ final class OSH_Plugin
             return ['rules' => 0, 'updated' => 0, 'rows' => [], 'error' => 'ووکامرس فعال نیست'];
         }
         $rules = $wpdb->get_results('SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1 ORDER BY priority DESC, id DESC');
+        $batchId = 'ch_' . gmdate('YmdHis') . '_' . wp_generate_password(4, false);
         $channels = array_values(array_unique(array_column($rules, 'channel_key')));
         $args = ['limit' => $limit > 0 ? $limit : -1, 'return' => 'objects', 'status' => 'publish'];
         $rows = [];
@@ -1154,6 +1163,10 @@ final class OSH_Plugin
                     );
                     $rows[] = ['label' => $label, 'channel' => $channel, 'base' => $base, 'price' => $price, 'rule' => (int) $winner->id, 'reason' => $reason];
                     if (!$dryRun) {
+                        $existingPrice = self::channelPrice($product->get_id(), $channel, $variationId);
+                        if ($existingPrice !== null && abs($existingPrice - $price) < 0.009) {
+                            continue;
+                        }
                         $wpdb->replace(self::table('channel_prices'), [
                             'product_id' => $product->get_id(),
                             'variation_id' => $variationId,
@@ -1162,15 +1175,28 @@ final class OSH_Plugin
                             'rule_id' => (int) $winner->id,
                             'updated_at' => current_time('mysql')
                         ]);
+                        $wpdb->insert(self::table('price_history'), [
+                            'batch_id' => $batchId,
+                            'created_at' => current_time('mysql'),
+                            'user_id' => get_current_user_id(),
+                            'channel_key' => $channel,
+                            'rule_id' => (int) $winner->id,
+                            'product_id' => $product->get_id(),
+                            'variation_id' => $variationId,
+                            'old_price' => $existingPrice ?? 0,
+                            'new_price' => $price,
+                            'status' => 'applied'
+                        ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']);
                         $updated++;
                     }
                 }
             }
         }
         if (!$dryRun) {
+            update_option('osh_last_channel_batch_id', $batchId, false);
             self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $updated]);
         }
-        return ['rules' => count($rules), 'updated' => $updated, 'rows' => $rows];
+        return ['rules' => count($rules), 'updated' => $updated, 'rows' => $rows, 'batchId' => $batchId];
     }
 
     /** Highest specificity+priority rule that matches a channel, product and its categories. */
@@ -1275,6 +1301,53 @@ final class OSH_Plugin
             ];
         }
         return $out;
+    }
+
+    /** Restores one channel-price batch, never overwriting newer changes. */
+    public static function undoChannelBatch(string $batchId): array
+    {
+        global $wpdb;
+        $history = self::table('price_history');
+        $prices = self::table('channel_prices');
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$history} WHERE batch_id = %s AND status = 'applied' ORDER BY id DESC", $batchId));
+        $restored = 0;
+        $skipped = 0;
+        foreach ($rows as $row) {
+            $current = self::channelPrice((int) $row->product_id, $row->channel_key, (int) $row->variation_id);
+            if ($current === null || abs($current - (float) $row->new_price) > 0.009) {
+                $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                $skipped++;
+                continue;
+            }
+            if ((float) $row->old_price > 0) {
+                $wpdb->replace($prices, [
+                    'product_id' => (int) $row->product_id,
+                    'variation_id' => (int) $row->variation_id,
+                    'channel_key' => $row->channel_key,
+                    'price' => (float) $row->old_price,
+                    'rule_id' => 0,
+                    'updated_at' => current_time('mysql')
+                ]);
+            } else {
+                $wpdb->delete($prices, ['product_id' => (int) $row->product_id, 'variation_id' => (int) $row->variation_id, 'channel_key' => $row->channel_key]);
+            }
+            $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
+            $restored++;
+        }
+        return ['batch' => $batchId, 'restored' => $restored, 'skipped' => $skipped, 'total' => count($rows)];
+    }
+
+    public static function undoChannelPricesHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_undo_channel_prices');
+        $batchId = (string) get_option('osh_last_channel_batch_id', '');
+        if ($batchId === '') {
+            self::redirect('osh-pricing', 'دسته‌ای برای بازگردانی وجود ندارد.', 'error');
+        }
+        $result = self::undoChannelBatch($batchId);
+        delete_option('osh_last_channel_batch_id');
+        self::audit('channel_prices_undone', 'channel_price', 0, $result);
+        self::redirect('osh-pricing', sprintf('بازگردانی کانال: %d مورد برگشت، %d مورد رد شد.', $result['restored'], $result['skipped']));
     }
 
     /** Final channel price text. Never falls back to the WooCommerce price. */
@@ -1450,7 +1523,7 @@ public static function applyPricing(): void
     public static function applyPriceBatch(array $options): array
     {
         global $wpdb;
-        $mode = ($options['mode'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
+        $mode = in_array($options['mode'] ?? 'percent', ['percent', 'fixed', 'set'], true) ? $options['mode'] : 'percent';
         $amount = (float) ($options['amount'] ?? 0);
         $round = max(1, (int) ($options['round'] ?? 1000));
         $category = (int) ($options['category'] ?? 0);
@@ -1490,7 +1563,9 @@ public static function applyPricing(): void
                 if ($old <= 0) {
                     continue;
                 }
-                $new = OSH_Pricing::compute($old, $mode, $amount, $round, $min, $max);
+                $new = $mode === 'set'
+                    ? OSH_Pricing::target($amount, $round, $min, $max)
+                    : OSH_Pricing::compute($old, $mode, $amount, $round, $min, $max);
                 if ($new <= 0) {
                     continue;
                 }

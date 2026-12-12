@@ -58,6 +58,10 @@ check('suggest full dependency', OSH_Pricing::suggestPrice(100_000, 10, 100), 11
 check('suggest half dependency', OSH_Pricing::suggestPrice(100_000, 10, 50), 105_000.0);
 check('suggest negative market', OSH_Pricing::suggestPrice(100_000, -10, 100), 90_000.0);
 check('suggest clamps share', OSH_Pricing::suggestPrice(100_000, 10, 500), 110_000.0);
+check('target rounds', OSH_Pricing::target(123_456, 1000), 123_000.0);
+check('target respects min', OSH_Pricing::target(10_000, 1000, 50_000), 50_000.0);
+check('target respects max', OSH_Pricing::target(900_000, 1000, 0, 500_000), 500_000.0);
+check('target zero', OSH_Pricing::target(0, 1000), 0.0);
 check('delta percent zero base', OSH_Pricing::deltaPercent(0, 100), 0.0);
 
 echo "\n{$checks} checks, {$failures} failures\n";

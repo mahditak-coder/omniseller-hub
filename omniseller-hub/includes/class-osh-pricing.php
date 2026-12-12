@@ -114,4 +114,18 @@ final class OSH_Pricing
         $share = max(0.0, min(100.0, $dependencyPercent));
         return round(max(0.0, $base * (1 + ($marketChangePercent * $share / 100) / 100)), 2);
     }
+
+    /** Direct target price with rounding and optional bounds. */
+    public static function target(float $price, int $round = 1000, float $min = 0, ?float $max = null): float
+    {
+        if ($price <= 0) {
+            return 0.0;
+        }
+        $round = max(1, $round);
+        $value = max($min, $price);
+        if ($max !== null) {
+            $value = min($value, max($min, $max));
+        }
+        return round($value / $round) * $round;
+    }
 }
