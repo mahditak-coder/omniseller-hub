@@ -1,4 +1,4 @@
-# Security Audit (self-review, 1.3.24)
+# Security Audit (self-review, 1.3.25)
 
 | Control | Status |
 |---|---|
@@ -20,6 +20,7 @@
 | Ambiguous network timeouts are not retried automatically | PASS (marked for manual review) |
 | Sync-center actions require capability and nonce | PASS |
 | Channel health never infers a connection from a stored token | PASS |
+| Connector registry only accepts server-side code, never a user-supplied class | PASS (registration is a PHP API) |
 | Rate limiting on the feed | FAIL |
 | Independent penetration test | NOT TESTED |
 | WordPress security plugin compatibility | NOT TESTED |

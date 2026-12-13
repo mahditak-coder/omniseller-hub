@@ -68,8 +68,11 @@
 3. Telegram: token decrypted at use time, `wp_remote_post`, result stored in `jobs`.
 4. Torob: signed-key RSS endpoint reading published products with price and image.
 
-## Extension contract (planned)
-`connect()`, `testConnection()`, `pushProduct()`, `pushPrice()`, `pushStock()`, `pullOrders()`, `capabilities()` per channel class.
+## Connector contract
+- `includes/class-osh-connectors.php` defines `OSH_Connector_Contract` with `key()`, `label()`, `capabilities()`, `status()`, `test()` and `deliver()`.
+- `OSH_Connector_Registry` holds the built-ins (WooCommerce, Telegram, Torob) and exposes `register()` so an add-on can add a channel from server-side PHP on `init`.
+- `status()` returns `configured` separately from `verified`. Verified requires real evidence (a successful job or a working native integration), never the presence of a secret.
+- Jobs dispatch through `deliver()`; unsupported actions fail explicitly instead of succeeding by default.
 
 ## Decisions
 - Server-rendered admin pages (fast on shared hosting, no SPA build step).

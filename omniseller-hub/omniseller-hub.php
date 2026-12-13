@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.24
+ * Version:     1.3.25
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,13 +18,14 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.24');
+define('OSH_VERSION', '1.3.25');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
 
 require_once OSH_DIR . 'includes/class-osh-pricing.php';
 require_once OSH_DIR . 'includes/class-osh-db.php';
+require_once OSH_DIR . 'includes/class-osh-connectors.php';
 require_once OSH_DIR . 'includes/class-osh-upgrades.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
@@ -1043,10 +1044,6 @@ final class OSH_Plugin
             foreach ($wpdb->get_results("SELECT channel_key, status, COUNT(*) n FROM {$jobsTable} GROUP BY channel_key, status") as $row) {
                 $jobStats[$row->channel_key][$row->status] = (int) $row->n;
             }
-            $lastDone = [];
-            foreach ($wpdb->get_results("SELECT channel_key, MAX(updated_at) last_at FROM {$jobsTable} WHERE status = 'done' GROUP BY channel_key") as $row) {
-                $lastDone[$row->channel_key] = $row->last_at;
-            }
             $lastAny = [];
             foreach ($wpdb->get_results("SELECT channel_key, MAX(updated_at) last_at FROM {$jobsTable} GROUP BY channel_key") as $row) {
                 $lastAny[$row->channel_key] = $row->last_at;
@@ -1055,26 +1052,13 @@ final class OSH_Plugin
             foreach ($wpdb->get_results('SELECT channel_key, COUNT(*) n FROM ' . self::table('channel_prices') . ' GROUP BY channel_key') as $row) {
                 $channelPriceStats[$row->channel_key] = (int) $row->n;
             }
-            $telegram = self::channel('telegram');
-            $telegramSettings = $telegram ? json_decode((string) $telegram->settings, true) : [];
-            $channelState = static function (string $key) use ($lastDone, $telegramSettings, $channelPriceStats): array {
-                if ($key === 'woocommerce') {
-                    return self::wooActive() ? ['ok', 'فعال؛ منبع موجودی اصلی'] : ['muted', 'ووکامرس غیرفعال است'];
+            $channelState = static function (string $key): array {
+                $connector = OSH_Connector_Registry::get($key);
+                if (!$connector) {
+                    return ['muted', 'اتصال واقعی برای این کانال پیاده‌سازی نشده'];
                 }
-                if ($key === 'telegram') {
-                    if (self::telegramToken() === '' || empty($telegramSettings['chat_id'])) {
-                        return ['muted', 'تنظیم‌نشده (توکن یا مقصد نیست)'];
-                    }
-                    return isset($lastDone[$key])
-                        ? ['ok', 'آخرین ارسال موفق: ' . OSH_Utils::jdate($lastDone[$key])]
-                        : ['muted', 'تنظیم‌شده؛ هنوز ارسال موفقی تأیید نشده'];
-                }
-                if ($key === 'torob') {
-                    return get_option('osh_feed_key')
-                        ? ['muted', 'فید محلی آماده؛ پذیرش ترب تأیید نشده']
-                        : ['muted', 'کلید فید تنظیم نشده'];
-                }
-                return ['muted', 'اتصال واقعی برای این کانال پیاده‌سازی نشده'];
+                $status = $connector->status();
+                return [$status['verified'] ? 'ok' : 'muted', $status['detail']];
             };
             $jobStatusLabels = ['pending' => 'در صف', 'running' => 'در حال ارسال', 'done' => 'موفق', 'failed' => 'ناموفق'];
             ?>
@@ -1559,15 +1543,16 @@ final class OSH_Plugin
             return;
         }
         $payload = json_decode((string) $job->payload, true) ?: [];
+        $connector = OSH_Connector_Registry::get($job->channel_key);
         $result = ['ok' => false, 'error' => 'اقدام ناشناخته: ' . $job->channel_key . '/' . $job->action, 'retryable' => false];
-        if ($job->channel_key === 'telegram' && $job->action === 'publish_product') {
+        if ($connector && $job->action === 'publish_product' && in_array('push_product', $connector->capabilities(), true)) {
             $lock = 'osh_send_' . preg_replace('/[^a-z0-9_]/', '', $job->channel_key);
             $held = (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 20)', $lock)) === 1;
             if (!$held) {
                 $result = ['ok' => false, 'error' => 'ارسال این کانال مشغول است.', 'retryable' => true, 'retry_after' => 30];
             } else {
                 try {
-                    $result = self::sendTelegramProduct((int) ($payload['product_id'] ?? 0));
+                    $result = $connector->deliver($job->action, $payload);
                 } finally {
                     $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
                 }
@@ -1969,50 +1954,6 @@ final class OSH_Plugin
         self::redirect('osh-channels', 'پیش‌نمایش پیام آماده است.');
     }
 
-    private static function sendTelegramProduct(int $productId): array
-    {
-        $token = self::telegramToken();
-        $channel = self::channel('telegram');
-        $settings = $channel ? json_decode((string) $channel->settings, true) : [];
-        $chat = (string) ($settings['chat_id'] ?? '');
-        $product = function_exists('wc_get_product') ? wc_get_product($productId) : null;
-        if ($token === '' || $chat === '' || !$product) {
-            return ['ok' => false, 'error' => 'توکن، کانال یا محصول موجود نیست'];
-        }
-        $caption = self::telegramCaption($product);
-        $image = wp_get_attachment_image_url($product->get_image_id(), 'large');
-        if ($image) {
-            $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/sendPhoto', [
-                'timeout' => 30,
-                'body' => ['chat_id' => $chat, 'photo' => $image, 'caption' => mb_substr($caption, 0, 1000)]
-            ]);
-        } else {
-            $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/sendMessage', [
-                'timeout' => 20,
-                'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
-            ]);
-        }
-        if (is_wp_error($response)) {
-            $message = $response->get_error_message();
-            // A timeout may have reached Telegram: never resend automatically.
-            $ambiguous = (bool) preg_match('/timed out|timeout|cURL error 28/i', $message);
-            return ['ok' => false, 'error' => $message, 'retryable' => !$ambiguous];
-        }
-        $code = (int) wp_remote_retrieve_response_code($response);
-        $body = (string) wp_remote_retrieve_body($response);
-        if ($code === 200) {
-            $decoded = json_decode($body, true);
-            return ['ok' => true, 'external_id' => (string) ($decoded['result']['message_id'] ?? '')];
-        }
-        $decoded = json_decode($body, true);
-        return [
-            'ok' => false,
-            'error' => 'HTTP ' . $code . ' ' . substr($body, 0, 200),
-            'retryable' => $code === 429 || $code >= 500,
-            'retry_after' => (int) ($decoded['parameters']['retry_after'] ?? 0)
-        ];
-    }
-
     /* ---------- handlers ---------- */
 
     public static function saveTelegram(): void
@@ -2033,26 +1974,20 @@ final class OSH_Plugin
     public static function testTelegram(): void
     {
         self::guard('osh_nonce', 'osh_test_telegram');
-        $token = self::telegramToken();
-        if ($token === '') {
-            self::redirect('osh-channels', 'توکن تلگرام موجود نیست (BLOCKED).', 'error');
-        }
-        $response = wp_remote_get('https://api.telegram.org/bot' . $token . '/getMe', ['timeout' => 15]);
-        $body = is_wp_error($response) ? $response->get_error_message() : (string) wp_remote_retrieve_body($response);
-        $ok = !is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200;
+        $connector = OSH_Connector_Registry::get('telegram');
+        $result = $connector ? $connector->test() : ['ok' => false, 'error' => 'کانکتور تلگرام ثبت نشده است.'];
+        $ok = !empty($result['ok']);
         self::audit('telegram_test', 'channel', 0, ['ok' => $ok]);
-        self::redirect('osh-channels', $ok ? 'اتصال تلگرام تأیید شد.' : 'اتصال تلگرام ناموفق: ' . substr($body, 0, 160), $ok ? 'success' : 'error');
+        self::redirect('osh-channels', $ok ? ($result['detail'] ?? 'اتصال تلگرام تأیید شد.') : 'اتصال تلگرام ناموفق: ' . ($result['error'] ?? 'خطای نامشخص'), $ok ? 'success' : 'error');
     }
 
     public static function publishTelegram(): void
     {
         self::guard('osh_nonce', 'osh_publish_telegram');
-        $token = self::telegramToken();
-        $channel = self::channel('telegram');
-        $settings = $channel ? json_decode((string) $channel->settings, true) : [];
-        $chat = (string) ($settings['chat_id'] ?? '');
+        $connector = OSH_Connector_Registry::get('telegram');
+        $status = $connector ? $connector->status() : ['configured' => false];
         $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
-        if ($token === '' || $chat === '') {
+        if (empty($status['configured'])) {
             self::redirect('osh-channels', 'توکن یا کانال مقصد تنظیم نشده است (BLOCKED).', 'error');
         }
         if (!$product) {
