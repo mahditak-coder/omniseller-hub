@@ -27,6 +27,7 @@
 4. Cancel/refund/failure releases holds. Every change writes a `stock_ledger` row in the same transaction.
 
 ## Batch queue
+- Bulk price changes from the pricing page are queued as `price` batches instead of being written inline; the preview remains read-only.
 - `OSH_Batches` creates a batch and its items in one transaction.
 - Each item runs in `OSH_DB::transaction()`: it locks the Woo regular-price row, applies the price, writes history and marks the item done before commit. A crash leaves either the full result or a retryable item.
 - An atomic `UPDATE ... WHERE status = 'pending' OR stale` is the worker lock. A second worker cannot process the same batch.

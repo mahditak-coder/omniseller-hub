@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.25
+ * Version:     1.3.26
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.25');
+define('OSH_VERSION', '1.3.26');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -2028,6 +2028,9 @@ public static function applyPricing(): void
         }
 
         $result = self::applyPriceBatch(['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'dryRun' => false]);
+        if (empty($result['batchId'])) {
+            self::redirect('osh-pricing', $result['error'] ?? 'موردی برای اعمال نبود.', 'error');
+        }
         update_option('osh_last_batch_id', $result['batchId'], false);
         delete_transient('osh_price_preview_' . get_current_user_id());
         self::audit('pricing_applied', 'product_batch', 0, [
@@ -2036,20 +2039,19 @@ public static function applyPricing(): void
             'amount' => $amount,
             'round' => $round,
             'category' => $category,
-            'count' => count($result['rows'])
+            'count' => $result['queued']
         ]);
-        self::redirect('osh-pricing', sprintf('%d مورد به‌روزرسانی شد (دسته %s).', count($result['rows']), $result['batchId']));
+        self::redirect('osh-pricing', sprintf('%d مورد در صف اعمال قرار گرفت (دسته %s).', $result['queued'], $result['batchId']));
     }
 
     /**
-     * Computes and optionally applies a price batch to simple products and
-     * every variation independently, writing a full before/after history.
+     * Computes a price batch for simple products and every variation, and in
+     * apply mode queues it as a durable batch (atomic items, retries, undo).
      *
-     * @return array{batchId: string, rows: array, applied: bool}
+     * @return array{batchId: string, rows: array, applied: bool, queued: int, error?: string}
      */
     public static function applyPriceBatch(array $options): array
     {
-        global $wpdb;
         $mode = in_array($options['mode'] ?? 'percent', ['percent', 'fixed', 'set'], true) ? $options['mode'] : 'percent';
         $amount = (float) ($options['amount'] ?? 0);
         $round = max(1, (int) ($options['round'] ?? 1000));
@@ -2058,9 +2060,8 @@ public static function applyPricing(): void
         $min = max(0, (float) ($options['min'] ?? 0));
         $max = isset($options['max']) ? (float) $options['max'] : null;
         $dryRun = !empty($options['dryRun']);
-        $batchId = 'pb_' . gmdate('YmdHis') . '_' . wp_generate_password(6, false);
 
-        $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
+        $args = ['limit' => 100, 'page' => 1, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
         if ($category) {
             $term = get_term($category, 'product_cat');
             if ($term && !is_wp_error($term)) {
@@ -2072,57 +2073,63 @@ public static function applyPricing(): void
         }
 
         $rows = [];
-        foreach (wc_get_products($args) as $product) {
-            $targets = [];
-            if ($product->is_type('variable')) {
-                foreach ($product->get_children() as $variationId) {
-                    $variation = wc_get_product($variationId);
-                    if ($variation) {
-                        $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
+        $pending = [];
+        $page = 1;
+        do {
+            $args['page'] = $page;
+            $result = wc_get_products($args);
+            foreach ($result->products as $product) {
+                $targets = [];
+                if ($product->is_type('variable')) {
+                    foreach ($product->get_children() as $variationId) {
+                        $variation = wc_get_product($variationId);
+                        if ($variation) {
+                            $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
+                        }
                     }
+                } else {
+                    $targets[] = [$product, $product->get_id(), 0, $product->get_name()];
                 }
-            } else {
-                $targets[] = [$product, $product->get_id(), 0, $product->get_name()];
-            }
 
-            foreach ($targets as [$item, $parentId, $variationId, $label]) {
-                $old = (float) $item->get_regular_price();
-                if ($old <= 0) {
-                    continue;
+                foreach ($targets as [$item, $parentId, $variationId, $label]) {
+                    $old = (float) $item->get_regular_price();
+                    if ($old <= 0) {
+                        continue;
+                    }
+                    $new = $mode === 'set'
+                        ? OSH_Pricing::target($amount, $round, $min, $max)
+                        : OSH_Pricing::compute($old, $mode, $amount, $round, $min, $max);
+                    if ($new <= 0) {
+                        continue;
+                    }
+                    $sale = $item->get_sale_price();
+                    $skip = '';
+                    if ($sale !== '' && $sale !== null && (float) $sale > $new) {
+                        $skip = 'قیمت حراج بالاتر از قیمت جدید است';
+                    }
+                    $delta = OSH_Pricing::deltaPercent($old, $new);
+                    $rows[] = ['id' => $parentId, 'variation_id' => $variationId, 'name' => $label, 'old' => $old, 'new' => $new, 'delta' => $delta, 'skip' => $skip];
+                    if ($dryRun || $skip !== '' || abs($new - $old) < 0.009) {
+                        continue;
+                    }
+                    $pending[] = ['product_id' => $parentId, 'variation_id' => $variationId, 'new_price' => $new];
                 }
-                $new = $mode === 'set'
-                    ? OSH_Pricing::target($amount, $round, $min, $max)
-                    : OSH_Pricing::compute($old, $mode, $amount, $round, $min, $max);
-                if ($new <= 0) {
-                    continue;
-                }
-                $sale = $item->get_sale_price();
-                $skip = '';
-                if ($sale !== '' && $sale !== null && (float) $sale > $new) {
-                    $skip = 'قیمت حراج بالاتر از قیمت جدید است';
-                }
-                $delta = OSH_Pricing::deltaPercent($old, $new);
-                $rows[] = ['id' => $parentId, 'variation_id' => $variationId, 'name' => $label, 'old' => $old, 'new' => $new, 'delta' => $delta, 'skip' => $skip];
-                if ($dryRun || $skip !== '' || abs($new - $old) < 0.009) {
-                    continue;
-                }
-                $item->set_regular_price((string) $new);
-                $item->save();
-                $wpdb->insert(self::table('price_history'), [
-                    'batch_id' => $batchId,
-                    'created_at' => current_time('mysql'),
-                    'user_id' => get_current_user_id(),
-                    'channel_key' => 'woocommerce',
-                    'rule_id' => 0,
-                    'product_id' => $parentId,
-                    'variation_id' => $variationId,
-                    'old_price' => $old,
-                    'new_price' => $new,
-                    'status' => 'applied'
-                ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']);
             }
+            $maxPages = (int) ($result->max_num_pages ?? 1);
+            $page++;
+        } while ($page <= $maxPages && $page <= 1000);
+
+        if ($dryRun) {
+            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0];
         }
-        return ['batchId' => $batchId, 'rows' => $rows, 'applied' => !$dryRun];
+        if (!$pending) {
+            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'error' => 'تغییری برای اعمال نبود.'];
+        }
+        $batchId = OSH_Batches::create('price', $pending);
+        if ($batchId === '') {
+            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'error' => 'ثبت عملیات گروهی ناموفق بود.'];
+        }
+        return ['batchId' => $batchId, 'rows' => $rows, 'applied' => false, 'queued' => count($pending)];
     }
 
     public static function convertCurrency(): void
@@ -3162,6 +3169,13 @@ public static function undoPricing(): void
         $batchId = (string) get_option('osh_last_batch_id', '');
         if ($batchId === '') {
             self::redirect('osh-pricing', 'عملیاتی برای بازگردانی وجود ندارد.', 'error');
+        }
+        $batch = OSH_Batches::get($batchId);
+        if ($batch && $batch->status === 'running') {
+            self::redirect('osh-pricing', 'عملیات در حال اجراست؛ پس از پایان دوباره تلاش کنید.', 'error');
+        }
+        if ($batch && in_array($batch->status, ['pending', 'paused'], true)) {
+            OSH_Batches::cancel($batchId);
         }
         $result = self::undoPriceBatch($batchId);
         delete_option('osh_last_batch_id');

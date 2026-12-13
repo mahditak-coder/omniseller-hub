@@ -1,4 +1,4 @@
-# QA Report (1.3.25)
+# QA Report (1.3.26)
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
@@ -19,6 +19,7 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | Channel job queue: 429 retry, success with external id, no resend, 400 dead letter, unknown action, ambiguous timeout, manual retry, stale worker | PASS (8/8) |
 | Two concurrent job workers on one job | PASS (attempts = 1, one message id) |
 | Channel rule precedence: product > category > general, priority only inside a level (unit + live dry run) | PASS (7 unit, 6 integration) |
+| Durable price batch: paginated preview, queue-before-apply, worker apply, history linkage, undo, sale-price guard | PASS (11/11) |
 | Connector contract: registry, declared capabilities, proof-based status, Torob never verified, registration extension point | PASS (7/7) |
 | Sync center: inventory repair, reservation repair, failed-job requeue, stale-job surfacing, stale-batch recovery, page render, no false connection claim | PASS (8/8) |
 | Campaign conflicts: category expansion, category vs product, channel/date separation, variation vs parent, conflict map, apply blocking, blocked-start retry | PASS (14/14) |

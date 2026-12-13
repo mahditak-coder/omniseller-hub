@@ -190,6 +190,10 @@ final class OSH_Batches
                 return ['state' => 'recovered'];
             }
             $old = (float) $item->get_regular_price();
+            $sale = $item->get_sale_price();
+            if ($sale !== '' && $sale !== null && (float) $sale > $target) {
+                throw new RuntimeException('قیمت حراج فعلی بالاتر از قیمت جدید است؛ ابتدا قیمت حراج را اصلاح کنید.');
+            }
             $state = abs($old - $target) < 0.009 ? 'unchanged' : 'applied';
             if ($state === 'applied') {
                 $item->set_regular_price((string) $target);
