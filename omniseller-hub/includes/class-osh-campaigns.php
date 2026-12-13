@@ -67,7 +67,17 @@ final class OSH_Campaigns
     public static function targets(object $campaign): array
     {
         global $wpdb;
-        $productIds = $wpdb->get_col($wpdb->prepare('SELECT product_id FROM ' . OSH_Plugin::table('campaign_products') . ' WHERE campaign_id = %d', (int) $campaign->id));
+        $selection = $wpdb->get_results($wpdb->prepare('SELECT product_id, variation_id FROM ' . OSH_Plugin::table('campaign_products') . ' WHERE campaign_id = %d', (int) $campaign->id));
+        $specific = [];
+        $parents = [];
+        foreach ($selection as $selectedRow) {
+            if ((int) $selectedRow->variation_id > 0) {
+                $specific[(int) $selectedRow->product_id][] = (int) $selectedRow->variation_id;
+            } else {
+                $parents[(int) $selectedRow->product_id] = true;
+            }
+        }
+        $productIds = array_values(array_unique(array_merge(array_keys($parents), array_keys($specific))));
         $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
         if ((int) $campaign->category_id) {
             $term = get_term((int) $campaign->category_id, 'product_cat');
@@ -82,6 +92,16 @@ final class OSH_Campaigns
         }
         $targets = [];
         foreach (wc_get_products($args) as $product) {
+            $specificVariations = $specific[$product->get_id()] ?? [];
+            if ($specificVariations) {
+                foreach ($specificVariations as $variationId) {
+                    $variation = wc_get_product($variationId);
+                    if ($variation) {
+                        $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
+                    }
+                }
+                continue;
+            }
             if ($product->is_type('variable')) {
                 foreach ($product->get_children() as $variationId) {
                     $variation = wc_get_product($variationId);

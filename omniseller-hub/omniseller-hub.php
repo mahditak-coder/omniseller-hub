@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.11
+ * Version:     1.3.12
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.11');
+define('OSH_VERSION', '1.3.12');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -162,7 +162,8 @@ final class OSH_Plugin
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             campaign_id bigint(20) unsigned NOT NULL,
             product_id bigint(20) unsigned NOT NULL,
-            PRIMARY KEY (id), UNIQUE KEY campaign_product (campaign_id, product_id), KEY product_id (product_id)
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            PRIMARY KEY (id), UNIQUE KEY campaign_item (campaign_id, product_id, variation_id), KEY product_id (product_id)
         ) $charset;
         CREATE TABLE {$p}batches (
             id varchar(40) NOT NULL,
@@ -268,6 +269,16 @@ final class OSH_Plugin
             created_at datetime NOT NULL,
             PRIMARY KEY (id)
         ) $charset;");
+        $campaignItems = $wpdb->prefix . 'osh_campaign_products';
+        $legacyCampaignIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$campaignItems} WHERE Key_name = %s", 'campaign_product'));
+        if ($legacyCampaignIndex) {
+            $wpdb->query("ALTER TABLE {$campaignItems} DROP INDEX campaign_product");
+        }
+        $newCampaignIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$campaignItems} WHERE Key_name = %s", 'campaign_item'));
+        if (!$newCampaignIndex) {
+            $wpdb->query("DELETE c1 FROM {$campaignItems} c1 INNER JOIN {$campaignItems} c2 ON c1.campaign_id = c2.campaign_id AND c1.product_id = c2.product_id AND c1.variation_id = c2.variation_id AND c1.id < c2.id");
+            $wpdb->query("ALTER TABLE {$campaignItems} ADD UNIQUE KEY campaign_item (campaign_id, product_id, variation_id)");
+        }
         $channelPrices = $wpdb->prefix . 'osh_channel_prices';
         $legacyChannelIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$channelPrices} WHERE Key_name = %s", 'product_channel'));
         if ($legacyChannelIndex) {
@@ -2056,6 +2067,23 @@ public static function applyPricing(): void
             $editing = $editId ? $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $editId)) : null;
             $editingProducts = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT product_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d', $editing->id))) : [];
             $editingChannels = $editing ? array_map('trim', explode(',', (string) $editing->channels)) : ['woocommerce'];
+            $editingVariations = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT variation_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d AND variation_id > 0', $editing->id))) : [];
+            if ($editingProducts) {
+                $loadedIds = array_map(static fn ($loaded) => $loaded->get_id(), $products);
+                foreach (wc_get_products(['include' => $editingProducts, 'limit' => -1, 'return' => 'objects']) as $extraProduct) {
+                    if (!in_array($extraProduct->get_id(), $loadedIds, true)) {
+                        $products[] = $extraProduct;
+                    }
+                }
+            }
+            $availableVariations = [];
+            foreach ($products as $campaignProduct) {
+                if (!$campaignProduct->is_type('variable')) continue;
+                foreach ($campaignProduct->get_children() as $variationId) {
+                    $variation = wc_get_product($variationId);
+                    if ($variation) $availableVariations[] = ['pair' => $campaignProduct->get_id() . ':' . $variationId, 'label' => $campaignProduct->get_name() . ' / ' . $variation->get_name()];
+                }
+            }
             $counts = [];
             foreach ($wpdb->get_results('SELECT campaign_id, COUNT(*) n FROM ' . self::table('campaign_products') . ' GROUP BY campaign_id') as $row) {
                 $counts[(int) $row->campaign_id] = (int) $row->n;
@@ -2080,6 +2108,7 @@ public static function applyPricing(): void
                     </div>
                     <div class="osh-fields">
                         <label class="osh-wide">محصولات (چندتایی)<select name="products[]" multiple size="6"><?php foreach ($products as $campaignProduct) : ?><option value="<?php echo esc_attr($campaignProduct->get_id()); ?>" <?php selected(in_array($campaignProduct->get_id(), $editingProducts, true)); ?>><?php echo esc_html($campaignProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                        <label class="osh-wide">Variationهای خاص (اختیاری؛ اگر انتخاب شوند فقط همان‌ها مشمول‌اند)<select name="variations[]" multiple size="5"><?php foreach ($availableVariations as $availableVariation) : ?><option value="<?php echo esc_attr($availableVariation['pair']); ?>" <?php selected(in_array((int) explode(':', $availableVariation['pair'])[1], $editingVariations, true)); ?>><?php echo esc_html($availableVariation['label']); ?></option><?php endforeach; ?></select></label>
                         <label>کانال‌ها<select name="channels[]" multiple size="3"><?php foreach ($channels as $channel) : ?><option value="<?php echo esc_attr($channel->channel_key); ?>" <?php selected(in_array($channel->channel_key, $editingChannels, true)); ?>><?php echo esc_html($channel->label); ?></option><?php endforeach; ?></select></label>
                         <label class="osh-check"><input type="checkbox" name="show_label" <?php checked($editing ? (int) $editing->show_label : 1); ?>> نمایش برچسب کمپین</label>
                         <label class="osh-check"><input type="checkbox" name="show_strikethrough" <?php checked($editing ? (int) $editing->show_strikethrough : 1); ?>> نمایش قیمت قبلی خط‌خورده</label>
@@ -2206,7 +2235,14 @@ public static function applyPricing(): void
         }
         $wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']);
         foreach ($productIds as $productId) {
-            $wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $productId], ['%d', '%d']);
+            $wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => 0], ['%d', '%d', '%d']);
+        }
+        foreach ((array) ($_POST['variations'] ?? []) as $pair) {
+            [$parentId, $variationId] = array_map('intval', explode(':', sanitize_text_field(wp_unslash($pair))));
+            $variation = $variationId ? wc_get_product($variationId) : null;
+            if ($variation && (int) $variation->get_parent_id() === $parentId) {
+                $wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $parentId, 'variation_id' => $variationId], ['%d', '%d', '%d']);
+            }
         }
         self::audit('campaign_saved', 'campaign', $id, ['name' => $data['name'], 'products' => count($productIds), 'channels' => $data['channels']]);
         if (($_POST['phase'] ?? 'save') === 'preview') {
