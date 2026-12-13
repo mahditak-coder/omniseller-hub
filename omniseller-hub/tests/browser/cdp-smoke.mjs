@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+/**
+ * Real browser smoke test over the Chrome DevTools Protocol.
+ * No third-party dependency: Node's built-in WebSocket + fetch.
+ *
+ * Usage:
+ *   ADMIN_USER=admin ADMIN_PASS=... node tests/browser/cdp-smoke.mjs [baseUrl]
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const BASE = (process.argv[2] || 'http://127.0.0.1:8099').replace(/\/$/, '');
+const USER = process.env.ADMIN_USER || 'admin';
+const PASS = process.env.ADMIN_PASS || '';
+const CHROME = process.env.CHROME_BIN || 'chromium-browser';
+const PORT = 9333;
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-profile-'));
+
+if (!PASS) {
+  console.error('ADMIN_PASS is required');
+  process.exit(2);
+}
+
+const chrome = spawn(CHROME, [
+  '--headless',
+  '--disable-gpu',
+  '--no-sandbox',
+  '--enable-unsafe-swiftshader',
+  `--remote-debugging-port=${PORT}`,
+  `--user-data-dir=${profile}`,
+  'about:blank'
+], { stdio: 'ignore' });
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitForDevtools(timeoutMs = 20000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${PORT}/json/version`);
+      if (response.ok) return;
+    } catch {
+      /* not ready */
+    }
+    await sleep(250);
+  }
+  throw new Error('Chromium DevTools did not start');
+}
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+    ws.addEventListener('message', (event) => {
+      const message = JSON.parse(String(event.data));
+      if (message.id !== undefined) {
+        const pending = this.pending.get(message.id);
+        if (!pending) return;
+        this.pending.delete(message.id);
+        message.error ? pending.reject(new Error(message.error.message)) : pending.resolve(message.result);
+        return;
+      }
+      for (const listener of this.listeners.get(message.method) || []) listener(message.params);
+    });
+  }
+
+  send(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.nextId;
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  on(method, handler) {
+    if (!this.listeners.has(method)) this.listeners.set(method, []);
+    this.listeners.get(method).push(handler);
+    return () => this.listeners.set(method, (this.listeners.get(method) || []).filter((h) => h !== handler));
+  }
+
+  waitFor(method, timeoutMs = 20000) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        off();
+        reject(new Error(`timeout waiting for ${method}`));
+      }, timeoutMs);
+      const off = this.on(method, (params) => {
+        clearTimeout(timer);
+        off();
+        resolve(params);
+      });
+    });
+  }
+}
+
+const results = [];
+const consoleErrors = [];
+const networkFailures = [];
+let cdp;
+let passed = 0;
+
+function check(name, ok, detail = '') {
+  results.push({ name, ok, detail });
+  if (ok) passed++;
+}
+
+async function evaluate(expression) {
+  const result = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'evaluation failed');
+  return result.result.value;
+}
+
+async function navigate(url) {
+  const loaded = cdp.waitFor('Page.loadEventFired');
+  await cdp.send('Page.navigate', { url });
+  await loaded;
+  await sleep(300);
+}
+
+async function main() {
+  await waitForDevtools();
+  const created = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: 'PUT' })).json();
+  const ws = new WebSocket(created.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+  cdp = new Cdp(ws);
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Network.enable');
+  cdp.on('Runtime.consoleAPICalled', (params) => {
+    if (params.type === 'error') consoleErrors.push((params.args || []).map((arg) => arg.value || arg.description || '').join(' ').slice(0, 200));
+  });
+  cdp.on('Runtime.exceptionThrown', (params) => consoleErrors.push((params.exceptionDetails?.text || 'exception') + ' ' + (params.exceptionDetails?.exception?.description || '').slice(0, 160)));
+  cdp.on('Network.loadingFailed', (params) => {
+    if (!params.canceled) networkFailures.push(`${params.errorText}`.slice(0, 120));
+  });
+
+  // login
+  await navigate(`${BASE}/wp-login.php`);
+  await evaluate(`(() => {
+    document.querySelector('#user_login').value = ${JSON.stringify(USER)};
+    document.querySelector('#user_pass').value = ${JSON.stringify(PASS)};
+    document.querySelector('#wp-submit').click();
+    return true;
+  })()`);
+  await cdp.waitFor('Page.loadEventFired');
+  await sleep(600);
+  const loggedIn = await evaluate("location.href.includes('/wp-admin')");
+  check('ورود به پنل مدیریت', loggedIn, await evaluate('location.href'));
+
+  // pricing page renders
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-pricing`);
+  const pricing = await evaluate("(() => ({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth }))()");
+  check('صفحه قیمت بدون خطای PHP', !/Fatal error|Warning:/.test(pricing.text), pricing.text.slice(0, 120));
+  check('بخش قیمت کانال نمایش داده می‌شود', pricing.text.includes('قیمت اختصاصی هر کانال'));
+  check('بدون اسکرول افقی در دسکتاپ', pricing.w <= pricing.vw + 2, `${pricing.w}/${pricing.vw}`);
+
+  // currency form -> real engine round-trip
+  const loaded = cdp.waitFor('Page.loadEventFired');
+  await evaluate(`(() => {
+    const form = document.querySelector('form[action*="admin-post.php"] input[name="action"][value="osh_convert_currency"]')?.closest('form');
+    if (!form) return false;
+    form.querySelector('input[name="amount"]').value = '100';
+    form.querySelector('select[name="from"]').value = 'USD';
+    form.querySelector('select[name="to"]').value = 'IRT';
+    form.querySelector('input[name="rate_usd"]').value = '60000';
+    form.submit();
+    return true;
+  })()`);
+  await loaded;
+  await sleep(400);
+  const afterConvert = await evaluate('document.body.innerText');
+  check('فرم تبدیل ارز نتیجه واقعی می‌دهد', /نتیجه گردشده|نرخ مؤثر/.test(afterConvert) && !/Fatal error/.test(afterConvert), afterConvert.slice(0, 160));
+
+  // campaigns page
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-campaigns`);
+  const campaigns = await evaluate('document.body.innerText');
+  check('صفحه کمپین‌ها باز می‌شود', campaigns.includes('کمپین‌های تخفیف'));
+
+  // mobile layout
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await navigate(`${BASE}/`);
+  const mobile = await evaluate("({ w: document.documentElement.scrollWidth, vw: window.innerWidth, dir: document.documentElement.dir })");
+  check('موبایل بدون اسکرول افقی', mobile.w <= mobile.vw + 2, `${mobile.w}/${mobile.vw}`);
+  check('جهت صفحه RTL است', mobile.dir === 'rtl', mobile.dir);
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+
+  check('بدون خطای JavaScript', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+  check('بدون درخواست شبکه ناموفق', networkFailures.length === 0, networkFailures.slice(0, 3).join(' | '));
+
+  const report = { base: BASE, passed, total: results.length, ok: passed === results.length, results, consoleErrors, networkFailures };
+  console.log(JSON.stringify(report, null, 2));
+  ws.close();
+  process.exitCode = report.ok ? 0 : 1;
+}
+
+main()
+  .catch((error) => {
+    console.log(JSON.stringify({ ok: false, error: error.message, results, consoleErrors, networkFailures }, null, 2));
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    chrome.kill('SIGKILL');
+    await sleep(200);
+    fs.rmSync(profile, { recursive: true, force: true });
+  });
