@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.5
+ * Version:     1.3.6
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.5');
+define('OSH_VERSION', '1.3.6');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -2059,6 +2059,32 @@ public static function applyPricing(): void
                 </section>
             <?php endif; ?>
 
+            <?php
+            $historyId = (int) ($_GET['history_id'] ?? 0);
+            if ($historyId) :
+                $historyCampaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $historyId));
+                $historyRows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE 'cmp\\_%' ORDER BY id DESC LIMIT 200", $historyId));
+                ?>
+                <section class="osh-panel">
+                    <h2>تاریخچه کمپین «<?php echo esc_html($historyCampaign->name ?? $historyId); ?>»</h2>
+                    <p class="osh-help">قیمت قبل/بعد هر محصول و Variation در هر کانال. بازگردانی امن فقط با دکمه «پایان و بازگردانی» در فهرست کمپین‌ها انجام می‌شود.</p>
+                    <table class="osh-table"><thead><tr><th>زمان</th><th>محصول</th><th>Variation</th><th>کانال</th><th>قیمت قبل</th><th>قیمت بعد</th><th>وضعیت</th></tr></thead><tbody>
+                    <?php if (!$historyRows) : ?><tr><td colspan="7" class="muted">تاریخچه‌ای برای این کمپین ثبت نشده است.</td></tr><?php endif; ?>
+                    <?php foreach ($historyRows as $historyRow) : $historyProduct = wc_get_product((int) $historyRow->variation_id ?: (int) $historyRow->product_id); ?>
+                        <tr>
+                            <td><?php echo esc_html($historyRow->created_at); ?></td>
+                            <td><?php echo esc_html($historyProduct ? $historyProduct->get_name() : '#' . $historyRow->product_id); ?></td>
+                            <td><?php echo esc_html($historyRow->variation_id ?: '—'); ?></td>
+                            <td><?php echo esc_html($historyRow->channel_key); ?></td>
+                            <td><?php echo wp_kses_post(wc_price((float) $historyRow->old_price)); ?></td>
+                            <td><?php echo wp_kses_post(wc_price((float) $historyRow->new_price)); ?></td>
+                            <td><span class="osh-pill <?php echo $historyRow->status === 'applied' ? 'ok' : 'muted'; ?>"><?php echo esc_html($historyRow->status); ?></span></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody></table>
+                </section>
+            <?php endif; ?>
+
             <section class="osh-panel">
                 <h2>کمپین‌ها</h2>
                 <table class="osh-table"><thead><tr><th>نام</th><th>بازه</th><th>تخفیف</th><th>کانال</th><th>محصولات</th><th>وضعیت</th><th>اقدامات</th></tr></thead><tbody>
@@ -2072,12 +2098,13 @@ public static function applyPricing(): void
                         <td><?php echo esc_html($counts[(int) $campaign->id] ?? 0); ?></td>
                         <td><span class="osh-pill <?php echo $campaign->status === 'running' ? 'ok' : 'muted'; ?>"><?php echo esc_html($statusLabels[$campaign->status] ?? $campaign->status); ?></span></td>
                         <td class="osh-row-actions">
-                            <?php if ($campaign->status !== 'running') : ?>
+                            <?php if (in_array($campaign->status, ['draft', 'scheduled'], true)) : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_apply_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_apply_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button">اعمال</button></form>
                             <?php else : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_end_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="ended"><button class="button">پایان و بازگردانی</button></form>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_end_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="cancelled"><button class="button">لغو</button></form>
                             <?php endif; ?>
+                            <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'history_id' => (int) $campaign->id], admin_url('admin.php'))); ?>">تاریخچه</a>
                             <?php if ($campaign->status !== 'running') : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button">حذف</button></form>
                             <?php endif; ?>
