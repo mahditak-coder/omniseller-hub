@@ -208,6 +208,12 @@ async function main() {
   check('صفحه سفارش‌ها باز می‌شود', orders.text.includes('هم‌ترازی موجودی') && !/Fatal error|Warning:/.test(orders.text), orders.text.slice(0, 120));
   check('بدون اسکرول افقی در سفارش‌ها', orders.w <= orders.vw + 2, `${orders.w}/${orders.vw}`);
 
+  // reports keep the requested filters
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-reports&from=2026-01-01&to=2026-12-31&channel=woocommerce`);
+  const reports = await evaluate("({ text: document.body.innerText, from: document.querySelector('input[name=from]')?.value, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه گزارش‌ها فیلتر را نگه می‌دارد', reports.from === '2026-01-01' && reports.text.includes('خروجی CSV') && !/Fatal error|Warning:/.test(reports.text), reports.from);
+  check('بدون اسکرول افقی در گزارش‌ها', reports.w <= reports.vw + 2, `${reports.w}/${reports.vw}`);
+
   // campaigns page
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-campaigns`);
   const campaigns = await evaluate('document.body.innerText');

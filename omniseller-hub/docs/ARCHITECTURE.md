@@ -69,6 +69,11 @@
 3. Telegram: token decrypted at use time, `wp_remote_post`, result stored in `jobs`.
 4. Torob: signed-key RSS endpoint reading published products with price and image.
 
+## Reports
+- `reportFilters()` is the single validator for the page and the CSV export: dates must be `Y-m-d`, reversed ranges are swapped, invalid input falls back to the last 30 days, and a range is capped at 366 days.
+- Aggregates (price changes, batches, jobs) are bounded to the selected range and optional channel; the channel-price snapshot is labelled as current state.
+- The CSV export streams a UTF-8 BOM file, is capability+nonce guarded, and is audited.
+
 ## Admin UI
 - One shell (`shell()`) renders an RTL sidebar on desktop and a horizontal scrollable nav below 960px.
 - Navigation uses Dashicons, not emoji; the dashboard surfaces actionable counts that link to the owning page.

@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.28
+ * Version:     1.3.29
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.28');
+define('OSH_VERSION', '1.3.29');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -61,6 +61,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_undo_batch', [self::class, 'undoBatchHandler']);
         add_action('admin_post_osh_batch_retry', [self::class, 'batchRetryHandler']);
         add_action('admin_post_osh_retry_job', [self::class, 'retryJobHandler']);
+        add_action('admin_post_osh_export_price_history', [self::class, 'exportPriceHistory']);
         add_action('osh_process_batch', [OSH_Batches::class, 'process']);
         add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
         add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
@@ -2969,22 +2970,46 @@ public static function applyPricing(): void
     {
         self::shell('گزارش‌ها', 'تحلیل واقعی داده‌های فروشگاه و عملیات', function (): void {
             global $wpdb;
-            $channelStats = $wpdb->get_results('SELECT channel_key, COUNT(*) n, MIN(price) min_price, MAX(price) max_price, AVG(price) avg_price FROM ' . self::table('channel_prices') . ' GROUP BY channel_key ORDER BY n DESC');
+            [$from, $to, $channelFilterKey, $start, $end] = self::reportFilters($_GET);
+            $channelWhere = $channelFilterKey !== '' ? ' AND channel_key = %s' : '';
+            $channelArgs = array_merge([$start, $end], $channelFilterKey !== '' ? [$channelFilterKey] : []);
+            $channelStats = $wpdb->get_results('SELECT channel_key, COUNT(*) n, MIN(price) min_price, MAX(price) max_price, AVG(price) avg_price FROM ' . self::table('channel_prices') . ($channelFilterKey !== '' ? $wpdb->prepare(' WHERE channel_key = %s', $channelFilterKey) : '') . ' GROUP BY channel_key ORDER BY n DESC');
             $maxChannel = 1;
             foreach ($channelStats as $row) {
                 $maxChannel = max($maxChannel, (int) $row->n);
             }
-            $changes = $wpdb->get_results('SELECT channel_key, status, COUNT(*) n FROM ' . self::table('price_history') . ' WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY channel_key, status ORDER BY n DESC');
+            $changes = $wpdb->get_results($wpdb->prepare('SELECT channel_key, status, COUNT(*) n FROM ' . self::table('price_history') . " WHERE created_at BETWEEN %s AND %s{$channelWhere} GROUP BY channel_key, status ORDER BY n DESC", ...$channelArgs));
             $totalChanges = array_sum(array_map(static fn ($row) => (int) $row->n, $changes));
-            $batchStats = $wpdb->get_results('SELECT status, COUNT(*) n, COALESCE(SUM(success),0) ok, COALESCE(SUM(failed),0) failed FROM ' . self::table('batches') . ' GROUP BY status');
-    $jobStats = $wpdb->get_results('SELECT channel_key, status, COUNT(*) n FROM ' . self::table('jobs') . ' GROUP BY channel_key, status');
-            $failedJobs = $wpdb->get_results("SELECT * FROM " . self::table('jobs') . " WHERE status = 'failed' ORDER BY id DESC LIMIT 8");
-            $failedBatches = $wpdb->get_results("SELECT * FROM " . self::table('batches') . " WHERE failed > 0 ORDER BY created_at DESC LIMIT 8");
-            $channelCount = (int) $wpdb->get_var('SELECT COUNT(DISTINCT channel_key) FROM ' . self::table('channel_prices'));
-            $failedJobCount = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('jobs') . " WHERE status = 'failed'");
+            $batchStats = $wpdb->get_results($wpdb->prepare('SELECT status, COUNT(*) n, COALESCE(SUM(success),0) ok, COALESCE(SUM(failed),0) failed FROM ' . self::table('batches') . ' WHERE created_at BETWEEN %s AND %s GROUP BY status', $start, $end));
+            $jobStats = $wpdb->get_results($wpdb->prepare('SELECT channel_key, status, COUNT(*) n FROM ' . self::table('jobs') . " WHERE created_at BETWEEN %s AND %s{$channelWhere} GROUP BY channel_key, status", ...$channelArgs));
+            $failedJobs = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('jobs') . " WHERE status = 'failed' AND created_at BETWEEN %s AND %s{$channelWhere} ORDER BY id DESC LIMIT 8", ...$channelArgs));
+            $failedBatches = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('batches') . ' WHERE failed > 0 AND created_at BETWEEN %s AND %s ORDER BY created_at DESC LIMIT 8', $start, $end));
+            $channelCount = count($channelStats);
+            $failedJobCount = 0;
+            foreach ($jobStats as $row) {
+                if ($row->status === 'failed') {
+                    $failedJobCount += (int) $row->n;
+                }
+            }
+            $channels = $wpdb->get_results('SELECT channel_key, label FROM ' . self::table('channels') . ' ORDER BY id');
             ?>
+            <form method="get" class="osh-filters">
+                <input type="hidden" name="page" value="osh-reports">
+                <label>از<input type="date" name="from" value="<?php echo esc_attr($from); ?>"></label>
+                <label>تا<input type="date" name="to" value="<?php echo esc_attr($to); ?>"></label>
+                <label>کانال<select name="channel"><option value="">همه کانال‌ها</option><?php foreach ($channels as $channelRow) : ?><option value="<?php echo esc_attr($channelRow->channel_key); ?>" <?php selected($channelFilterKey, $channelRow->channel_key); ?>><?php echo esc_html($channelRow->label); ?></option><?php endforeach; ?></select></label>
+                <button class="button">اعمال فیلتر</button>
+            </form>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                <?php wp_nonce_field('osh_export_price_history', 'osh_nonce'); ?>
+                <input type="hidden" name="action" value="osh_export_price_history">
+                <input type="hidden" name="from" value="<?php echo esc_attr($from); ?>">
+                <input type="hidden" name="to" value="<?php echo esc_attr($to); ?>">
+                <input type="hidden" name="channel" value="<?php echo esc_attr($channelFilterKey); ?>">
+                <button class="button button-secondary">خروجی CSV تاریخچه قیمت (<?php echo esc_html(OSH_Utils::jdate($from . ' 00:00:00', false)); ?> تا <?php echo esc_html(OSH_Utils::jdate($to . ' 00:00:00', false)); ?>)</button>
+            </form>
             <div class="osh-stats">
-                <div class="osh-stat stat-purple"><span>تغییرات قیمت ۳۰ روز</span><strong><?php echo esc_html(number_format_i18n($totalChanges)); ?></strong><small>در تاریخچه</small></div>
+                <div class="osh-stat stat-purple"><span>تغییرات قیمت بازه</span><strong><?php echo esc_html(number_format_i18n($totalChanges)); ?></strong><small>در تاریخچه</small></div>
                 <div class="osh-stat stat-blue"><span>کانال‌های دارای قیمت</span><strong><?php echo esc_html(number_format_i18n($channelCount)); ?></strong><small>ردیف قیمت کانال</small></div>
                 <div class="osh-stat stat-green"><span>عملیات گروهی</span><strong><?php echo esc_html(number_format_i18n(array_sum(array_map(static fn ($row) => (int) $row->n, $batchStats)))); ?></strong><small>تاریخچه Batch</small></div>
                 <div class="osh-stat stat-gold"><span>ارسال‌های ناموفق</span><strong><?php echo esc_html(number_format_i18n($failedJobCount)); ?></strong><small>Job ناموفق</small></div>
@@ -3005,7 +3030,7 @@ public static function applyPricing(): void
                 </section>
 
                 <section class="osh-panel">
-                    <h2>تغییرات قیمت ۳۰ روز اخیر</h2>
+                    <h2>تغییرات قیمت در بازه</h2>
                     <table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت</th><th>تعداد</th></tr></thead><tbody>
                     <?php if (!$changes) : ?><tr><td colspan="3" class="muted">تغییری ثبت نشده است.</td></tr><?php endif; ?>
                     <?php foreach ($changes as $row) : ?><tr><td><?php echo esc_html($row->channel_key); ?></td><td><span class="osh-pill <?php echo $row->status === 'applied' ? 'ok' : 'muted'; ?>"><?php echo esc_html($row->status); ?></span></td><td><?php echo esc_html(number_format_i18n($row->n)); ?></td></tr><?php endforeach; ?>
@@ -3045,6 +3070,70 @@ public static function applyPricing(): void
             <?php
         });
     }
+    /** Validated report range shared by the page and the CSV export. */
+    public static function reportFilters(array $input): array
+    {
+        $date = static function ($value): string {
+            $value = sanitize_text_field(wp_unslash((string) $value));
+            return preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) && strtotime($value . ' 00:00:00') ? $value : '';
+        };
+        $from = $date($input['from'] ?? '');
+        $to = $date($input['to'] ?? '');
+        if ($from === '') {
+            $from = wp_date('Y-m-d', strtotime('-29 days'));
+        }
+        if ($to === '') {
+            $to = wp_date('Y-m-d');
+        }
+        if ($from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        if (strtotime($to) - strtotime($from) > 366 * DAY_IN_SECONDS) {
+            $from = wp_date('Y-m-d', strtotime($to) - 366 * DAY_IN_SECONDS);
+        }
+        $channel = sanitize_key((string) ($input['channel'] ?? ''));
+        return [$from, $to, $channel, $from . ' 00:00:00', $to . ' 23:59:59'];
+    }
+
+    /** @return array{filename: string, rows: array, from: string, to: string, channel: string} */
+    public static function priceHistoryExport(array $input): array
+    {
+        global $wpdb;
+        [$from, $to, $channel, $start, $end] = self::reportFilters($input);
+        $where = 'created_at BETWEEN %s AND %s';
+        $args = [$start, $end];
+        if ($channel !== '') {
+            $where .= ' AND channel_key = %s';
+            $args[] = $channel;
+        }
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT id, created_at, channel_key, product_id, variation_id, old_price, new_price, status, batch_id FROM ' . self::table('price_history') . " WHERE {$where} ORDER BY id DESC LIMIT 50000", ...$args), ARRAY_A);
+        return [
+            'filename' => 'osh-price-history-' . $from . '-' . $to . ($channel !== '' ? '-' . $channel : '') . '.csv',
+            'rows' => $rows,
+            'from' => $from,
+            'to' => $to,
+            'channel' => $channel,
+        ];
+    }
+
+    public static function exportPriceHistory(): void
+    {
+        self::guard('osh_nonce', 'osh_export_price_history');
+        $export = self::priceHistoryExport($_POST);
+        nocache_headers();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $export['filename'] . '"');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['id', 'created_at', 'channel_key', 'product_id', 'variation_id', 'old_price', 'new_price', 'status', 'batch_id'], ',', '"', '');
+        foreach ($export['rows'] as $row) {
+            fputcsv($out, array_values($row), ',', '"', '');
+        }
+        fclose($out);
+        self::audit('price_history_exported', 'report', 0, ['from' => $export['from'], 'to' => $export['to'], 'channel' => $export['channel'], 'rows' => count($export['rows'])]);
+        exit;
+    }
+
     public static function saveChannelRule(): void
     {
         self::guard('osh_nonce', 'osh_save_channel_rule');

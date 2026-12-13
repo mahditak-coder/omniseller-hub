@@ -1,4 +1,4 @@
-# Security Audit (self-review, 1.3.28)
+# Security Audit (self-review, 1.3.29)
 
 | Control | Status |
 |---|---|
@@ -21,6 +21,7 @@
 | Sync-center actions require capability and nonce | PASS |
 | Channel health never infers a connection from a stored token | PASS |
 | Connector registry only accepts server-side code, never a user-supplied class | PASS (registration is a PHP API) |
+| CSV export requires nonce+capability and uses validated dates/sanitized channel in the filename | PASS |
 | Rate limiting on the feed | FAIL |
 | Independent penetration test | NOT TESTED |
 | WordPress security plugin compatibility | NOT TESTED |
