@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.3.29';
+    public const VERSION = '1.3.30';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -96,6 +96,7 @@ final class OSH_Upgrades
             'channel_prices' => ['product_variation_channel', 'product_id,variation_id,channel_key', ['product_channel']],
             'campaign_products' => ['campaign_item', 'campaign_id,product_id,variation_id', ['campaign_product']],
             'batch_items' => ['batch_item', 'batch_id,product_id,variation_id', []],
+            'channel_allocations' => ['product_variation_channel', 'product_id,variation_id,channel_key', []],
         ];
         foreach ($keys as $name => [$key, $columns, $obsolete]) {
             $table = OSH_Plugin::table($name);
@@ -171,6 +172,16 @@ final class OSH_Upgrades
             if (!in_array($column, $columns, true)) {
                 throw new RuntimeException('job columns');
             }
+        }
+    }
+
+    private static function channelAllocations(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('channel_allocations'), 0);
+        if (!in_array('allocated', $columns, true)) {
+            throw new RuntimeException('allocation columns');
         }
     }
 }

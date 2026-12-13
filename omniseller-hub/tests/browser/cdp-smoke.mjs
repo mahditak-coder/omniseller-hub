@@ -202,6 +202,12 @@ async function main() {
   check('بدون خطای PHP در همگام‌سازی', !/Fatal error|Warning:/.test(sync.text));
   check('بدون اسکرول افقی در همگام‌سازی', sync.w <= sync.vw + 2, `${sync.w}/${sync.vw}`);
 
+  // inventory allocations
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-inventory`);
+  const inv = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه موجودی بخش تخصیص را نشان می‌دهد', inv.text.includes('سهم موجودی کانال‌ها') && !/Fatal error|Warning:/.test(inv.text), inv.text.slice(0, 120));
+  check('بدون اسکرول افقی در موجودی', inv.w <= inv.vw + 2, `${inv.w}/${inv.vw}`);
+
   // orders page renders with the reconciliation action
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-orders`);
   const orders = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");

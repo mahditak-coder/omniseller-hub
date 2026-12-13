@@ -69,6 +69,12 @@
 3. Telegram: token decrypted at use time, `wp_remote_post`, result stored in `jobs`.
 4. Torob: signed-key RSS endpoint reading published products with price and image.
 
+## Channel allocations
+- `channel_allocations` stores an explicit stock share per product/variation/channel. The sum across channels cannot exceed sellable primary stock at write time.
+- No row for an item means unrestricted (legacy). An explicit zero blocks `canPublish()` for that channel.
+- Stock can drop after allocation, so `OSH_Allocations::conflicts()` reports over-allocation in the sync center instead of silently trusting the old share.
+- Allocations are advisory caps for publishing; they do not push stock to external channels.
+
 ## Reports
 - `reportFilters()` is the single validator for the page and the CSV export: dates must be `Y-m-d`, reversed ranges are swapped, invalid input falls back to the last 30 days, and a range is capped at 366 days.
 - Aggregates (price changes, batches, jobs) are bounded to the selected range and optional channel; the channel-price snapshot is labelled as current state.

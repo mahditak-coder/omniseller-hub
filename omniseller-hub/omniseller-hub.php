@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.29
+ * Version:     1.3.30
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.29');
+define('OSH_VERSION', '1.3.30');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -28,6 +28,7 @@ require_once OSH_DIR . 'includes/class-osh-db.php';
 require_once OSH_DIR . 'includes/class-osh-connectors.php';
 require_once OSH_DIR . 'includes/class-osh-upgrades.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
+require_once OSH_DIR . 'includes/class-osh-allocations.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
@@ -93,6 +94,8 @@ final class OSH_Plugin
         add_action('admin_post_osh_reconcile_order', [self::class, 'reconcileOrderHandler']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_adjust_inventory', [self::class, 'adjustInventory']);
+        add_action('admin_post_osh_set_allocation', [self::class, 'setAllocationHandler']);
+        add_action('admin_post_osh_delete_allocation', [self::class, 'deleteAllocationHandler']);
         add_action('admin_post_osh_sync_repair', [self::class, 'syncRepairHandler']);
         add_action('admin_post_osh_sync_retry_jobs', [self::class, 'syncRetryJobsHandler']);
         add_action('admin_post_osh_sync_recover', [self::class, 'syncRecoverHandler']);
@@ -165,6 +168,15 @@ final class OSH_Plugin
             reserved int(11) NOT NULL DEFAULT 0,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY product_variation_warehouse (product_id, variation_id, warehouse)
+        ) $charset;
+        CREATE TABLE {$p}channel_allocations (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            channel_key varchar(64) NOT NULL,
+            allocated int(11) NOT NULL DEFAULT 0,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key)
         ) $charset;
         CREATE TABLE {$p}campaigns (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -992,6 +1004,12 @@ final class OSH_Plugin
             $low = wc_get_products(['limit' => 12, 'return' => 'objects', 'stock_status' => 'instock', 'orderby' => 'meta_value_num', 'meta_key' => '_stock', 'order' => 'ASC']);
             $ledgerRows = $wpdb->get_results('SELECT * FROM ' . self::table('stock_ledger') . ' ORDER BY id DESC LIMIT 25');
             $ledgerLabels = ['opening' => 'افتتاحیه', 'sync' => 'همگام‌سازی', 'woo_stock_sync' => 'تغییر ووکامرس', 'repair' => 'اصلاح مغایرت', 'adjust' => 'تعدیل', 'reserve' => 'رزرو', 'release' => 'آزادسازی'];
+            $channelRows = $wpdb->get_results('SELECT channel_key, label FROM ' . self::table('channels') . ' ORDER BY id');
+            $allocationRows = OSH_Allocations::rows(50);
+            $allocationConflictKeys = [];
+            foreach (OSH_Allocations::conflicts() as $conflictRow) {
+                $allocationConflictKeys[(int) $conflictRow->product_id . ':' . (int) $conflictRow->variation_id] = true;
+            }
             ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
                 <?php wp_nonce_field('osh_sync_inventory', 'osh_nonce'); ?>
@@ -1016,6 +1034,17 @@ final class OSH_Plugin
                 </div>
                 <button class="button button-secondary">تعدیل موجودی انبار</button>
             </form>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form osh-panel">
+                <?php wp_nonce_field('osh_set_allocation', 'osh_nonce'); ?>
+                <input type="hidden" name="action" value="osh_set_allocation">
+                <div class="osh-fields">
+                    <label>محصول<select name="product_id"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                    <label>Variation ID (اختیاری)<input type="number" name="variation_id" min="0" value="0"></label>
+                    <label>کانال<select name="channel"><?php foreach ($channelRows as $channelRow) : ?><option value="<?php echo esc_attr($channelRow->channel_key); ?>"><?php echo esc_html($channelRow->label); ?></option><?php endforeach; ?></select></label>
+                    <label>سهم موجودی<input type="number" name="allocated" min="0" value="1" required></label>
+                </div>
+                <button class="button button-secondary">ثبت سهم کانال</button>
+            </form>
             <section class="osh-panel"><h2>خلاصه انبارها</h2><table class="osh-table"><thead><tr><th>انبار</th><th>موجودی</th><th>رزرو</th><th>قابل فروش</th></tr></thead><tbody>
             <?php foreach ($warehouses as $warehouseRow) : ?><tr><td><?php echo esc_html($warehouseRow->warehouse); ?></td><td><?php echo esc_html($warehouseRow->qty); ?></td><td><?php echo esc_html($warehouseRow->reserved); ?></td><td><?php echo esc_html(max(0, (int) $warehouseRow->qty - (int) $warehouseRow->reserved)); ?></td></tr><?php endforeach; ?>
             </tbody></table></section>
@@ -1030,6 +1059,22 @@ final class OSH_Plugin
                 <?php foreach ($low as $product) : ?><tr><td><?php echo esc_html($product->get_name()); ?></td><td><?php echo esc_html($product->get_stock_quantity() ?? '—'); ?></td><td><?php echo wp_kses_post($product->get_price_html()); ?></td></tr><?php endforeach; ?>
                 </tbody></table></section>
             </div>
+            <section class="osh-panel"><h2>سهم موجودی کانال‌ها</h2>
+            <p class="osh-help">اگر برای یک مورد سهمی ثبت نشده باشد، محدودیتی اعمال نمی‌شود. سهم صفر آن کانال را از انتشار باز می‌دارد و مجموع سهم‌ها نمی‌تواند از موجودی قابل فروش بیشتر شود. کاهش موجودی بعدی می‌تواند سهم‌ها را بیش از موجودی کند؛ این حالت در مرکز همگام‌سازی گزارش می‌شود.</p>
+            <table class="osh-table"><thead><tr><th>محصول</th><th>Variation</th><th>کانال</th><th>سهم</th><th>قابل فروش</th><th>وضعیت</th><th></th></tr></thead><tbody>
+            <?php if (!$allocationRows) : ?><tr><td colspan="7" class="muted">سهمی ثبت نشده است؛ همه کانال‌ها بدون محدودیت‌اند.</td></tr><?php endif; ?>
+            <?php foreach ($allocationRows as $allocationRow) : $sellable = $allocationRow->qty === null ? null : max(0, (int) $allocationRow->qty - (int) $allocationRow->reserved); $over = isset($allocationConflictKeys[(int) $allocationRow->product_id . ':' . (int) $allocationRow->variation_id]); ?>
+                <tr>
+                    <td>#<?php echo esc_html($allocationRow->product_id); ?></td>
+                    <td><?php echo esc_html($allocationRow->variation_id ?: '—'); ?></td>
+                    <td><?php echo esc_html($allocationRow->channel_key); ?></td>
+                    <td><?php echo esc_html($allocationRow->allocated); ?></td>
+                    <td><?php echo esc_html($sellable ?? 'بدون ردیف'); ?></td>
+                    <td><span class="osh-pill <?php echo $over ? 'muted' : 'ok'; ?>"><?php echo $over ? 'بیش از موجودی' : 'سازگار'; ?></span></td>
+                    <td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_allocation', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_allocation"><input type="hidden" name="allocation_id" value="<?php echo esc_attr($allocationRow->id); ?>"><button class="button">حذف</button></form></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody></table></section>
             <section class="osh-panel"><h2>گردش اخیر موجودی</h2>
             <table class="osh-table"><thead><tr><th>زمان</th><th>محصول</th><th>انبار</th><th>رویداد</th><th>موجودی</th><th>رزرو</th></tr></thead><tbody>
             <?php if (!$ledgerRows) : ?><tr><td colspan="6" class="muted">هنوز حرکتی ثبت نشده است.</td></tr><?php endif; ?>
@@ -1051,6 +1096,7 @@ final class OSH_Plugin
             $staleBatches = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$batchesTable} WHERE status = 'running' AND updated_at < %s", $stale));
             $blockedCampaigns = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('campaigns') . " WHERE status = 'blocked'");
             $badChannelPrices = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('channel_prices') . " cp LEFT JOIN {$wpdb->posts} p ON p.ID = cp.product_id WHERE cp.price <= 0 OR p.ID IS NULL");
+            $allocationConflicts = count(OSH_Allocations::conflicts());
             $invMismatchSql = "SELECT COUNT(*) FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND (m.meta_value IS NULL OR i.qty <> CAST(m.meta_value AS SIGNED))";
             $invMismatchCount = (int) $wpdb->get_var($invMismatchSql);
             $invMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.qty, m.meta_value woo_qty FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND (m.meta_value IS NULL OR i.qty <> CAST(m.meta_value AS SIGNED)) ORDER BY i.id DESC LIMIT 10");
@@ -1134,6 +1180,7 @@ final class OSH_Plugin
                     <tr><td>عملیات گروهی گیرکرده</td><td><?php echo esc_html($staleBatches); ?></td><td><span class="osh-pill <?php echo $staleBatches ? 'muted' : 'ok'; ?>"><?php echo $staleBatches ? 'نیازمند بازیابی' : 'هم‌تراز'; ?></span></td><td>پس از ۱۵ دقیقه قفل کارگر مرده قابل بازیابی است.</td></tr>
                     <tr><td>کمپین مسدود</td><td><?php echo esc_html($blockedCampaigns); ?></td><td><span class="osh-pill <?php echo $blockedCampaigns ? 'muted' : 'ok'; ?>"><?php echo $blockedCampaigns ? 'در انتظار رفع تداخل' : 'هم‌تراز'; ?></span></td><td>پس از پایان کمپین متداخل خودکار دوباره تلاش می‌شود.</td></tr>
                     <tr><td>قیمت کانال نامعتبر یا محصول‌ی‌حذف‌شده</td><td><?php echo esc_html($badChannelPrices); ?></td><td><span class="osh-pill <?php echo $badChannelPrices ? 'muted' : 'ok'; ?>"><?php echo $badChannelPrices ? 'نیازمند بررسی' : 'هم‌تراز'; ?></span></td><td>قیمت صفر/منفی یا ردیفی که محصولش دیگر وجود ندارد.</td></tr>
+                    <tr><td>تخصیص کانال بیش از موجودی</td><td><?php echo esc_html($allocationConflicts); ?></td><td><span class="osh-pill <?php echo $allocationConflicts ? 'muted' : 'ok'; ?>"><?php echo $allocationConflicts ? 'نیازمند اصلاح' : 'هم‌تراز'; ?></span></td><td>مجموع سهم کانال‌ها از موجودی قابل فروش بیشتر است؛ در صفحه موجودی اصلاح کنید.</td></tr>
                 </tbody></table>
             </section>
 
@@ -1698,6 +1745,10 @@ final class OSH_Plugin
         $product = wc_get_product($productId);
         if (!$product) {
             return ['ok' => false, 'reason' => 'محصول وجود ندارد'];
+        }
+        $share = OSH_Allocations::available($productId, 0, $channel);
+        if ($share === 0) {
+            return ['ok' => false, 'reason' => 'سهم موجودی این کانال صفر است'];
         }
         if ($product->is_type('variable')) {
             $prices = $wpdb->get_col($wpdb->prepare(
@@ -3452,6 +3503,25 @@ public static function undoPricing(): void
         }
         self::audit('inventory_adjusted', 'product', $productId, ['variation' => $variationId, 'warehouse' => $warehouse, 'delta' => $delta, 'old' => $result['old'], 'new' => $result['new'], 'reason' => $reason]);
         self::redirect('osh-inventory', sprintf('انبار %s: %d → %d', $warehouse, $result['old'], $result['new']));
+    }
+
+    public static function setAllocationHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_set_allocation');
+        $result = OSH_Allocations::set(
+            (int) ($_POST['product_id'] ?? 0),
+            (int) ($_POST['variation_id'] ?? 0),
+            sanitize_key(wp_unslash($_POST['channel'] ?? '')),
+            (int) ($_POST['allocated'] ?? 0)
+        );
+        self::redirect('osh-inventory', empty($result['ok']) ? ($result['error'] ?? 'ثبت سهم ناموفق بود.') : sprintf('سهم کانال: %d.', $result['allocated']), empty($result['ok']) ? 'error' : 'success');
+    }
+
+    public static function deleteAllocationHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_delete_allocation');
+        $removed = OSH_Allocations::remove((int) ($_POST['allocation_id'] ?? 0));
+        self::redirect('osh-inventory', $removed ? 'سهم کانال حذف شد.' : 'سهم کانال پیدا نشد.', $removed ? 'success' : 'error');
     }
 
     public static function syncInventory(): void
