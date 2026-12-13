@@ -164,4 +164,28 @@ final class OSH_Batches
         global $wpdb;
         return $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('batches') . ' ORDER BY created_at DESC LIMIT %d', $limit));
     }
+
+    public static function items(string $id, int $limit = 100): array
+    {
+        global $wpdb;
+        return $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('batch_items') . ' WHERE batch_id = %s ORDER BY id LIMIT %d', $id, $limit));
+    }
+
+    /** Re-queues failed items only; successful rows are never processed twice. */
+    public static function retryFailed(string $id): array
+    {
+        global $wpdb;
+        $batch = self::get($id);
+        if (!$batch) {
+            return ['ok' => false, 'error' => 'عملیات پیدا نشد'];
+        }
+        $items = OSH_Plugin::table('batch_items');
+        $count = $wpdb->query($wpdb->prepare("UPDATE {$items} SET status = 'pending', error = NULL, updated_at = %s WHERE batch_id = %s AND status = 'failed'", current_time('mysql'), $id));
+        if (!$count) {
+            return ['ok' => false, 'error' => 'مورد ناموفقی برای تلاش مجدد نیست'];
+        }
+        $wpdb->update(OSH_Plugin::table('batches'), ['status' => 'pending', 'failed' => 0, 'updated_at' => current_time('mysql')], ['id' => $id], ['%s', '%d', '%s'], ['%s']);
+        self::schedule($id);
+        return ['ok' => true, 'retried' => (int) $count];
+    }
 }

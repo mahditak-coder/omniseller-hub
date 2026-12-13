@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.9
+ * Version:     1.3.10
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.9');
+define('OSH_VERSION', '1.3.10');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -54,6 +54,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_apply_currency_batch', [self::class, 'applyCurrencyBatch']);
         add_action('admin_post_osh_batch_action', [self::class, 'batchAction']);
         add_action('admin_post_osh_undo_batch', [self::class, 'undoBatchHandler']);
+        add_action('admin_post_osh_batch_retry', [self::class, 'batchRetryHandler']);
         add_action('osh_process_batch', [OSH_Batches::class, 'process']);
         add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
         add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
@@ -861,11 +862,12 @@ final class OSH_Plugin
                     </form>
                 <?php endif; ?>
                 <h3>عملیات گروهی اخیر</h3>
-                <table class="osh-table"><thead><tr><th>شناسه</th><th>نوع</th><th>وضعیت</th><th>موفق</th><th>ناموفق</th><th>کل</th><th>اقدام</th></tr></thead><tbody>
+                <table class="osh-table"><thead><tr><th>شناسه</th><th>نوع</th><th>پیشرفت</th><th>وضعیت</th><th>موفق</th><th>ناموفق</th><th>کل</th><th>اقدام</th></tr></thead><tbody>
                 <?php if (!$recentBatches) : ?><tr><td colspan="7" class="muted">عملیاتی ثبت نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($recentBatches as $batch) : ?>
-                    <tr><td><code><?php echo esc_html($batch->id); ?></code></td><td><?php echo esc_html($batch->type); ?></td><td><span class="osh-pill <?php echo $batch->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($batchStatus[$batch->status] ?? $batch->status); ?></span></td><td><?php echo esc_html($batch->success); ?></td><td><?php echo esc_html($batch->failed); ?></td><td><?php echo esc_html($batch->total); ?></td>
+                    <tr><td><code><?php echo esc_html($batch->id); ?></code></td><td><?php echo esc_html($batch->type); ?></td><td><div class="osh-progress"><span style="width:<?php echo esc_attr($batch->total ? round((($batch->success + $batch->failed) / $batch->total) * 100) : 0); ?>%"></span></div></td><td><span class="osh-pill <?php echo $batch->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($batchStatus[$batch->status] ?? $batch->status); ?></span></td><td><?php echo esc_html($batch->success); ?></td><td><?php echo esc_html($batch->failed); ?></td><td><?php echo esc_html($batch->total); ?></td>
                     <td class="osh-row-actions">
+                        <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-pricing', 'batch_id' => $batch->id], admin_url('admin.php'))); ?>">جزئیات</a>
                         <?php foreach (['pause' => 'توقف', 'resume' => 'ادامه', 'cancel' => 'لغو', 'undo' => 'بازگردانی'] as $mode => $label) : ?>
                             <?php if (($mode === 'pause' && !in_array($batch->status, ['pending', 'running'], true)) || ($mode === 'resume' && !in_array($batch->status, ['paused', 'failed'], true)) || ($mode === 'cancel' && !in_array($batch->status, ['pending', 'running', 'paused'], true)) || ($mode === 'undo' && $batch->status !== 'done')) continue; ?>
                             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_batch_action', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_batch_action"><input type="hidden" name="batch_id" value="<?php echo esc_attr($batch->id); ?>"><input type="hidden" name="mode" value="<?php echo esc_attr($mode); ?>"><button class="button"><?php echo esc_html($label); ?></button></form>
@@ -873,6 +875,31 @@ final class OSH_Plugin
                     </td></tr>
                 <?php endforeach; ?>
                 </tbody></table>
+                <?php $detailId = sanitize_text_field(wp_unslash($_GET['batch_id'] ?? '')); ?>
+                <?php if ($detailId && OSH_Batches::get($detailId)) : ?>
+                    <?php $detailItems = OSH_Batches::items($detailId); $detailBatch = OSH_Batches::get($detailId); ?>
+                    <h3>جزئیات عملیات <code><?php echo esc_html($detailId); ?></code></h3>
+                    <table class="osh-table"><thead><tr><th>محصول</th><th>Variation</th><th>قیمت هدف</th><th>وضعیت</th><th>خطا</th></tr></thead><tbody>
+                    <?php if (!$detailItems) : ?><tr><td colspan="5" class="muted">ردیفی ندارد.</td></tr><?php endif; ?>
+                    <?php foreach ($detailItems as $detailItem) : ?>
+                        <tr>
+                            <td><?php echo esc_html(get_the_title((int) $detailItem->product_id) ?: '#' . $detailItem->product_id); ?></td>
+                            <td><?php echo esc_html($detailItem->variation_id ?: '—'); ?></td>
+                            <td><?php echo wp_kses_post(wc_price((float) $detailItem->new_price)); ?></td>
+                            <td><span class="osh-pill <?php echo $detailItem->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($detailItem->status); ?></span></td>
+                            <td><?php echo esc_html($detailItem->error ?: '—'); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody></table>
+                    <?php if ((int) $detailBatch->failed > 0) : ?>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                            <?php wp_nonce_field('osh_batch_retry', 'osh_nonce'); ?>
+                            <input type="hidden" name="action" value="osh_batch_retry">
+                            <input type="hidden" name="batch_id" value="<?php echo esc_attr($detailId); ?>">
+                            <button class="button button-primary">تلاش مجدد موارد ناموفق</button>
+                        </form>
+                    <?php endif; ?>
+                <?php endif; ?>
             </section>
             <?php
         });
@@ -1873,6 +1900,15 @@ public static function applyPricing(): void
         delete_transient('osh_currency_group_preview_' . get_current_user_id());
         self::audit('currency_batch_created', 'batch', 0, ['batch' => $batchId, 'rows' => count($stored['rows'])]);
         self::redirect('osh-pricing', 'عملیات گروهی ساخته شد: ' . $batchId);
+    }
+
+    public static function batchRetryHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_batch_retry');
+        $id = sanitize_text_field(wp_unslash($_POST['batch_id'] ?? ''));
+        $result = OSH_Batches::retryFailed($id);
+        self::audit('batch_retry', 'batch', 0, ['batch' => $id, 'result' => $result]);
+        self::redirect('osh-pricing', empty($result['ok']) ? ($result['error'] ?? 'تلاش مجدد ناموفق بود.') : sprintf('%d مورد برای تلاش مجدد در صف قرار گرفت.', $result['retried']));
     }
 
     public static function batchAction(): void
