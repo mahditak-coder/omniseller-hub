@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.12
+ * Version:     1.3.13
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.12');
+define('OSH_VERSION', '1.3.13');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -441,6 +441,7 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'اتوماسیون', 'اتوماسیون', self::CAP, 'osh-automation', [self::class, 'pageAutomation']);
         add_submenu_page('omniseller-hub', 'کمپین‌های تخفیف', 'کمپین‌های تخفیف', self::CAP, 'osh-campaigns', [self::class, 'pageCampaigns']);
         add_submenu_page('omniseller-hub', 'تاریخچه قیمت', 'تاریخچه قیمت', self::CAP, 'osh-history', [self::class, 'pageHistory']);
+        add_submenu_page('omniseller-hub', 'گزارش‌ها', 'گزارش‌ها', self::CAP, 'osh-reports', [self::class, 'pageReports']);
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
         add_submenu_page('omniseller-hub', 'اتصال به ترب', 'اتصال به ترب', self::CAP, 'osh-torob', [self::class, 'pageTorob']);
         add_submenu_page('omniseller-hub', 'راهنمای افزونه', 'راهنمای افزونه', self::CAP, 'osh-guide', [self::class, 'pageGuide']);
@@ -482,6 +483,7 @@ final class OSH_Plugin
             'osh-automation' => ['اتوماسیون', '⚡'],
             'osh-campaigns' => ['کمپین‌ها', '🏷️'],
             'osh-history' => ['تاریخچه', '🕘'],
+            'osh-reports' => ['گزارش‌ها', '📊'],
             'osh-torob' => ['اتصال به ترب', '🛒'],
             'osh-guide' => ['راهنما', '📘'],
         ];
@@ -2493,6 +2495,86 @@ public static function applyPricing(): void
         }
         self::audit('history_batch_undone', 'batch', 0, ['batch' => $batchId] + $result);
         self::redirect('osh-history', sprintf('بازگردانی %s: %d برگشت، %d رد شد.', $batchId, $result['restored'] ?? 0, $result['skipped'] ?? 0));
+    }
+    public static function pageReports(): void
+    {
+        self::shell('گزارش‌ها', 'تحلیل واقعی داده‌های فروشگاه و عملیات', function (): void {
+            global $wpdb;
+            $channelStats = $wpdb->get_results('SELECT channel_key, COUNT(*) n, MIN(price) min_price, MAX(price) max_price, AVG(price) avg_price FROM ' . self::table('channel_prices') . ' GROUP BY channel_key ORDER BY n DESC');
+            $maxChannel = 1;
+            foreach ($channelStats as $row) {
+                $maxChannel = max($maxChannel, (int) $row->n);
+            }
+            $changes = $wpdb->get_results('SELECT channel_key, status, COUNT(*) n FROM ' . self::table('price_history') . ' WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY channel_key, status ORDER BY n DESC');
+            $totalChanges = array_sum(array_map(static fn ($row) => (int) $row->n, $changes));
+            $batchStats = $wpdb->get_results('SELECT status, COUNT(*) n, COALESCE(SUM(success),0) ok, COALESCE(SUM(failed),0) failed FROM ' . self::table('batches') . ' GROUP BY status');
+    $jobStats = $wpdb->get_results('SELECT channel_key, status, COUNT(*) n FROM ' . self::table('jobs') . ' GROUP BY channel_key, status');
+            $failedJobs = $wpdb->get_results("SELECT * FROM " . self::table('jobs') . " WHERE status = 'failed' ORDER BY id DESC LIMIT 8");
+            $failedBatches = $wpdb->get_results("SELECT * FROM " . self::table('batches') . " WHERE failed > 0 ORDER BY created_at DESC LIMIT 8");
+            $channelCount = (int) $wpdb->get_var('SELECT COUNT(DISTINCT channel_key) FROM ' . self::table('channel_prices'));
+            $failedJobCount = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('jobs') . " WHERE status = 'failed'");
+            ?>
+            <div class="osh-stats">
+                <div class="osh-stat stat-purple"><span>تغییرات قیمت ۳۰ روز</span><strong><?php echo esc_html(number_format_i18n($totalChanges)); ?></strong><small>در تاریخچه</small></div>
+                <div class="osh-stat stat-blue"><span>کانال‌های دارای قیمت</span><strong><?php echo esc_html(number_format_i18n($channelCount)); ?></strong><small>ردیف قیمت کانال</small></div>
+                <div class="osh-stat stat-green"><span>عملیات گروهی</span><strong><?php echo esc_html(number_format_i18n(array_sum(array_map(static fn ($row) => (int) $row->n, $batchStats)))); ?></strong><small>تاریخچه Batch</small></div>
+                <div class="osh-stat stat-gold"><span>ارسال‌های ناموفق</span><strong><?php echo esc_html(number_format_i18n($failedJobCount)); ?></strong><small>Job ناموفق</small></div>
+            </div>
+
+            <div class="osh-grid two">
+                <section class="osh-panel">
+                    <h2>قیمت‌های کانال</h2>
+                    <div class="osh-chart" role="img" aria-label="نمودار تعداد قیمت هر کانال">
+                        <?php if (!$channelStats) : ?><p class="muted">هنوز قیمت کانالی ثبت نشده است.</p><?php endif; ?>
+                        <?php foreach ($channelStats as $row) : ?>
+                            <div class="osh-bar"><span class="osh-bar-value"><?php echo esc_html(number_format_i18n($row->n)); ?></span><div class="osh-bar-fill" style="height:<?php echo esc_attr((int) round(($row->n / $maxChannel) * 100)); ?>%"></div><small><?php echo esc_html($row->channel_key); ?></small></div>
+                        <?php endforeach; ?>
+                    </div>
+                    <table class="osh-table"><thead><tr><th>کانال</th><th>تعداد</th><th>کمترین</th><th>میانگین</th><th>بیشترین</th></tr></thead><tbody>
+                    <?php foreach ($channelStats as $row) : ?><tr><td><?php echo esc_html($row->channel_key); ?></td><td><?php echo esc_html($row->n); ?></td><td><?php echo wp_kses_post(wc_price((float) $row->min_price)); ?></td><td><?php echo wp_kses_post(wc_price((float) $row->avg_price)); ?></td><td><?php echo wp_kses_post(wc_price((float) $row->max_price)); ?></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                </section>
+
+                <section class="osh-panel">
+                    <h2>تغییرات قیمت ۳۰ روز اخیر</h2>
+                    <table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت</th><th>تعداد</th></tr></thead><tbody>
+                    <?php if (!$changes) : ?><tr><td colspan="3" class="muted">تغییری ثبت نشده است.</td></tr><?php endif; ?>
+                    <?php foreach ($changes as $row) : ?><tr><td><?php echo esc_html($row->channel_key); ?></td><td><span class="osh-pill <?php echo $row->status === 'applied' ? 'ok' : 'muted'; ?>"><?php echo esc_html($row->status); ?></span></td><td><?php echo esc_html(number_format_i18n($row->n)); ?></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                </section>
+            </div>
+
+            <div class="osh-grid two">
+                <section class="osh-panel">
+                    <h2>عملیات گروهی</h2>
+                    <table class="osh-table"><thead><tr><th>وضعیت</th><th>تعداد</th><th>موفق</th><th>ناموفق</th></tr></thead><tbody>
+                    <?php if (!$batchStats) : ?><tr><td colspan="4" class="muted">عملیاتی ثبت نشده است.</td></tr><?php endif; ?>
+                    <?php foreach ($batchStats as $row) : ?><tr><td><?php echo esc_html($row->status); ?></td><td><?php echo esc_html($row->n); ?></td><td><?php echo esc_html($row->ok); ?></td><td><?php echo esc_html($row->failed); ?></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                    <?php if ($failedBatches) : ?>
+                        <h3>عملیات دارای خطا</h3>
+                        <table class="osh-table"><thead><tr><th>شناسه</th><th>ناموفق</th><th></th></tr></thead><tbody>
+                        <?php foreach ($failedBatches as $batch) : ?><tr><td><code><?php echo esc_html($batch->id); ?></code></td><td><?php echo esc_html($batch->failed); ?></td><td><a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-pricing', 'batch_id' => $batch->id], admin_url('admin.php'))); ?>">جزئیات</a></td></tr><?php endforeach; ?>
+                        </tbody></table>
+                    <?php endif; ?>
+                </section>
+
+                <section class="osh-panel">
+                    <h2>ارسال‌های کانال</h2>
+                    <table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت</th><th>تعداد</th></tr></thead><tbody>
+                    <?php if (!$jobStats) : ?><tr><td colspan="3" class="muted">ارسالی ثبت نشده است.</td></tr><?php endif; ?>
+                    <?php foreach ($jobStats as $row) : ?><tr><td><?php echo esc_html($row->channel_key); ?></td><td><?php echo esc_html($row->status); ?></td><td><?php echo esc_html($row->n); ?></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                    <?php if ($failedJobs) : ?>
+                        <h3>خطاهای اخیر</h3>
+                        <table class="osh-table"><thead><tr><th>کانال</th><th>خطا</th></tr></thead><tbody>
+                        <?php foreach ($failedJobs as $job) : ?><tr><td><?php echo esc_html($job->channel_key); ?></td><td><?php echo esc_html(mb_substr((string) $job->error, 0, 120)); ?></td></tr><?php endforeach; ?>
+                        </tbody></table>
+                    <?php endif; ?>
+                </section>
+            </div>
+            <?php
+        });
     }
     public static function saveChannelRule(): void
     {
