@@ -161,6 +161,20 @@ async function main() {
   check('بخش قیمت کانال نمایش داده می‌شود', pricing.text.includes('قیمت اختصاصی هر کانال'));
   check('بدون اسکرول افقی در دسکتاپ', pricing.w <= pricing.vw + 2, `${pricing.w}/${pricing.vw}`);
 
+  // AJAX batch status endpoint from the browser (nonce + cookie)
+  const ajax = await evaluate(`(async () => {
+    if (!window.OSH_AJAX) return { ok: false, reason: 'no config' };
+    const res = await fetch(OSH_AJAX.url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ action: 'osh_batch_status', nonce: OSH_AJAX.nonce })
+    });
+    const json = await res.json();
+    return { ok: json.success === true, status: res.status, batches: json.data && json.data.batches ? json.data.batches.length : 0 };
+  })()`);
+  check('AJAX وضعیت عملیات در مرورگر', ajax.ok, JSON.stringify(ajax));
+
   // currency form -> real engine round-trip
   const loaded = cdp.waitFor('Page.loadEventFired');
   await evaluate(`(() => {
