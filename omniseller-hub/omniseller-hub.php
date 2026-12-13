@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.17
+ * Version:     1.3.18
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.17');
+define('OSH_VERSION', '1.3.18');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -232,7 +232,7 @@ final class OSH_Plugin
             qty int(11) NOT NULL DEFAULT 0,
             status varchar(20) NOT NULL DEFAULT 'reserved',
             created_at datetime NOT NULL,
-            PRIMARY KEY (id), UNIQUE KEY order_product_variation (order_id, product_id, variation_id)
+            PRIMARY KEY (id), UNIQUE KEY order_product_variation_warehouse (order_id, product_id, variation_id, warehouse)
         ) $charset;
         CREATE TABLE {$p}price_rules (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -296,6 +296,15 @@ final class OSH_Plugin
         if ($legacyIndex) {
             $wpdb->query("ALTER TABLE {$reservations} DROP INDEX order_product");
         }
+        $legacyReservationIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$reservations} WHERE Key_name = %s", 'order_product_variation'));
+        if ($legacyReservationIndex) {
+            $wpdb->query("ALTER TABLE {$reservations} DROP INDEX order_product_variation");
+        }
+        $warehouseIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$reservations} WHERE Key_name = %s", 'order_product_variation_warehouse'));
+        if (!$warehouseIndex) {
+            $wpdb->query("DELETE r1 FROM {$reservations} r1 INNER JOIN {$reservations} r2 ON r1.order_id = r2.order_id AND r1.product_id = r2.product_id AND r1.variation_id = r2.variation_id AND r1.warehouse = r2.warehouse AND r1.id < r2.id");
+            $wpdb->query("ALTER TABLE {$reservations} ADD UNIQUE KEY order_product_variation_warehouse (order_id, product_id, variation_id, warehouse)");
+        }
         self::seedChannels();
         if (!get_option('osh_feed_key')) {
             update_option('osh_feed_key', wp_generate_password(24, false), false);
@@ -340,7 +349,10 @@ final class OSH_Plugin
 
     private static function key(): string
     {
-        $secret = defined('AUTH_KEY') ? AUTH_KEY : 'osh-fallback-key';
+        $secret = defined('AUTH_KEY') ? (string) AUTH_KEY : '';
+        if (strlen($secret) < 16) {
+            return ''; // fail closed: never derive a key from a guessable constant
+        }
         return hash('sha256', 'omniseller-hub|' . $secret, true);
     }
 
@@ -349,8 +361,8 @@ final class OSH_Plugin
         if ($plain === '') {
             return '';
         }
-        if (!function_exists('sodium_crypto_secretbox')) {
-            return 'plain:' . base64_encode($plain); // documented fallback, never silently claims encryption
+        if (!function_exists('sodium_crypto_secretbox') || self::key() === '') {
+            return ''; // fail closed instead of storing a reversible secret
         }
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         return 'enc:' . base64_encode($nonce . sodium_crypto_secretbox($plain, $nonce, self::key()));
@@ -358,11 +370,8 @@ final class OSH_Plugin
 
     public static function decrypt(string $stored): string
     {
-        if (str_starts_with($stored, 'plain:')) {
-            return (string) base64_decode(substr($stored, 6));
-        }
-        if (!str_starts_with($stored, 'enc:') || !function_exists('sodium_crypto_secretbox_open')) {
-            return '';
+        if (str_starts_with($stored, 'plain:') || !str_starts_with($stored, 'enc:') || !function_exists('sodium_crypto_secretbox_open') || self::key() === '') {
+            return ''; // legacy plaintext tokens are rejected and must be re-entered
         }
         $raw = (string) base64_decode(substr($stored, 4));
         $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
@@ -2173,7 +2182,7 @@ public static function applyPricing(): void
             }
             $calendarDays = [];
             for ($dayOffset = 0; $dayOffset < 30; $dayOffset++) {
-                $day = gmdate('Y-m-d', strtotime("+{$dayOffset} days"));
+                $day = wp_date('Y-m-d', strtotime("+{$dayOffset} days"));
                 $names = [];
                 foreach ($campaigns as $row) {
                     if ($row->status === 'cancelled') continue;

@@ -65,10 +65,12 @@ final class OSH_Batches
     {
         global $wpdb;
         $table = OSH_Plugin::table('batches');
+        $staleBefore = wp_date('Y-m-d H:i:s', time() - 900);
         $updated = $wpdb->query($wpdb->prepare(
-            "UPDATE {$table} SET status = 'running', updated_at = %s WHERE id = %s AND status = 'pending'",
+            "UPDATE {$table} SET status = 'running', updated_at = %s WHERE id = %s AND (status = 'pending' OR (status = 'running' AND updated_at < %s))",
             current_time('mysql'),
-            $id
+            $id,
+            $staleBefore
         ));
         return $updated === 1;
     }

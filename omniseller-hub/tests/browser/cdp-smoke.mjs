@@ -199,7 +199,7 @@ async function main() {
 
   // mobile layout
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await navigate(`${BASE}/`);
+  await navigate(`${BASE}/wp-admin/admin.php?page=omniseller-hub`);
   const mobile = await evaluate("({ w: document.documentElement.scrollWidth, vw: window.innerWidth, dir: document.documentElement.dir })");
   check('موبایل بدون اسکرول افقی', mobile.w <= mobile.vw + 2, `${mobile.w}/${mobile.vw}`);
   check('جهت صفحه RTL است', mobile.dir === 'rtl', mobile.dir);
