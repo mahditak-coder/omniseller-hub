@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.10
+ * Version:     1.3.11
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.10');
+define('OSH_VERSION', '1.3.11');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -845,7 +845,7 @@ final class OSH_Plugin
                         <label>نرخ دلار<input type="number" name="rate_usd" step="1" min="1" value="<?php echo esc_attr($savedRates['USD'] ?? 60000); ?>"></label>
                         <label>نرخ یورو<input type="number" name="rate_eur" step="1" min="1" value="<?php echo esc_attr($savedRates['EUR'] ?? 65000); ?>"></label>
                         <label>نرخ درهم<input type="number" name="rate_aed" step="1" min="1" value="<?php echo esc_attr($savedRates['AED'] ?? 16000); ?>"></label>
-                        <label>دسته‌بندی<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                        <label>دسته‌بندی<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>" <?php selected((int) ($editing->category_id ?? 0), (int) $cat->term_id); ?>><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
                     </div>
                     <label class="osh-wide">محصولات (چندتایی، اختیاری)<select name="products[]" multiple size="5"><?php foreach ($marketProducts as $marketProduct) : ?><option value="<?php echo esc_attr($marketProduct->get_id()); ?>"><?php echo esc_html($marketProduct->get_name()); ?></option><?php endforeach; ?></select></label>
                     <button class="button button-secondary">پیش‌نمایش گروهی</button>
@@ -2052,6 +2052,10 @@ public static function applyPricing(): void
             $campaigns = $wpdb->get_results('SELECT * FROM ' . self::table('campaigns') . ' ORDER BY id DESC');
             $channels = $wpdb->get_results('SELECT channel_key, label FROM ' . self::table('channels') . ' ORDER BY id');
             $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
+            $editId = (int) ($_GET['campaign_id'] ?? 0);
+            $editing = $editId ? $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $editId)) : null;
+            $editingProducts = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT product_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d', $editing->id))) : [];
+            $editingChannels = $editing ? array_map('trim', explode(',', (string) $editing->channels)) : ['woocommerce'];
             $counts = [];
             foreach ($wpdb->get_results('SELECT campaign_id, COUNT(*) n FROM ' . self::table('campaign_products') . ' GROUP BY campaign_id') as $row) {
                 $counts[(int) $row->campaign_id] = (int) $row->n;
@@ -2059,26 +2063,26 @@ public static function applyPricing(): void
             $statusLabels = ['draft' => 'پیش‌نویس', 'scheduled' => 'زمان‌بندی‌شده', 'running' => 'فعال', 'ended' => 'پایان‌یافته', 'cancelled' => 'لغوشده'];
             ?>
             <section class="osh-panel">
-                <h2>کمپین جدید</h2>
+                <h2><?php echo $editing ? 'ویرایش کمپین' : 'کمپین جدید'; ?></h2>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
                     <?php wp_nonce_field('osh_save_campaign', 'osh_nonce'); ?>
                     <input type="hidden" name="action" value="osh_save_campaign">
-                    <input type="hidden" name="campaign_id" value="0">
+                    <input type="hidden" name="campaign_id" value="<?php echo esc_attr($editing->id ?? 0); ?>">
                     <div class="osh-fields">
-                        <label>نام کمپین<input type="text" name="name" required placeholder="مثلاً بلک فرایدی"></label>
-                        <label>توضیحات<input type="text" name="description" maxlength="190"></label>
-                        <label>شروع<input type="datetime-local" name="start_at" required></label>
-                        <label>پایان<input type="datetime-local" name="end_at" required></label>
-                        <label>نوع تخفیف<select name="type"><option value="percent">درصدی</option><option value="fixed">مبلغ ثابت</option><option value="set">قیمت فروش مستقیم</option></select></label>
-                        <label>مقدار<input type="number" name="amount" step="0.01" min="0" value="10" required></label>
-                        <label>گردکردن به<input type="number" name="round_to" min="1" value="1000"></label>
+                        <label>نام کمپین<input type="text" name="name" required placeholder="مثلاً بلک فرایدی" value="<?php echo esc_attr($editing->name ?? ''); ?>"></label>
+                        <label>توضیحات<input type="text" name="description" maxlength="190" value="<?php echo esc_attr($editing->description ?? ''); ?>"></label>
+                        <label>شروع<input type="datetime-local" name="start_at" required value="<?php echo esc_attr($editing ? str_replace(' ', 'T', $editing->start_at) : ''); ?>"></label>
+                        <label>پایان<input type="datetime-local" name="end_at" required value="<?php echo esc_attr($editing ? str_replace(' ', 'T', $editing->end_at) : ''); ?>"></label>
+                        <label>نوع تخفیف<select name="type"><option value="percent" <?php selected($editing->type ?? 'percent', 'percent'); ?>>درصدی</option><option value="fixed" <?php selected($editing->type ?? '', 'fixed'); ?>>مبلغ ثابت</option><option value="set" <?php selected($editing->type ?? '', 'set'); ?>>قیمت فروش مستقیم</option></select></label>
+                        <label>مقدار<input type="number" name="amount" step="0.01" min="0" value="<?php echo esc_attr($editing->amount ?? 10); ?>" required></label>
+                        <label>گردکردن به<input type="number" name="round_to" min="1" value="<?php echo esc_attr($editing->round_to ?? 1000); ?>"></label>
                         <label>دسته‌بندی (اختیاری)<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
                     </div>
                     <div class="osh-fields">
-                        <label class="osh-wide">محصولات (چندتایی)<select name="products[]" multiple size="6"><?php foreach ($products as $campaignProduct) : ?><option value="<?php echo esc_attr($campaignProduct->get_id()); ?>"><?php echo esc_html($campaignProduct->get_name()); ?></option><?php endforeach; ?></select></label>
-                        <label>کانال‌ها<select name="channels[]" multiple size="3"><?php foreach ($channels as $channel) : ?><option value="<?php echo esc_attr($channel->channel_key); ?>" <?php selected($channel->channel_key, 'woocommerce'); ?>><?php echo esc_html($channel->label); ?></option><?php endforeach; ?></select></label>
-                        <label class="osh-check"><input type="checkbox" name="show_label" checked> نمایش برچسب کمپین</label>
-                        <label class="osh-check"><input type="checkbox" name="show_strikethrough" checked> نمایش قیمت قبلی خط‌خورده</label>
+                        <label class="osh-wide">محصولات (چندتایی)<select name="products[]" multiple size="6"><?php foreach ($products as $campaignProduct) : ?><option value="<?php echo esc_attr($campaignProduct->get_id()); ?>" <?php selected(in_array($campaignProduct->get_id(), $editingProducts, true)); ?>><?php echo esc_html($campaignProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                        <label>کانال‌ها<select name="channels[]" multiple size="3"><?php foreach ($channels as $channel) : ?><option value="<?php echo esc_attr($channel->channel_key); ?>" <?php selected(in_array($channel->channel_key, $editingChannels, true)); ?>><?php echo esc_html($channel->label); ?></option><?php endforeach; ?></select></label>
+                        <label class="osh-check"><input type="checkbox" name="show_label" <?php checked($editing ? (int) $editing->show_label : 1); ?>> نمایش برچسب کمپین</label>
+                        <label class="osh-check"><input type="checkbox" name="show_strikethrough" <?php checked($editing ? (int) $editing->show_strikethrough : 1); ?>> نمایش قیمت قبلی خط‌خورده</label>
                     </div>
                     <div class="osh-inline">
                         <button class="button button-primary" name="phase" value="save">ذخیره کمپین</button>
@@ -2144,6 +2148,7 @@ public static function applyPricing(): void
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_end_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="ended"><button class="button">پایان و بازگردانی</button></form>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_end_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="cancelled"><button class="button">لغو</button></form>
                             <?php endif; ?>
+                            <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'campaign_id' => (int) $campaign->id], admin_url('admin.php'))); ?>">ویرایش</a>
                             <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'history_id' => (int) $campaign->id], admin_url('admin.php'))); ?>">تاریخچه</a>
                             <?php if ($campaign->status !== 'running') : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button">حذف</button></form>
@@ -2185,6 +2190,13 @@ public static function applyPricing(): void
         }
         $data['updated_at'] = current_time('mysql');
         if ($id) {
+            $existing = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
+            if ($existing && $existing->status === 'running') {
+                self::redirect('osh-campaigns', 'کمپین در حال اجراست؛ اول آن را پایان بده.', 'error');
+            }
+            if ($existing && in_array($existing->status, ['ended', 'cancelled'], true)) {
+                $data['status'] = 'draft';
+            }
             $wpdb->update(self::table('campaigns'), $data, ['id' => $id]);
         } else {
             $data['created_at'] = current_time('mysql');
