@@ -1,4 +1,4 @@
-# QA Report (1.3.19)
+# QA Report (1.3.20)
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
@@ -8,11 +8,14 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | Pricing unit tests (`php tests/test-pricing.php`) | PASS (36 checks) |
 | Automation unit tests (`php tests/test-automation.php`) | PASS (7 checks) |
 | Jalali/utils unit tests (`php tests/test-utils.php`) | PASS (8 checks) |
+| Release consistency (header, constant, readme, DB version) | PASS (5 checks) |
 | Inventory integration on a DB clone: Woo CRUD mirror, main-warehouse adjustment, reserve/release, idempotent hold, paid-order deduction exactly once, settlement clears the hold, cancel restores stock, secondary warehouse, reject below reserved, ledger, full sync | PASS (11/11) |
 | Upgrade lifecycle: idempotent re-run, concurrent lock (blocked for 5s), never downgrade, failed step blocks menus and retries | PASS |
 | Fresh install on an empty schema | PASS (16 tables, 3 channels, feed key, reconcile 17 stock-managed items) |
 | Uninstall with explicit opt-in | PASS (0 plugin tables, 0 `osh_` options remain) |
 | HPOS compatibility declaration | PASS (WooCommerce reports the plugin compatible) |
+| Batch queue integration on a DB clone: apply/retry/dead letter, derived counters, no double apply after a simulated crash, full rollback when a save fails, pause/resume/cancel, stale-worker recovery | PASS (21/21) |
+| Two concurrent batch workers on one batch | PASS (exactly one ran; 6/6 rows, 0 duplicates) |
 | Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |
 | Telegram live delivery | BLOCKED (no verified bot token in the environment) |
 | Torob marketplace acceptance | NOT TESTED (feed works locally; marketplace approval is external) |

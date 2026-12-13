@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.19
+ * Version:     1.3.20
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,12 +18,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.19');
+define('OSH_VERSION', '1.3.20');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
 
 require_once OSH_DIR . 'includes/class-osh-pricing.php';
+require_once OSH_DIR . 'includes/class-osh-db.php';
 require_once OSH_DIR . 'includes/class-osh-upgrades.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
@@ -92,6 +93,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('wp_loaded', [self::class, 'torobEndpoint']);
         add_action('admin_init', [self::class, 'catchUpCampaigns']);
+        add_action('admin_init', [OSH_Batches::class, 'recover']);
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
         add_action('admin_notices', [self::class, 'wooNotice']);
         add_action('osh_process_job', [self::class, 'processJob']);
@@ -198,6 +200,8 @@ final class OSH_Plugin
             new_price decimal(18,2) NOT NULL DEFAULT 0,
             status varchar(20) NOT NULL DEFAULT 'pending',
             error text NULL,
+            attempts int(11) NOT NULL DEFAULT 0,
+            next_attempt_at datetime NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY batch_item (batch_id, product_id, variation_id), KEY batch_status (batch_id, status)
         ) $charset;
@@ -892,15 +896,17 @@ final class OSH_Plugin
                 <?php if ($detailId && OSH_Batches::get($detailId)) : ?>
                     <?php $detailItems = OSH_Batches::items($detailId); $detailBatch = OSH_Batches::get($detailId); ?>
                     <h3>جزئیات عملیات <code><?php echo esc_html($detailId); ?></code></h3>
-                    <table class="osh-table"><thead><tr><th>محصول</th><th>Variation</th><th>قیمت هدف</th><th>وضعیت</th><th>خطا</th></tr></thead><tbody>
-                    <?php if (!$detailItems) : ?><tr><td colspan="5" class="muted">ردیفی ندارد.</td></tr><?php endif; ?>
+                    <table class="osh-table"><thead><tr><th>محصول</th><th>Variation</th><th>قیمت هدف</th><th>وضعیت</th><th>تلاش</th><th>خطا</th></tr></thead><tbody>
+                    <?php if (!$detailItems) : ?><tr><td colspan="6" class="muted">ردیفی ندارد.</td></tr><?php endif; ?>
+                    <?php $itemStatus = ['pending' => 'در انتظار', 'done' => 'انجام‌شده', 'failed' => 'ناموفق']; ?>
                     <?php foreach ($detailItems as $detailItem) : ?>
                         <tr>
                             <td><?php echo esc_html(get_the_title((int) $detailItem->product_id) ?: '#' . $detailItem->product_id); ?></td>
                             <td><?php echo esc_html($detailItem->variation_id ?: '—'); ?></td>
                             <td><?php echo wp_kses_post(wc_price((float) $detailItem->new_price)); ?></td>
-                            <td><span class="osh-pill <?php echo $detailItem->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($detailItem->status); ?></span></td>
-                            <td><?php echo esc_html($detailItem->error ?: '—'); ?></td>
+                            <td><span class="osh-pill <?php echo $detailItem->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($itemStatus[$detailItem->status] ?? $detailItem->status); ?></span></td>
+                            <td><?php echo esc_html((int) $detailItem->attempts); ?></td>
+                            <td><?php echo esc_html($detailItem->error ?: '—'); ?><?php if (!empty($detailItem->next_attempt_at)) : ?><small class="muted"> تلاش بعدی: <?php echo esc_html(OSH_Utils::jdate($detailItem->next_attempt_at)); ?></small><?php endif; ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody></table>
@@ -1942,6 +1948,9 @@ public static function applyPricing(): void
             self::redirect('osh-pricing', 'اول پیش‌نمایش گروهی بگیر.', 'error');
         }
         $batchId = OSH_Batches::create('currency', $stored['rows']);
+        if ($batchId === '') {
+            self::redirect('osh-pricing', 'ساخت عملیات گروهی ناموفق بود.', 'error');
+        }
         delete_transient('osh_currency_batch_' . get_current_user_id());
         delete_transient('osh_currency_group_preview_' . get_current_user_id());
         self::audit('currency_batch_created', 'batch', 0, ['batch' => $batchId, 'rows' => count($stored['rows'])]);

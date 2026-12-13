@@ -1,4 +1,4 @@
-# Security Audit (self-review, 1.3.19)
+# Security Audit (self-review, 1.3.20)
 
 | Control | Status |
 |---|---|
@@ -14,6 +14,8 @@
 | Uninstall data policy | PASS (opt-in deletes every plugin table and option) |
 | Failed schema upgrade fails closed | PASS (plugin operations stop, retry backoff, no version bump) |
 | Inventory and reservation writes are transactional | PASS (row locks, ledger, rollback) |
+| Batch items are atomic (price, history and status commit together) | PASS (rollback verified) |
+| Batch workers cannot run the same batch twice | PASS (atomic lock, concurrent test) |
 | Rate limiting on the feed | FAIL |
 | Independent penetration test | NOT TESTED |
 | WordPress security plugin compatibility | NOT TESTED |

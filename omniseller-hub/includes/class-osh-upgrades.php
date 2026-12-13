@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.3.19';
+    public const VERSION = '1.3.20';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -87,6 +87,7 @@ final class OSH_Upgrades
             'reservations' => ['order_product_variation_warehouse', 'order_id,product_id,variation_id,warehouse', ['order_product', 'order_product_variation']],
             'channel_prices' => ['product_variation_channel', 'product_id,variation_id,channel_key', ['product_channel']],
             'campaign_products' => ['campaign_item', 'campaign_id,product_id,variation_id', ['campaign_product']],
+            'batch_items' => ['batch_item', 'batch_id,product_id,variation_id', []],
         ];
         foreach ($keys as $name => [$key, $columns, $obsolete]) {
             $table = OSH_Plugin::table($name);
@@ -141,5 +142,15 @@ final class OSH_Upgrades
             }
         }
         update_option('osh_last_reconcile', OSH_Inventory::reconcile(), false);
+    }
+
+    private static function batchQueue(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('batch_items'), 0);
+        if (!in_array('attempts', $columns, true) || !in_array('next_attempt_at', $columns, true)) {
+            throw new RuntimeException('batch columns');
+        }
     }
 }

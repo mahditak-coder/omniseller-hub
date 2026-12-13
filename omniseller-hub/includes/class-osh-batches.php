@@ -1,6 +1,6 @@
 <?php
 /**
- * Durable, resumable batch processor with a DB cursor and worker lock.
+ * Durable, resumable batch processor: atomic items, bounded retries and recovery.
  *
  * @package OmniSellerHub
  */
@@ -12,7 +12,11 @@ if (!defined('ABSPATH')) {
 final class OSH_Batches
 {
     public const ACTIVE = ['pending', 'running', 'paused'];
+    public const MAX_ATTEMPTS = 3;
+    private const BACKOFF = [60, 300, 900];
+    private const STALE_SECONDS = 900;
 
+    /** Creates a batch and its items in one transaction. Returns '' on failure. */
     public static function create(string $type, array $rows): string
     {
         global $wpdb;
@@ -25,47 +29,68 @@ final class OSH_Batches
             }
             $unique[$key] = $row;
         }
-        $wpdb->insert(OSH_Plugin::table('batches'), [
-            'id' => $id,
-            'type' => $type,
-            'status' => 'pending',
-            'total' => count($unique),
-            'success' => 0,
-            'failed' => 0,
-            'message' => '',
-            'created_at' => current_time('mysql'),
-            'updated_at' => current_time('mysql')
-        ], ['%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s']);
-        foreach ($unique as $row) {
-            $wpdb->insert(OSH_Plugin::table('batch_items'), [
-                'batch_id' => $id,
-                'product_id' => (int) $row['product_id'],
-                'variation_id' => (int) ($row['variation_id'] ?? 0),
-                'new_price' => (float) $row['new_price'],
-                'status' => 'pending',
-                'updated_at' => current_time('mysql')
-            ], ['%s', '%d', '%d', '%f', '%s', '%s']);
+        if (!$unique) {
+            return '';
+        }
+        $result = OSH_DB::transaction(static function () use ($wpdb, $id, $type, $unique) {
+            $now = current_time('mysql');
+            if ($wpdb->insert(OSH_Plugin::table('batches'), [
+                'id' => $id, 'type' => $type, 'status' => 'pending', 'total' => count($unique),
+                'success' => 0, 'failed' => 0, 'message' => '', 'created_at' => $now, 'updated_at' => $now
+            ], ['%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s']) === false) {
+                throw new RuntimeException('ثبت عملیات ناموفق بود.');
+            }
+            foreach ($unique as $row) {
+                if ($wpdb->insert(OSH_Plugin::table('batch_items'), [
+                    'batch_id' => $id, 'product_id' => (int) $row['product_id'],
+                    'variation_id' => (int) ($row['variation_id'] ?? 0), 'new_price' => (float) $row['new_price'],
+                    'status' => 'pending', 'attempts' => 0, 'updated_at' => $now
+                ], ['%s', '%d', '%d', '%f', '%s', '%d', '%s']) === false) {
+                    throw new RuntimeException('ثبت ردیف عملیات ناموفق بود.');
+                }
+            }
+            return ['id' => $id];
+        });
+        if (!$result['ok']) {
+            return '';
         }
         self::schedule($id);
         return $id;
     }
 
+    /** Queues exactly one follow-up chunk; duplicates are suppressed. */
     public static function schedule(string $id, int $delay = 1): void
     {
+        $args = [$id];
+        $when = time() + max(1, $delay);
         if (function_exists('as_schedule_single_action')) {
-            as_schedule_single_action(time() + $delay, 'osh_process_batch', [$id], 'omniseller-hub');
+            if (!function_exists('as_has_scheduled_action') || !as_has_scheduled_action('osh_process_batch', $args, 'omniseller-hub')) {
+                as_schedule_single_action($when, 'osh_process_batch', $args, 'omniseller-hub');
+            }
             return;
         }
-        // No Action Scheduler: run one safe chunk in the current request.
-        self::process($id);
+        if (!wp_next_scheduled('osh_process_batch', $args)) {
+            wp_schedule_single_event($when, 'osh_process_batch', $args);
+        }
+        if ($delay <= 1 && !wp_doing_cron() && function_exists('spawn_cron')) {
+            spawn_cron($when);
+        }
     }
 
-    /** Atomic worker lock: only one process can move a batch from pending to running. */
+    private static function unschedule(string $id): void
+    {
+        if (function_exists('as_unschedule_action')) {
+            as_unschedule_action('osh_process_batch', [$id], 'omniseller-hub');
+        }
+        wp_clear_scheduled_hook('osh_process_batch', [$id]);
+    }
+
+    /** Atomic worker lock: only one process can move a batch from pending (or a stale run) to running. */
     private static function lock(string $id): bool
     {
         global $wpdb;
         $table = OSH_Plugin::table('batches');
-        $staleBefore = wp_date('Y-m-d H:i:s', time() - 900);
+        $staleBefore = wp_date('Y-m-d H:i:s', time() - self::STALE_SECONDS);
         $updated = $wpdb->query($wpdb->prepare(
             "UPDATE {$table} SET status = 'running', updated_at = %s WHERE id = %s AND (status = 'pending' OR (status = 'running' AND updated_at < %s))",
             current_time('mysql'),
@@ -75,7 +100,7 @@ final class OSH_Batches
         return $updated === 1;
     }
 
-    /** Processes one chunk. Safe to call again after a crash. */
+    /** Processes one bounded chunk. Safe to call again after a crash. */
     public static function process(string $id, int $limit = 10): array
     {
         global $wpdb;
@@ -84,67 +109,146 @@ final class OSH_Batches
         if (!self::lock($id)) {
             return ['ok' => false, 'reason' => 'این عملیات در حال اجراست یا متوقف شده است'];
         }
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$items} WHERE batch_id = %s AND status = 'pending' ORDER BY id LIMIT %d", $id, max(1, $limit)));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$items} WHERE batch_id = %s AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= %s) ORDER BY id LIMIT %d",
+            $id,
+            current_time('mysql'),
+            max(1, min(50, $limit))
+        ));
         $success = 0;
+        $retrying = 0;
         $failed = 0;
         foreach ($rows as $row) {
-            try {
-                $item = (int) $row->variation_id ? wc_get_product((int) $row->variation_id) : wc_get_product((int) $row->product_id);
-                if (!$item) {
-                    throw new RuntimeException('محصول یا Variation پیدا نشد');
-                }
-                $old = (float) $item->get_regular_price();
-                $item->set_regular_price((string) $row->new_price);
-                $item->save();
-                $wpdb->insert(OSH_Plugin::table('price_history'), [
-                    'batch_id' => $id,
-                    'created_at' => current_time('mysql'),
-                    'user_id' => get_current_user_id(),
-                    'channel_key' => 'woocommerce',
-                    'rule_id' => 0,
-                    'product_id' => (int) $row->product_id,
-                    'variation_id' => (int) $row->variation_id,
-                    'old_price' => $old,
-                    'new_price' => (float) $row->new_price,
-                    'status' => 'applied'
-                ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']);
-                $wpdb->update($items, ['status' => 'done', 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%s', '%s'], ['%d']);
+            $outcome = self::applyItem($row, $id);
+            if (!empty($outcome['ok'])) {
                 $success++;
-            } catch (Throwable $error) {
-                $wpdb->update($items, ['status' => 'failed', 'error' => $error->getMessage(), 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%s', '%s', '%s'], ['%d']);
+            } elseif (!empty($outcome['retry'])) {
+                $retrying++;
+            } else {
                 $failed++;
             }
         }
-        $pending = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$items} WHERE batch_id = %s AND status = 'pending'", $id));
-        $current = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$batches} WHERE id = %s", $id));
-        $status = $current->status === 'running' ? ($pending > 0 ? 'pending' : 'done') : $current->status;
+        // Counters are always derived from items, so they self-heal after a crash.
+        $counts = $wpdb->get_row($wpdb->prepare(
+            "SELECT COUNT(*) total, COALESCE(SUM(status = 'done'), 0) done, COALESCE(SUM(status = 'failed'), 0) failed, COALESCE(SUM(status = 'pending'), 0) pending, MIN(CASE WHEN status = 'pending' THEN next_attempt_at END) next_at FROM {$items} WHERE batch_id = %s",
+            $id
+        ));
+        $current = self::get($id);
+        if (!$current || !$counts) {
+            return ['ok' => false, 'reason' => 'عملیات پیدا نشد'];
+        }
+        $status = in_array($current->status, ['paused', 'cancelled'], true)
+            ? $current->status
+            : ((int) $counts->pending > 0 ? 'pending' : 'done');
         $wpdb->update($batches, [
             'status' => $status,
-            'success' => (int) $current->success + $success,
-            'failed' => (int) $current->failed + $failed,
+            'total' => (int) $counts->total,
+            'success' => (int) $counts->done,
+            'failed' => (int) $counts->failed,
             'updated_at' => current_time('mysql')
-        ], ['id' => $id], ['%s', '%d', '%d', '%s'], ['%s']);
-        if ($pending > 0 && $status === 'pending') {
-            self::schedule($id, 2);
+        ], ['id' => $id], ['%s', '%d', '%d', '%d', '%s'], ['%s']);
+        if ($status === 'pending') {
+            $next = $counts->next_at ? strtotime($counts->next_at) : 0;
+            self::schedule($id, $next > time() ? $next - time() : 2);
         }
-        return ['ok' => true, 'batch' => $id, 'processed' => count($rows), 'success' => $success, 'failed' => $failed, 'remaining' => $pending, 'status' => $status];
+        return ['ok' => true, 'batch' => $id, 'processed' => count($rows), 'success' => $success, 'retrying' => $retrying, 'failed' => $failed, 'remaining' => (int) $counts->pending, 'status' => $status];
+    }
+
+    /**
+     * Applies one item atomically: price, history and item status commit together.
+     * A crash therefore leaves either the complete result or a retryable item.
+     */
+    private static function applyItem(object $row, string $batchId): array
+    {
+        global $wpdb;
+        $target = (float) $row->new_price;
+        $postId = (int) $row->variation_id ?: (int) $row->product_id;
+        $result = OSH_DB::transaction(static function () use ($wpdb, $row, $batchId, $target, $postId) {
+            // Serialize against any other writer of this product's regular price.
+            $wpdb->get_col($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_regular_price' FOR UPDATE", $postId));
+            if ($wpdb->last_error) {
+                throw new RuntimeException('قفل قیمت محصول ممکن نشد.');
+            }
+            wp_cache_delete($postId, 'post_meta');
+            $item = wc_get_product($postId);
+            if (!$item) {
+                throw new RuntimeException('محصول یا Variation پیدا نشد');
+            }
+            $history = OSH_Plugin::table('price_history');
+            $items = OSH_Plugin::table('batch_items');
+            $existing = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT id FROM {$history} WHERE batch_id = %s AND product_id = %d AND variation_id = %d AND channel_key = 'woocommerce' LIMIT 1",
+                $batchId,
+                (int) $row->product_id,
+                (int) $row->variation_id
+            ));
+            if ($existing) {
+                // A previous run applied it but could not finish the bookkeeping.
+                if ($wpdb->update($items, ['status' => 'done', 'error' => null, 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%s', '%s', '%s', '%s'], ['%d']) !== 1) {
+                    throw new RuntimeException('ثبت وضعیت ردیف ناموفق بود.');
+                }
+                return ['state' => 'recovered'];
+            }
+            $old = (float) $item->get_regular_price();
+            $state = abs($old - $target) < 0.009 ? 'unchanged' : 'applied';
+            if ($state === 'applied') {
+                $item->set_regular_price((string) $target);
+                $item->save();
+                if (abs((float) $item->get_regular_price() - $target) > 0.009) {
+                    throw new RuntimeException('قیمت ذخیره‌شده با هدف مطابقت ندارد.');
+                }
+            }
+            if ($wpdb->insert($history, [
+                'batch_id' => $batchId, 'created_at' => current_time('mysql'), 'user_id' => get_current_user_id(),
+                'channel_key' => 'woocommerce', 'rule_id' => 0, 'product_id' => (int) $row->product_id,
+                'variation_id' => (int) $row->variation_id, 'old_price' => $old, 'new_price' => $target, 'status' => $state
+            ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']) === false) {
+                throw new RuntimeException('ثبت تاریخچه قیمت ناموفق بود.');
+            }
+            if ($wpdb->update($items, ['status' => 'done', 'error' => null, 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%s', '%s', '%s', '%s'], ['%d']) !== 1) {
+                throw new RuntimeException('ثبت وضعیت ردیف ناموفق بود.');
+            }
+            return ['state' => $state];
+        });
+        if ($result['ok']) {
+            return ['ok' => true];
+        }
+        $attempts = (int) $row->attempts + 1;
+        $max = max(1, (int) apply_filters('osh_batch_max_attempts', self::MAX_ATTEMPTS));
+        $backoff = array_values((array) apply_filters('osh_batch_backoff', self::BACKOFF));
+        $retry = $attempts < $max;
+        $delay = $retry ? max(0, (int) ($backoff[min($attempts - 1, count($backoff) - 1)] ?? 60)) : 0;
+        $items = OSH_Plugin::table('batch_items');
+        $wpdb->update($items, [
+            'attempts' => $attempts,
+            'status' => $retry ? 'pending' : 'failed',
+            'next_attempt_at' => $retry ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
+            'error' => substr((string) ($result['error'] ?? 'خطای نامشخص'), 0, 300),
+            'updated_at' => current_time('mysql')
+        ], ['id' => (int) $row->id], ['%d', '%s', '%s', '%s', '%s'], ['%d']);
+        return ['ok' => false, 'retry' => $retry, 'error' => $result['error'] ?? ''];
     }
 
     public static function pause(string $id): void
     {
         global $wpdb;
-        $wpdb->query($wpdb->prepare("UPDATE " . OSH_Plugin::table('batches') . " SET status = 'paused', updated_at = %s WHERE id = %s AND status IN ('pending','running')", current_time('mysql'), $id));
+        $changed = $wpdb->query($wpdb->prepare("UPDATE " . OSH_Plugin::table('batches') . " SET status = 'paused', updated_at = %s WHERE id = %s AND status IN ('pending','running')", current_time('mysql'), $id));
+        if ($changed) {
+            self::unschedule($id);
+        }
     }
 
     public static function resume(string $id): array
     {
         global $wpdb;
         $table = OSH_Plugin::table('batches');
-        $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %s", $id));
+        $row = self::get($id);
         if (!$row || !in_array($row->status, ['paused', 'failed'], true)) {
             return ['ok' => false, 'reason' => 'این عملیات قابل ادامه نیست'];
         }
-        $wpdb->update($table, ['status' => 'pending', 'updated_at' => current_time('mysql')], ['id' => $id], ['%s', '%s'], ['%s']);
+        if ($wpdb->update($table, ['status' => 'pending', 'updated_at' => current_time('mysql')], ['id' => $id], ['%s', '%s'], ['%s']) !== 1) {
+            return ['ok' => false, 'reason' => 'ادامه عملیات ممکن نشد'];
+        }
         self::schedule($id);
         return ['ok' => true, 'batch' => $id];
     }
@@ -152,7 +256,10 @@ final class OSH_Batches
     public static function cancel(string $id): void
     {
         global $wpdb;
-        $wpdb->query($wpdb->prepare("UPDATE " . OSH_Plugin::table('batches') . " SET status = 'cancelled', updated_at = %s WHERE id = %s AND status IN ('pending','running','paused')", current_time('mysql'), $id));
+        $changed = $wpdb->query($wpdb->prepare("UPDATE " . OSH_Plugin::table('batches') . " SET status = 'cancelled', updated_at = %s WHERE id = %s AND status IN ('pending','running','paused','failed')", current_time('mysql'), $id));
+        if ($changed) {
+            self::unschedule($id);
+        }
     }
 
     public static function get(string $id): ?object
@@ -173,21 +280,46 @@ final class OSH_Batches
         return $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('batch_items') . ' WHERE batch_id = %s ORDER BY id LIMIT %d', $id, $limit));
     }
 
-    /** Re-queues failed items only; successful rows are never processed twice. */
+    /** Re-queues dead-letter items only; successful rows are never processed twice. */
     public static function retryFailed(string $id): array
     {
         global $wpdb;
-        $batch = self::get($id);
-        if (!$batch) {
+        if (!self::get($id)) {
             return ['ok' => false, 'error' => 'عملیات پیدا نشد'];
         }
         $items = OSH_Plugin::table('batch_items');
-        $count = $wpdb->query($wpdb->prepare("UPDATE {$items} SET status = 'pending', error = NULL, updated_at = %s WHERE batch_id = %s AND status = 'failed'", current_time('mysql'), $id));
+        $count = $wpdb->query($wpdb->prepare("UPDATE {$items} SET status = 'pending', attempts = 0, next_attempt_at = NULL, error = NULL, updated_at = %s WHERE batch_id = %s AND status = 'failed'", current_time('mysql'), $id));
         if (!$count) {
             return ['ok' => false, 'error' => 'مورد ناموفقی برای تلاش مجدد نیست'];
         }
         $wpdb->update(OSH_Plugin::table('batches'), ['status' => 'pending', 'failed' => 0, 'updated_at' => current_time('mysql')], ['id' => $id], ['%s', '%d', '%s'], ['%s']);
         self::schedule($id);
         return ['ok' => true, 'retried' => (int) $count];
+    }
+
+    /** Requeues crashed workers and batches whose scheduled action disappeared. */
+    public static function recover(): array
+    {
+        global $wpdb;
+        if (get_transient('osh_batch_recover')) {
+            return ['recovered' => [], 'rescheduled' => []];
+        }
+        set_transient('osh_batch_recover', 1, 5 * MINUTE_IN_SECONDS);
+        $table = OSH_Plugin::table('batches');
+        $staleBefore = wp_date('Y-m-d H:i:s', time() - self::STALE_SECONDS);
+        $recovered = [];
+        foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM {$table} WHERE status = 'running' AND updated_at < %s", $staleBefore)) as $id) {
+            $changed = $wpdb->query($wpdb->prepare("UPDATE {$table} SET status = 'pending', updated_at = %s WHERE id = %s AND status = 'running' AND updated_at < %s", current_time('mysql'), $id, $staleBefore));
+            if ($changed === 1) {
+                self::schedule($id);
+                $recovered[] = $id;
+            }
+        }
+        $rescheduled = [];
+        foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM {$table} WHERE status = 'pending' AND updated_at < %s LIMIT 20", wp_date('Y-m-d H:i:s', time() - 300))) as $id) {
+            self::schedule($id);
+            $rescheduled[] = $id;
+        }
+        return ['recovered' => $recovered, 'rescheduled' => $rescheduled];
     }
 }

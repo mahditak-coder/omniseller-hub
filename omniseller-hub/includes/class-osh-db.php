@@ -1,0 +1,53 @@
+<?php
+/**
+ * Small database primitives shared by transactional domains.
+ *
+ * @package OmniSellerHub
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class OSH_DB
+{
+    /**
+     * Runs a callback in a transaction (or a savepoint when nested).
+     * The callback returns an array merged into the successful result.
+     *
+     * @return array{ok: bool, error?: string}
+     */
+    public static function transaction(callable $operation): array
+    {
+        global $wpdb;
+        $point = 'osh_db_' . wp_rand(1, 99999999);
+        if (stripos($wpdb->db_server_info(), 'mariadb') !== false) {
+            $nested = $wpdb->get_var('SELECT @@session.in_transaction');
+        } else {
+            // With autocommit, MySQL discards this probe savepoint immediately.
+            $previous = $wpdb->suppress_errors();
+            $nested = null;
+            if ($wpdb->query("SAVEPOINT $point") !== false) {
+                if ($wpdb->query("RELEASE SAVEPOINT $point") !== false) {
+                    $nested = true;
+                } elseif ($wpdb->dbh instanceof mysqli && $wpdb->dbh->errno === 1305) {
+                    $nested = false;
+                }
+            }
+            $wpdb->suppress_errors($previous);
+        }
+        if ($nested === null || $wpdb->query($nested ? "SAVEPOINT $point" : 'START TRANSACTION') === false) {
+            return ['ok' => false, 'error' => 'شروع تراکنش پایگاه داده ممکن نیست.'];
+        }
+        try {
+            $result = $operation();
+            if ($wpdb->query($nested ? "RELEASE SAVEPOINT $point" : 'COMMIT') === false) {
+                throw new RuntimeException('تأیید تراکنش پایگاه داده ناموفق بود.');
+            }
+            return ['ok' => true] + (is_array($result) ? $result : []);
+        } catch (Throwable $error) {
+            $wpdb->query($nested ? "ROLLBACK TO SAVEPOINT $point" : 'ROLLBACK');
+            return ['ok' => false, 'error' => get_class($error) === RuntimeException::class ? $error->getMessage() : 'خطای پایگاه داده.'];
+        }
+    }
+}

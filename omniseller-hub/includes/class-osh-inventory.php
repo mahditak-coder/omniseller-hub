@@ -18,36 +18,7 @@ final class OSH_Inventory
     /** Woo callbacks may already be inside a checkout/refund transaction. */
     private static function transaction(callable $operation): array
     {
-        global $wpdb;
-        $point = 'osh_stock_' . wp_rand(1, 99999999);
-        if (stripos($wpdb->db_server_info(), 'mariadb') !== false) {
-            $nested = $wpdb->get_var('SELECT @@session.in_transaction');
-        } else {
-            // With autocommit MySQL discards this probe savepoint immediately.
-            $previous = $wpdb->suppress_errors();
-            $nested = null;
-            if ($wpdb->query("SAVEPOINT $point") !== false) {
-                if ($wpdb->query("RELEASE SAVEPOINT $point") !== false) {
-                    $nested = true;
-                } elseif ($wpdb->dbh instanceof mysqli && $wpdb->dbh->errno === 1305) {
-                    $nested = false;
-                }
-            }
-            $wpdb->suppress_errors($previous);
-        }
-        if ($nested === null || $wpdb->query($nested ? "SAVEPOINT $point" : 'START TRANSACTION') === false) {
-            return ['ok' => false, 'error' => 'شروع تراکنش موجودی ممکن نیست.'];
-        }
-        try {
-            $result = $operation();
-            if ($wpdb->query($nested ? "RELEASE SAVEPOINT $point" : 'COMMIT') === false) {
-                throw new RuntimeException('تأیید تراکنش موجودی ناموفق بود.');
-            }
-            return ['ok' => true] + $result;
-        } catch (Throwable $error) {
-            $wpdb->query($nested ? "ROLLBACK TO SAVEPOINT $point" : 'ROLLBACK');
-            return ['ok' => false, 'error' => get_class($error) === RuntimeException::class ? $error->getMessage() : 'خطای ثبت موجودی.'];
-        }
+        return OSH_DB::transaction($operation);
     }
 
     private static function lockedRow(int $productId, int $variationId, string $warehouse): ?object

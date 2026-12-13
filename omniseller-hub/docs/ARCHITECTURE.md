@@ -26,6 +26,14 @@
 3. A paid order deducts stock once in WooCommerce. OmniSeller's `woocommerce_reduce_order_stock` listener only retires a matching pre-existing hold, so the same units are never counted twice.
 4. Cancel/refund/failure releases holds. Every change writes a `stock_ledger` row in the same transaction.
 
+## Batch queue
+- `OSH_Batches` creates a batch and its items in one transaction.
+- Each item runs in `OSH_DB::transaction()`: it locks the Woo regular-price row, applies the price, writes history and marks the item done before commit. A crash leaves either the full result or a retryable item.
+- An atomic `UPDATE ... WHERE status = 'pending' OR stale` is the worker lock. A second worker cannot process the same batch.
+- Transient failures retry with backoff (60/300/900s, filterable); exhausted items become a dead letter that an admin can requeue.
+- Counters are always recomputed from items. `recover()` requeues crashed workers and pending batches whose scheduled action disappeared.
+- Action Scheduler is used when present; otherwise a single WP-Cron event, never a recursive in-request loop.
+
 ## Upgrades
 - `OSH_Upgrades::ensure()` runs after WooCommerce registers product types (`init` priority 20) and before admin menus.
 - It takes a connection-owned `GET_LOCK`, checks `osh_db_version`, runs numbered steps, and only then checkpoints the version.
