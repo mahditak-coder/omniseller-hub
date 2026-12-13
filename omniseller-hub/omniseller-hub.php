@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.8
+ * Version:     1.3.9
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.8');
+define('OSH_VERSION', '1.3.9');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -53,6 +53,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_group_currency', [self::class, 'groupCurrency']);
         add_action('admin_post_osh_apply_currency_batch', [self::class, 'applyCurrencyBatch']);
         add_action('admin_post_osh_batch_action', [self::class, 'batchAction']);
+        add_action('admin_post_osh_undo_batch', [self::class, 'undoBatchHandler']);
         add_action('osh_process_batch', [OSH_Batches::class, 'process']);
         add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
         add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
@@ -427,6 +428,7 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'سفارش‌ها', 'سفارش‌ها', self::CAP, 'osh-orders', [self::class, 'pageOrders']);
         add_submenu_page('omniseller-hub', 'اتوماسیون', 'اتوماسیون', self::CAP, 'osh-automation', [self::class, 'pageAutomation']);
         add_submenu_page('omniseller-hub', 'کمپین‌های تخفیف', 'کمپین‌های تخفیف', self::CAP, 'osh-campaigns', [self::class, 'pageCampaigns']);
+        add_submenu_page('omniseller-hub', 'تاریخچه قیمت', 'تاریخچه قیمت', self::CAP, 'osh-history', [self::class, 'pageHistory']);
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
         add_submenu_page('omniseller-hub', 'اتصال به ترب', 'اتصال به ترب', self::CAP, 'osh-torob', [self::class, 'pageTorob']);
         add_submenu_page('omniseller-hub', 'راهنمای افزونه', 'راهنمای افزونه', self::CAP, 'osh-guide', [self::class, 'pageGuide']);
@@ -467,6 +469,7 @@ final class OSH_Plugin
             'osh-orders' => ['سفارش‌ها', '🧾'],
             'osh-automation' => ['اتوماسیون', '⚡'],
             'osh-campaigns' => ['کمپین‌ها', '🏷️'],
+            'osh-history' => ['تاریخچه', '🕘'],
             'osh-torob' => ['اتصال به ترب', '🛒'],
             'osh-guide' => ['راهنما', '📘'],
         ];
@@ -2307,6 +2310,106 @@ public static function applyPricing(): void
         return $priceHtml;
     }
 
+    public static function pageHistory(): void
+    {
+        self::shell('تاریخچه قیمت', 'همه تغییرات قیمت، کانال‌ها و Variationها', function (): void {
+            global $wpdb;
+            $H = self::table('price_history');
+            $channel = sanitize_key(wp_unslash($_GET['channel'] ?? ''));
+            $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
+            $batch = sanitize_text_field(wp_unslash($_GET['batch'] ?? ''));
+            $paged = max(1, (int) ($_GET['paged'] ?? 1));
+            $perPage = 40;
+            $where = '1=1';
+            $params = [];
+            if ($channel !== '') {
+                $where .= ' AND channel_key = %s';
+                $params[] = $channel;
+            }
+            if ($status !== '') {
+                $where .= ' AND status = %s';
+                $params[] = $status;
+            }
+            if ($batch !== '') {
+                $where .= ' AND batch_id LIKE %s';
+                $params[] = '%' . $wpdb->esc_like($batch) . '%';
+            }
+            $total = (int) $wpdb->get_var($params ? $wpdb->prepare("SELECT COUNT(*) FROM {$H} WHERE {$where}", $params) : "SELECT COUNT(*) FROM {$H} WHERE {$where}");
+            $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$H} WHERE {$where} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge($params, [$perPage, ($paged - 1) * $perPage])));
+            $pages = max(1, (int) ceil($total / $perPage));
+            ?>
+            <section class="osh-panel">
+                <form method="get" class="osh-filters">
+                    <input type="hidden" name="page" value="osh-history">
+                    <select name="channel">
+                        <option value="">همه کانال‌ها</option>
+                        <?php foreach (['woocommerce' => 'ووکامرس', 'telegram' => 'تلگرام', 'torob' => 'ترب', 'market' => 'بازار'] as $key => $label) : ?>
+                            <option value="<?php echo esc_attr($key); ?>" <?php selected($channel, $key); ?>><?php echo esc_html($label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <select name="status">
+                        <option value="">همه وضعیت‌ها</option>
+                        <?php foreach (['applied' => 'اعمال‌شده', 'undone' => 'بازگردانده', 'skipped' => 'ردشده'] as $key => $label) : ?>
+                            <option value="<?php echo esc_attr($key); ?>" <?php selected($status, $key); ?>><?php echo esc_html($label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <input type="text" name="batch" value="<?php echo esc_attr($batch); ?>" placeholder="شناسه دسته (batch)">
+                    <button class="button">فیلتر</button>
+                    <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-history')); ?>">پاک کردن</a>
+                </form>
+                <table class="osh-table"><thead><tr><th>زمان</th><th>محصول</th><th>Variation</th><th>کانال</th><th>قیمت قبل</th><th>قیمت بعد</th><th>وضعیت</th><th>دسته</th><th></th></tr></thead><tbody>
+                <?php if (!$rows) : ?><tr><td colspan="9" class="muted">ردیفی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
+                <?php foreach ($rows as $row) : ?>
+                    <?php $title = get_the_title((int) $row->product_id) ?: '#' . $row->product_id; ?>
+                    <tr>
+                        <td><?php echo esc_html(OSH_Utils::jdate($row->created_at)); ?></td>
+                        <td><?php echo esc_html($title); ?></td>
+                        <td><?php echo esc_html($row->variation_id ?: '—'); ?></td>
+                        <td><?php echo esc_html($row->channel_key); ?></td>
+                        <td><?php echo wp_kses_post(wc_price((float) $row->old_price)); ?></td>
+                        <td><?php echo wp_kses_post(wc_price((float) $row->new_price)); ?></td>
+                        <td><span class="osh-pill <?php echo $row->status === 'applied' ? 'ok' : 'muted'; ?>"><?php echo esc_html($row->status); ?></span></td>
+                        <td><code><?php echo esc_html($row->batch_id); ?></code></td>
+                        <td>
+                            <?php if (str_starts_with($row->batch_id, 'pb_') || str_starts_with($row->batch_id, 'bt_') || str_starts_with($row->batch_id, 'mk_')) : ?>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_undo_batch', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_undo_batch"><input type="hidden" name="batch_id" value="<?php echo esc_attr($row->batch_id); ?>"><button class="button">بازگردانی دسته</button></form>
+                            <?php elseif (str_starts_with($row->batch_id, 'ch_')) : ?>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_undo_batch', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_undo_batch"><input type="hidden" name="batch_id" value="<?php echo esc_attr($row->batch_id); ?>"><button class="button">بازگردانی کانال</button></form>
+                            <?php else : ?>
+                                <span class="muted">از صفحه کمپین</span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <div class="osh-pagination">
+                    <?php for ($page = 1; $page <= min($pages, 30); $page++) : ?>
+                        <a class="button <?php echo $page === $paged ? 'button-primary' : ''; ?>" href="<?php echo esc_url(add_query_arg(['page' => 'osh-history', 'channel' => $channel, 'status' => $status, 'batch' => $batch, 'paged' => $page], admin_url('admin.php'))); ?>"><?php echo esc_html(OSH_Utils::faDigits((string) $page)); ?></a>
+                    <?php endfor; ?>
+                    <span class="muted"><?php echo esc_html(sprintf('%s ردیف', OSH_Utils::faDigits((string) $total))); ?></span>
+                </div>
+            </section>
+            <?php
+        });
+    }
+
+    public static function undoBatchHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_undo_batch');
+        $batchId = sanitize_text_field(wp_unslash($_POST['batch_id'] ?? ''));
+        if ($batchId === '') {
+            self::redirect('osh-history', 'شناسه دسته نامعتبر است.', 'error');
+        }
+        if (str_starts_with($batchId, 'ch_')) {
+            $result = self::undoChannelBatch($batchId);
+        } elseif (str_starts_with($batchId, 'pb_') || str_starts_with($batchId, 'bt_') || str_starts_with($batchId, 'mk_')) {
+            $result = self::undoPriceBatch($batchId);
+        } else {
+            self::redirect('osh-history', 'این دسته از صفحه کمپین‌ها بازگردانی می‌شود.', 'error');
+        }
+        self::audit('history_batch_undone', 'batch', 0, ['batch' => $batchId] + $result);
+        self::redirect('osh-history', sprintf('بازگردانی %s: %d برگشت، %d رد شد.', $batchId, $result['restored'] ?? 0, $result['skipped'] ?? 0));
+    }
     public static function saveChannelRule(): void
     {
         self::guard('osh_nonce', 'osh_save_channel_rule');
