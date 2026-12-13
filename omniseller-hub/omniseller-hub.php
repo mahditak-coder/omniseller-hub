@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.3
+ * Version:     1.3.4
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.3');
+define('OSH_VERSION', '1.3.4');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -27,6 +27,7 @@ require_once OSH_DIR . 'includes/class-osh-pricing.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
+require_once OSH_DIR . 'includes/class-osh-batches.php';
 
 final class OSH_Plugin
 {
@@ -48,6 +49,10 @@ final class OSH_Plugin
         add_action('admin_post_osh_preview_channel_rules', [self::class, 'previewChannelRulesHandler']);
         add_action('admin_post_osh_save_market_rate', [self::class, 'saveMarketRate']);
         add_action('admin_post_osh_convert_currency', [self::class, 'convertCurrency']);
+        add_action('admin_post_osh_group_currency', [self::class, 'groupCurrency']);
+        add_action('admin_post_osh_apply_currency_batch', [self::class, 'applyCurrencyBatch']);
+        add_action('admin_post_osh_batch_action', [self::class, 'batchAction']);
+        add_action('osh_process_batch', [OSH_Batches::class, 'process']);
         add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
         add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
         add_action('admin_post_osh_undo_channel_prices', [self::class, 'undoChannelPricesHandler']);
@@ -153,6 +158,29 @@ final class OSH_Plugin
             campaign_id bigint(20) unsigned NOT NULL,
             product_id bigint(20) unsigned NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY campaign_product (campaign_id, product_id), KEY product_id (product_id)
+        ) $charset;
+        CREATE TABLE {$p}batches (
+            id varchar(40) NOT NULL,
+            type varchar(40) NOT NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            total int(11) NOT NULL DEFAULT 0,
+            success int(11) NOT NULL DEFAULT 0,
+            failed int(11) NOT NULL DEFAULT 0,
+            message text NULL,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), KEY status (status)
+        ) $charset;
+        CREATE TABLE {$p}batch_items (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            batch_id varchar(40) NOT NULL,
+            product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            new_price decimal(18,2) NOT NULL DEFAULT 0,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            error text NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY batch_item (batch_id, product_id, variation_id), KEY batch_status (batch_id, status)
         ) $charset;
         CREATE TABLE {$p}market_rates (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -787,7 +815,57 @@ final class OSH_Plugin
                         <tr><td><?php echo esc_html(number_format_i18n($conversion['amount'], 2)); ?></td><td><?php echo esc_html($currencyLabels[$conversion['from']]); ?></td><td><?php echo esc_html($currencyLabels[$conversion['to']]); ?></td><td><?php echo esc_html(number_format($conversion['effective_rate'], 4)); ?></td><td><?php echo esc_html(number_format($conversion['raw'], 2)); ?></td><td><strong><?php echo esc_html(number_format_i18n($conversion['rounded'])); ?></strong></td></tr>
                     </tbody></table>
                 <?php endif; ?>
-                <p class="osh-help">نرخ‌ها ذخیره می‌شوند و پس از بارگذاری مجدد صفحه باقی می‌مانند. اعمال گروهی ارزی هنوز متصل نشده است (PARTIAL).</p>
+                <p class="osh-help">نرخ‌ها ذخیره می‌شوند و پس از بارگذاری مجدد صفحه باقی می‌مانند.</p>
+            </section>
+
+            <?php
+            $groupPreview = get_transient('osh_currency_group_preview_' . get_current_user_id());
+            $recentBatches = OSH_Batches::recent(6);
+            $batchStatus = ['pending' => 'در صف', 'running' => 'در حال اجرا', 'paused' => 'متوقف', 'done' => 'کامل', 'cancelled' => 'لغوشده', 'failed' => 'ناموفق'];
+            ?>
+            <section class="osh-panel">
+                <h2>اعمال گروهی ارزی</h2>
+                <p class="osh-help">قیمت فعلی هر محصول بر حسب ارز مبدأ فرض می‌شود، به ارز مقصد تبدیل و با درصد سود/تخفیف اصلاح می‌شود. فقط موارد پیش‌نمایش‌شده اعمال می‌شوند.</p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_group_currency', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_group_currency">
+                    <div class="osh-fields">
+                        <label>از ارز<select name="from"><?php foreach ($currencyLabels as $code => $label) : ?><option value="<?php echo esc_attr($code); ?>" <?php selected($code, 'USD'); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                        <label>به ارز<select name="to"><?php foreach ($currencyLabels as $code => $label) : ?><option value="<?php echo esc_attr($code); ?>" <?php selected($code, 'IRT'); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                        <label>درصد سود/تخفیف<input type="number" name="margin" step="0.01" value="0"></label>
+                        <label>گردکردن به<select name="round"><option value="100">۱۰۰</option><option value="1000" selected>۱۰۰۰</option><option value="10000">۱۰۰۰۰</option></select></label>
+                        <label>نرخ دلار<input type="number" name="rate_usd" step="1" min="1" value="<?php echo esc_attr($savedRates['USD'] ?? 60000); ?>"></label>
+                        <label>نرخ یورو<input type="number" name="rate_eur" step="1" min="1" value="<?php echo esc_attr($savedRates['EUR'] ?? 65000); ?>"></label>
+                        <label>نرخ درهم<input type="number" name="rate_aed" step="1" min="1" value="<?php echo esc_attr($savedRates['AED'] ?? 16000); ?>"></label>
+                        <label>دسته‌بندی<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                    </div>
+                    <label class="osh-wide">محصولات (چندتایی، اختیاری)<select name="products[]" multiple size="5"><?php foreach ($marketProducts as $marketProduct) : ?><option value="<?php echo esc_attr($marketProduct->get_id()); ?>"><?php echo esc_html($marketProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                    <button class="button button-secondary">پیش‌نمایش گروهی</button>
+                </form>
+                <?php if ($groupPreview) : ?>
+                    <p class="osh-help">پیش‌نمایش با <?php echo esc_html($groupPreview['params']['from'] . ' → ' . $groupPreview['params']['to'] . ' · سود ' . $groupPreview['params']['margin'] . '٪ · ' . $groupPreview['params']['at']); ?></p>
+                    <table class="osh-table"><thead><tr><th>مورد</th><th>قیمت فعلی</th><th>تبدیل‌شده</th><th>قیمت نهایی</th></tr></thead><tbody>
+                    <?php foreach (array_slice($groupPreview['rows'], 0, 30) as $row) : ?><tr><td><?php echo esc_html($row['label']); ?></td><td><?php echo esc_html(number_format_i18n($row['current'], 2)); ?></td><td><?php echo esc_html(number_format_i18n($row['converted'], 2)); ?></td><td><strong><?php echo esc_html(number_format_i18n($row['final'])); ?></strong></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
+                        <?php wp_nonce_field('osh_apply_currency_batch', 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_apply_currency_batch">
+                        <button class="button button-primary">اعمال گروهی <?php echo esc_html(count($groupPreview['rows'])); ?> مورد تأییدشده</button>
+                    </form>
+                <?php endif; ?>
+                <h3>عملیات گروهی اخیر</h3>
+                <table class="osh-table"><thead><tr><th>شناسه</th><th>نوع</th><th>وضعیت</th><th>موفق</th><th>ناموفق</th><th>کل</th><th>اقدام</th></tr></thead><tbody>
+                <?php if (!$recentBatches) : ?><tr><td colspan="7" class="muted">عملیاتی ثبت نشده است.</td></tr><?php endif; ?>
+                <?php foreach ($recentBatches as $batch) : ?>
+                    <tr><td><code><?php echo esc_html($batch->id); ?></code></td><td><?php echo esc_html($batch->type); ?></td><td><span class="osh-pill <?php echo $batch->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($batchStatus[$batch->status] ?? $batch->status); ?></span></td><td><?php echo esc_html($batch->success); ?></td><td><?php echo esc_html($batch->failed); ?></td><td><?php echo esc_html($batch->total); ?></td>
+                    <td class="osh-row-actions">
+                        <?php foreach (['pause' => 'توقف', 'resume' => 'ادامه', 'cancel' => 'لغو', 'undo' => 'بازگردانی'] as $mode => $label) : ?>
+                            <?php if (($mode === 'pause' && !in_array($batch->status, ['pending', 'running'], true)) || ($mode === 'resume' && !in_array($batch->status, ['paused', 'failed'], true)) || ($mode === 'cancel' && !in_array($batch->status, ['pending', 'running', 'paused'], true)) || ($mode === 'undo' && $batch->status !== 'done')) continue; ?>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_batch_action', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_batch_action"><input type="hidden" name="batch_id" value="<?php echo esc_attr($batch->id); ?>"><input type="hidden" name="mode" value="<?php echo esc_attr($mode); ?>"><button class="button"><?php echo esc_html($label); ?></button></form>
+                        <?php endforeach; ?>
+                    </td></tr>
+                <?php endforeach; ?>
+                </tbody></table>
             </section>
             <?php
         });
@@ -1693,6 +1771,128 @@ public static function applyPricing(): void
         self::redirect('osh-pricing', 'تبدیل ارز محاسبه و نرخ‌ها ذخیره شدند.');
     }
 
+    /** Collects simple products and every variation as independent price targets. */
+    private static function collectPriceTargets(int $category, array $productIds): array
+    {
+        if (!$category && !$productIds) {
+            return [];
+        }
+        $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
+        if ($category) {
+            $term = get_term($category, 'product_cat');
+            if ($term && !is_wp_error($term)) {
+                $args['category'] = [$term->slug];
+            }
+        }
+        if ($productIds) {
+            $args['include'] = array_map('intval', $productIds);
+        }
+        $targets = [];
+        foreach (wc_get_products($args) as $product) {
+            if ($product->is_type('variable')) {
+                foreach ($product->get_children() as $variationId) {
+                    $variation = wc_get_product($variationId);
+                    if ($variation) {
+                        $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
+                    }
+                }
+            } else {
+                $targets[] = [$product, $product->get_id(), 0, $product->get_name()];
+            }
+        }
+        return $targets;
+    }
+
+    /** Previews a currency-based group price change. Nothing is written. */
+    public static function groupCurrency(): void
+    {
+        self::guard('osh_nonce', 'osh_group_currency');
+        $currencies = ['IRT', 'IRR', 'USD', 'EUR', 'AED'];
+        $from = strtoupper(sanitize_key($_POST['from'] ?? 'USD'));
+        $to = strtoupper(sanitize_key($_POST['to'] ?? 'IRT'));
+        if (!in_array($from, $currencies, true) || !in_array($to, $currencies, true)) {
+            self::redirect('osh-pricing', 'ارز نامعتبر است.', 'error');
+        }
+        $rates = [
+            'IRT' => 1.0,
+            'IRR' => 0.1,
+            'USD' => max(1, (float) ($_POST['rate_usd'] ?? 60000)),
+            'EUR' => max(1, (float) ($_POST['rate_eur'] ?? 65000)),
+            'AED' => max(1, (float) ($_POST['rate_aed'] ?? 16000))
+        ];
+        update_option('osh_currency_rates', $rates, false);
+        $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
+        $margin = max(-95, min(500, (float) ($_POST['margin'] ?? 0)));
+        $category = (int) ($_POST['category'] ?? 0);
+        $productIds = array_map('intval', (array) ($_POST['products'] ?? []));
+        $targets = self::collectPriceTargets($category, $productIds);
+        if (!$targets) {
+            self::redirect('osh-pricing', 'هیچ محصولی انتخاب نشده است.', 'error');
+        }
+        $rows = [];
+        foreach ($targets as [$item, $productId, $variationId, $label]) {
+            $current = (float) $item->get_regular_price();
+            if ($current <= 0) {
+                continue;
+            }
+            $converted = OSH_Pricing::convert($current, $from, $to, $rates);
+            $final = OSH_Pricing::target($converted * (1 + $margin / 100), $round);
+            if ($final <= 0) {
+                continue;
+            }
+            $rows[] = ['product_id' => $productId, 'variation_id' => $variationId, 'label' => $label, 'current' => $current, 'converted' => $converted, 'final' => $final];
+        }
+        set_transient('osh_currency_group_preview_' . get_current_user_id(), [
+            'params' => ['from' => $from, 'to' => $to, 'margin' => $margin, 'round' => $round, 'at' => current_time('mysql')],
+            'rows' => $rows
+        ], 10 * MINUTE_IN_SECONDS);
+        set_transient('osh_currency_batch_' . get_current_user_id(), [
+            'rows' => array_map(static fn ($row) => ['product_id' => $row['product_id'], 'variation_id' => $row['variation_id'], 'new_price' => $row['final']], $rows)
+        ], 10 * MINUTE_IN_SECONDS);
+        self::audit('currency_group_preview', 'pricing', 0, ['rows' => count($rows), 'from' => $from, 'to' => $to, 'margin' => $margin]);
+        self::redirect('osh-pricing', sprintf('پیش‌نمایش گروهی برای %d مورد آماده است.', count($rows)));
+    }
+
+    /** Creates the durable batch from the confirmed preview only. */
+    public static function applyCurrencyBatch(): void
+    {
+        self::guard('osh_nonce', 'osh_apply_currency_batch');
+        $stored = get_transient('osh_currency_batch_' . get_current_user_id());
+        if (!$stored || empty($stored['rows'])) {
+            self::redirect('osh-pricing', 'اول پیش‌نمایش گروهی بگیر.', 'error');
+        }
+        $batchId = OSH_Batches::create('currency', $stored['rows']);
+        delete_transient('osh_currency_batch_' . get_current_user_id());
+        delete_transient('osh_currency_group_preview_' . get_current_user_id());
+        self::audit('currency_batch_created', 'batch', 0, ['batch' => $batchId, 'rows' => count($stored['rows'])]);
+        self::redirect('osh-pricing', 'عملیات گروهی ساخته شد: ' . $batchId);
+    }
+
+    public static function batchAction(): void
+    {
+        self::guard('osh_nonce', 'osh_batch_action');
+        $id = sanitize_text_field(wp_unslash($_POST['batch_id'] ?? ''));
+        $mode = sanitize_key($_POST['mode'] ?? '');
+        if (!OSH_Batches::get($id)) {
+            self::redirect('osh-pricing', 'عملیات پیدا نشد.', 'error');
+        }
+        $message = '';
+        if ($mode === 'pause') {
+            OSH_Batches::pause($id);
+            $message = 'عملیات متوقف شد.';
+        } elseif ($mode === 'resume') {
+            $result = OSH_Batches::resume($id);
+            $message = empty($result['ok']) ? ($result['reason'] ?? 'ادامه ناموفق بود.') : 'عملیات ادامه می‌یابد.';
+        } elseif ($mode === 'cancel') {
+            OSH_Batches::cancel($id);
+            $message = 'عملیات لغو شد.';
+        } elseif ($mode === 'undo') {
+            $result = OSH_Plugin::undoPriceBatch($id);
+            $message = sprintf('بازگردانی: %d برگشت، %d رد شد.', $result['restored'], $result['skipped']);
+        }
+        self::audit('batch_action', 'batch', 0, ['batch' => $id, 'mode' => $mode]);
+        self::redirect('osh-pricing', $message);
+    }
     public static function saveMarketRate(): void
     {
         self::guard('osh_nonce', 'osh_save_market_rate');
