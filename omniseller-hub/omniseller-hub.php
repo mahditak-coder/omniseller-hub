@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.16
+ * Version:     1.3.17
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.16');
+define('OSH_VERSION', '1.3.17');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -2149,6 +2149,38 @@ public static function applyPricing(): void
                 $counts[(int) $row->campaign_id] = (int) $row->n;
             }
             $statusLabels = ['draft' => 'پیش‌نویس', 'scheduled' => 'زمان‌بندی‌شده', 'running' => 'فعال', 'ended' => 'پایان‌یافته', 'cancelled' => 'لغوشده'];
+            $campaignIds = array_map(static fn ($row) => (int) $row->id, $campaigns);
+            $conflictMap = [];
+            $campaignNames = [];
+            foreach ($campaigns as $row) {
+                $campaignNames[(int) $row->id] = $row->name;
+            }
+            if ($campaignIds) {
+                $C = self::table('campaigns');
+                $CP = self::table('campaign_products');
+                $conflictRows = $wpdb->get_results("SELECT a.campaign_id aid, b.campaign_id bid, COUNT(*) n
+                    FROM {$CP} a
+                    INNER JOIN {$CP} b ON a.product_id = b.product_id AND a.campaign_id < b.campaign_id
+                    INNER JOIN {$C} ca ON ca.id = a.campaign_id
+                    INNER JOIN {$C} cb ON cb.id = b.campaign_id
+                    WHERE ca.status IN ('running','scheduled') AND cb.status IN ('running','scheduled')
+                      AND ca.start_at <= cb.end_at AND cb.start_at <= ca.end_at
+                    GROUP BY a.campaign_id, b.campaign_id");
+                foreach ($conflictRows as $conflictRow) {
+                    $conflictMap[(int) $conflictRow->aid][] = (int) $conflictRow->bid;
+                    $conflictMap[(int) $conflictRow->bid][] = (int) $conflictRow->aid;
+                }
+            }
+            $calendarDays = [];
+            for ($dayOffset = 0; $dayOffset < 30; $dayOffset++) {
+                $day = gmdate('Y-m-d', strtotime("+{$dayOffset} days"));
+                $names = [];
+                foreach ($campaigns as $row) {
+                    if ($row->status === 'cancelled') continue;
+                    if (substr($row->start_at, 0, 10) <= $day && substr($row->end_at, 0, 10) >= $day) $names[] = $row->name;
+                }
+                if ($names) $calendarDays[$day] = $names;
+            }
             ?>
             <section class="osh-panel">
                 <h2><?php echo $editing ? 'ویرایش کمپین' : 'کمپین جدید'; ?></h2>
@@ -2220,7 +2252,7 @@ public static function applyPricing(): void
 
             <section class="osh-panel">
                 <h2>کمپین‌ها</h2>
-                <table class="osh-table"><thead><tr><th>نام</th><th>بازه</th><th>تخفیف</th><th>کانال</th><th>محصولات</th><th>وضعیت</th><th>اقدامات</th></tr></thead><tbody>
+                <table class="osh-table"><thead><tr><th>نام</th><th>بازه</th><th>تخفیف</th><th>کانال</th><th>محصولات</th><th>وضعیت</th><th>تداخل</th><th>اقدامات</th></tr></thead><tbody>
                 <?php if (!$campaigns) : ?><tr><td colspan="7" class="muted">کمپینی ساخته نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($campaigns as $campaign) : ?>
                     <tr>
@@ -2230,6 +2262,7 @@ public static function applyPricing(): void
                         <td><?php echo esc_html($campaign->channels); ?></td>
                         <td><?php echo esc_html($counts[(int) $campaign->id] ?? 0); ?></td>
                         <td><span class="osh-pill <?php echo $campaign->status === 'running' ? 'ok' : 'muted'; ?>"><?php echo esc_html($statusLabels[$campaign->status] ?? $campaign->status); ?></span></td>
+                        <td><?php $rowConflicts = array_values(array_unique($conflictMap[(int) $campaign->id] ?? [])); ?><?php if ($rowConflicts) : ?><span class="osh-pill muted" title="<?php echo esc_attr(implode('، ', array_map(fn ($cid) => $campaignNames[$cid] ?? $cid, $rowConflicts))); ?>">⚠️ <?php echo esc_html(count($rowConflicts)); ?> تداخل</span><?php else : ?>—<?php endif; ?></td>
                         <td class="osh-row-actions">
                             <?php if (in_array($campaign->status, ['draft', 'scheduled'], true)) : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_apply_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_apply_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button">اعمال</button></form>
@@ -2244,6 +2277,16 @@ public static function applyPricing(): void
                             <?php endif; ?>
                         </td>
                     </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+            </section>
+
+            <section class="osh-panel">
+                <h2>تقویم ۳۰ روز آینده</h2>
+                <table class="osh-table"><thead><tr><th>روز</th><th>کمپین‌های فعال</th></tr></thead><tbody>
+                <?php if (!$calendarDays) : ?><tr><td colspan="2" class="muted">کمپینی در ۳۰ روز آینده زمان‌بندی نشده است.</td></tr><?php endif; ?>
+                <?php foreach ($calendarDays as $calendarDay => $calendarNames) : ?>
+                    <tr><td><?php echo esc_html(OSH_Utils::jdate($calendarDay . ' 00:00:00', false)); ?></td><td><?php foreach ($calendarNames as $calendarName) : ?><span class="osh-pill ok"><?php echo esc_html($calendarName); ?></span> <?php endforeach; ?></td></tr>
                 <?php endforeach; ?>
                 </tbody></table>
             </section>
