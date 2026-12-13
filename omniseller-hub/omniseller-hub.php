@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.13
+ * Version:     1.3.14
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.13');
+define('OSH_VERSION', '1.3.14');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -82,6 +82,7 @@ final class OSH_Plugin
         add_action('woocommerce_order_status_refunded', [self::class, 'releaseOrder']);
         add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
+        add_action('admin_post_osh_adjust_inventory', [self::class, 'adjustInventory']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
         add_action('admin_init', [self::class, 'catchUpCampaigns']);
@@ -926,7 +927,12 @@ final class OSH_Plugin
                 echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
                 return;
             }
-            $rows = $wpdb->get_results('SELECT * FROM ' . self::table('inventory') . ' ORDER BY updated_at DESC LIMIT 50');
+            $warehouse = sanitize_key(wp_unslash($_GET['warehouse'] ?? ''));
+            $rows = $warehouse
+                ? $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('inventory') . ' WHERE warehouse = %s ORDER BY updated_at DESC LIMIT 50', $warehouse))
+                : $wpdb->get_results('SELECT * FROM ' . self::table('inventory') . ' ORDER BY updated_at DESC LIMIT 50');
+            $warehouses = $wpdb->get_results('SELECT warehouse, SUM(qty) qty, SUM(reserved) reserved FROM ' . self::table('inventory') . ' GROUP BY warehouse');
+            $inventoryProducts = wc_get_products(['limit' => 30, 'return' => 'objects', 'status' => 'publish']);
             $low = wc_get_products(['limit' => 12, 'return' => 'objects', 'stock_status' => 'instock', 'orderby' => 'meta_value_num', 'meta_key' => '_stock', 'order' => 'ASC']);
             ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
@@ -934,6 +940,26 @@ final class OSH_Plugin
                 <input type="hidden" name="action" value="osh_sync_inventory">
                 <button class="button button-primary">همگام‌سازی موجودی از ووکامرس</button>
             </form>
+            <form method="get" class="osh-filters">
+                <input type="hidden" name="page" value="osh-inventory">
+                <select name="warehouse"><option value="">همه انبارها</option><?php foreach ($warehouses as $warehouseRow) : ?><option value="<?php echo esc_attr($warehouseRow->warehouse); ?>" <?php selected($warehouse, $warehouseRow->warehouse); ?>><?php echo esc_html($warehouseRow->warehouse); ?></option><?php endforeach; ?></select>
+                <button class="button">فیلتر انبار</button>
+            </form>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form osh-panel">
+                <?php wp_nonce_field('osh_adjust_inventory', 'osh_nonce'); ?>
+                <input type="hidden" name="action" value="osh_adjust_inventory">
+                <div class="osh-fields">
+                    <label>محصول<select name="product_id"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                    <label>Variation ID (اختیاری)<input type="number" name="variation_id" min="0" value="0"></label>
+                    <label>انبار<input type="text" name="warehouse" value="main" maxlength="64"></label>
+                    <label>تغییر تعداد (+/-)<input type="number" name="delta" value="1" step="1" required></label>
+                    <label>دلیل<input type="text" name="reason" maxlength="120" placeholder="مثلاً ورود خرید جدید"></label>
+                </div>
+                <button class="button button-secondary">تعدیل موجودی انبار</button>
+            </form>
+            <section class="osh-panel"><h2>خلاصه انبارها</h2><table class="osh-table"><thead><tr><th>انبار</th><th>موجودی</th><th>رزرو</th><th>قابل فروش</th></tr></thead><tbody>
+            <?php foreach ($warehouses as $warehouseRow) : ?><tr><td><?php echo esc_html($warehouseRow->warehouse); ?></td><td><?php echo esc_html($warehouseRow->qty); ?></td><td><?php echo esc_html($warehouseRow->reserved); ?></td><td><?php echo esc_html(max(0, (int) $warehouseRow->qty - (int) $warehouseRow->reserved)); ?></td></tr><?php endforeach; ?>
+            </tbody></table></section>
             <div class="osh-grid two">
                 <section class="osh-panel"><h2>موجودی مرکزی</h2>
                 <table class="osh-table"><thead><tr><th>محصول</th><th>انبار</th><th>موجودی</th><th>رزرو</th></tr></thead><tbody>
@@ -2790,6 +2816,28 @@ public static function undoPricing(): void
             $restored++;
         }
         return ['batch' => $batchId, 'restored' => $restored, 'skipped' => $skipped, 'total' => count($rows)];
+    }
+
+    public static function adjustInventory(): void
+    {
+        self::guard('osh_nonce', 'osh_adjust_inventory');
+        $productId = (int) ($_POST['product_id'] ?? 0);
+        $variationId = (int) ($_POST['variation_id'] ?? 0);
+        $warehouse = sanitize_key(wp_unslash($_POST['warehouse'] ?? 'main')) ?: 'main';
+        $delta = (int) ($_POST['delta'] ?? 0);
+        $reason = sanitize_text_field(wp_unslash($_POST['reason'] ?? ''));
+        if (!$productId || !wc_get_product($productId)) {
+            self::redirect('osh-inventory', 'محصول نامعتبر است.', 'error');
+        }
+        if ($delta === 0) {
+            self::redirect('osh-inventory', 'مقدار تغییر صفر است.', 'error');
+        }
+        $result = OSH_Inventory::adjustStock($productId, $variationId, $warehouse, $delta);
+        if (empty($result['ok'])) {
+            self::redirect('osh-inventory', $result['error'] ?? 'تعدیل ناموفق بود.', 'error');
+        }
+        self::audit('inventory_adjusted', 'product', $productId, ['variation' => $variationId, 'warehouse' => $warehouse, 'delta' => $delta, 'old' => $result['old'], 'new' => $result['new'], 'reason' => $reason]);
+        self::redirect('osh-inventory', sprintf('انبار %s: %d → %d', $warehouse, $result['old'], $result['new']));
     }
 
     public static function syncInventory(): void

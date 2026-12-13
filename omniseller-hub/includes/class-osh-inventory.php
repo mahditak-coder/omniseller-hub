@@ -209,4 +209,60 @@ final class OSH_Inventory
         }
         return ['products' => $products, 'rows' => $rows, 'pages' => $page];
     }
+
+    /**
+     * Adds (or removes) stock for one product/variation in one warehouse,
+     * inside a transaction with a row lock. Never drops below zero.
+     *
+     * @return array{ok: bool, old?: int, new?: int, error?: string}
+     */
+    public static function adjustStock(int $productId, int $variationId, string $warehouse, int $delta): array
+    {
+        global $wpdb;
+        $warehouse = $warehouse !== '' ? $warehouse : 'main';
+        $table = OSH_Plugin::table('inventory');
+
+        $wpdb->query('START TRANSACTION');
+        try {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM {$table} WHERE product_id = %d AND variation_id = %d AND warehouse = %s FOR UPDATE",
+                $productId,
+                $variationId,
+                $warehouse
+            ));
+            if ($row) {
+                $old = (int) $row->qty;
+                $new = max(0, $old + $delta);
+                $updated = $wpdb->update(
+                    $table,
+                    ['qty' => $new, 'updated_at' => current_time('mysql')],
+                    ['id' => (int) $row->id],
+                    ['%d', '%s'],
+                    ['%d']
+                );
+                if ($updated === false) {
+                    throw new RuntimeException('به‌روزرسانی موجودی ناموفق بود');
+                }
+            } else {
+                $old = 0;
+                $new = max(0, $delta);
+                $inserted = $wpdb->insert($table, [
+                    'product_id' => $productId,
+                    'variation_id' => $variationId,
+                    'warehouse' => $warehouse,
+                    'qty' => $new,
+                    'reserved' => 0,
+                    'updated_at' => current_time('mysql')
+                ], ['%d', '%d', '%s', '%d', '%d', '%s']);
+                if ($inserted === false) {
+                    throw new RuntimeException('ثبت ردیف موجودی ناموفق بود');
+                }
+            }
+            $wpdb->query('COMMIT');
+            return ['ok' => true, 'old' => $old, 'new' => $new];
+        } catch (Throwable $error) {
+            $wpdb->query('ROLLBACK');
+            return ['ok' => false, 'error' => $error->getMessage()];
+        }
+    }
 }
