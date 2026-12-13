@@ -38,6 +38,11 @@
 - Rule precedence is lexicographic: product rule, then category rule, then general rule; numeric priority only breaks ties inside one level; newest id breaks a full tie (`OSH_Pricing::bestRule()`).
 - Channel prices are independent of WooCommerce and are never derived from a missing WooCommerce price.
 
+## Sync center
+- `pageSync()` is read-only evidence: per-channel last real success, queue counts, inventory vs Woo, reservation counters, stale workers, blocked campaigns and invalid channel prices.
+- A channel is never shown as connected because a token exists; Telegram stays "configured, unconfirmed" until a successful job exists.
+- Actions are separate testable methods behind nonce+capability handlers: `syncRepair()` (only divergent rows, ledgered), `syncRetryJobs()` (dead letters only), `syncRecover()` (stale workers; ambiguous sends stay failed for review).
+
 ## Campaigns
 - One targeting function (`OSH_Campaigns::targetKeys()`) expands a campaign to `product:variation` keys. A category filters the selection, and a selected variation overrides its parent, matching what `targets()` applies.
 - Conflict means: overlapping dates, at least one shared channel, and at least one shared item. Category-only campaigns are expanded, so they are no longer invisible to the check.

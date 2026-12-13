@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.23
+ * Version:     1.3.24
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.23');
+define('OSH_VERSION', '1.3.24');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -90,6 +90,9 @@ final class OSH_Plugin
         add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_adjust_inventory', [self::class, 'adjustInventory']);
+        add_action('admin_post_osh_sync_repair', [self::class, 'syncRepairHandler']);
+        add_action('admin_post_osh_sync_retry_jobs', [self::class, 'syncRetryJobsHandler']);
+        add_action('admin_post_osh_sync_recover', [self::class, 'syncRecoverHandler']);
         add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('wp_loaded', [self::class, 'torobEndpoint']);
@@ -441,6 +444,7 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'داشبورد', 'داشبورد', self::CAP, 'omniseller-hub', [self::class, 'pageDashboard']);
         add_submenu_page('omniseller-hub', 'محصولات و قیمت', 'محصولات و قیمت', self::CAP, 'osh-pricing', [self::class, 'pagePricing']);
         add_submenu_page('omniseller-hub', 'موجودی', 'موجودی', self::CAP, 'osh-inventory', [self::class, 'pageInventory']);
+        add_submenu_page('omniseller-hub', 'مرکز همگام‌سازی', 'مرکز همگام‌سازی', self::CAP, 'osh-sync', [self::class, 'pageSync']);
         add_submenu_page('omniseller-hub', 'سفارش‌ها', 'سفارش‌ها', self::CAP, 'osh-orders', [self::class, 'pageOrders']);
         add_submenu_page('omniseller-hub', 'اتوماسیون', 'اتوماسیون', self::CAP, 'osh-automation', [self::class, 'pageAutomation']);
         add_submenu_page('omniseller-hub', 'کمپین‌های تخفیف', 'کمپین‌های تخفیف', self::CAP, 'osh-campaigns', [self::class, 'pageCampaigns']);
@@ -487,6 +491,7 @@ final class OSH_Plugin
             'omniseller-hub' => ['داشبورد', '🏠'],
             'osh-pricing' => ['محصولات و قیمت', '🏷️'],
             'osh-inventory' => ['موجودی و انبارها', '📦'],
+            'osh-sync' => ['همگام‌سازی', '🔄'],
             'osh-channels' => ['کانال‌ها', '🔌'],
             'osh-orders' => ['سفارش‌ها', '🧾'],
             'osh-automation' => ['اتوماسیون', '⚡'],
@@ -541,9 +546,10 @@ final class OSH_Plugin
                 $days[] = ['label' => wp_date('l', strtotime($date)), 'value' => $byDay[$date] ?? 0];
             }
             $max = max(1, ...array_column($days, 'value'));
+            $telegramProof = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('jobs') . " WHERE channel_key = 'telegram' AND status = 'done'");
             $healthChecks = [
                 'ووکامرس' => self::wooActive(),
-                'اتصال تلگرام' => self::telegramToken() !== '',
+                'ارسال موفق تلگرام' => $telegramProof > 0,
                 'کلید فید ترب' => (bool) get_option('osh_feed_key'),
                 'Action Scheduler' => function_exists('as_enqueue_async_action'),
                 'زمان‌بندی اتوماسیون' => get_option('osh_automation_interval', 'off') !== 'off'
@@ -993,6 +999,233 @@ final class OSH_Plugin
         });
     }
 
+    public static function pageSync(): void
+    {
+        self::shell('مرکز همگام‌سازی', 'سلامت واقعی کانال‌ها، صف ارسال و مغایرت‌های داده', function (): void {
+            global $wpdb;
+            $jobsTable = self::table('jobs');
+            $inventory = self::table('inventory');
+            $reservations = self::table('reservations');
+            $batchesTable = self::table('batches');
+            $stale = wp_date('Y-m-d H:i:s', time() - 900);
+            $staleBatches = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$batchesTable} WHERE status = 'running' AND updated_at < %s", $stale));
+            $blockedCampaigns = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('campaigns') . " WHERE status = 'blocked'");
+            $badChannelPrices = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('channel_prices') . " cp LEFT JOIN {$wpdb->posts} p ON p.ID = cp.product_id WHERE cp.price <= 0 OR p.ID IS NULL");
+            $invMismatchSql = "SELECT COUNT(*) FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND (m.meta_value IS NULL OR i.qty <> CAST(m.meta_value AS SIGNED))";
+            $invMismatchCount = (int) $wpdb->get_var($invMismatchSql);
+            $invMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.qty, m.meta_value woo_qty FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND (m.meta_value IS NULL OR i.qty <> CAST(m.meta_value AS SIGNED)) ORDER BY i.id DESC LIMIT 10");
+            $holdJoin = "FROM {$inventory} i LEFT JOIN (SELECT product_id, variation_id, warehouse, SUM(qty) qty FROM {$reservations} WHERE status = 'reserved' GROUP BY product_id, variation_id, warehouse) r ON r.product_id = i.product_id AND r.variation_id = i.variation_id AND r.warehouse = i.warehouse WHERE i.reserved <> COALESCE(r.qty, 0)";
+            $holdMismatchCount = (int) $wpdb->get_var("SELECT COUNT(*) {$holdJoin}");
+            $holdMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.warehouse, i.reserved, COALESCE(r.qty, 0) holds {$holdJoin} LIMIT 10");
+
+            $jobStatus = sanitize_key(wp_unslash($_GET['job_status'] ?? ''));
+            $jobChannel = sanitize_key(wp_unslash($_GET['job_channel'] ?? ''));
+            $paged = max(1, (int) ($_GET['paged'] ?? 1));
+            $perPage = 20;
+            $where = ['1 = 1'];
+            $params = [];
+            if (in_array($jobStatus, ['pending', 'running', 'done', 'failed'], true)) {
+                $where[] = 'status = %s';
+                $params[] = $jobStatus;
+            }
+            if ($jobChannel !== '') {
+                $where[] = 'channel_key = %s';
+                $params[] = $jobChannel;
+            }
+            $whereSql = implode(' AND ', $where);
+            $jobTotal = (int) ($params
+                ? $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$jobsTable} WHERE {$whereSql}", ...$params))
+                : $wpdb->get_var("SELECT COUNT(*) FROM {$jobsTable}"));
+            $jobs = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$jobsTable} WHERE {$whereSql} ORDER BY id DESC LIMIT %d OFFSET %d", ...array_merge($params, [$perPage, ($paged - 1) * $perPage])));
+
+            $channels = $wpdb->get_results('SELECT * FROM ' . self::table('channels') . ' ORDER BY id');
+            $jobStats = [];
+            foreach ($wpdb->get_results("SELECT channel_key, status, COUNT(*) n FROM {$jobsTable} GROUP BY channel_key, status") as $row) {
+                $jobStats[$row->channel_key][$row->status] = (int) $row->n;
+            }
+            $lastDone = [];
+            foreach ($wpdb->get_results("SELECT channel_key, MAX(updated_at) last_at FROM {$jobsTable} WHERE status = 'done' GROUP BY channel_key") as $row) {
+                $lastDone[$row->channel_key] = $row->last_at;
+            }
+            $lastAny = [];
+            foreach ($wpdb->get_results("SELECT channel_key, MAX(updated_at) last_at FROM {$jobsTable} GROUP BY channel_key") as $row) {
+                $lastAny[$row->channel_key] = $row->last_at;
+            }
+            $channelPriceStats = [];
+            foreach ($wpdb->get_results('SELECT channel_key, COUNT(*) n FROM ' . self::table('channel_prices') . ' GROUP BY channel_key') as $row) {
+                $channelPriceStats[$row->channel_key] = (int) $row->n;
+            }
+            $telegram = self::channel('telegram');
+            $telegramSettings = $telegram ? json_decode((string) $telegram->settings, true) : [];
+            $channelState = static function (string $key) use ($lastDone, $telegramSettings, $channelPriceStats): array {
+                if ($key === 'woocommerce') {
+                    return self::wooActive() ? ['ok', 'فعال؛ منبع موجودی اصلی'] : ['muted', 'ووکامرس غیرفعال است'];
+                }
+                if ($key === 'telegram') {
+                    if (self::telegramToken() === '' || empty($telegramSettings['chat_id'])) {
+                        return ['muted', 'تنظیم‌نشده (توکن یا مقصد نیست)'];
+                    }
+                    return isset($lastDone[$key])
+                        ? ['ok', 'آخرین ارسال موفق: ' . OSH_Utils::jdate($lastDone[$key])]
+                        : ['muted', 'تنظیم‌شده؛ هنوز ارسال موفقی تأیید نشده'];
+                }
+                if ($key === 'torob') {
+                    return get_option('osh_feed_key')
+                        ? ['muted', 'فید محلی آماده؛ پذیرش ترب تأیید نشده']
+                        : ['muted', 'کلید فید تنظیم نشده'];
+                }
+                return ['muted', 'اتصال واقعی برای این کانال پیاده‌سازی نشده'];
+            };
+            $jobStatusLabels = ['pending' => 'در صف', 'running' => 'در حال ارسال', 'done' => 'موفق', 'failed' => 'ناموفق'];
+            ?>
+            <div class="osh-stats">
+                <div class="osh-stat stat-green"><span>ارسال در صف</span><strong><?php echo esc_html(number_format_i18n(array_sum(array_map(static fn ($n) => (int) ($n['pending'] ?? 0) + (int) ($n['running'] ?? 0), $jobStats)))); ?></strong><small>در انتظار یا جاری</small></div>
+                <div class="osh-stat stat-gold"><span>ارسال ناموفق</span><strong><?php echo esc_html(number_format_i18n(array_sum(array_map(static fn ($n) => (int) ($n['failed'] ?? 0), $jobStats)))); ?></strong><small>نیازمند بررسی</small></div>
+                <div class="osh-stat stat-purple"><span>مغایرت موجودی</span><strong><?php echo esc_html(number_format_i18n($invMismatchCount)); ?></strong><small>انبار اصلی با ووکامرس</small></div>
+                <div class="osh-stat stat-blue"><span>مغایرت رزرو</span><strong><?php echo esc_html(number_format_i18n($holdMismatchCount)); ?></strong><small>شمارنده با رزروهای فعال</small></div>
+            </div>
+
+            <section class="osh-panel">
+                <h2>سلامت کانال‌ها</h2>
+                <table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت واقعی</th><th>در صف</th><th>ناموفق</th><th>آخرین رویداد</th><th>قیمت کانال</th></tr></thead><tbody>
+                <?php foreach ($channels as $channelRow) : [$pillClass, $stateLabel] = $channelState($channelRow->channel_key); $stats = $jobStats[$channelRow->channel_key] ?? []; ?>
+                    <tr>
+                        <td><strong><?php echo esc_html($channelRow->label); ?></strong> <code><?php echo esc_html($channelRow->channel_key); ?></code></td>
+                        <td><span class="osh-pill <?php echo esc_attr($pillClass); ?>"><?php echo esc_html($stateLabel); ?></span></td>
+                        <td><?php echo esc_html((int) ($stats['pending'] ?? 0) + (int) ($stats['running'] ?? 0)); ?></td>
+                        <td><?php echo esc_html((int) ($stats['failed'] ?? 0)); ?></td>
+                        <td><?php echo esc_html(isset($lastAny[$channelRow->channel_key]) ? OSH_Utils::jdate($lastAny[$channelRow->channel_key]) : '—'); ?></td>
+                        <td><?php echo esc_html(number_format_i18n($channelPriceStats[$channelRow->channel_key] ?? 0)); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <p class="osh-help">«موفق» فقط از آخرین ارسال موفق واقعی می‌آید؛ وجود توکن به معنی اتصال سالم نیست. تلگرام تا دریافت پاسخ موفق API تأییدنشده می‌ماند.</p>
+            </section>
+
+            <section class="osh-panel">
+                <h2>مغایرت‌های داده</h2>
+                <table class="osh-table"><thead><tr><th>بررسی</th><th>تعداد</th><th>وضعیت</th><th>توضیح</th></tr></thead><tbody>
+                    <tr><td>موجودی انبار اصلی با ووکامرس</td><td><?php echo esc_html($invMismatchCount); ?></td><td><span class="osh-pill <?php echo $invMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $invMismatchCount ? 'نیازمند اصلاح' : 'هم‌تراز'; ?></span></td><td>جدول موجودی باید آینه <code>_stock</code> ووکامرس باشد.</td></tr>
+                    <tr><td>شمارنده رزرو با رزروهای فعال</td><td><?php echo esc_html($holdMismatchCount); ?></td><td><span class="osh-pill <?php echo $holdMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $holdMismatchCount ? 'نیازمند اصلاح' : 'هم‌تراز'; ?></span></td><td>جمع ردیف‌های رزروشده باید با ستون رزرو هر انبار برابر باشد.</td></tr>
+                    <tr><td>ارسال‌های گیرکرده (بیش از ۱۵ دقیقه)</td><td><?php echo esc_html((int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$jobsTable} WHERE status = 'running' AND (updated_at IS NULL OR updated_at < %s)", $stale))); ?></td><td><span class="osh-pill muted">بررسی شود</span></td><td>وضعیت ارسال چنین کاری نامشخص است و خودکار دوباره ارسال نمی‌شود.</td></tr>
+                    <tr><td>عملیات گروهی گیرکرده</td><td><?php echo esc_html($staleBatches); ?></td><td><span class="osh-pill <?php echo $staleBatches ? 'muted' : 'ok'; ?>"><?php echo $staleBatches ? 'نیازمند بازیابی' : 'هم‌تراز'; ?></span></td><td>پس از ۱۵ دقیقه قفل کارگر مرده قابل بازیابی است.</td></tr>
+                    <tr><td>کمپین مسدود</td><td><?php echo esc_html($blockedCampaigns); ?></td><td><span class="osh-pill <?php echo $blockedCampaigns ? 'muted' : 'ok'; ?>"><?php echo $blockedCampaigns ? 'در انتظار رفع تداخل' : 'هم‌تراز'; ?></span></td><td>پس از پایان کمپین متداخل خودکار دوباره تلاش می‌شود.</td></tr>
+                    <tr><td>قیمت کانال نامعتبر یا محصول‌ی‌حذف‌شده</td><td><?php echo esc_html($badChannelPrices); ?></td><td><span class="osh-pill <?php echo $badChannelPrices ? 'muted' : 'ok'; ?>"><?php echo $badChannelPrices ? 'نیازمند بررسی' : 'هم‌تراز'; ?></span></td><td>قیمت صفر/منفی یا ردیفی که محصولش دیگر وجود ندارد.</td></tr>
+                </tbody></table>
+            </section>
+
+            <div class="osh-grid two">
+                <section class="osh-panel"><h2>نمونه مغایرت موجودی</h2>
+                    <table class="osh-table"><thead><tr><th>محصول</th><th>Variation</th><th>افزونه</th><th>ووکامرس</th></tr></thead><tbody>
+                    <?php if (!$invMismatch) : ?><tr><td colspan="4" class="muted">مغایرتی نیست.</td></tr><?php endif; ?>
+                    <?php foreach ($invMismatch as $row) : ?><tr><td>#<?php echo esc_html($row->product_id); ?></td><td><?php echo esc_html($row->variation_id ?: '—'); ?></td><td><?php echo esc_html($row->qty); ?></td><td><?php echo esc_html($row->woo_qty ?? 'بدون ردیف'); ?></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                </section>
+                <section class="osh-panel"><h2>نمونه مغایرت رزرو</h2>
+                    <table class="osh-table"><thead><tr><th>محصول</th><th>انبار</th><th>شمارنده</th><th>رزروهای فعال</th></tr></thead><tbody>
+                    <?php if (!$holdMismatch) : ?><tr><td colspan="4" class="muted">مغایرتی نیست.</td></tr><?php endif; ?>
+                    <?php foreach ($holdMismatch as $row) : ?><tr><td>#<?php echo esc_html($row->product_id); ?><?php echo $row->variation_id ? ' / ' . esc_html($row->variation_id) : ''; ?></td><td><?php echo esc_html($row->warehouse); ?></td><td><?php echo esc_html($row->reserved); ?></td><td><?php echo esc_html($row->holds); ?></td></tr><?php endforeach; ?>
+                    </tbody></table>
+                </section>
+            </div>
+
+            <section class="osh-panel">
+                <h2>اقدامات امن</h2>
+                <div class="osh-inline">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_sync_repair', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_sync_repair"><button class="button button-primary">اصلاح مغایرت موجودی و رزرو</button></form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_sync_retry_jobs', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_sync_retry_jobs"><button class="button">تلاش مجدد تا ۲۰ ارسال ناموفق</button></form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_sync_recover', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_sync_recover"><button class="button">بازیابی کارگرهای متوقف</button></form>
+                </div>
+                <p class="osh-help">اصلاح مغایرت فقط ردیف‌های متفاوت را تغییر می‌دهد و هر تغییر در دفتر گردش ثبت می‌شود. تلاش مجدد ارسال، پیش از بررسی کانال می‌تواند پیام تکراری بسازد.</p>
+            </section>
+
+            <section class="osh-panel">
+                <h2>صف ارسال کانال</h2>
+                <form method="get" class="osh-filters">
+                    <input type="hidden" name="page" value="osh-sync">
+                    <select name="job_status"><option value="">همه وضعیت‌ها</option><?php foreach ($jobStatusLabels as $value => $label) : ?><option value="<?php echo esc_attr($value); ?>" <?php selected($jobStatus, $value); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select>
+                    <select name="job_channel"><option value="">همه کانال‌ها</option><?php foreach ($channels as $channelRow) : ?><option value="<?php echo esc_attr($channelRow->channel_key); ?>" <?php selected($jobChannel, $channelRow->channel_key); ?>><?php echo esc_html($channelRow->label); ?></option><?php endforeach; ?></select>
+                    <button class="button">فیلتر</button>
+                </form>
+                <table class="osh-table"><thead><tr><th>شناسه</th><th>کانال</th><th>اقدام</th><th>وضعیت</th><th>تلاش</th><th>زمان</th><th>خطا</th><th>اقدام</th></tr></thead><tbody>
+                <?php if (!$jobs) : ?><tr><td colspan="8" class="muted">ارسالی با این فیلتر نیست.</td></tr><?php endif; ?>
+                <?php foreach ($jobs as $jobRow) : ?>
+                    <tr>
+                        <td>#<?php echo esc_html($jobRow->id); ?></td>
+                        <td><?php echo esc_html($jobRow->channel_key); ?></td>
+                        <td><?php echo esc_html($jobRow->action); ?></td>
+                        <td><span class="osh-pill <?php echo $jobRow->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($jobStatusLabels[$jobRow->status] ?? $jobRow->status); ?></span></td>
+                        <td><?php echo esc_html((int) $jobRow->attempts); ?></td>
+                        <td><?php echo esc_html($jobRow->updated_at ? OSH_Utils::jdate($jobRow->updated_at) : '—'); ?></td>
+                        <td><?php echo esc_html(mb_substr((string) $jobRow->error, 0, 100)); ?></td>
+                        <td><?php if ($jobRow->status === 'failed') : ?><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_retry_job', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_retry_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($jobRow->id); ?>"><button class="button">تلاش مجدد</button></form><?php else : ?>—<?php endif; ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <?php $totalPages = max(1, (int) ceil($jobTotal / $perPage)); if ($totalPages > 1) : ?>
+                    <p class="osh-filters">
+                        <?php if ($paged > 1) : ?><a class="button" href="<?php echo esc_url(add_query_arg(['paged' => $paged - 1], admin_url('admin.php?page=osh-sync'))); ?>">قبلی</a><?php endif; ?>
+                        <span>صفحه <?php echo esc_html($paged); ?> از <?php echo esc_html($totalPages); ?></span>
+                        <?php if ($paged < $totalPages) : ?><a class="button" href="<?php echo esc_url(add_query_arg(['paged' => $paged + 1], admin_url('admin.php?page=osh-sync'))); ?>">بعدی</a><?php endif; ?>
+                    </p>
+                <?php endif; ?>
+            </section>
+            <?php
+        });
+    }
+
+    public static function syncRepairHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_sync_repair');
+        if (!self::wooActive()) {
+            self::redirect('osh-sync', 'ووکامرس فعال نیست.', 'error');
+        }
+        $report = self::syncRepair();
+        self::audit('sync_repaired', 'inventory', 0, $report);
+        self::redirect('osh-sync', sprintf('هم‌ترازی: %d قیمت موجودی، %d رزرو اصلاح شد؛ %d خطا.', $report['qty_fixed'], $report['reserved_fixed'], $report['errors']), $report['errors'] ? 'error' : 'success');
+    }
+
+    public static function syncRepair(): array
+    {
+        return OSH_Inventory::reconcile();
+    }
+
+    public static function syncRetryJobsHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_sync_retry_jobs');
+        $retried = self::syncRetryJobs();
+        self::audit('sync_jobs_retried', 'job', 0, ['retried' => $retried]);
+        self::redirect('osh-sync', $retried ? sprintf('%d ارسال برای تلاش مجدد در صف قرار گرفت.', $retried) : 'ارسال ناموفقی برای تلاش مجدد نیست.', $retried ? 'success' : 'error');
+    }
+
+    public static function syncRetryJobs(int $limit = 20): int
+    {
+        global $wpdb;
+        $ids = $wpdb->get_col($wpdb->prepare("SELECT id FROM " . self::table('jobs') . " WHERE status = 'failed' ORDER BY id DESC LIMIT %d", max(1, $limit)));
+        $retried = 0;
+        foreach ($ids as $jobId) {
+            if (!empty(self::retryJob((int) $jobId)['ok'])) {
+                $retried++;
+            }
+        }
+        return $retried;
+    }
+
+    public static function syncRecoverHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_sync_recover');
+        $recovered = self::syncRecover();
+        self::audit('sync_recovered', 'system', 0, ['batches' => $recovered['batches'], 'jobs' => $recovered['jobs']]);
+        self::redirect('osh-sync', sprintf('بازیابی: %d عملیات گروهی، %d زمان‌بندی مجدد و %d ارسال. برای ارسال‌های نامشخص، وضعیت پیام را در کانال بررسی کنید.', count($recovered['batches']['recovered']), count($recovered['batches']['rescheduled']), $recovered['jobs']));
+    }
+
+    public static function syncRecover(): array
+    {
+        delete_transient('osh_batch_recover');
+        delete_transient('osh_job_recover');
+        return ['batches' => OSH_Batches::recover(), 'jobs' => self::recoverJobs()];
+    }
+
     public static function pageOrders(): void
     {
         self::shell('سفارش‌ها', 'سفارش‌های ووکامرس در یک نگاه', function (): void {
@@ -1390,20 +1623,21 @@ final class OSH_Plugin
     }
 
     /** Marks crashed workers as failed for manual review; never silently resends. */
-    public static function recoverJobs(): void
+    public static function recoverJobs(): int
     {
         global $wpdb;
         if (get_transient('osh_job_recover')) {
-            return;
+            return 0;
         }
         set_transient('osh_job_recover', 1, 5 * MINUTE_IN_SECONDS);
         $stale = wp_date('Y-m-d H:i:s', time() - 900);
-        $wpdb->query($wpdb->prepare(
+        $updated = $wpdb->query($wpdb->prepare(
             "UPDATE " . self::table('jobs') . " SET status = 'failed', error = %s, next_attempt_at = NULL, updated_at = %s WHERE status = 'running' AND (updated_at IS NULL OR updated_at < %s)",
             'کارگر ارسال قطع شد؛ وضعیت ارسال نامشخص است. قبل از تلاش مجدد کانال را بررسی کنید.',
             current_time('mysql'),
             $stale
         ));
+        return (int) $updated;
     }
 
     public static function channelPrice(int $productId, string $channel, int $variationId = 0): ?float

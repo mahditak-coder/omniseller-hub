@@ -192,6 +192,13 @@ async function main() {
   const afterConvert = await evaluate('document.body.innerText');
   check('فرم تبدیل ارز نتیجه واقعی می‌دهد', /نتیجه گردشده|نرخ مؤثر/.test(afterConvert) && !/Fatal error/.test(afterConvert), afterConvert.slice(0, 160));
 
+  // sync center renders and stays inside the viewport
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-sync`);
+  const sync = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه مرکز همگام‌سازی باز می‌شود', sync.text.includes('سلامت کانال‌ها') && sync.text.includes('مغایرت‌های داده'), sync.text.slice(0, 120));
+  check('بدون خطای PHP در همگام‌سازی', !/Fatal error|Warning:/.test(sync.text));
+  check('بدون اسکرول افقی در همگام‌سازی', sync.w <= sync.vw + 2, `${sync.w}/${sync.vw}`);
+
   // campaigns page
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-campaigns`);
   const campaigns = await evaluate('document.body.innerText');
