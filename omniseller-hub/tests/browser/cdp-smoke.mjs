@@ -163,6 +163,12 @@ async function main() {
   check('بدون اسکرول افقی در دسکتاپ', pricing.w <= pricing.vw + 2, `${pricing.w}/${pricing.vw}`);
   const layout = await evaluate("(() => { const app = document.querySelector('.osh-app'); const tabs = document.querySelector('.osh-tabs'); return { cols: app ? getComputedStyle(app).gridTemplateColumns : '', nav: tabs ? getComputedStyle(tabs).flexDirection : '' }; })()");
   check('چیدمان کنارهای در دسکتاپ', layout.cols.trim().split(/\s+/).length >= 2 && layout.nav === 'column', JSON.stringify(layout));
+  const font = await evaluate("(async () => { await document.fonts.ready; return ['400', '500', '600', '700'].map((w) => document.fonts.check(w + ' 16px Vazirmatn')); })()");
+  check('چهار وزن فونت محلی Vazirmatn بارگذاری شد', font.every(Boolean), JSON.stringify(font));
+  await navigate(`${BASE}/wp-admin/index.php`);
+  const leak = await evaluate("({ bodyFont: getComputedStyle(document.body).fontFamily, hasWrap: !!document.querySelector('.osh-wrap') })");
+  check('CSS به صفحات دیگر وردپرس نشت نمی‌کند', !leak.hasWrap && !leak.bodyFont.includes('Vazirmatn'), JSON.stringify(leak));
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-pricing`);
 
   // AJAX batch status endpoint from the browser (nonce + cookie)
   const ajax = await evaluate(`(async () => {
@@ -230,6 +236,8 @@ async function main() {
   await navigate(`${BASE}/wp-admin/admin.php?page=omniseller-hub`);
   const mobile = await evaluate("({ w: document.documentElement.scrollWidth, vw: window.innerWidth, dir: document.documentElement.dir })");
   check('موبایل بدون اسکرول افقی', mobile.w <= mobile.vw + 2, `${mobile.w}/${mobile.vw}`);
+  const design = await evaluate("(() => { const wrap = document.querySelector('.osh-wrap'); const side = document.querySelector('.osh-sidebar'); const stat = document.querySelector('.osh-stat'); const panel = document.querySelector('.osh-panel'); return { font: getComputedStyle(wrap).fontFamily, sidebar: getComputedStyle(side).backgroundColor, statBg: stat ? getComputedStyle(stat).backgroundImage : 'missing', radius: panel ? getComputedStyle(panel).borderRadius : 'missing' }; })()");
+  check('سیستم طراحی اعمال شده', design.font.includes('Vazirmatn') && design.sidebar === 'rgb(14, 58, 79)' && design.statBg === 'none' && design.radius === '10px', JSON.stringify(design));
   check('جهت صفحه RTL است', mobile.dir === 'rtl', mobile.dir);
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 

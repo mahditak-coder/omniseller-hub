@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.31
+ * Version:     1.3.32
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.31');
+define('OSH_VERSION', '1.3.32');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -752,6 +752,59 @@ final class OSH_Plugin
                     <button class="button">↩ بازگردانی آخرین تغییر قیمت</button>
                 </form>
             <?php endif; ?>
+
+            <?php
+            $catalogQ = sanitize_text_field(wp_unslash($_GET['catalog_q'] ?? ''));
+            $catalogCat = (int) ($_GET['catalog_cat'] ?? 0);
+            $catalogPage = max(1, (int) ($_GET['catalog_page'] ?? 1));
+            $catalogArgs = ['limit' => 20, 'page' => $catalogPage, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
+            if ($catalogQ !== '') {
+                $catalogArgs['s'] = $catalogQ;
+            }
+            if ($catalogCat) {
+                $catalogTerm = get_term($catalogCat, 'product_cat');
+                if ($catalogTerm && !is_wp_error($catalogTerm)) {
+                    $catalogArgs['category'] = [$catalogTerm->slug];
+                }
+            }
+            $catalog = wc_get_products($catalogArgs);
+            $catalogBase = add_query_arg(array_filter(['page' => 'osh-pricing', 'catalog_q' => $catalogQ, 'catalog_cat' => $catalogCat ?: null]), admin_url('admin.php'));
+            ?>
+            <section class="osh-panel">
+                <h2>کاتالوگ محصولات</h2>
+                <p class="osh-help">برای تغییر گروهی، از فرم قیمت‌گذاری بالای صفحه استفاده کنید. این جدول فقط برای مرور، جستجو و ورود به ویرایش محصول است.</p>
+                <form method="get" class="osh-filters">
+                    <input type="hidden" name="page" value="osh-pricing">
+                    <label>جستجوی نام<input type="search" name="catalog_q" value="<?php echo esc_attr($catalogQ); ?>" placeholder="بخشی از نام محصول"></label>
+                    <label>دسته‌بندی<select name="catalog_cat"><option value="0">همه دسته‌ها</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>" <?php selected($catalogCat, (int) $cat->term_id); ?>><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                    <button class="button">اعمال</button>
+                    <?php if ($catalogQ !== '' || $catalogCat) : ?><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-pricing')); ?>">پاک کردن</a><?php endif; ?>
+                </form>
+                <table class="osh-table">
+                    <thead><tr><th>محصول</th><th>SKU</th><th>دسته‌ها</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th>اقدام</th></tr></thead>
+                    <tbody>
+                    <?php if (!$catalog->products) : ?><tr><td colspan="7" class="muted">محصولی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
+                    <?php foreach ($catalog->products as $catalogProduct) : $catalogCats = wp_get_post_terms($catalogProduct->get_id(), 'product_cat', ['fields' => 'names']); ?>
+                        <tr>
+                            <td><a href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html($catalogProduct->get_name()); ?></a><small class="muted">#<?php echo esc_html($catalogProduct->get_id()); ?></small></td>
+                            <td><?php echo esc_html($catalogProduct->get_sku() ?: '—'); ?></td>
+                            <td><?php echo esc_html($catalogCats ? implode('، ', array_slice($catalogCats, 0, 3)) : '—'); ?></td>
+                            <td><?php echo wp_kses_post($catalogProduct->get_price_html()); ?></td>
+                            <td><?php echo esc_html($catalogProduct->managing_stock() ? ($catalogProduct->get_stock_quantity() ?? '—') : (['instock' => 'موجود', 'outofstock' => 'ناموجود', 'onbackorder' => 'پیش‌سفارش'][$catalogProduct->get_stock_status()] ?? $catalogProduct->get_stock_status())); ?></td>
+                            <td><span class="osh-pill <?php echo $catalogProduct->get_status() === 'publish' ? 'ok' : 'muted'; ?>"><?php echo esc_html(['publish' => 'منتشرشده', 'draft' => 'پیش‌نویس', 'pending' => 'در انتظار', 'private' => 'خصوصی'][$catalogProduct->get_status()] ?? $catalogProduct->get_status()); ?></span></td>
+                            <td><a class="button" href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>">ویرایش</a></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <?php $catalogPages = (int) $catalog->max_num_pages; if ($catalogPages > 1) : ?>
+                    <div class="osh-pagination">
+                        <span><?php echo esc_html(number_format_i18n($catalog->total)); ?> محصول · صفحه <?php echo esc_html($catalogPage); ?> از <?php echo esc_html($catalogPages); ?></span>
+                        <?php if ($catalogPage > 1) : ?><a class="button" href="<?php echo esc_url(add_query_arg('catalog_page', $catalogPage - 1, $catalogBase)); ?>">قبلی</a><?php endif; ?>
+                        <?php if ($catalogPage < $catalogPages) : ?><a class="button" href="<?php echo esc_url(add_query_arg('catalog_page', $catalogPage + 1, $catalogBase)); ?>">بعدی</a><?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
 
             <?php $rules = $wpdb->get_results('SELECT * FROM ' . OSH_Plugin::table('price_rules') . ' ORDER BY id DESC'); ?>
             <section class="osh-panel">

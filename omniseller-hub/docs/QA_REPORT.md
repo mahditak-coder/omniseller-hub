@@ -1,4 +1,4 @@
-# QA Report (1.3.31)
+# QA Report (1.3.32)
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
@@ -30,7 +30,10 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | Torob feed: paginated (2 pages), allocation-zero product excluded, only in-stock items, counts match | PASS (73 priced products, 72 emitted) |
 | Channel rules pagination | PASS (limit 1 row vs 140 full) |
 | Reports: date/channel filters, 366-day cap, safe fallback, CSV rows match the DB, safe filename, page render | PASS (11/11) |
-| Admin shell and dashboard: desktop sidebar layout, mobile nav without page overflow, sync/orders pages, RTL, no JS/network errors | PASS (21/21 browser checks) |
+| Admin shell and dashboard: desktop sidebar layout, mobile nav without page overflow, all key pages, RTL, no JS/network errors | PASS (24/24 browser checks) |
+| Local Vazirmatn (400/500/600/700) loads; CSS does not leak to other admin pages | PASS |
+| Design tokens applied (font, navy sidebar, flat stat cards, 10px panels) | PASS |
+| All 12 admin pages render without PHP notices | PASS |
 | Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |
 | Telegram live delivery | BLOCKED (no verified bot token in the environment) |
 | Torob marketplace acceptance | NOT TESTED (feed works locally; marketplace approval is external) |

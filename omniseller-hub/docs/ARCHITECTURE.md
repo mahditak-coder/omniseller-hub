@@ -83,6 +83,8 @@
 
 ## Admin UI
 - One shell (`shell()`) renders an RTL sidebar on desktop and a horizontal scrollable nav below 960px.
+- `assets/admin.css` is a scoped design system (`.osh-wrap`): local Vazirmatn, navy sidebar, flat surfaces, semantic status colors. Fonts and their OFL license live in `assets/fonts/`.
+- The pricing page includes a paginated catalog table (search/filter) that is read-only; bulk changes still go through the existing price form.
 - Navigation uses Dashicons, not emoji; the dashboard surfaces actionable counts that link to the owning page.
 - Channel state on the dashboard comes from `OSH_Connector_Registry`, never from the `channels.status` column.
 - Out-of-stock counts use WooCommerce's `wc_product_meta_lookup` table instead of loading every product id.
