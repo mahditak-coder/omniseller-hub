@@ -1,4 +1,4 @@
-# QA Report (1.3.30)
+# QA Report (1.3.31)
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
@@ -25,6 +25,10 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | Sync center: inventory repair, reservation repair, failed-job requeue, stale-job surfacing, stale-batch recovery, page render, no false connection claim | PASS (8/8) |
 | Campaign conflicts: category expansion, category vs product, channel/date separation, variation vs parent, conflict map, apply blocking, blocked-start retry | PASS (14/14) |
 | Channel allocations: shared stock, sum cap, negative/unknown/wrong variation, explicit zero blocks publishing, over-allocation detection, page render | PASS (13/13) |
+| Allocation publish guards: positive share over stock, variation over-allocation, all-zero variation shares | PASS (5/5) |
+| Two concurrent allocation writers | PASS (exactly one, sum = sellable stock) |
+| Torob feed: paginated (2 pages), allocation-zero product excluded, only in-stock items, counts match | PASS (73 priced products, 72 emitted) |
+| Channel rules pagination | PASS (limit 1 row vs 140 full) |
 | Reports: date/channel filters, 366-day cap, safe fallback, CSV rows match the DB, safe filename, page render | PASS (11/11) |
 | Admin shell and dashboard: desktop sidebar layout, mobile nav without page overflow, sync/orders pages, RTL, no JS/network errors | PASS (21/21 browser checks) |
 | Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |

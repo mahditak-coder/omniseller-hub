@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.30
+ * Version:     1.3.31
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.30');
+define('OSH_VERSION', '1.3.31');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -1097,6 +1097,8 @@ final class OSH_Plugin
             $blockedCampaigns = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('campaigns') . " WHERE status = 'blocked'");
             $badChannelPrices = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . self::table('channel_prices') . " cp LEFT JOIN {$wpdb->posts} p ON p.ID = cp.product_id WHERE cp.price <= 0 OR p.ID IS NULL");
             $allocationConflicts = count(OSH_Allocations::conflicts());
+            $lastReconcile = get_option('osh_last_reconcile', []);
+            $reconcileErrors = (int) ($lastReconcile['errors'] ?? 0);
             $invMismatchSql = "SELECT COUNT(*) FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND (m.meta_value IS NULL OR i.qty <> CAST(m.meta_value AS SIGNED))";
             $invMismatchCount = (int) $wpdb->get_var($invMismatchSql);
             $invMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.qty, m.meta_value woo_qty FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND (m.meta_value IS NULL OR i.qty <> CAST(m.meta_value AS SIGNED)) ORDER BY i.id DESC LIMIT 10");
@@ -1181,6 +1183,7 @@ final class OSH_Plugin
                     <tr><td>کمپین مسدود</td><td><?php echo esc_html($blockedCampaigns); ?></td><td><span class="osh-pill <?php echo $blockedCampaigns ? 'muted' : 'ok'; ?>"><?php echo $blockedCampaigns ? 'در انتظار رفع تداخل' : 'هم‌تراز'; ?></span></td><td>پس از پایان کمپین متداخل خودکار دوباره تلاش می‌شود.</td></tr>
                     <tr><td>قیمت کانال نامعتبر یا محصول‌ی‌حذف‌شده</td><td><?php echo esc_html($badChannelPrices); ?></td><td><span class="osh-pill <?php echo $badChannelPrices ? 'muted' : 'ok'; ?>"><?php echo $badChannelPrices ? 'نیازمند بررسی' : 'هم‌تراز'; ?></span></td><td>قیمت صفر/منفی یا ردیفی که محصولش دیگر وجود ندارد.</td></tr>
                     <tr><td>تخصیص کانال بیش از موجودی</td><td><?php echo esc_html($allocationConflicts); ?></td><td><span class="osh-pill <?php echo $allocationConflicts ? 'muted' : 'ok'; ?>"><?php echo $allocationConflicts ? 'نیازمند اصلاح' : 'هم‌تراز'; ?></span></td><td>مجموع سهم کانال‌ها از موجودی قابل فروش بیشتر است؛ در صفحه موجودی اصلاح کنید.</td></tr>
+                    <tr><td>خطای آخرین هم‌ترازی ارتقا</td><td><?php echo esc_html($reconcileErrors); ?></td><td><span class="osh-pill <?php echo $reconcileErrors ? 'muted' : 'ok'; ?>"><?php echo $reconcileErrors ? 'بررسی شود' : 'بدون خطا'; ?></span></td><td>مغایرت داده‌ای مانع ثبت نسخه پایگاه داده نمی‌شود، اما باید با «اصلاح مغایرت» رفع شود.</td></tr>
                 </tbody></table>
             </section>
 
@@ -1516,6 +1519,7 @@ final class OSH_Plugin
                 <ul class="osh-list">
                     <li>تعداد محصولات منتشرشده: <strong><?php echo esc_html(number_format_i18n($count)); ?></strong></li>
                     <li>آخرین به‌روزرسانی فید: <strong><?php echo esc_html($last ?: 'هنوز ساخته نشده'); ?></strong></li>
+                    <li>آخرین ساخت: <strong><?php echo esc_html((int) get_option('osh_feed_last_items', 0)); ?></strong> محصول در <strong><?php echo esc_html((int) get_option('osh_feed_last_pages', 0)); ?></strong> صفحه</li>
                     <li>محصولات ناموجود (در فید با موجودی صفر): <strong><?php echo esc_html(count($invalid)); ?></strong></li>
                     <li>ساختار فید: RSS/XML با عنوان، لینک، قیمت، موجودی و تصویر.</li>
                 </ul>
@@ -1746,9 +1750,13 @@ final class OSH_Plugin
         if (!$product) {
             return ['ok' => false, 'reason' => 'محصول وجود ندارد'];
         }
+        $sellable = OSH_Allocations::physical($productId, 0);
         $share = OSH_Allocations::available($productId, 0, $channel);
-        if ($share === 0) {
+        if ($share !== null && $share <= 0) {
             return ['ok' => false, 'reason' => 'سهم موجودی این کانال صفر است'];
+        }
+        if ($share !== null && ($sellable === null || $share > $sellable)) {
+            return ['ok' => false, 'reason' => 'سهم این کانال از موجودی قابل فروش بیشتر است'];
         }
         if ($product->is_type('variable')) {
             $prices = $wpdb->get_col($wpdb->prepare(
@@ -1762,6 +1770,37 @@ final class OSH_Plugin
             $invalid = array_filter($prices, static fn ($price) => (float) $price <= 0);
             if ($invalid) {
                 return ['ok' => false, 'reason' => 'قیمت Variation نامعتبر است'];
+            }
+            $variationShares = [];
+            foreach ($wpdb->get_results($wpdb->prepare('SELECT variation_id, allocated FROM ' . self::table('channel_allocations') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s', $productId, $channel)) as $allocationRow) {
+                $variationShares[(int) $allocationRow->variation_id] = (int) $allocationRow->allocated;
+            }
+            if ($variationShares || $share !== null) {
+                $eligible = 0;
+                $over = [];
+                foreach ($product->get_children() as $variationId) {
+                    // A variation row overrides the parent share; no row inherits it.
+                    $effective = array_key_exists((int) $variationId, $variationShares) ? $variationShares[(int) $variationId] : $share;
+                    if ($effective === null) {
+                        $eligible++;
+                        continue;
+                    }
+                    if ($effective <= 0) {
+                        continue;
+                    }
+                    $variationSellable = OSH_Allocations::physical($productId, (int) $variationId);
+                    if ($variationSellable === null || $effective > $variationSellable) {
+                        $over[] = (int) $variationId;
+                        continue;
+                    }
+                    $eligible++;
+                }
+                if (!$eligible) {
+                    return ['ok' => false, 'reason' => 'سهم هیچ Variation برای این کانال باقی نمانده است'];
+                }
+                if ($over) {
+                    return ['ok' => false, 'reason' => 'سهم Variation ' . implode('، ', $over) . ' از موجودی قابل فروش بیشتر است'];
+                }
             }
             return ['ok' => true, 'reason' => sprintf('%d Variation قیمت معتبر دارند', count($prices))];
         }
@@ -1789,10 +1828,17 @@ final class OSH_Plugin
         $rules = $wpdb->get_results('SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1 ORDER BY priority DESC, id DESC');
         $batchId = 'ch_' . gmdate('YmdHis') . '_' . wp_generate_password(4, false);
         $channels = array_values(array_unique(array_column($rules, 'channel_key')));
-        $args = ['limit' => $limit > 0 ? $limit : -1, 'return' => 'objects', 'status' => 'publish'];
         $rows = [];
         $updated = 0;
-        foreach (wc_get_products($args) as $product) {
+        $processed = 0;
+        $page = 1;
+        do {
+            $result = wc_get_products(['limit' => 100, 'page' => $page, 'return' => 'objects', 'status' => 'publish', 'paginate' => true]);
+            foreach ($result->products as $product) {
+                if ($limit > 0 && $processed >= $limit) {
+                    break 2;
+                }
+                $processed++;
             $targets = [];
             if ($product->is_type('variable')) {
                 foreach ($product->get_children() as $variationId) {
@@ -1855,7 +1901,10 @@ final class OSH_Plugin
                     }
                 }
             }
-        }
+            }
+            $maxPages = (int) ($result->max_num_pages ?? 1);
+            $page++;
+        } while ($page <= $maxPages && $page <= 1000);
         if (!$dryRun) {
             update_option('osh_last_channel_batch_id', $batchId, false);
             self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $updated]);
@@ -3543,7 +3592,6 @@ public static function undoPricing(): void
 
     public static function torobEndpoint(): void
     {
-        global $wpdb;
         if (empty($_GET['osh_torob_feed'])) {
             return;
         }
@@ -3557,43 +3605,73 @@ public static function undoPricing(): void
             status_header(503);
             exit('woocommerce is not active');
         }
-        $products = wc_get_products(['limit' => -1, 'status' => 'publish', 'return' => 'objects']);
         header('Content-Type: application/rss+xml; charset=utf-8');
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<rss version="2.0"><channel><title>' . esc_html(get_bloginfo('name')) . '</title><link>' . esc_url(home_url('/')) . '</link><description>فید محصولات برای ترب</description>';
-        foreach ($products as $product) {
-            if ($product->is_type('variable')) {
-                $variationPrices = $wpdb->get_col($wpdb->prepare(
-                    'SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s',
-                    $product->get_id(),
-                    'torob'
-                ));
-                if (!$variationPrices) {
-                    continue;
+        $page = 1;
+        $emitted = 0;
+        do {
+            $result = wc_get_products(['limit' => 100, 'page' => $page, 'status' => 'publish', 'return' => 'objects', 'paginate' => true]);
+            foreach ($result->products as $product) {
+                $parentShare = OSH_Allocations::available($product->get_id(), 0, 'torob');
+                $parentSellable = OSH_Allocations::physical($product->get_id(), 0);
+                if ($parentShare !== null && ($parentShare <= 0 || $parentSellable === null || $parentShare > $parentSellable)) {
+                    continue; // the channel share is zero, unverified or over stock
                 }
-                $price = (string) min($variationPrices);
-            } else {
-                $channelPrice = self::channelPrice($product->get_id(), 'torob');
-                if ($channelPrice === null || $channelPrice <= 0) {
-                    continue;
+                $price = '';
+                if ($product->is_type('variable')) {
+                    $variationPrices = [];
+                    foreach ($product->get_children() as $variationId) {
+                        $variation = wc_get_product($variationId);
+                        if (!$variation || !$variation->is_in_stock()) {
+                            continue;
+                        }
+                        $variationShare = OSH_Allocations::available($product->get_id(), (int) $variationId, 'torob');
+                        $effective = $variationShare ?? $parentShare;
+                        $sellable = OSH_Allocations::physical($product->get_id(), (int) $variationId);
+                        if ($effective !== null && ($effective <= 0 || $sellable === null || $effective > $sellable)) {
+                            continue;
+                        }
+                        $variationPrice = self::channelPrice($product->get_id(), 'torob', (int) $variationId);
+                        if ($variationPrice !== null && $variationPrice > 0) {
+                            $variationPrices[] = $variationPrice;
+                        }
+                    }
+                    if (!$variationPrices) {
+                        continue;
+                    }
+                    $price = (string) min($variationPrices);
+                } else {
+                    if (!$product->is_in_stock()) {
+                        continue;
+                    }
+                    $channelPrice = self::channelPrice($product->get_id(), 'torob');
+                    if ($channelPrice === null || $channelPrice <= 0) {
+                        continue;
+                    }
+                    $price = (string) $channelPrice;
                 }
-                $price = (string) $channelPrice;
+                if ($price === '' || $product->get_image_id() === 0) {
+                    continue; // incomplete products are intentionally excluded and reported in the admin
+                }
+                echo '<item>';
+                echo '<title>' . esc_html($product->get_name()) . '</title>';
+                echo '<link>' . esc_url(get_permalink($product->get_id())) . '</link>';
+                echo '<guid>' . esc_html($product->get_sku() ?: (string) $product->get_id()) . '</guid>';
+                echo '<description>' . esc_html(wp_strip_all_tags($product->get_short_description())) . '</description>';
+                echo '<g:price xmlns:g="http://base.google.com/ns/1.0">' . esc_html($price) . ' IRT</g:price>';
+                echo '<g:availability xmlns:g="http://base.google.com/ns/1.0">in stock</g:availability>';
+                echo '<g:image_link xmlns:g="http://base.google.com/ns/1.0">' . esc_url(wp_get_attachment_url($product->get_image_id())) . '</g:image_link>';
+                echo '</item>';
+                $emitted++;
             }
-            if ($price === '' || $product->get_image_id() === 0) {
-                continue; // incomplete products are intentionally excluded and reported in the admin
-            }
-            echo '<item>';
-            echo '<title>' . esc_html($product->get_name()) . '</title>';
-            echo '<link>' . esc_url(get_permalink($product->get_id())) . '</link>';
-            echo '<guid>' . esc_html($product->get_sku() ?: (string) $product->get_id()) . '</guid>';
-            echo '<description>' . esc_html(wp_strip_all_tags($product->get_short_description())) . '</description>';
-            echo '<g:price xmlns:g="http://base.google.com/ns/1.0">' . esc_html($price) . ' IRT</g:price>';
-            echo '<g:availability xmlns:g="http://base.google.com/ns/1.0">' . ($product->is_in_stock() ? 'in stock' : 'out of stock') . '</g:availability>';
-            echo '<g:image_link xmlns:g="http://base.google.com/ns/1.0">' . esc_url(wp_get_attachment_url($product->get_image_id())) . '</g:image_link>';
-            echo '</item>';
-        }
+            $maxPages = (int) ($result->max_num_pages ?? 1);
+            $page++;
+        } while ($page <= $maxPages && $page <= 1000);
         echo '</channel></rss>';
         update_option('osh_feed_last_build', current_time('mysql'), false);
+        update_option('osh_feed_last_pages', min(1000, $page - 1), false);
+        update_option('osh_feed_last_items', $emitted, false);
         exit;
     }
 }

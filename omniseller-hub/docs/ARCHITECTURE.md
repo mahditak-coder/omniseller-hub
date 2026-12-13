@@ -70,10 +70,11 @@
 4. Torob: signed-key RSS endpoint reading published products with price and image.
 
 ## Channel allocations
-- `channel_allocations` stores an explicit stock share per product/variation/channel. The sum across channels cannot exceed sellable primary stock at write time.
+- `channel_allocations` stores an explicit stock share per product/variation/channel. Writes run in a transaction that locks the primary stock row, so concurrent requests cannot oversubscribe; the sum across channels cannot exceed sellable stock.
 - No row for an item means unrestricted (legacy). An explicit zero blocks `canPublish()` for that channel.
 - Stock can drop after allocation, so `OSH_Allocations::conflicts()` reports over-allocation in the sync center instead of silently trusting the old share.
-- Allocations are advisory caps for publishing; they do not push stock to external channels.
+- `canPublish()` blocks an explicit zero, a positive share above stock, and variation shares that leave no eligible variation. Allocation rows override or inherit the parent share.
+- The Torob feed reads the catalog 100 products at a time, skips out-of-stock items and items whose channel share is zero/over stock, and records item/page counts. Allocations are advisory caps; they do not push stock to external channels.
 
 ## Reports
 - `reportFilters()` is the single validator for the page and the CSV export: dates must be `Y-m-d`, reversed ranges are swapped, invalid input falls back to the last 30 days, and a range is capped at 366 days.

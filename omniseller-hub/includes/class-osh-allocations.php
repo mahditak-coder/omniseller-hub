@@ -29,41 +29,46 @@ final class OSH_Allocations
     public static function set(int $productId, int $variationId, string $channel, int $qty): array
     {
         global $wpdb;
-        $product = $variationId ? wc_get_product($variationId) : wc_get_product($productId);
-        if (!$product || ($variationId && (int) $product->get_parent_id() !== $productId)) {
-            return ['ok' => false, 'error' => 'محصول یا Variation معتبر نیست.'];
-        }
-        if (!OSH_Connector_Registry::get($channel)) {
-            return ['ok' => false, 'error' => 'کانال معتبر نیست.'];
-        }
         if ($qty < 0) {
             return ['ok' => false, 'error' => 'سهم کانال نمی‌تواند منفی باشد.'];
         }
-        $physical = self::physical($productId, $variationId);
-        if ($physical === null) {
-            return ['ok' => false, 'error' => 'موجودی این مورد هنوز همگام نشده است.'];
-        }
         $table = OSH_Plugin::table(self::TABLE);
-        $others = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COALESCE(SUM(allocated), 0) FROM {$table} WHERE product_id = %d AND variation_id = %d AND channel_key <> %s",
-            $productId,
-            $variationId,
-            $channel
-        ));
-        if ($qty + $others > $physical) {
-            return ['ok' => false, 'error' => sprintf('مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود.', $qty + $others, $physical)];
-        }
-        if ($wpdb->replace($table, [
-            'product_id' => $productId,
-            'variation_id' => $variationId,
-            'channel_key' => $channel,
-            'allocated' => $qty,
-            'updated_at' => current_time('mysql'),
-        ], ['%d', '%d', '%s', '%d', '%s']) === false) {
-            return ['ok' => false, 'error' => 'ثبت سهم کانال ناموفق بود.'];
-        }
-        OSH_Plugin::audit('allocation_set', 'product', $productId, ['variation' => $variationId, 'channel' => $channel, 'allocated' => $qty, 'physical' => $physical]);
-        return ['ok' => true, 'allocated' => $qty];
+        $inventory = OSH_Plugin::table('inventory');
+        return OSH_DB::transaction(static function () use ($wpdb, $productId, $variationId, $channel, $qty, $table, $inventory) {
+            // One stock row serializes every allocation write for this item.
+            $stock = $wpdb->get_row($wpdb->prepare("SELECT qty, reserved FROM {$inventory} WHERE product_id = %d AND variation_id = %d AND warehouse = 'main' FOR UPDATE", $productId, $variationId));
+            if (!$stock) {
+                throw new RuntimeException('موجودی این مورد هنوز همگام نشده است.');
+            }
+            $product = $variationId ? wc_get_product($variationId) : wc_get_product($productId);
+            if (!$product || ($variationId && (int) $product->get_parent_id() !== $productId)) {
+                throw new RuntimeException('محصول یا Variation معتبر نیست.');
+            }
+            if (!OSH_Connector_Registry::get($channel)) {
+                throw new RuntimeException('کانال معتبر نیست.');
+            }
+            $physical = max(0, (int) $stock->qty - (int) $stock->reserved);
+            $others = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COALESCE(SUM(allocated), 0) FROM {$table} WHERE product_id = %d AND variation_id = %d AND channel_key <> %s",
+                $productId,
+                $variationId,
+                $channel
+            ));
+            if ($qty + $others > $physical) {
+                throw new RuntimeException(sprintf('مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود.', $qty + $others, $physical));
+            }
+            if ($wpdb->replace($table, [
+                'product_id' => $productId,
+                'variation_id' => $variationId,
+                'channel_key' => $channel,
+                'allocated' => $qty,
+                'updated_at' => current_time('mysql'),
+            ], ['%d', '%d', '%s', '%d', '%s']) === false) {
+                throw new RuntimeException('ثبت سهم کانال ناموفق بود.');
+            }
+            OSH_Plugin::audit('allocation_set', 'product', $productId, ['variation' => $variationId, 'channel' => $channel, 'allocated' => $qty, 'physical' => $physical]);
+            return ['allocated' => $qty];
+        });
     }
 
     /**
