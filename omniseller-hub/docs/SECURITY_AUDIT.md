@@ -1,4 +1,4 @@
-# Security Audit (self-review, 1.3.20)
+# Security Audit (self-review, 1.3.21)
 
 | Control | Status |
 |---|---|
@@ -16,6 +16,8 @@
 | Inventory and reservation writes are transactional | PASS (row locks, ledger, rollback) |
 | Batch items are atomic (price, history and status commit together) | PASS (rollback verified) |
 | Batch workers cannot run the same batch twice | PASS (atomic lock, concurrent test) |
+| Channel jobs are claimed atomically and never resent after success | PASS (concurrent test) |
+| Ambiguous network timeouts are not retried automatically | PASS (marked for manual review) |
 | Rate limiting on the feed | FAIL |
 | Independent penetration test | NOT TESTED |
 | WordPress security plugin compatibility | NOT TESTED |

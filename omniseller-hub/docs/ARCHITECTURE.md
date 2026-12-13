@@ -34,6 +34,13 @@
 - Counters are always recomputed from items. `recover()` requeues crashed workers and pending batches whose scheduled action disappeared.
 - Action Scheduler is used when present; otherwise a single WP-Cron event, never a recursive in-request loop.
 
+## Channel jobs
+- `jobs` rows are claimed with one conditional `UPDATE` (`pending` -> `running`), so concurrent workers cannot both send.
+- A successful send stores Telegram's `message_id` in `external_id`; a job with an external id is never sent again.
+- 429/5xx responses retry with backoff (using `retry_after` for 429). Permanent 4xx errors and unknown actions become dead letters.
+- Timeouts are ambiguous: the request may have reached the channel, so they are marked failed for manual review instead of being resent. The reports page can requeue a dead letter after an operator checks the channel.
+- A crashed `running` job older than 15 minutes is marked failed with an explicit warning, never silently resent.
+
 ## Upgrades
 - `OSH_Upgrades::ensure()` runs after WooCommerce registers product types (`init` priority 20) and before admin menus.
 - It takes a connection-owned `GET_LOCK`, checks `osh_db_version`, runs numbered steps, and only then checkpoints the version.

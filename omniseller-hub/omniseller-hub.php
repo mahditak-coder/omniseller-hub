@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.20
+ * Version:     1.3.21
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.20');
+define('OSH_VERSION', '1.3.21');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -59,6 +59,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_batch_action', [self::class, 'batchAction']);
         add_action('admin_post_osh_undo_batch', [self::class, 'undoBatchHandler']);
         add_action('admin_post_osh_batch_retry', [self::class, 'batchRetryHandler']);
+        add_action('admin_post_osh_retry_job', [self::class, 'retryJobHandler']);
         add_action('osh_process_batch', [OSH_Batches::class, 'process']);
         add_action('admin_post_osh_save_product_market', [self::class, 'saveProductMarket']);
         add_action('admin_post_osh_apply_market_price', [self::class, 'applyMarketPriceHandler']);
@@ -94,6 +95,7 @@ final class OSH_Plugin
         add_action('wp_loaded', [self::class, 'torobEndpoint']);
         add_action('admin_init', [self::class, 'catchUpCampaigns']);
         add_action('admin_init', [OSH_Batches::class, 'recover']);
+        add_action('admin_init', [self::class, 'recoverJobs']);
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
         add_action('admin_notices', [self::class, 'wooNotice']);
         add_action('osh_process_job', [self::class, 'processJob']);
@@ -143,6 +145,9 @@ final class OSH_Plugin
             status varchar(20) NOT NULL DEFAULT 'pending',
             attempts int(11) NOT NULL DEFAULT 0,
             error text NULL,
+            external_id varchar(190) NOT NULL DEFAULT '',
+            next_attempt_at datetime NULL,
+            updated_at datetime NULL,
             PRIMARY KEY (id), KEY status (status), KEY channel_key (channel_key)
         ) $charset;
         CREATE TABLE {$p}inventory (
@@ -1251,18 +1256,25 @@ final class OSH_Plugin
 
     /* ---------- queue ---------- */
 
-    /** Persists a job and schedules it on Action Scheduler when available. */
+    /** Persists a job and schedules it; returns 0 when it cannot be stored. */
     public static function enqueue(string $channel, string $action, array $payload = []): int
     {
         global $wpdb;
-        $wpdb->insert(self::table('jobs'), [
+        if ($channel === '' || $action === '') {
+            return 0;
+        }
+        $inserted = $wpdb->insert(self::table('jobs'), [
             'created_at' => current_time('mysql'),
             'channel_key' => $channel,
             'action' => $action,
             'payload' => wp_json_encode($payload, JSON_UNESCAPED_UNICODE),
             'status' => 'pending',
-            'attempts' => 0
-        ]);
+            'attempts' => 0,
+            'updated_at' => current_time('mysql')
+        ], ['%s', '%s', '%s', '%s', '%s', '%d', '%s']);
+        if (!$inserted) {
+            return 0;
+        }
         $id = (int) $wpdb->insert_id;
         if (function_exists('as_enqueue_async_action')) {
             as_enqueue_async_action('osh_process_job', [$id], 'omniseller-hub');
@@ -1272,28 +1284,126 @@ final class OSH_Plugin
         return $id;
     }
 
+    private static function scheduleJob(int $id, int $delay): void
+    {
+        $args = [$id];
+        $when = time() + max(1, $delay);
+        if (function_exists('as_schedule_single_action')) {
+            if (!function_exists('as_has_scheduled_action') || !as_has_scheduled_action('osh_process_job', $args, 'omniseller-hub')) {
+                as_schedule_single_action($when, 'osh_process_job', $args, 'omniseller-hub');
+            }
+            return;
+        }
+        if (!wp_next_scheduled('osh_process_job', $args)) {
+            wp_schedule_single_event($when, 'osh_process_job', $args);
+        }
+    }
+
+    /**
+     * Claims and executes exactly one job; a second worker cannot claim it.
+     * Ambiguous network failures are never resent automatically.
+     */
     public static function processJob(int $id): void
     {
         global $wpdb;
-        $job = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('jobs') . ' WHERE id = %d', $id));
-        if (!$job || $job->status === 'done') {
+        $table = self::table('jobs');
+        $now = current_time('mysql');
+        $claimed = $wpdb->query($wpdb->prepare(
+            "UPDATE {$table} SET status = 'running', attempts = attempts + 1, updated_at = %s WHERE id = %d AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= %s)",
+            $now,
+            $id,
+            $now
+        ));
+        if ($claimed !== 1) {
             return;
         }
-        $wpdb->update(self::table('jobs'), ['status' => 'running', 'attempts' => (int) $job->attempts + 1], ['id' => $id]);
-        $payload = json_decode((string) $job->payload, true) ?: [];
-        $ok = true;
-        $error = '';
-        if ($job->channel_key === 'telegram' && $job->action === 'publish_product') {
-            $result = self::sendTelegramProduct((int) ($payload['product_id'] ?? 0));
-            $ok = $result['ok'];
-            $error = $result['error'] ?? '';
+        $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id));
+        if (!$job) {
+            return;
         }
-        $wpdb->update(
-            self::table('jobs'),
-            ['status' => $ok ? 'done' : 'failed', 'error' => $ok ? null : substr($error, 0, 300)],
-            ['id' => $id]
-        );
-        self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => $ok]);
+        if ((string) $job->external_id !== '') {
+            $wpdb->update($table, ['status' => 'done', 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => $id]);
+            return;
+        }
+        $payload = json_decode((string) $job->payload, true) ?: [];
+        $result = ['ok' => false, 'error' => 'اقدام ناشناخته: ' . $job->channel_key . '/' . $job->action, 'retryable' => false];
+        if ($job->channel_key === 'telegram' && $job->action === 'publish_product') {
+            $lock = 'osh_send_' . preg_replace('/[^a-z0-9_]/', '', $job->channel_key);
+            $held = (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 20)', $lock)) === 1;
+            if (!$held) {
+                $result = ['ok' => false, 'error' => 'ارسال این کانال مشغول است.', 'retryable' => true, 'retry_after' => 30];
+            } else {
+                try {
+                    $result = self::sendTelegramProduct((int) ($payload['product_id'] ?? 0));
+                } finally {
+                    $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+                }
+            }
+        }
+        $retry = false;
+        if (!empty($result['ok'])) {
+            $wpdb->update($table, [
+                'status' => 'done',
+                'error' => null,
+                'external_id' => (string) ($result['external_id'] ?? ''),
+                'next_attempt_at' => null,
+                'updated_at' => current_time('mysql')
+            ], ['id' => $id]);
+        } else {
+            $max = max(1, (int) apply_filters('osh_job_max_attempts', 3));
+            $retry = !empty($result['retryable']) && (int) $job->attempts < $max;
+            $backoff = array_values((array) apply_filters('osh_job_backoff', [60, 300, 900]));
+            $delay = max(0, (int) ($result['retry_after'] ?? ($backoff[min(max(0, (int) $job->attempts - 1), count($backoff) - 1)] ?? 60)));
+            $wpdb->update($table, [
+                'status' => $retry ? 'pending' : 'failed',
+                'error' => substr((string) ($result['error'] ?? 'خطای نامشخص'), 0, 300),
+                'next_attempt_at' => $retry ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
+                'updated_at' => current_time('mysql')
+            ], ['id' => $id]);
+            if ($retry) {
+                self::scheduleJob($id, $delay);
+            }
+        }
+        self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => !empty($result['ok']), 'retry' => $retry, 'external_id' => $result['external_id'] ?? '']);
+    }
+
+    /** Manual dead-letter retry after an operator has checked the channel. */
+    public static function retryJob(int $id): array
+    {
+        global $wpdb;
+        $table = self::table('jobs');
+        $count = $wpdb->query($wpdb->prepare("UPDATE {$table} SET status = 'pending', attempts = 0, next_attempt_at = NULL, error = NULL, updated_at = %s WHERE id = %d AND status = 'failed'", current_time('mysql'), $id));
+        if (!$count) {
+            return ['ok' => false, 'error' => 'ارسال ناموفقی با این شناسه پیدا نشد.'];
+        }
+        self::scheduleJob($id, 1);
+        return ['ok' => true, 'job' => $id];
+    }
+
+    public static function retryJobHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_retry_job');
+        $id = (int) ($_POST['job_id'] ?? 0);
+        $result = self::retryJob($id);
+        self::audit('job_retried', 'job', $id, $result);
+        self::redirect('osh-reports', empty($result['ok']) ? $result['error'] : 'ارسال برای تلاش مجدد در صف قرار گرفت.', empty($result['ok']) ? 'error' : 'success');
+    }
+
+    /** Marks crashed workers as failed for manual review; never silently resends. */
+    public static function recoverJobs(): void
+    {
+        global $wpdb;
+        if (get_transient('osh_job_recover')) {
+            return;
+        }
+        set_transient('osh_job_recover', 1, 5 * MINUTE_IN_SECONDS);
+        $stale = wp_date('Y-m-d H:i:s', time() - 900);
+        $wpdb->query($wpdb->prepare(
+            "UPDATE " . self::table('jobs') . " SET status = 'failed', error = %s, next_attempt_at = NULL, updated_at = %s WHERE status = 'running' AND (updated_at IS NULL OR updated_at < %s)",
+            'کارگر ارسال قطع شد؛ وضعیت ارسال نامشخص است. قبل از تلاش مجدد کانال را بررسی کنید.',
+            current_time('mysql'),
+            $stale
+        ));
     }
 
     public static function channelPrice(int $productId, string $channel, int $variationId = 0): ?float
@@ -1645,10 +1755,24 @@ final class OSH_Plugin
             ]);
         }
         if (is_wp_error($response)) {
-            return ['ok' => false, 'error' => $response->get_error_message()];
+            $message = $response->get_error_message();
+            // A timeout may have reached Telegram: never resend automatically.
+            $ambiguous = (bool) preg_match('/timed out|timeout|cURL error 28/i', $message);
+            return ['ok' => false, 'error' => $message, 'retryable' => !$ambiguous];
         }
-        $code = wp_remote_retrieve_response_code($response);
-        return $code === 200 ? ['ok' => true] : ['ok' => false, 'error' => 'HTTP ' . $code . ' ' . substr((string) wp_remote_retrieve_body($response), 0, 200)];
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $body = (string) wp_remote_retrieve_body($response);
+        if ($code === 200) {
+            $decoded = json_decode($body, true);
+            return ['ok' => true, 'external_id' => (string) ($decoded['result']['message_id'] ?? '')];
+        }
+        $decoded = json_decode($body, true);
+        return [
+            'ok' => false,
+            'error' => 'HTTP ' . $code . ' ' . substr($body, 0, 200),
+            'retryable' => $code === 429 || $code >= 500,
+            'retry_after' => (int) ($decoded['parameters']['retry_after'] ?? 0)
+        ];
     }
 
     /* ---------- handlers ---------- */
@@ -2678,8 +2802,8 @@ public static function applyPricing(): void
                     </tbody></table>
                     <?php if ($failedJobs) : ?>
                         <h3>خطاهای اخیر</h3>
-                        <table class="osh-table"><thead><tr><th>کانال</th><th>خطا</th></tr></thead><tbody>
-                        <?php foreach ($failedJobs as $job) : ?><tr><td><?php echo esc_html($job->channel_key); ?></td><td><?php echo esc_html(mb_substr((string) $job->error, 0, 120)); ?></td></tr><?php endforeach; ?>
+                        <table class="osh-table"><thead><tr><th>شناسه</th><th>کانال</th><th>تلاش</th><th>خطا</th><th>اقدام</th></tr></thead><tbody>
+                        <?php foreach ($failedJobs as $job) : ?><tr><td>#<?php echo esc_html($job->id); ?></td><td><?php echo esc_html($job->channel_key); ?></td><td><?php echo esc_html((int) $job->attempts); ?></td><td><?php echo esc_html(mb_substr((string) $job->error, 0, 120)); ?></td><td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_retry_job', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_retry_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($job->id); ?>"><button class="button">تلاش مجدد</button></form></td></tr><?php endforeach; ?>
                         </tbody></table>
                     <?php endif; ?>
                 </section>

@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.3.20';
+    public const VERSION = '1.3.21';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -151,6 +151,18 @@ final class OSH_Upgrades
         $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('batch_items'), 0);
         if (!in_array('attempts', $columns, true) || !in_array('next_attempt_at', $columns, true)) {
             throw new RuntimeException('batch columns');
+        }
+    }
+
+    private static function jobQueue(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('jobs'), 0);
+        foreach (['external_id', 'next_attempt_at', 'updated_at'] as $column) {
+            if (!in_array($column, $columns, true)) {
+                throw new RuntimeException('job columns');
+            }
         }
     }
 }

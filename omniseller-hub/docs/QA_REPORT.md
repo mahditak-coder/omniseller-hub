@@ -1,4 +1,4 @@
-# QA Report (1.3.20)
+# QA Report (1.3.21)
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
@@ -16,6 +16,8 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | HPOS compatibility declaration | PASS (WooCommerce reports the plugin compatible) |
 | Batch queue integration on a DB clone: apply/retry/dead letter, derived counters, no double apply after a simulated crash, full rollback when a save fails, pause/resume/cancel, stale-worker recovery | PASS (21/21) |
 | Two concurrent batch workers on one batch | PASS (exactly one ran; 6/6 rows, 0 duplicates) |
+| Channel job queue: 429 retry, success with external id, no resend, 400 dead letter, unknown action, ambiguous timeout, manual retry, stale worker | PASS (8/8) |
+| Two concurrent job workers on one job | PASS (attempts = 1, one message id) |
 | Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |
 | Telegram live delivery | BLOCKED (no verified bot token in the environment) |
 | Torob marketplace acceptance | NOT TESTED (feed works locally; marketplace approval is external) |
