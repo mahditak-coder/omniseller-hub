@@ -1,4 +1,4 @@
-# Security Audit (self-review, 1.3.22)
+# Security Audit (self-review, 1.3.23)
 
 | Control | Status |
 |---|---|

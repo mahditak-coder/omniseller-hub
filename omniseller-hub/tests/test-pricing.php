@@ -64,5 +64,26 @@ check('target respects max', OSH_Pricing::target(900_000, 1000, 0, 500_000), 500
 check('target zero', OSH_Pricing::target(0, 1000), 0.0);
 check('delta percent zero base', OSH_Pricing::deltaPercent(0, 100), 0.0);
 
+$rules = [
+    ['id' => 1, 'product_id' => 0, 'category_id' => 0, 'priority' => 1000],
+    ['id' => 2, 'product_id' => 0, 'category_id' => 7, 'priority' => 0],
+    ['id' => 3, 'product_id' => 9, 'category_id' => 0, 'priority' => 0],
+];
+check('product rule beats high-priority general', OSH_Pricing::bestRule($rules), 2);
+check('specificity of a product rule', OSH_Pricing::ruleSpecificity(9, 0), 3);
+check('specificity of a category rule', OSH_Pricing::ruleSpecificity(0, 7), 2);
+check('specificity of a general rule', OSH_Pricing::ruleSpecificity(0, 0), 1);
+$priority = [
+    ['id' => 4, 'product_id' => 9, 'category_id' => 0, 'priority' => 5],
+    ['id' => 5, 'product_id' => 9, 'category_id' => 0, 'priority' => 50],
+];
+check('priority decides inside the same specificity', OSH_Pricing::bestRule($priority), 1);
+$tie = [
+    ['id' => 6, 'product_id' => 9, 'category_id' => 0, 'priority' => 5],
+    ['id' => 8, 'product_id' => 9, 'category_id' => 0, 'priority' => 5],
+];
+check('newest id breaks a tie', OSH_Pricing::bestRule($tie), 1);
+check('no rules returns null', OSH_Pricing::bestRule([]), null);
+
 echo "\n{$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

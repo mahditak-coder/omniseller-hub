@@ -128,4 +128,35 @@ final class OSH_Pricing
         }
         return round($value / $round) * $round;
     }
+
+    /** Product rules beat category rules, which beat general rules. */
+    public static function ruleSpecificity(int $productId, int $categoryId): int
+    {
+        return $productId > 0 ? 3 : ($categoryId > 0 ? 2 : 1);
+    }
+
+    /**
+     * Index of the winning channel rule: specificity first, then priority,
+     * then the newest id. Priority can never outrank specificity.
+     */
+    public static function bestRule(array $rules): ?int
+    {
+        $best = null;
+        $bestRank = null;
+        foreach ($rules as $index => $rule) {
+            $rank = [
+                self::ruleSpecificity((int) ($rule['product_id'] ?? 0), (int) ($rule['category_id'] ?? 0)),
+                (int) ($rule['priority'] ?? 0),
+                (int) ($rule['id'] ?? 0),
+            ];
+            if ($bestRank === null
+                || $rank[0] > $bestRank[0]
+                || ($rank[0] === $bestRank[0] && $rank[1] > $bestRank[1])
+                || ($rank[0] === $bestRank[0] && $rank[1] === $bestRank[1] && $rank[2] > $bestRank[2])) {
+                $best = $index;
+                $bestRank = $rank;
+            }
+        }
+        return $best;
+    }
 }

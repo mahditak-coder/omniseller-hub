@@ -34,6 +34,10 @@
 - Counters are always recomputed from items. `recover()` requeues crashed workers and pending batches whose scheduled action disappeared.
 - Action Scheduler is used when present; otherwise a single WP-Cron event, never a recursive in-request loop.
 
+## Channel pricing
+- Rule precedence is lexicographic: product rule, then category rule, then general rule; numeric priority only breaks ties inside one level; newest id breaks a full tie (`OSH_Pricing::bestRule()`).
+- Channel prices are independent of WooCommerce and are never derived from a missing WooCommerce price.
+
 ## Campaigns
 - One targeting function (`OSH_Campaigns::targetKeys()`) expands a campaign to `product:variation` keys. A category filters the selection, and a selected variation overrides its parent, matching what `targets()` applies.
 - Conflict means: overlapping dates, at least one shared channel, and at least one shared item. Category-only campaigns are expanded, so they are no longer invisible to the check.

@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.22
+ * Version:     1.3.23
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.22');
+define('OSH_VERSION', '1.3.23');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -1539,7 +1539,7 @@ final class OSH_Plugin
         return ['rules' => count($rules), 'updated' => $updated, 'rows' => $rows, 'batchId' => $batchId];
     }
 
-    /** Highest specificity+priority rule that matches a channel, product and its categories. */
+    /** Highest specificity rule that matches a channel, product and its categories. */
     private static function winningRule(array $rules, string $channel, int $productId, array $categoryIds): ?object
     {
         $matched = [];
@@ -1553,11 +1553,15 @@ final class OSH_Plugin
             if ((int) $rule->product_id && (int) $rule->product_id !== $productId) {
                 continue;
             }
-            $specificity = (int) $rule->product_id ? 100 : ((int) $rule->category_id ? 50 : 10);
-            $matched[] = ['rule' => $rule, 'score' => $specificity + (int) $rule->priority];
+            $matched[] = $rule;
         }
-        usort($matched, static fn ($a, $b) => ($b['score'] <=> $a['score']) ?: ((int) $b['rule']->id <=> (int) $a['rule']->id));
-        return $matched[0]['rule'] ?? null;
+        $winner = OSH_Pricing::bestRule(array_map(static fn ($rule) => [
+            'id' => (int) $rule->id,
+            'product_id' => (int) $rule->product_id,
+            'category_id' => (int) $rule->category_id,
+            'priority' => (int) $rule->priority,
+        ], $matched));
+        return $winner === null ? null : $matched[$winner];
     }
 
     /** SEO-friendly Persian caption: title, trimmed summary, price, link and category hashtags. */
