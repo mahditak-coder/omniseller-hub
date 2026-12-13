@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.26
+ * Version:     1.3.27
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.26');
+define('OSH_VERSION', '1.3.27');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -87,8 +87,9 @@ final class OSH_Plugin
         add_action('woocommerce_reduce_order_stock', [self::class, 'settleOrder'], 20);
         add_action('woocommerce_order_status_completed', [self::class, 'settleOrder'], 20);
         add_action('woocommerce_order_status_cancelled', [self::class, 'releaseOrder']);
-        add_action('woocommerce_order_status_refunded', [self::class, 'releaseOrder']);
         add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
+        add_action('woocommerce_order_refunded', [self::class, 'refundOrder'], 20, 2);
+        add_action('admin_post_osh_reconcile_order', [self::class, 'reconcileOrderHandler']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_adjust_inventory', [self::class, 'adjustInventory']);
         add_action('admin_post_osh_sync_repair', [self::class, 'syncRepairHandler']);
@@ -1213,6 +1214,7 @@ final class OSH_Plugin
     public static function pageOrders(): void
     {
         self::shell('سفارش‌ها', 'سفارش‌های ووکامرس در یک نگاه', function (): void {
+            global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
                 return;
@@ -1223,6 +1225,13 @@ final class OSH_Plugin
                 $args['status'] = $status;
             }
             $result = wc_get_orders($args);
+            $holdMap = [];
+            if ($result->orders) {
+                $orderIds = array_map(static fn ($order) => (int) $order->get_id(), $result->orders);
+                foreach ($wpdb->get_results('SELECT order_id, SUM(qty) q FROM ' . self::table('reservations') . " WHERE status = 'reserved' AND order_id IN (" . implode(',', $orderIds) . ') GROUP BY order_id') as $holdRow) {
+                    $holdMap[(int) $holdRow->order_id] = (int) $holdRow->q;
+                }
+            }
             $all = wc_get_order_statuses();
             echo '<div class="osh-inline">';
             echo '<a class="button' . ($status === '' ? ' button-primary' : '') . '" href="' . esc_url(admin_url('admin.php?page=osh-orders')) . '">همه</a>';
@@ -1234,17 +1243,18 @@ final class OSH_Plugin
             ?>
             <section class="osh-panel">
                 <table class="osh-table">
-                    <thead><tr><th>شماره</th><th>تاریخ</th><th>مشتری</th><th>وضعیت</th><th>مبلغ</th><th>اقلام</th><th></th></tr></thead>
+                    <thead><tr><th>شماره</th><th>تاریخ</th><th>مشتری</th><th>وضعیت</th><th>مبلغ</th><th>اقلام</th><th>موجودی</th><th></th></tr></thead>
                     <tbody>
-                    <?php if (!$result->orders) : ?><tr><td colspan="7" class="muted">سفارشی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
-                    <?php foreach ($result->orders as $order) : ?>
+                    <?php if (!$result->orders) : ?><tr><td colspan="8" class="muted">سفارشی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
+                    <?php foreach ($result->orders as $order) : $stockReduced = (bool) $order->get_data_store()->get_stock_reduced($order->get_id()); $held = $holdMap[$order->get_id()] ?? 0; ?>
                         <tr>
                             <td>#<?php echo esc_html($order->get_order_number()); ?></td>
                             <td><?php echo esc_html(wc_format_datetime($order->get_date_created())); ?></td>
                             <td><?php echo esc_html(trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()) ?: 'مهمان'); ?></td>
                             <td><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?></td>
-                            <td><?php echo wp_kses_post($order->get_formatted_order_total()); ?></td>
+                            <td><?php echo wp_kses_post($order->get_formatted_order_total()); ?><?php if ((float) $order->get_total_refunded() > 0) : ?><small class="muted"> بازپرداخت: <?php echo wp_kses_post(wc_price((float) $order->get_total_refunded())); ?></small><?php endif; ?></td>
                             <td><?php echo esc_html($order->get_item_count()); ?></td>
+                            <td><span class="osh-pill <?php echo $stockReduced ? 'ok' : 'muted'; ?>"><?php echo $stockReduced ? 'کاهش‌یافته' : 'کاهش‌نیافته'; ?></span><?php if ($held) : ?> <span class="osh-pill muted">رزرو <?php echo esc_html($held); ?></span><?php endif; ?></td>
                             <td>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-order-form">
                                     <?php wp_nonce_field('osh_update_order', 'osh_nonce'); ?>
@@ -1253,12 +1263,18 @@ final class OSH_Plugin
                                     <select name="status"><?php foreach ($all as $key => $label) : ?><option value="<?php echo esc_attr(str_replace('wc-', '', $key)); ?>" <?php selected($order->get_status(), str_replace('wc-', '', $key)); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select>
                                     <button class="button">تغییر</button>
                                 </form>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-order-form">
+                                    <?php wp_nonce_field('osh_reconcile_order', 'osh_nonce'); ?>
+                                    <input type="hidden" name="action" value="osh_reconcile_order">
+                                    <input type="hidden" name="order_id" value="<?php echo esc_attr($order->get_id()); ?>">
+                                    <button class="button">هم‌ترازی موجودی</button>
+                                </form>
                             </td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
                 </table>
-                <p class="osh-help">نمایش سفارش‌ها فقط‌خواندنی است؛ ویرایش و پرداخت از پنل ووکامرس انجام می‌شود تا داده تکراری یا ناسازگار ساخته نشود.</p>
+                <p class="osh-help">هم‌ترازی، موجودی هر قلم را از ووکامرس می‌خواند و رزروهای مصرف‌شده همان سفارش را آزاد می‌کند؛ قیمت‌ها را تغییر نمی‌دهد. بازپرداخت‌ها از پنل ووکامرس انجام می‌شود و در تاریخچه عملیات ثبت می‌شوند.</p>
             </section>
             <?php
         });
@@ -3067,6 +3083,77 @@ public static function applyPricing(): void
     {
         $result = OSH_Inventory::release($orderId);
         self::audit('order_released', 'order', $orderId, $result);
+    }
+
+    /** After a full or partial refund, free only the refunded holds and re-read Woo stock. */
+    public static function refundOrder(int $orderId, int $refundId): void
+    {
+        $refund = wc_get_order($refundId);
+        if (!$refund instanceof WC_Order_Refund) {
+            return;
+        }
+        $lines = [];
+        foreach ($refund->get_items() as $item) {
+            $lines[] = [
+                'product_id' => (int) $item->get_product_id(),
+                'variation_id' => (int) $item->get_variation_id(),
+                'qty' => abs((int) $item->get_quantity())
+            ];
+        }
+        $release = OSH_Inventory::releaseItems($orderId, $lines);
+        $errors = [];
+        foreach ($lines as $line) {
+            $result = OSH_Inventory::reconcileItem($line['product_id'], $line['variation_id']);
+            if (empty($result['ok'])) {
+                $errors[] = $result['error'];
+            }
+        }
+        self::audit('order_refunded', 'order', $orderId, ['refund' => $refundId, 'lines' => $lines, 'release' => $release, 'sync_errors' => array_values(array_unique($errors))]);
+    }
+
+    /** Re-reads Woo stock for every line and retires holds Woo has already consumed. */
+    public static function reconcileOrder(int $orderId): array
+    {
+        $order = wc_get_order($orderId);
+        if (!$order) {
+            return ['ok' => false, 'items' => 0, 'released' => 0, 'errors' => ['سفارش پیدا نشد.']];
+        }
+        $lines = [];
+        $items = 0;
+        $errors = [];
+        foreach ($order->get_items() as $item) {
+            $productId = (int) $item->get_product_id();
+            $variationId = (int) $item->get_variation_id();
+            $lines[] = ['product_id' => $productId, 'variation_id' => $variationId, 'qty' => (int) $item->get_quantity()];
+            $result = OSH_Inventory::reconcileItem($productId, $variationId);
+            if (!empty($result['ok'])) {
+                $items++;
+            } else {
+                $errors[] = $result['error'];
+            }
+        }
+        $stockReduced = (bool) $order->get_data_store()->get_stock_reduced($orderId);
+        $release = $stockReduced ? OSH_Inventory::release($orderId, OSH_Inventory::PRIMARY_WAREHOUSE) : ['ok' => true, 'released' => 0];
+        if (empty($release['ok'])) {
+            $errors[] = $release['error'];
+        }
+        $result = ['ok' => !$errors, 'items' => $items, 'released' => (int) ($release['released'] ?? 0), 'stock_reduced' => $stockReduced, 'errors' => array_values(array_unique($errors))];
+        self::audit('order_reconciled', 'order', $orderId, $result);
+        return $result;
+    }
+
+    public static function reconcileOrderHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_reconcile_order');
+        $orderId = (int) ($_POST['order_id'] ?? 0);
+        $result = self::reconcileOrder($orderId);
+        self::redirect(
+            'osh-orders',
+            empty($result['ok'])
+                ? 'هم‌ترازی با خطا: ' . implode(' · ', array_slice($result['errors'], 0, 3))
+                : sprintf('هم‌ترازی: %d قلم بررسی و %d رزرو آزاد شد.', $result['items'], $result['released']),
+            empty($result['ok']) ? 'error' : 'success'
+        );
     }
 
     public static function updateOrder(): void

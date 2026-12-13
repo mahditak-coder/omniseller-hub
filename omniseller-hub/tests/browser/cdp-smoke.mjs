@@ -199,6 +199,12 @@ async function main() {
   check('بدون خطای PHP در همگام‌سازی', !/Fatal error|Warning:/.test(sync.text));
   check('بدون اسکرول افقی در همگام‌سازی', sync.w <= sync.vw + 2, `${sync.w}/${sync.vw}`);
 
+  // orders page renders with the reconciliation action
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-orders`);
+  const orders = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه سفارش‌ها باز می‌شود', orders.text.includes('هم‌ترازی موجودی') && !/Fatal error|Warning:/.test(orders.text), orders.text.slice(0, 120));
+  check('بدون اسکرول افقی در سفارش‌ها', orders.w <= orders.vw + 2, `${orders.w}/${orders.vw}`);
+
   // campaigns page
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-campaigns`);
   const campaigns = await evaluate('document.body.innerText');

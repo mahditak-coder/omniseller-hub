@@ -24,7 +24,7 @@
 1. WooCommerce owns physical stock for the `main` warehouse. Direct admin changes go through `wc_update_product_stock()`; `woocommerce_product_set_stock` / `woocommerce_variation_set_stock` mirror the value into `inventory`.
 2. Secondary warehouses are independent rows adjusted inside a transaction with a row lock.
 3. A paid order deducts stock once in WooCommerce. OmniSeller's `woocommerce_reduce_order_stock` listener only retires a matching pre-existing hold, so the same units are never counted twice.
-4. Cancel/refund/failure releases holds. Every change writes a `stock_ledger` row in the same transaction.
+4. Cancel/failure releases holds. Refunds release only the refunded quantity per line (`releaseItems()`), then re-read Woo stock for those items; `reconcileOrder()` retires main holds Woo has already consumed. Every change writes a `stock_ledger` row in the same transaction.
 
 ## Batch queue
 - Bulk price changes from the pricing page are queued as `price` batches instead of being written inline; the preview remains read-only.

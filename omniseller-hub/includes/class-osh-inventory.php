@@ -148,8 +148,83 @@ final class OSH_Inventory
     }
 
     /**
-     * Append a movement. Call inside the same transaction as the inventory row update.
+     * Releases up to the refunded quantity of each order line across warehouses.
+     *
+     * @param array<int, array{product_id:int, variation_id?:int, qty:int}> $lines
+     * @return array{ok: bool, released?: int, unmatched?: int, error?: string}
      */
+    public static function releaseItems(int $orderId, array $lines): array
+    {
+        global $wpdb;
+        if ($orderId < 1) {
+            return ['ok' => false, 'error' => 'شناسه سفارش نامعتبر است.'];
+        }
+        $inventory = OSH_Plugin::table('inventory');
+        $reservations = OSH_Plugin::table('reservations');
+        return self::transaction(static function () use ($wpdb, $inventory, $reservations, $orderId, $lines) {
+            $released = 0;
+            $unmatched = 0;
+            foreach ($lines as $line) {
+                $productId = (int) ($line['product_id'] ?? 0);
+                $variationId = (int) ($line['variation_id'] ?? 0);
+                $wanted = max(0, (int) ($line['qty'] ?? 0));
+                if ($productId < 1 || $wanted < 1) {
+                    continue;
+                }
+                $holds = $wpdb->get_results($wpdb->prepare(
+                    "SELECT * FROM {$reservations} WHERE order_id = %d AND product_id = %d AND variation_id = %d AND status = 'reserved' ORDER BY id FOR UPDATE",
+                    $orderId,
+                    $productId,
+                    $variationId
+                ));
+                if ($wpdb->last_error) {
+                    throw new RuntimeException('خواندن رزرو سفارش ناموفق بود.');
+                }
+                foreach ($holds as $holdRow) {
+                    if ($wanted < 1) {
+                        break;
+                    }
+                    $hold = (int) $holdRow->qty;
+                    $take = min($wanted, $hold);
+                    if ($take < 1) {
+                        continue;
+                    }
+                    $stock = self::lockedRow($productId, $variationId, (string) $holdRow->warehouse);
+                    if (!$stock || (int) $stock->reserved < $take) {
+                        throw new RuntimeException('مغایرت رزرو و موجودی انبار.');
+                    }
+                    $remaining = (int) $stock->reserved - $take;
+                    if ($wpdb->update($inventory, ['reserved' => $remaining, 'updated_at' => current_time('mysql')], ['id' => (int) $stock->id], ['%d', '%s'], ['%d']) !== 1) {
+                        throw new RuntimeException('به‌روزرسانی رزرو ناموفق بود.');
+                    }
+                    $update = $take === $hold
+                        ? $wpdb->update($reservations, ['status' => 'released'], ['id' => (int) $holdRow->id], ['%s'], ['%d'])
+                        : $wpdb->update($reservations, ['qty' => $hold - $take], ['id' => (int) $holdRow->id], ['%d'], ['%d']);
+                    if ($update !== 1) {
+                        throw new RuntimeException('ثبت آزادسازی رزرو ناموفق بود.');
+                    }
+                    self::ledger($productId, $variationId, (string) $holdRow->warehouse, 'release', (int) $stock->qty, (int) $stock->qty, (int) $stock->reserved, $remaining, $orderId, 'آزادسازی بازپرداخت');
+                    $wanted -= $take;
+                    $released += $take;
+                }
+                $unmatched += $wanted;
+            }
+            return ['released' => $released, 'unmatched' => $unmatched];
+        });
+    }
+
+    /** Re-aligns one product/variation's main row with WooCommerce. */
+    public static function reconcileItem(int $productId, int $variationId = 0): array
+    {
+        $product = wc_get_product($variationId ?: $productId);
+        if (!self::ownsStock($product)) {
+            return ['ok' => false, 'error' => 'این مورد مدیریت موجودی مستقل ووکامرس ندارد.'];
+        }
+        return self::mirror($product, 'repair');
+    }
+
+
+    /** Appends a movement; call inside the same transaction as the inventory row update. */
     private static function ledger(int $productId, int $variationId, string $warehouse, string $event, int $qtyBefore, int $qtyAfter, int $reservedBefore, int $reservedAfter, int $orderId = 0, string $reason = ''): void
     {
         global $wpdb;
