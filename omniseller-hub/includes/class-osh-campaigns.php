@@ -12,7 +12,15 @@ if (!defined('ABSPATH')) {
 final class OSH_Campaigns
 {
     public const TYPES = ['percent', 'fixed', 'set'];
-    public const STATUSES = ['draft', 'scheduled', 'running', 'ended', 'cancelled'];
+    public const STATUSES = ['draft', 'scheduled', 'running', 'blocked', 'ended', 'cancelled'];
+
+    /** @var array<string, array<string, array{0:int,1:int}>> */
+    private static array $targetCache = [];
+
+    public static function flushTargetCache(): void
+    {
+        self::$targetCache = [];
+    }
 
     /** Campaign selling price from a base price. Amount is a discount for percent/fixed. */
     public static function price(float $base, string $type, float $amount, int $round = 1000): float
@@ -63,9 +71,18 @@ final class OSH_Campaigns
         return OSH_Plugin::channelPrice($productId, $channel, $variationId);
     }
 
-    /** Expands a campaign into concrete [item, product_id, variation_id, label] targets. */
-    public static function targets(object $campaign): array
+    /**
+     * Effective item keys, using the same rules as targets(): a category
+     * filters the selection and a selected variation overrides its parent.
+     *
+     * @return array<string, array{0:int,1:int}> keyed by "product:variation"
+     */
+    public static function targetKeys(object $campaign): array
     {
+        $cacheKey = (int) $campaign->id . '|' . md5((string) $campaign->category_id . '|' . (string) ($campaign->updated_at ?? ''));
+        if (array_key_exists($cacheKey, self::$targetCache)) {
+            return self::$targetCache[$cacheKey];
+        }
         global $wpdb;
         $selection = $wpdb->get_results($wpdb->prepare('SELECT product_id, variation_id FROM ' . OSH_Plugin::table('campaign_products') . ' WHERE campaign_id = %d', (int) $campaign->id));
         $specific = [];
@@ -78,40 +95,54 @@ final class OSH_Campaigns
             }
         }
         $productIds = array_values(array_unique(array_merge(array_keys($parents), array_keys($specific))));
-        $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
+        $args = ['limit' => -1, 'return' => 'ids', 'status' => 'publish'];
         if ((int) $campaign->category_id) {
             $term = get_term((int) $campaign->category_id, 'product_cat');
-            if ($term && !is_wp_error($term)) {
-                $args['category'] = [$term->slug];
+            if (!$term || is_wp_error($term)) {
+                return self::$targetCache[$cacheKey] = [];
             }
+            $args['category'] = [$term->slug];
         }
         if ($productIds) {
             $args['include'] = array_map('intval', $productIds);
         } elseif (!(int) $campaign->category_id) {
-            return [];
+            return self::$targetCache[$cacheKey] = [];
         }
-        $targets = [];
-        foreach (wc_get_products($args) as $product) {
-            $specificVariations = $specific[$product->get_id()] ?? [];
-            if ($specificVariations) {
-                foreach ($specificVariations as $variationId) {
-                    $variation = wc_get_product($variationId);
-                    if ($variation) {
-                        $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
-                    }
+        $keys = [];
+        foreach (wc_get_products($args) as $productId) {
+            $productId = (int) $productId;
+            if (!empty($specific[$productId])) {
+                foreach ($specific[$productId] as $variationId) {
+                    $keys[$productId . ':' . $variationId] = [$productId, $variationId];
                 }
                 continue;
             }
-            if ($product->is_type('variable')) {
+            $keys[$productId . ':0'] = [$productId, 0];
+            $product = wc_get_product($productId);
+            if ($product && $product->is_type('variable')) {
                 foreach ($product->get_children() as $variationId) {
-                    $variation = wc_get_product($variationId);
-                    if ($variation) {
-                        $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
-                    }
+                    $keys[$productId . ':' . (int) $variationId] = [$productId, (int) $variationId];
                 }
-            } else {
-                $targets[] = [$product, $product->get_id(), 0, $product->get_name()];
             }
+        }
+        return self::$targetCache[$cacheKey] = $keys;
+    }
+
+    /** Expands a campaign into concrete [item, product_id, variation_id, label] targets. */
+    public static function targets(object $campaign): array
+    {
+        $targets = [];
+        foreach (self::targetKeys($campaign) as [$productId, $variationId]) {
+            $item = wc_get_product($variationId ?: $productId);
+            if (!$item) {
+                continue;
+            }
+            $label = $item->get_name();
+            if ($variationId) {
+                $parent = wc_get_product($productId);
+                $label = ($parent ? $parent->get_name() : '#' . $productId) . ' / ' . $item->get_name();
+            }
+            $targets[] = [$item, $productId, $variationId, $label];
         }
         return $targets;
     }
@@ -153,21 +184,77 @@ final class OSH_Campaigns
         return $rows;
     }
 
-    /** A conflicting running/scheduled campaign covering the same product. */
-    public static function conflict(object $campaign): ?string
+    /** Do two campaigns overlap in time and share at least one channel? */
+    public static function overlaps(object $a, object $b): bool
+    {
+        return $a->start_at <= $b->end_at
+            && $b->start_at <= $a->end_at
+            && (bool) array_intersect(self::channels($a), self::channels($b));
+    }
+
+    /**
+     * Overlapping campaigns that touch the same product/variation and channel.
+     * Category-only campaigns participate through targetKeys().
+     *
+     * @return array<int, array{id:int,name:string,items:int}>
+     */
+    public static function conflicts(object $campaign, ?array $campaigns = null): array
     {
         global $wpdb;
-        $ids = $wpdb->get_col($wpdb->prepare('SELECT product_id FROM ' . OSH_Plugin::table('campaign_products') . ' WHERE campaign_id = %d', (int) $campaign->id));
-        if (!$ids) {
+        if ($campaigns === null) {
+            $campaigns = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . " WHERE id <> %d AND status IN ('running','scheduled')", (int) $campaign->id));
+        }
+        $mine = self::targetKeys($campaign);
+        if (!$mine) {
+            return [];
+        }
+        $out = [];
+        foreach ($campaigns as $other) {
+            if ((int) $other->id === (int) $campaign->id
+                || !in_array($other->status, ['running', 'scheduled'], true)
+                || !self::overlaps($campaign, $other)) {
+                continue;
+            }
+            $items = count(array_intersect_key($mine, self::targetKeys($other)));
+            if ($items) {
+                $out[(int) $other->id] = ['id' => (int) $other->id, 'name' => $other->name, 'items' => $items];
+            }
+        }
+        return array_values($out);
+    }
+
+    /** A conflicting running/scheduled campaign, as a user-facing message. */
+    public static function conflict(object $campaign): ?string
+    {
+        $conflicts = self::conflicts($campaign);
+        if (!$conflicts) {
             return null;
         }
-        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
-        $sql = 'SELECT DISTINCT c.id, c.name FROM ' . OSH_Plugin::table('campaigns') . " c INNER JOIN " . OSH_Plugin::table('campaign_products') . " cp ON cp.campaign_id = c.id
-                WHERE c.id <> %d AND c.status IN ('running','scheduled') AND cp.product_id IN ({$placeholders})
-                AND c.start_at <= %s AND c.end_at >= %s LIMIT 1";
-        $params = array_merge([(int) $campaign->id], array_map('intval', $ids), [$campaign->end_at, $campaign->start_at]);
-        $row = $wpdb->get_row($wpdb->prepare($sql, $params));
-        return $row ? sprintf('با کمپین «%s» (#%d) تداخل دارد', $row->name, $row->id) : null;
+        $first = $conflicts[0];
+        return sprintf('با کمپین «%s» (#%d) در %d مورد تداخل دارد', $first['name'], $first['id'], $first['items']);
+    }
+
+    /** Pairwise conflict map for the campaign table. */
+    public static function conflictMap(array $campaigns): array
+    {
+        $map = [];
+        $active = array_values(array_filter($campaigns, static fn ($campaign) => in_array($campaign->status, ['running', 'scheduled'], true)));
+        for ($i = 0; $i < count($active); $i++) {
+            for ($j = $i + 1; $j < count($active); $j++) {
+                $a = $active[$i];
+                $b = $active[$j];
+                if (!self::overlaps($a, $b)) {
+                    continue;
+                }
+                $items = count(array_intersect_key(self::targetKeys($a), self::targetKeys($b)));
+                if (!$items) {
+                    continue;
+                }
+                $map[(int) $a->id][] = ['id' => (int) $b->id, 'name' => $b->name, 'items' => $items];
+                $map[(int) $b->id][] = ['id' => (int) $a->id, 'name' => $a->name, 'items' => $items];
+            }
+        }
+        return $map;
     }
 
     /** Applies the campaign to WooCommerce (sale price) and to channel prices. */
@@ -178,9 +265,10 @@ final class OSH_Campaigns
         if (!$campaign) {
             return ['ok' => false, 'error' => 'کمپین پیدا نشد'];
         }
+        self::flushTargetCache();
         $conflict = self::conflict($campaign);
         if ($conflict) {
-            return ['ok' => false, 'error' => $conflict];
+            return ['ok' => false, 'error' => $conflict, 'conflict' => true];
         }
         $channels = self::channels($campaign);
         $batchId = 'cmp_' . $campaignId . '_' . gmdate('YmdHis');
@@ -267,6 +355,7 @@ final class OSH_Campaigns
         if (!$campaign) {
             return ['ok' => false, 'error' => 'کمپین پیدا نشد'];
         }
+        self::flushTargetCache();
         $history = OSH_Plugin::table('price_history');
         $prices = OSH_Plugin::table('channel_prices');
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$history} WHERE rule_id = %d AND batch_id LIKE 'cmp\\_%' AND status = 'applied' ORDER BY id DESC", $campaignId));

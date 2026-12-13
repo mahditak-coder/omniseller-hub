@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.21
+ * Version:     1.3.22
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.21');
+define('OSH_VERSION', '1.3.22');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -2282,29 +2282,8 @@ public static function applyPricing(): void
             foreach ($wpdb->get_results('SELECT campaign_id, COUNT(*) n FROM ' . self::table('campaign_products') . ' GROUP BY campaign_id') as $row) {
                 $counts[(int) $row->campaign_id] = (int) $row->n;
             }
-            $statusLabels = ['draft' => 'پیش‌نویس', 'scheduled' => 'زمان‌بندی‌شده', 'running' => 'فعال', 'ended' => 'پایان‌یافته', 'cancelled' => 'لغوشده'];
-            $campaignIds = array_map(static fn ($row) => (int) $row->id, $campaigns);
-            $conflictMap = [];
-            $campaignNames = [];
-            foreach ($campaigns as $row) {
-                $campaignNames[(int) $row->id] = $row->name;
-            }
-            if ($campaignIds) {
-                $C = self::table('campaigns');
-                $CP = self::table('campaign_products');
-                $conflictRows = $wpdb->get_results("SELECT a.campaign_id aid, b.campaign_id bid, COUNT(*) n
-                    FROM {$CP} a
-                    INNER JOIN {$CP} b ON a.product_id = b.product_id AND a.campaign_id < b.campaign_id
-                    INNER JOIN {$C} ca ON ca.id = a.campaign_id
-                    INNER JOIN {$C} cb ON cb.id = b.campaign_id
-                    WHERE ca.status IN ('running','scheduled') AND cb.status IN ('running','scheduled')
-                      AND ca.start_at <= cb.end_at AND cb.start_at <= ca.end_at
-                    GROUP BY a.campaign_id, b.campaign_id");
-                foreach ($conflictRows as $conflictRow) {
-                    $conflictMap[(int) $conflictRow->aid][] = (int) $conflictRow->bid;
-                    $conflictMap[(int) $conflictRow->bid][] = (int) $conflictRow->aid;
-                }
-            }
+            $statusLabels = ['draft' => 'پیش‌نویس', 'scheduled' => 'زمان‌بندی‌شده', 'running' => 'فعال', 'blocked' => 'مسدود (تداخل)', 'ended' => 'پایان‌یافته', 'cancelled' => 'لغوشده'];
+            $conflictMap = OSH_Campaigns::conflictMap($campaigns);
             $calendarDays = [];
             for ($dayOffset = 0; $dayOffset < 30; $dayOffset++) {
                 $day = wp_date('Y-m-d', strtotime("+{$dayOffset} days"));
@@ -2386,8 +2365,9 @@ public static function applyPricing(): void
 
             <section class="osh-panel">
                 <h2>کمپین‌ها</h2>
+                <p class="osh-help">سیاست عدم انباشت: دو کمپین که هم‌زمان روی یک محصول/Variation و کانال مشترک اثر بگذارند اعمال نمی‌شوند. کمپین دسته‌محور هم در این بررسی شمرده می‌شود.</p>
                 <table class="osh-table"><thead><tr><th>نام</th><th>بازه</th><th>تخفیف</th><th>کانال</th><th>محصولات</th><th>وضعیت</th><th>تداخل</th><th>اقدامات</th></tr></thead><tbody>
-                <?php if (!$campaigns) : ?><tr><td colspan="7" class="muted">کمپینی ساخته نشده است.</td></tr><?php endif; ?>
+                <?php if (!$campaigns) : ?><tr><td colspan="8" class="muted">کمپینی ساخته نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($campaigns as $campaign) : ?>
                     <tr>
                         <td><?php echo esc_html($campaign->name); ?></td>
@@ -2396,9 +2376,9 @@ public static function applyPricing(): void
                         <td><?php echo esc_html($campaign->channels); ?></td>
                         <td><?php echo esc_html($counts[(int) $campaign->id] ?? 0); ?></td>
                         <td><span class="osh-pill <?php echo $campaign->status === 'running' ? 'ok' : 'muted'; ?>"><?php echo esc_html($statusLabels[$campaign->status] ?? $campaign->status); ?></span></td>
-                        <td><?php $rowConflicts = array_values(array_unique($conflictMap[(int) $campaign->id] ?? [])); ?><?php if ($rowConflicts) : ?><span class="osh-pill muted" title="<?php echo esc_attr(implode('، ', array_map(fn ($cid) => $campaignNames[$cid] ?? $cid, $rowConflicts))); ?>">⚠️ <?php echo esc_html(count($rowConflicts)); ?> تداخل</span><?php else : ?>—<?php endif; ?></td>
+                        <td><?php $rowConflicts = $conflictMap[(int) $campaign->id] ?? []; ?><?php if ($rowConflicts) : ?><span class="osh-pill muted" title="<?php echo esc_attr(implode('، ', array_map(static fn ($conflictRow) => $conflictRow['name'] . ' (' . $conflictRow['items'] . ')', $rowConflicts))); ?>">⚠️ <?php echo esc_html(count($rowConflicts)); ?> تداخل</span><?php else : ?>—<?php endif; ?></td>
                         <td class="osh-row-actions">
-                            <?php if (in_array($campaign->status, ['draft', 'scheduled'], true)) : ?>
+                            <?php if (in_array($campaign->status, ['draft', 'scheduled', 'blocked'], true)) : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_apply_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_apply_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button">اعمال</button></form>
                             <?php else : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_end_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="ended"><button class="button">پایان و بازگردانی</button></form>
@@ -2481,6 +2461,7 @@ public static function applyPricing(): void
                 $wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $parentId, 'variation_id' => $variationId], ['%d', '%d', '%d']);
             }
         }
+        OSH_Campaigns::flushTargetCache();
         self::audit('campaign_saved', 'campaign', $id, ['name' => $data['name'], 'products' => count($productIds), 'channels' => $data['channels']]);
         if (($_POST['phase'] ?? 'save') === 'preview') {
             $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
@@ -2514,6 +2495,10 @@ public static function applyPricing(): void
             as_unschedule_all_actions('osh_campaign_start', [$id], 'omniseller-hub');
         }
         if (strtotime($campaign->start_at) > $now) {
+            $conflict = OSH_Campaigns::conflict($campaign);
+            if ($conflict) {
+                self::redirect('osh-campaigns', 'زمان‌بندی انجام نشد: ' . $conflict, 'error');
+            }
             $wpdb->update(self::table('campaigns'), ['status' => 'scheduled', 'updated_at' => current_time('mysql')], ['id' => $id]);
             if (function_exists('as_schedule_single_action')) {
                 as_schedule_single_action(strtotime($campaign->start_at), 'osh_campaign_start', [$id], 'omniseller-hub');
@@ -2578,7 +2563,19 @@ public static function applyPricing(): void
         $due = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'scheduled' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
         foreach ($due as $campaign) {
             $result = OSH_Campaigns::apply((int) $campaign->id);
+            if (empty($result['ok']) && !empty($result['conflict'])) {
+                $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
+            }
             self::audit('campaign_catchup_applied', 'campaign', (int) $campaign->id, $result);
+        }
+        // Retry blocked campaigns slowly; the conflict may have ended since.
+        if (!get_transient('osh_blocked_campaign_retry')) {
+            $blocked = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'blocked' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
+            foreach ($blocked as $campaign) {
+                $result = OSH_Campaigns::apply((int) $campaign->id);
+                self::audit('campaign_blocked_retry', 'campaign', (int) $campaign->id, $result);
+            }
+            set_transient('osh_blocked_campaign_retry', 1, 5 * MINUTE_IN_SECONDS);
         }
         $expired = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'running' AND end_at <= %s LIMIT 3", $now));
         foreach ($expired as $campaign) {
@@ -2589,7 +2586,11 @@ public static function applyPricing(): void
 
     public static function campaignStart(int $id): void
     {
+        global $wpdb;
         $result = OSH_Campaigns::apply($id);
+        if (empty($result['ok']) && !empty($result['conflict'])) {
+            $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $id]);
+        }
         self::audit('campaign_started_scheduled', 'campaign', $id, $result);
     }
 

@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.3.21';
+    public const VERSION = '1.3.22';
 
     public static function ensure(bool $force = false): bool
     {
@@ -41,6 +41,14 @@ final class OSH_Upgrades
                 self::$method();
                 update_option('osh_db_version', $target, false);
                 if (get_option('osh_db_version') !== $target) {
+                    throw new RuntimeException('version');
+                }
+                $version = $target;
+            }
+            if ($version !== self::VERSION) {
+                // A release without schema changes still needs a checkpoint.
+                update_option('osh_db_version', self::VERSION, false);
+                if (get_option('osh_db_version') !== self::VERSION) {
                     throw new RuntimeException('version');
                 }
             }

@@ -34,6 +34,12 @@
 - Counters are always recomputed from items. `recover()` requeues crashed workers and pending batches whose scheduled action disappeared.
 - Action Scheduler is used when present; otherwise a single WP-Cron event, never a recursive in-request loop.
 
+## Campaigns
+- One targeting function (`OSH_Campaigns::targetKeys()`) expands a campaign to `product:variation` keys. A category filters the selection, and a selected variation overrides its parent, matching what `targets()` applies.
+- Conflict means: overlapping dates, at least one shared channel, and at least one shared item. Category-only campaigns are expanded, so they are no longer invisible to the check.
+- Policy is explicit no-stacking: applying a conflicting campaign is refused. A scheduled campaign that cannot start becomes `blocked`; it is retried every five minutes while its window is open and applies when the conflict ends.
+- The campaign table uses the same pairwise engine for its warning column.
+
 ## Channel jobs
 - `jobs` rows are claimed with one conditional `UPDATE` (`pending` -> `running`), so concurrent workers cannot both send.
 - A successful send stores Telegram's `message_id` in `external_id`; a job with an external id is never sent again.

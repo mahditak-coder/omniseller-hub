@@ -1,4 +1,4 @@
-# QA Report (1.3.21)
+# QA Report (1.3.22)
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
@@ -18,6 +18,7 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | Two concurrent batch workers on one batch | PASS (exactly one ran; 6/6 rows, 0 duplicates) |
 | Channel job queue: 429 retry, success with external id, no resend, 400 dead letter, unknown action, ambiguous timeout, manual retry, stale worker | PASS (8/8) |
 | Two concurrent job workers on one job | PASS (attempts = 1, one message id) |
+| Campaign conflicts: category expansion, category vs product, channel/date separation, variation vs parent, conflict map, apply blocking, blocked-start retry | PASS (14/14) |
 | Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |
 | Telegram live delivery | BLOCKED (no verified bot token in the environment) |
 | Torob marketplace acceptance | NOT TESTED (feed works locally; marketplace approval is external) |
