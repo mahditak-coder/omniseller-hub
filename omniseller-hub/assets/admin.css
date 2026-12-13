@@ -106,3 +106,9 @@
 @media (max-width: 560px) { .osh-stats { grid-template-columns: 1fr; } .osh-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; } .osh-tab { white-space: nowrap; } }
 .osh-progress { width: 90px; height: 8px; border-radius: 999px; background: #e8eef2; overflow: hidden; }
 .osh-progress span { display: block; height: 100%; background: linear-gradient(90deg, #5b5bd6, #22a06b); }
+@media (max-width: 700px) {
+  .osh-panel { overflow-x: auto; }
+  .osh-table { min-width: 560px; }
+  .osh-tabs { scrollbar-width: thin; }
+  .osh-stat strong { font-size: 1.35rem; }
+}

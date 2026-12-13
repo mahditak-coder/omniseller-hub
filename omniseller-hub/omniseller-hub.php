@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.14
+ * Version:     1.3.15
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.14');
+define('OSH_VERSION', '1.3.15');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -83,6 +83,7 @@ final class OSH_Plugin
         add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_adjust_inventory', [self::class, 'adjustInventory']);
+        add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
         add_action('admin_init', [self::class, 'catchUpCampaigns']);
@@ -454,6 +455,11 @@ final class OSH_Plugin
             return;
         }
         wp_enqueue_style('osh-admin', OSH_URL . 'assets/admin.css', [], OSH_VERSION);
+        wp_enqueue_script('osh-admin-js', OSH_URL . 'assets/admin.js', [], OSH_VERSION, true);
+        wp_localize_script('osh-admin-js', 'OSH_AJAX', [
+            'url' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('osh_batch_status')
+        ]);
     }
 
     public static function wooNotice(): void
@@ -876,10 +882,10 @@ final class OSH_Plugin
                     </form>
                 <?php endif; ?>
                 <h3>عملیات گروهی اخیر</h3>
-                <table class="osh-table"><thead><tr><th>شناسه</th><th>نوع</th><th>پیشرفت</th><th>وضعیت</th><th>موفق</th><th>ناموفق</th><th>کل</th><th>اقدام</th></tr></thead><tbody>
-                <?php if (!$recentBatches) : ?><tr><td colspan="7" class="muted">عملیاتی ثبت نشده است.</td></tr><?php endif; ?>
+                <table class="osh-table"><thead><tr><th>شناسه</th><th>نوع</th><th>پیشرفت</th><th>وضعیت</th><th>شمارش</th><th>اقدام</th></tr></thead><tbody>
+                <?php if (!$recentBatches) : ?><tr><td colspan="6" class="muted">عملیاتی ثبت نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($recentBatches as $batch) : ?>
-                    <tr><td><code><?php echo esc_html($batch->id); ?></code></td><td><?php echo esc_html($batch->type); ?></td><td><div class="osh-progress"><span style="width:<?php echo esc_attr($batch->total ? round((($batch->success + $batch->failed) / $batch->total) * 100) : 0); ?>%"></span></div></td><td><span class="osh-pill <?php echo $batch->status === 'done' ? 'ok' : 'muted'; ?>"><?php echo esc_html($batchStatus[$batch->status] ?? $batch->status); ?></span></td><td><?php echo esc_html($batch->success); ?></td><td><?php echo esc_html($batch->failed); ?></td><td><?php echo esc_html($batch->total); ?></td>
+                    <tr data-batch="<?php echo esc_attr($batch->id); ?>"><td><code><?php echo esc_html($batch->id); ?></code></td><td><?php echo esc_html($batch->type); ?></td><td><div class="osh-progress" data-batch-progress><span style="width:<?php echo esc_attr($batch->total ? round((($batch->success + $batch->failed) / $batch->total) * 100) : 0); ?>%"></span></div></td><td><span class="osh-pill <?php echo $batch->status === 'done' ? 'ok' : 'muted'; ?>" data-batch-status><?php echo esc_html($batchStatus[$batch->status] ?? $batch->status); ?></span></td><td data-batch-counts><?php echo esc_html($batch->success . ' موفق · ' . $batch->failed . ' ناموفق · ' . $batch->total . ' کل'); ?></td>
                     <td class="osh-row-actions">
                         <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-pricing', 'batch_id' => $batch->id], admin_url('admin.php'))); ?>">جزئیات</a>
                         <?php foreach (['pause' => 'توقف', 'resume' => 'ادامه', 'cancel' => 'لغو', 'undo' => 'بازگردانی'] as $mode => $label) : ?>
@@ -1939,6 +1945,32 @@ public static function applyPricing(): void
         delete_transient('osh_currency_group_preview_' . get_current_user_id());
         self::audit('currency_batch_created', 'batch', 0, ['batch' => $batchId, 'rows' => count($stored['rows'])]);
         self::redirect('osh-pricing', 'عملیات گروهی ساخته شد: ' . $batchId);
+    }
+
+    /** JSON payload for the live batch table (also unit-testable). */
+    public static function batchStatusData(int $limit = 8): array
+    {
+        $batches = OSH_Batches::recent($limit);
+        return [
+            'batches' => array_map(static fn ($batch) => [
+                'id' => $batch->id,
+                'status' => $batch->status,
+                'success' => (int) $batch->success,
+                'failed' => (int) $batch->failed,
+                'total' => (int) $batch->total,
+                'progress' => (int) $batch->total > 0 ? (int) round((($batch->success + $batch->failed) / $batch->total) * 100) : 0
+            ], $batches),
+            'time' => current_time('mysql')
+        ];
+    }
+
+    public static function ajaxBatchStatus(): void
+    {
+        check_ajax_referer('osh_batch_status', 'nonce');
+        if (!current_user_can(self::CAP)) {
+            wp_send_json_error(['message' => 'دسترسی مجاز نیست'], 403);
+        }
+        wp_send_json_success(self::batchStatusData());
     }
 
     public static function batchRetryHandler(): void
