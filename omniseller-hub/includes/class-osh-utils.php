@@ -1,0 +1,65 @@
+<?php
+/**
+ * Small utilities shared by the plugin (Jalali dates, formatting).
+ *
+ * @package OmniSellerHub
+ */
+
+if (!defined('ABSPATH') && !defined('OSH_TESTING')) {
+    exit;
+}
+
+final class OSH_Utils
+{
+    public const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+
+    /** Gregorian to Jalali. Returns [year, month, day]. */
+    public static function toJalali(int $year, int $month, int $day): array
+    {
+        $daysInMonth = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+        $jalaliYear = 979;
+        $gregorianYear = $year - 1600;
+        $adjustedYear = $month > 2 ? $gregorianYear + 1 : $gregorianYear;
+        $days = 365 * $gregorianYear
+            + intdiv($adjustedYear + 3, 4)
+            - intdiv($adjustedYear + 99, 100)
+            + intdiv($adjustedYear + 399, 400)
+            - 80
+            + $day
+            + $daysInMonth[$month - 1];
+        $jalaliYear += 33 * intdiv($days, 12053);
+        $days %= 12053;
+        $jalaliYear += 4 * intdiv($days, 1461);
+        $days %= 1461;
+        if ($days > 365) {
+            $jalaliYear += intdiv($days - 1, 365);
+            $days = ($days - 1) % 365;
+        }
+        $jalaliMonth = $days < 186 ? 1 + intdiv($days, 31) : 7 + intdiv($days - 186, 30);
+        $jalaliDay = 1 + ($days < 186 ? $days % 31 : ($days - 186) % 30);
+        return [$jalaliYear, $jalaliMonth, $jalaliDay];
+    }
+
+    public static function faDigits(string $value): string
+    {
+        return str_replace(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'], $value);
+    }
+
+    /** "2026-12-13 06:00:00" -> "۲۲ آذر ۱۴۰۵ · ۰۶:۰۰" */
+    public static function jdate(?string $mysql, bool $withTime = true): string
+    {
+        if (!$mysql || $mysql === '0000-00-00 00:00:00') {
+            return '—';
+        }
+        $timestamp = strtotime($mysql);
+        if (!$timestamp) {
+            return '—';
+        }
+        [$year, $month, $day] = self::toJalali((int) date('Y', $timestamp), (int) date('n', $timestamp), (int) date('j', $timestamp));
+        $text = self::faDigits($day . ' ' . self::MONTHS[$month - 1] . ' ' . $year);
+        if ($withTime) {
+            $text .= ' · ' . self::faDigits(date('H:i', $timestamp));
+        }
+        return $text;
+    }
+}

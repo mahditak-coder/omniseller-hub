@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.7
+ * Version:     1.3.8
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.7');
+define('OSH_VERSION', '1.3.8');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -28,6 +28,7 @@ require_once OSH_DIR . 'includes/class-osh-inventory.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
+require_once OSH_DIR . 'includes/class-osh-utils.php';
 
 final class OSH_Plugin
 {
@@ -2072,7 +2073,7 @@ public static function applyPricing(): void
                     <?php if (!$historyRows) : ?><tr><td colspan="7" class="muted">تاریخچه‌ای برای این کمپین ثبت نشده است.</td></tr><?php endif; ?>
                     <?php foreach ($historyRows as $historyRow) : $historyProduct = wc_get_product((int) $historyRow->variation_id ?: (int) $historyRow->product_id); ?>
                         <tr>
-                            <td><?php echo esc_html($historyRow->created_at); ?></td>
+                            <td><?php echo esc_html(OSH_Utils::jdate($historyRow->created_at)); ?></td>
                             <td><?php echo esc_html($historyProduct ? $historyProduct->get_name() : '#' . $historyRow->product_id); ?></td>
                             <td><?php echo esc_html($historyRow->variation_id ?: '—'); ?></td>
                             <td><?php echo esc_html($historyRow->channel_key); ?></td>
@@ -2092,7 +2093,7 @@ public static function applyPricing(): void
                 <?php foreach ($campaigns as $campaign) : ?>
                     <tr>
                         <td><?php echo esc_html($campaign->name); ?></td>
-                        <td><?php echo esc_html($campaign->start_at); ?> تا <?php echo esc_html($campaign->end_at); ?></td>
+                        <td><?php echo esc_html(OSH_Utils::jdate($campaign->start_at)); ?> تا <?php echo esc_html(OSH_Utils::jdate($campaign->end_at)); ?></td>
                         <td><?php echo esc_html($campaign->type === 'percent' ? $campaign->amount . '٪' : ($campaign->type === 'fixed' ? number_format_i18n($campaign->amount) . ' تومان' : 'قیمت ' . number_format_i18n($campaign->amount))); ?></td>
                         <td><?php echo esc_html($campaign->channels); ?></td>
                         <td><?php echo esc_html($counts[(int) $campaign->id] ?? 0); ?></td>
