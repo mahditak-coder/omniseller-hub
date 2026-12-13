@@ -51,20 +51,40 @@
 .osh-caption { direction:rtl; text-align:right; white-space:pre-wrap; font-family:inherit; font-size:.85rem; line-height:1.9; background:#fff; border:1px solid var(--osh-line); border-radius:10px; padding:.6rem .8rem; margin:0; }
 
 /* ---------- app shell ---------- */
-.osh-app { max-width: 1240px; }
-.osh-topbar { display: flex; flex-direction: column; gap: .7rem; background: #fff; border: 1px solid var(--osh-line); border-radius: 18px; padding: .8rem .9rem; margin-bottom: 1rem; box-shadow: 0 14px 30px -28px rgba(18,53,36,.6); }
+.osh-app { max-width: 1320px; display: grid; grid-template-columns: minmax(210px, 236px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.osh-sidebar { position: sticky; top: 46px; display: flex; flex-direction: column; gap: .85rem; background: #fff; border: 1px solid var(--osh-line); border-radius: 18px; padding: .85rem; box-shadow: 0 14px 30px -28px rgba(18,53,36,.6); min-width: 0; }
+.osh-main { min-width: 0; }
 .osh-topbar-title { display: flex; align-items: center; gap: .6rem; }
 .osh-topbar-title div { display: grid; line-height: 1.4; }
-.osh-topbar-title strong { font-size: 1.05rem; }
-.osh-topbar-title small { color: var(--osh-muted); font-size: .76rem; }
-.osh-logo-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg,#e7f6ea,#d9f0ff); font-size: 1.2rem; }
-.osh-tabs { display: flex; gap: .25rem; flex-wrap: wrap; }
-.osh-tab { display: inline-flex; align-items: center; gap: .3rem; padding: .38rem .75rem; border-radius: 10px; color: #3f4d43; font-weight: 700; font-size: .82rem; }
+.osh-topbar-title strong { font-size: 1.02rem; }
+.osh-topbar-title small { color: var(--osh-muted); font-size: .74rem; }
+.osh-logo-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg,#e7f6ea,#d9f0ff); color: var(--osh-green); flex: none; }
+.osh-tabs { display: flex; flex-direction: column; gap: .15rem; }
+.osh-tab { display: flex; align-items: center; gap: .5rem; padding: .5rem .6rem; border-radius: 10px; color: #3f4d43; font-weight: 600; font-size: .82rem; text-decoration: none; }
 .osh-tab:hover { background: #f2f6f2; color: var(--osh-green); }
-.osh-tab.is-active { background: #5b5bd6; color: #fff; box-shadow: 0 8px 18px -12px #5b5bd6; }
-.osh-page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.osh-tab.is-active { background: #e7f3ea; color: var(--osh-green); font-weight: 800; box-shadow: inset -3px 0 0 var(--osh-green); }
+.osh-tab .dashicons { font-size: 18px; width: 18px; height: 18px; }
+.osh-sidebar-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; border-top: 1px dashed var(--osh-line); padding-top: .7rem; font-size: .75rem; }
+.osh-sidebar-foot a { color: var(--osh-green); font-weight: 700; text-decoration: none; }
+.osh-page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .9rem; }
 .osh-page-head h1 { margin: 0; font-size: 1.45rem; }
 .osh-page-head .osh-sub { margin: .1rem 0 0; color: var(--osh-muted); font-size: .82rem; }
+.osh-alerts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.osh-alert { display: flex; align-items: center; gap: .6rem; padding: .6rem .7rem; border-radius: 12px; border: 1px solid var(--osh-line); text-decoration: none; color: var(--osh-ink); background: #f8faf8; }
+.osh-alert strong { font-size: 1.25rem; line-height: 1; }
+.osh-alert span { font-size: .78rem; color: var(--osh-muted); }
+.osh-alert.is-warn { border-color: #f3c98b; background: #fff8ec; }
+.osh-alert.is-warn strong { color: #b45309; }
+.osh-alert.is-ok strong { color: #1f7a3a; }
+.osh-tab:focus-visible, .osh-alert:focus-visible, .osh-quick-item:focus-visible { outline: 2px solid #5b5bd6; outline-offset: 2px; }
+@media (max-width: 960px) {
+    .osh-app { grid-template-columns: 1fr; }
+    .osh-sidebar { position: static; }
+    .osh-tabs { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; min-width: 0; max-width: 100%; }
+    .osh-tab { white-space: nowrap; }
+    .osh-tab.is-active { box-shadow: inset 0 -3px 0 var(--osh-green); }
+    .osh-sidebar-foot { display: none; }
+}
 
 /* stat cards */
 .osh-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .8rem; margin-bottom: 1rem; }

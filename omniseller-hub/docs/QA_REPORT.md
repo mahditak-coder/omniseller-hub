@@ -1,4 +1,4 @@
-# QA Report (1.3.27)
+# QA Report (1.3.28)
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
@@ -24,6 +24,7 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | Connector contract: registry, declared capabilities, proof-based status, Torob never verified, registration extension point | PASS (7/7) |
 | Sync center: inventory repair, reservation repair, failed-job requeue, stale-job surfacing, stale-batch recovery, page render, no false connection claim | PASS (8/8) |
 | Campaign conflicts: category expansion, category vs product, channel/date separation, variation vs parent, conflict map, apply blocking, blocked-start retry | PASS (14/14) |
+| Admin shell and dashboard: desktop sidebar layout, mobile nav without page overflow, sync/orders pages, RTL, no JS/network errors | PASS (17/17 browser checks) |
 | Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |
 | Telegram live delivery | BLOCKED (no verified bot token in the environment) |
 | Torob marketplace acceptance | NOT TESTED (feed works locally; marketplace approval is external) |

@@ -133,6 +133,7 @@ async function main() {
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
   await cdp.send('Network.enable');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   cdp.on('Runtime.consoleAPICalled', (params) => {
     if (params.type === 'error') consoleErrors.push((params.args || []).map((arg) => arg.value || arg.description || '').join(' ').slice(0, 200));
   });
@@ -160,6 +161,8 @@ async function main() {
   check('صفحه قیمت بدون خطای PHP', !/Fatal error|Warning:/.test(pricing.text), pricing.text.slice(0, 120));
   check('بخش قیمت کانال نمایش داده می‌شود', pricing.text.includes('قیمت اختصاصی هر کانال'));
   check('بدون اسکرول افقی در دسکتاپ', pricing.w <= pricing.vw + 2, `${pricing.w}/${pricing.vw}`);
+  const layout = await evaluate("(() => { const app = document.querySelector('.osh-app'); const tabs = document.querySelector('.osh-tabs'); return { cols: app ? getComputedStyle(app).gridTemplateColumns : '', nav: tabs ? getComputedStyle(tabs).flexDirection : '' }; })()");
+  check('چیدمان کنارهای در دسکتاپ', layout.cols.trim().split(/\s+/).length >= 2 && layout.nav === 'column', JSON.stringify(layout));
 
   // AJAX batch status endpoint from the browser (nonce + cookie)
   const ajax = await evaluate(`(async () => {

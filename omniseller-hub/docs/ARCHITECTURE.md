@@ -69,6 +69,12 @@
 3. Telegram: token decrypted at use time, `wp_remote_post`, result stored in `jobs`.
 4. Torob: signed-key RSS endpoint reading published products with price and image.
 
+## Admin UI
+- One shell (`shell()`) renders an RTL sidebar on desktop and a horizontal scrollable nav below 960px.
+- Navigation uses Dashicons, not emoji; the dashboard surfaces actionable counts that link to the owning page.
+- Channel state on the dashboard comes from `OSH_Connector_Registry`, never from the `channels.status` column.
+- Out-of-stock counts use WooCommerce's `wc_product_meta_lookup` table instead of loading every product id.
+
 ## Connector contract
 - `includes/class-osh-connectors.php` defines `OSH_Connector_Contract` with `key()`, `label()`, `capabilities()`, `status()`, `test()` and `deliver()`.
 - `OSH_Connector_Registry` holds the built-ins (WooCommerce, Telegram, Torob) and exposes `register()` so an add-on can add a channel from server-side PHP on `init`.
