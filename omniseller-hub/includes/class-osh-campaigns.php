@@ -284,6 +284,23 @@ final class OSH_Campaigns
             $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
             $restored++;
         }
+        // never leave a stale campaign badge on a product
+        $touched = [];
+        foreach ($rows as $row) {
+            $touched[(int) $row->product_id] = true;
+            if ((int) $row->variation_id) {
+                $touched[(int) $row->variation_id] = true;
+            }
+        }
+        foreach (array_keys($touched) as $itemId) {
+            $item = wc_get_product($itemId);
+            if ($item && (int) $item->get_meta('_osh_campaign_id') === $campaignId) {
+                $item->delete_meta_data('_osh_campaign_id');
+                $item->delete_meta_data('_osh_campaign_label');
+                $item->delete_meta_data('_osh_campaign_strike');
+                $item->save();
+            }
+        }
         $wpdb->update(OSH_Plugin::table('campaigns'), ['status' => $status, 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
         OSH_Plugin::audit('campaign_ended', 'campaign', $campaignId, ['status' => $status, 'restored' => $restored, 'skipped' => $skipped]);
         return ['ok' => true, 'restored' => $restored, 'skipped' => $skipped];

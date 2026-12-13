@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.4
+ * Version:     1.3.5
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.4');
+define('OSH_VERSION', '1.3.5');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -63,6 +63,7 @@ final class OSH_Plugin
         add_action('osh_campaign_start', [self::class, 'campaignStart']);
         add_action('osh_campaign_end', [self::class, 'campaignEnd']);
         add_action('woocommerce_before_shop_loop_item_title', [self::class, 'campaignBadge'], 8);
+        add_action('woocommerce_single_product_summary', [self::class, 'campaignBadge'], 6);
         add_action('wp_enqueue_scripts', [self::class, 'frontAssets']);
         add_filter('woocommerce_format_sale_price', [self::class, 'campaignSalePrice'], 10, 3);
         add_action('admin_post_osh_save_rule', [self::class, 'saveRule']);
@@ -80,6 +81,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('init', [self::class, 'torobEndpoint']);
+        add_action('admin_init', [self::class, 'catchUpCampaigns']);
         add_action('before_woocommerce_init', [self::class, 'declareHpos']);
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
         add_action('admin_notices', [self::class, 'wooNotice']);
@@ -593,6 +595,7 @@ final class OSH_Plugin
     public static function pagePricing(): void
     {
         self::shell('محصولات و قیمت', 'قیمت‌گذاری گروهی با پیش‌نمایش و تاریخچه', function (): void {
+            global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
                 return;
@@ -781,7 +784,7 @@ final class OSH_Plugin
                                 <?php wp_nonce_field('osh_apply_market_price', 'osh_nonce'); ?>
                                 <input type="hidden" name="action" value="osh_apply_market_price">
                                 <input type="hidden" name="product_id" value="<?php echo esc_attr($suggestion['product_id']); ?>">
-                                <button class="button">اعمال</button>
+                                <button class="button" onclick="return confirm('کمپین اعمال شود؟ قیمت محصولات مشمول تغییر می‌کند.');">اعمال</button>
                             </form>
                         </td>
                     </tr>
@@ -2144,21 +2147,39 @@ public static function applyPricing(): void
         if (!$campaign) {
             self::redirect('osh-campaigns', 'کمپین پیدا نشد.', 'error');
         }
-        if (strtotime($campaign->start_at) > time()) {
+        $now = time();
+        if ($campaign->status === 'running') {
+            self::redirect('osh-campaigns', 'این کمپین در حال اجراست.', 'error');
+        }
+        $openRows = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . self::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE 'cmp\\_%' AND status = 'applied'", $id));
+        if ($openRows > 0) {
+            self::redirect('osh-campaigns', 'این کمپین از قبل اعمال شده است؛ اول آن را پایان بده یا بازگردانی کن.', 'error');
+        }
+        if (strtotime($campaign->end_at) <= $now) {
+            self::redirect('osh-campaigns', 'زمان پایان کمپین گذشته است.', 'error');
+        }
+        if (function_exists('as_unschedule_all_actions')) {
+            as_unschedule_all_actions('osh_campaign_start', [$id], 'omniseller-hub');
+        }
+        if (strtotime($campaign->start_at) > $now) {
             $wpdb->update(self::table('campaigns'), ['status' => 'scheduled', 'updated_at' => current_time('mysql')], ['id' => $id]);
             if (function_exists('as_schedule_single_action')) {
                 as_schedule_single_action(strtotime($campaign->start_at), 'osh_campaign_start', [$id], 'omniseller-hub');
             }
-            self::redirect('osh-campaigns', 'کمپین برای زمان شروع زمان‌بندی شد.');
+            self::redirect('osh-campaigns', 'کمپین تا زمان شروع زمان‌بندی شد.');
         }
         $result = OSH_Campaigns::apply($id);
         if (empty($result['ok'])) {
             self::redirect('osh-campaigns', $result['error'] ?? 'اعمال ناموفق بود.', 'error');
         }
-        if (function_exists('as_schedule_single_action') && strtotime($campaign->end_at) > time()) {
+        if (function_exists('as_unschedule_all_actions')) {
+            as_unschedule_all_actions('osh_campaign_end', [$id], 'omniseller-hub');
+        }
+        if (function_exists('as_schedule_single_action') && strtotime($campaign->end_at) > $now) {
             as_schedule_single_action(strtotime($campaign->end_at), 'osh_campaign_end', [$id], 'omniseller-hub');
         }
-        self::redirect('osh-campaigns', sprintf('%d قیمت اعمال شد؛ %d مورد رد شد.', $result['applied'], $result['skipped']));
+        $type = $result['applied'] > 0 ? 'success' : 'error';
+        self::redirect('osh-campaigns', sprintf('اعمال: %d قیمت تغییر کرد؛ %d مورد رد شد.', $result['applied'], $result['skipped']), $type);
     }
 
     public static function endCampaignHandler(): void
@@ -2192,6 +2213,26 @@ public static function applyPricing(): void
             self::audit('campaign_deleted', 'campaign', $id);
         }
         self::redirect('osh-campaigns', 'کمپین حذف شد.');
+    }
+
+    /** Safety net: applies due campaigns and ends expired ones even if the queue is not running. */
+    public static function catchUpCampaigns(): void
+    {
+        if (!current_user_can(self::CAP) || !self::wooActive()) {
+            return;
+        }
+        global $wpdb;
+        $now = current_time('mysql');
+        $due = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'scheduled' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
+        foreach ($due as $campaign) {
+            $result = OSH_Campaigns::apply((int) $campaign->id);
+            self::audit('campaign_catchup_applied', 'campaign', (int) $campaign->id, $result);
+        }
+        $expired = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'running' AND end_at <= %s LIMIT 3", $now));
+        foreach ($expired as $campaign) {
+            $result = OSH_Campaigns::end((int) $campaign->id, 'ended');
+            self::audit('campaign_catchup_ended', 'campaign', (int) $campaign->id, $result);
+        }
     }
 
     public static function campaignStart(int $id): void
