@@ -1,20 +1,30 @@
-# QA Report (1.3.18)
+# QA Report (1.3.19)
+
+Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
 | Test | Result |
 |---|---|
-| PHP lint (main + pricing class) | PASS |
-| Pricing unit tests (`php tests/test-pricing.php`) | PASS (12/12) |
-| Torob feed with valid key | PASS (120 items, HTTP 200) |
-| Torob feed with wrong/empty key | PASS (403) |
-| ZIP install on WordPress (delete + install + activate) | PASS |
-| Admin menu registration | PASS (6 -> 7 pages) |
-| Telegram live connection | BLOCKED (no real bot token in the environment) |
-| Orders page rendering | NOT TESTED (browser login not automated) |
-| Permission/CSRF negative tests | NOT TESTED |
-| HPOS compatibility suite | NOT TESTED |
+| PHP lint (main file, every include, uninstall) | PASS |
+| Pricing unit tests (`php tests/test-pricing.php`) | PASS (36 checks) |
+| Automation unit tests (`php tests/test-automation.php`) | PASS (7 checks) |
+| Jalali/utils unit tests (`php tests/test-utils.php`) | PASS (8 checks) |
+| Inventory integration on a DB clone: Woo CRUD mirror, main-warehouse adjustment, reserve/release, idempotent hold, paid-order deduction exactly once, settlement clears the hold, cancel restores stock, secondary warehouse, reject below reserved, ledger, full sync | PASS (11/11) |
+| Upgrade lifecycle: idempotent re-run, concurrent lock (blocked for 5s), never downgrade, failed step blocks menus and retries | PASS |
+| Fresh install on an empty schema | PASS (16 tables, 3 channels, feed key, reconcile 17 stock-managed items) |
+| Uninstall with explicit opt-in | PASS (0 plugin tables, 0 `osh_` options remain) |
+| HPOS compatibility declaration | PASS (WooCommerce reports the plugin compatible) |
+| Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |
+| Telegram live delivery | BLOCKED (no verified bot token in the environment) |
+| Torob marketplace acceptance | NOT TESTED (feed works locally; marketplace approval is external) |
+| Full checkout/payment/refund E2E | NOT TESTED (order status transitions tested without a payment gateway) |
+| HPOS order CRUD suite | NOT TESTED |
 | Performance with 10k products | NOT TESTED |
-| RTL/mobile UI screenshots | NOT TESTED |
-| Upgrade from an older version | NOT TESTED |
+| Independent security review | NOT TESTED |
+
+## Notes
+- The browser test checks rendered pages and a real AJAX round-trip; it is not a full campaign or batch execution test.
+- Inventory tests create an order and a temporary warehouse on the clone, then cancel/delete them and restore the original product stock.
+- Upgrade tests deliberately broke a unique index to prove a failure is recorded, blocks the UI, and succeeds after cleanup.
 
 ## Verdict
-Core paths are verified. The open items above must be closed before a release claim.
+The covered paths pass. The open items above must be closed before a commercial release claim.

@@ -1,0 +1,145 @@
+<?php
+/** Versioned, restartable site-local schema changes. */
+defined('ABSPATH') || exit;
+
+final class OSH_Upgrades
+{
+    public const VERSION = '1.3.19';
+
+    public static function ensure(bool $force = false): bool
+    {
+        global $wpdb;
+        $version = (string) get_option('osh_db_version', '0');
+        if ($version === self::VERSION && !$force) {
+            return true;
+        }
+        if (version_compare($version, self::VERSION, '>')) {
+            return false;
+        }
+        $failure = get_option('osh_upgrade_failure', []);
+        if (!$force && ($failure['retry_at'] ?? 0) > time()) {
+            return false;
+        }
+        // Connection-owned lock: automatically released when the connection dies.
+        $lock = 'osh_' . md5(DB_NAME . ':' . $wpdb->prefix);
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock)) !== 1) {
+            return false;
+        }
+        $previous = $wpdb->suppress_errors();
+        try {
+            $version = (string) $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'osh_db_version'");
+            if ($wpdb->last_error || version_compare($version, self::VERSION, '>')) {
+                return false;
+            }
+            // Legacy versions used the plugin version as a marker even if DDL failed.
+            // Reconcile the baseline before the first managed upgrade, including 1.3.18.
+            $steps = ['1.3.19' => 'inventoryLedger'];
+            foreach ($steps as $target => $method) {
+                if (version_compare($version, $target, '>=')) {
+                    continue;
+                }
+                self::$method();
+                update_option('osh_db_version', $target, false);
+                if (get_option('osh_db_version') !== $target) {
+                    throw new RuntimeException('version');
+                }
+            }
+            delete_option('osh_upgrade_failure');
+            return true;
+        } catch (Throwable $e) {
+            update_option('osh_upgrade_failure', ['step' => $target ?? self::VERSION, 'retry_at' => time() + 60], false);
+            return false;
+        } finally {
+            $wpdb->suppress_errors($previous);
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    public static function message(): string
+    {
+        if (version_compare((string) get_option('osh_db_version', '0'), self::VERSION, '>')) {
+            return 'نسخه پایگاه داده جدیدتر است. نسخه سازگار افزونه را نصب کنید.';
+        }
+        return 'ارتقای پایگاه داده اُمنی‌سلر کامل نشده و عملیات افزونه متوقف است. دسترسی ساخت و تغییر جدول، موتور InnoDB و کلیدهای تکراری را بررسی کنید. پس از یک دقیقه صفحه را دوباره باز کنید.';
+    }
+
+    public static function notice(): void
+    {
+        if (current_user_can('manage_woocommerce') || current_user_can('activate_plugins')) {
+            echo '<div class="notice notice-error"><p>' . esc_html(self::message()) . '</p></div>';
+        }
+    }
+
+    public static function applySchema(string $schema): void
+    {
+        // DDL is not transactional. Require a second dry pass to converge before checkpointing.
+        dbDelta($schema);
+        if (dbDelta($schema, false)) {
+            throw new RuntimeException('schema');
+        }
+    }
+
+    public static function verifyKeys(): void
+    {
+        global $wpdb;
+        $keys = [
+            'inventory' => ['product_variation_warehouse', 'product_id,variation_id,warehouse', []],
+            'reservations' => ['order_product_variation_warehouse', 'order_id,product_id,variation_id,warehouse', ['order_product', 'order_product_variation']],
+            'channel_prices' => ['product_variation_channel', 'product_id,variation_id,channel_key', ['product_channel']],
+            'campaign_products' => ['campaign_item', 'campaign_id,product_id,variation_id', ['campaign_product']],
+        ];
+        foreach ($keys as $name => [$key, $columns, $obsolete]) {
+            $table = OSH_Plugin::table($name);
+            $indexes = [];
+            foreach ($wpdb->get_results("SHOW INDEX FROM {$table}") as $index) {
+                if (!(int) $index->Non_unique && !$index->Sub_part) {
+                    $indexes[$index->Key_name][$index->Seq_in_index] = $index->Column_name;
+                }
+            }
+            $actual = $indexes[$key] ?? [];
+            ksort($actual);
+            if (implode(',', $actual) !== $columns) {
+                throw new RuntimeException('unique');
+            }
+            // Only remove a superseded constraint after its replacement is in force.
+            foreach ($obsolete as $legacy) {
+                if (isset($indexes[$legacy]) && $wpdb->query("ALTER TABLE {$table} DROP INDEX {$legacy}") === false) {
+                    throw new RuntimeException('legacy');
+                }
+            }
+        }
+    }
+
+    private static function inventoryLedger(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $table = OSH_Plugin::table('stock_ledger');
+        $charset = $wpdb->get_charset_collate();
+        self::applySchema("CREATE TABLE {$table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            warehouse varchar(64) NOT NULL,
+            event varchar(24) NOT NULL,
+            qty_before int(11) NOT NULL,
+            qty_after int(11) NOT NULL,
+            reserved_before int(11) NOT NULL,
+            reserved_after int(11) NOT NULL,
+            order_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            reason varchar(190) NOT NULL DEFAULT '',
+            created_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            KEY warehouse_id (warehouse, id),
+            KEY stock_item (product_id, variation_id, warehouse)
+        ) ENGINE=InnoDB $charset;");
+        foreach (['inventory', 'reservations', 'stock_ledger'] as $name) {
+            $engine = $wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', OSH_Plugin::table($name)));
+            if (strtolower((string) $engine) !== 'innodb') {
+                throw new RuntimeException('engine');
+            }
+        }
+        update_option('osh_last_reconcile', OSH_Inventory::reconcile(), false);
+    }
+}

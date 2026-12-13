@@ -11,6 +11,55 @@ if (!defined('ABSPATH')) {
 
 final class OSH_Inventory
 {
+    /** WooCommerce owns physical stock for its primary warehouse. */
+    public const PRIMARY_WAREHOUSE = 'main';
+    private static array $adjusting = [];
+
+    /** Woo callbacks may already be inside a checkout/refund transaction. */
+    private static function transaction(callable $operation): array
+    {
+        global $wpdb;
+        $point = 'osh_stock_' . wp_rand(1, 99999999);
+        if (stripos($wpdb->db_server_info(), 'mariadb') !== false) {
+            $nested = $wpdb->get_var('SELECT @@session.in_transaction');
+        } else {
+            // With autocommit MySQL discards this probe savepoint immediately.
+            $previous = $wpdb->suppress_errors();
+            $nested = null;
+            if ($wpdb->query("SAVEPOINT $point") !== false) {
+                if ($wpdb->query("RELEASE SAVEPOINT $point") !== false) {
+                    $nested = true;
+                } elseif ($wpdb->dbh instanceof mysqli && $wpdb->dbh->errno === 1305) {
+                    $nested = false;
+                }
+            }
+            $wpdb->suppress_errors($previous);
+        }
+        if ($nested === null || $wpdb->query($nested ? "SAVEPOINT $point" : 'START TRANSACTION') === false) {
+            return ['ok' => false, 'error' => 'شروع تراکنش موجودی ممکن نیست.'];
+        }
+        try {
+            $result = $operation();
+            if ($wpdb->query($nested ? "RELEASE SAVEPOINT $point" : 'COMMIT') === false) {
+                throw new RuntimeException('تأیید تراکنش موجودی ناموفق بود.');
+            }
+            return ['ok' => true] + $result;
+        } catch (Throwable $error) {
+            $wpdb->query($nested ? "ROLLBACK TO SAVEPOINT $point" : 'ROLLBACK');
+            return ['ok' => false, 'error' => get_class($error) === RuntimeException::class ? $error->getMessage() : 'خطای ثبت موجودی.'];
+        }
+    }
+
+    private static function lockedRow(int $productId, int $variationId, string $warehouse): ?object
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('inventory') . ' WHERE product_id = %d AND variation_id = %d AND warehouse = %s FOR UPDATE', $productId, $variationId, $warehouse));
+        if ($wpdb->last_error) {
+            throw new RuntimeException('خواندن موجودی ناموفق بود.');
+        }
+        return $row;
+    }
+
     public static function available(int $qty, int $reserved): int
     {
         return max(0, $qty - $reserved);
@@ -18,46 +67,45 @@ final class OSH_Inventory
 
     /**
      * Reserves stock for an order line inside a DB transaction.
-     * Idempotent per (order, product, variation).
+     * Set the desired hold for (order, product, variation, warehouse).
      *
      * @return array{ok: bool, idempotent?: bool, reserved?: int, error?: string}
      */
     public static function reserve(int $productId, int $qty, int $orderId, int $variationId = 0, string $warehouse = 'main'): array
     {
         global $wpdb;
-        $qty = max(1, $qty);
+        if ($qty < 1 || $orderId < 1 || $productId < 1 || $variationId < 0 || !preg_match('/^[a-z0-9_-]{1,64}$/D', $warehouse)) {
+            return ['ok' => false, 'error' => 'اطلاعات رزرو نامعتبر است.'];
+        }
         $inventory = OSH_Plugin::table('inventory');
         $reservations = OSH_Plugin::table('reservations');
 
-        $wpdb->query('START TRANSACTION');
-        try {
+        return self::transaction(static function () use ($wpdb, $reservations, $inventory, $orderId, $productId, $variationId, $warehouse, $qty) {
             $existing = $wpdb->get_row($wpdb->prepare(
-                "SELECT * FROM {$reservations} WHERE order_id = %d AND product_id = %d AND variation_id = %d FOR UPDATE",
+                "SELECT * FROM {$reservations} WHERE order_id = %d AND product_id = %d AND variation_id = %d AND warehouse = %s FOR UPDATE",
                 $orderId,
-                $productId,
-                $variationId
-            ));
-            if ($existing && $existing->status === 'reserved') {
-                $wpdb->query('COMMIT');
-                return ['ok' => true, 'idempotent' => true, 'reserved' => (int) $existing->qty];
-            }
-
-            $row = $wpdb->get_row($wpdb->prepare(
-                "SELECT * FROM {$inventory} WHERE product_id = %d AND variation_id = %d AND warehouse = %s FOR UPDATE",
                 $productId,
                 $variationId,
                 $warehouse
             ));
-            if (!$row) {
+            if ($wpdb->last_error) {
+                throw new RuntimeException('خواندن رزرو ناموفق بود.');
+            }
+            $prior = $existing && $existing->status === 'reserved' ? (int) $existing->qty : 0;
+            $row = self::lockedRow($productId, $variationId, $warehouse);
+            if (!$row || (int) $row->reserved < $prior) {
                 throw new RuntimeException('موجودی این محصول همگام نشده است');
             }
+            if ($prior === $qty) {
+                return ['idempotent' => true, 'reserved' => $qty];
+            }
             $available = self::available((int) $row->qty, (int) $row->reserved);
-            if ($available < $qty) {
+            if ($available < $qty - $prior) {
                 throw new RuntimeException('موجودی کافی نیست: ' . $available);
             }
             $updated = $wpdb->update(
                 $inventory,
-                ['reserved' => (int) $row->reserved + $qty, 'updated_at' => current_time('mysql')],
+                ['reserved' => (int) $row->reserved + $qty - $prior, 'updated_at' => current_time('mysql')],
                 ['id' => (int) $row->id],
                 ['%d', '%s'],
                 ['%d']
@@ -88,99 +136,154 @@ final class OSH_Inventory
             if ($saved === false) {
                 throw new RuntimeException('ثبت رزرو ناموفق بود');
             }
-            $wpdb->query('COMMIT');
-            return ['ok' => true, 'idempotent' => false, 'reserved' => $qty];
-        } catch (Throwable $error) {
-            $wpdb->query('ROLLBACK');
-            return ['ok' => false, 'error' => $error->getMessage()];
-        }
+            self::ledger($productId, $variationId, $warehouse, 'reserve', $row->qty, $row->qty, $row->reserved, $row->reserved + $qty - $prior, $orderId);
+            return ['idempotent' => false, 'reserved' => $qty];
+        });
     }
 
     /** Releases every reservation of an order (cancel/refund/failure). */
-    public static function release(int $orderId): array
+    public static function release(int $orderId, ?string $warehouse = null, ?int $productId = null, ?int $variationId = null): array
     {
         global $wpdb;
         $inventory = OSH_Plugin::table('inventory');
         $reservations = OSH_Plugin::table('reservations');
 
-        $wpdb->query('START TRANSACTION');
-        try {
-            $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT * FROM {$reservations} WHERE order_id = %d AND status = 'reserved' FOR UPDATE",
-                $orderId
-            ));
+        return self::transaction(static function () use ($wpdb, $reservations, $inventory, $orderId, $warehouse, $productId, $variationId) {
+            $where = "order_id = %d AND status = 'reserved'";
+            $args = [$orderId];
+            if ($warehouse !== null) { $where .= ' AND warehouse = %s'; $args[] = $warehouse; }
+            if ($productId !== null) { $where .= ' AND product_id = %d'; $args[] = $productId; }
+            if ($variationId !== null) { $where .= ' AND variation_id = %d'; $args[] = $variationId; }
+            $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$reservations} WHERE {$where} FOR UPDATE", ...$args));
+            if ($wpdb->last_error) {
+                throw new RuntimeException('خواندن رزروها ناموفق بود.');
+            }
             $released = 0;
             foreach ($rows as $row) {
-                $wpdb->query($wpdb->prepare(
-                    "UPDATE {$inventory} SET reserved = GREATEST(0, reserved - %d), updated_at = %s WHERE product_id = %d AND variation_id = %d AND warehouse = %s",
-                    (int) $row->qty,
-                    current_time('mysql'),
-                    (int) $row->product_id,
-                    (int) $row->variation_id,
-                    $row->warehouse ?: 'main'
-                ));
-                $wpdb->update($reservations, ['status' => 'released'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                $stock = self::lockedRow($row->product_id, $row->variation_id, $row->warehouse);
+                if (!$stock || $stock->reserved < $row->qty || $row->qty < 1) {
+                    throw new RuntimeException('مغایرت رزرو و موجودی انبار؛ آزادسازی متوقف شد.');
+                }
+                $remaining = $stock->reserved - $row->qty;
+                if ($wpdb->update($inventory, ['reserved' => $remaining, 'updated_at' => current_time('mysql')], ['id' => $stock->id], ['%d', '%s'], ['%d']) !== 1 ||
+                    $wpdb->update($reservations, ['status' => 'released'], ['id' => (int) $row->id], ['%s'], ['%d']) !== 1) {
+                    throw new RuntimeException('آزادسازی رزرو ناموفق بود');
+                }
+                self::ledger($row->product_id, $row->variation_id, $row->warehouse, 'release', $stock->qty, $stock->qty, $stock->reserved, $remaining, $orderId);
                 $released++;
             }
-            $wpdb->query('COMMIT');
-            return ['ok' => true, 'released' => $released];
-        } catch (Throwable $error) {
-            $wpdb->query('ROLLBACK');
-            return ['ok' => false, 'error' => $error->getMessage()];
-        }
+            return ['released' => $released];
+        });
     }
 
     /**
-     * Upserts a stock row WITHOUT touching the reserved column.
-     * This is the fix for reservations being zeroed during sync.
+     * Append a movement. Call inside the same transaction as the inventory row update.
      */
-    private static function upsert(int $productId, int $variationId, int $qty, string $warehouse = 'main'): void
+    private static function ledger(int $productId, int $variationId, string $warehouse, string $event, int $qtyBefore, int $qtyAfter, int $reservedBefore, int $reservedAfter, int $orderId = 0, string $reason = ''): void
+    {
+        global $wpdb;
+        if ($wpdb->insert(OSH_Plugin::table('stock_ledger'), [
+            'product_id' => $productId, 'variation_id' => $variationId, 'warehouse' => $warehouse,
+            'event' => $event, 'qty_before' => $qtyBefore, 'qty_after' => $qtyAfter,
+            'reserved_before' => $reservedBefore, 'reserved_after' => $reservedAfter,
+            'order_id' => $orderId, 'user_id' => get_current_user_id(),
+            'reason' => function_exists('mb_substr') ? mb_substr($reason, 0, 190) : substr($reason, 0, 190),
+            'created_at' => current_time('mysql'),
+        ], ['%d','%d','%s','%s','%d','%d','%d','%d','%d','%d','%s','%s']) === false) {
+            throw new RuntimeException('ثبت گردش موجودی ناموفق بود');
+        }
+    }
+
+    /** Synchronize stock changes made through WooCommerce CRUD. */
+    public static function stockChanged($product): void
+    {
+        if (!self::ownsStock($product) || isset(self::$adjusting[$product->get_id()])) {
+            return;
+        }
+        $result = self::mirror($product, 'woo_stock_sync');
+        if (!$result['ok']) {
+            OSH_Plugin::audit('stock_sync_failed', 'product', $product->get_id(), $result);
+        }
+    }
+
+    public static function ownsStock($product): bool
+    {
+        return $product instanceof WC_Product && $product->managing_stock() && (int) $product->get_stock_managed_by_id() === $product->get_id();
+    }
+
+    /** Lock the default Woo product store for reads; all writes go through Woo. */
+    private static function lockedQty(int $id): int
+    {
+        global $wpdb;
+        $values = $wpdb->get_col($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_stock' FOR UPDATE", $id));
+        if (count($values) !== 1 || !is_numeric($values[0]) || (int) $values[0] != $values[0] || abs((int) $values[0]) > 2147483647) {
+            throw new RuntimeException('موجودی عدد صحیح و یکتای ووکامرس پیدا نشد.');
+        }
+        return (int) $values[0];
+    }
+
+    private static function mirror($product, string $event): array
+    {
+        return self::transaction(static function () use ($product, $event) {
+            $id = $product->get_id();
+            $variationId = $product->is_type('variation') ? $id : 0;
+            $productId = $variationId ? $product->get_parent_id() : $id;
+            $qty = self::lockedQty($id);
+            $row = self::lockedRow($productId, $variationId, 'main');
+            $old = self::writeStock($row, $productId, $variationId, 'main', $qty, $event);
+            return ['old' => $old, 'new' => $qty];
+        });
+    }
+
+    private static function writeStock(?object $row, int $productId, int $variationId, string $warehouse, int $qty, string $event, string $reason = ''): int
     {
         global $wpdb;
         $table = OSH_Plugin::table('inventory');
-        $wpdb->query($wpdb->prepare(
-            "INSERT INTO {$table} (product_id, variation_id, warehouse, qty, reserved, updated_at)
-             VALUES (%d, %d, %s, %d, 0, %s)
-             ON DUPLICATE KEY UPDATE qty = VALUES(qty), updated_at = VALUES(updated_at)",
-            $productId,
-            $variationId,
-            $warehouse,
-            $qty,
-            current_time('mysql')
-        ));
+        if ($row && (int) $row->qty === $qty && in_array($event, ['sync', 'woo_stock_sync'], true)) {
+            return (int) $row->qty;
+        }
+        $oldQty = (int) ($row->qty ?? 0);
+        $reserved = (int) ($row->reserved ?? 0);
+        if (!$row) {
+            if ($wpdb->insert($table, ['product_id' => $productId, 'variation_id' => $variationId, 'warehouse' => $warehouse, 'qty' => $qty, 'reserved' => 0, 'updated_at' => current_time('mysql')], ['%d', '%d', '%s', '%d', '%d', '%s']) === false) {
+                throw new RuntimeException('ثبت موجودی ناموفق بود');
+            }
+        } elseif ($wpdb->update($table, ['qty' => $qty, 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%d', '%s'], ['%d']) === false) {
+            throw new RuntimeException('به‌روزرسانی موجودی ناموفق بود');
+        }
+        self::ledger($productId, $variationId, $warehouse, $row ? $event : 'opening', $oldQty, $qty, $reserved, $reserved, 0, $reason);
+        return $oldQty;
     }
 
-    /** Syncs one product (and every variation independently). Returns rows written. */
-    public static function syncProduct($product, string $warehouse = 'main'): int
+    /** Count reconciled owners, never duplicate stock inherited from a parent. */
+    public static function syncProduct($product, string $warehouse = 'main', int &$errors = 0): int
     {
-        if (!$product) {
+        if (!$product || $warehouse !== self::PRIMARY_WAREHOUSE) {
+            $errors++;
             return 0;
         }
-        // A variable parent normally does not manage stock itself: its
-        // variations do, and each one is synced independently.
-        if ($product->is_type('variable')) {
-            $rows = 0;
-            foreach ($product->get_children() as $variationId) {
-                $variation = wc_get_product($variationId);
-                if (!$variation || !$variation->managing_stock()) {
-                    continue;
-                }
-                self::upsert($product->get_id(), (int) $variationId, (int) $variation->get_stock_quantity(), $warehouse);
+        $rows = 0;
+        if (self::ownsStock($product)) {
+            $result = self::mirror($product, 'sync');
+            if ($result['ok']) {
                 $rows++;
+            } else {
+                $errors++;
+                OSH_Plugin::audit('stock_sync_failed', 'product', $product->get_id(), $result);
             }
-            return $rows;
         }
-        if (!$product->managing_stock()) {
-            return 0;
+        if ($product->is_type('variable')) {
+            foreach ($product->get_children() as $variationId) {
+                $rows += self::syncProduct(wc_get_product($variationId), $warehouse, $errors);
+            }
         }
-        self::upsert($product->get_id(), 0, (int) $product->get_stock_quantity(), $warehouse);
-        return 1;
+        return $rows;
     }
 
     /**
      * Batched sync that never loads the whole catalog into memory.
      *
-     * @return array{products:int, rows:int, pages:int}
+     * @return array{products:int, rows:int, pages:int, errors:int}
      */
     public static function syncAll(int $batchSize = 100, string $warehouse = 'main'): array
     {
@@ -189,6 +292,7 @@ final class OSH_Inventory
         $products = 0;
         $rows = 0;
         $pages = 0;
+        $errors = 0;
         while ($page <= 1000) {
             $result = wc_get_products([
                 'limit' => $batchSize,
@@ -200,14 +304,14 @@ final class OSH_Inventory
             $pages = (int) ($result->max_num_pages ?? 1);
             foreach ($result->products as $product) {
                 $products++;
-                $rows += self::syncProduct($product, $warehouse);
+                $rows += self::syncProduct($product, $warehouse, $errors);
             }
             if ($page >= $pages) {
                 break;
             }
             $page++;
         }
-        return ['products' => $products, 'rows' => $rows, 'pages' => $page];
+        return ['products' => $products, 'rows' => $rows, 'pages' => min(1000, $page), 'errors' => $errors + (int) ($pages > 1000)];
     }
 
     /**
@@ -216,53 +320,128 @@ final class OSH_Inventory
      *
      * @return array{ok: bool, old?: int, new?: int, error?: string}
      */
-    public static function adjustStock(int $productId, int $variationId, string $warehouse, int $delta): array
+    public static function adjustStock(int $productId, int $variationId, string $warehouse, int $delta, string $reason = ''): array
+    {
+        if ($productId < 1 || $variationId < 0 || !$delta || abs($delta) > 2147483647 || !preg_match('/^[a-z0-9_-]{1,64}$/D', $warehouse)) {
+            return ['ok' => false, 'error' => 'شناسه محصول، انبار یا تعداد معتبر نیست.'];
+        }
+        if ($warehouse === self::PRIMARY_WAREHOUSE) {
+            return ['ok' => false, 'error' => 'موجودی انبار اصلی از ووکامرس پیروی می‌کند؛ از موجودی محصول در ووکامرس استفاده کنید.'];
+        }
+        return self::transaction(static function () use ($productId, $variationId, $warehouse, $delta, $reason) {
+            $row = self::lockedRow($productId, $variationId, $warehouse);
+            $old = (int) ($row->qty ?? 0);
+            $reserved = (int) ($row->reserved ?? 0);
+            $new = max(0, $old + $delta);
+            if ($new === $old) {
+                throw new RuntimeException('تغییر موجودی اثری ندارد.');
+            }
+            if ($new < $reserved) {
+                throw new RuntimeException('موجودی جدید از تعداد رزروشده کمتر است.');
+            }
+            self::writeStock($row, $productId, $variationId, $warehouse, $new, 'adjust', $reason);
+            return ['old' => $old, 'new' => $new];
+        });
+    }
+
+    /** Main warehouse changes use Woo's canonical stock API under a row lock. */
+    public static function adjustWooStock(int $productId, int $variationId, int $delta, string $reason = ''): array
+    {
+        $id = $variationId ?: $productId;
+        $product = wc_get_product($id);
+        if (!self::ownsStock($product) || !$delta || abs($delta) > 2147483647) {
+            return ['ok' => false, 'error' => 'این محصول یا تنوع، مدیریت موجودی مستقل ووکامرس ندارد.'];
+        }
+        return self::transaction(static function () use ($product, $id, $productId, $variationId, $delta, $reason) {
+            $old = self::lockedQty($id);
+            $new = max(0, $old + $delta);
+            if ($new === $old) {
+                throw new RuntimeException('تغییر موجودی اثری ندارد.');
+            }
+            self::$adjusting[$id] = true;
+            try {
+                $result = wc_update_product_stock($product, $new, 'set', true);
+                if ((int) $result !== $new) {
+                    throw new RuntimeException('ذخیره موجودی در ووکامرس ناموفق بود.');
+                }
+                $product->save();
+            } finally {
+                unset(self::$adjusting[$id]);
+            }
+            $parent = $variationId ? $product->get_parent_id() : $productId;
+            self::writeStock(self::lockedRow($parent, $variationId, self::PRIMARY_WAREHOUSE), $parent, $variationId, self::PRIMARY_WAREHOUSE, $new, 'adjust', $reason);
+            return ['old' => $old, 'new' => $new];
+        });
+    }
+
+    /**
+     * Repairs only divergent rows: Woo stays authoritative for main stock and
+     * reservation counters must equal the sum of active holds.
+     *
+     * @return array{products:int, qty_fixed:int, reserved_fixed:int, errors:int}
+     */
+    public static function reconcile(): array
     {
         global $wpdb;
-        $warehouse = $warehouse !== '' ? $warehouse : 'main';
-        $table = OSH_Plugin::table('inventory');
-
-        $wpdb->query('START TRANSACTION');
-        try {
-            $row = $wpdb->get_row($wpdb->prepare(
-                "SELECT * FROM {$table} WHERE product_id = %d AND variation_id = %d AND warehouse = %s FOR UPDATE",
-                $productId,
-                $variationId,
-                $warehouse
-            ));
-            if ($row) {
-                $old = (int) $row->qty;
-                $new = max(0, $old + $delta);
-                $updated = $wpdb->update(
-                    $table,
-                    ['qty' => $new, 'updated_at' => current_time('mysql')],
-                    ['id' => (int) $row->id],
-                    ['%d', '%s'],
-                    ['%d']
-                );
-                if ($updated === false) {
-                    throw new RuntimeException('به‌روزرسانی موجودی ناموفق بود');
+        $report = ['products' => 0, 'qty_fixed' => 0, 'reserved_fixed' => 0, 'errors' => 0];
+        if (!function_exists('wc_get_product')) {
+            return $report;
+        }
+        $ids = $wpdb->get_col("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_stock' ORDER BY post_id");
+        foreach (array_chunk($ids, 200) as $chunk) {
+            foreach ($chunk as $id) {
+                $product = wc_get_product((int) $id);
+                if (!self::ownsStock($product)) {
+                    continue;
                 }
-            } else {
-                $old = 0;
-                $new = max(0, $delta);
-                $inserted = $wpdb->insert($table, [
-                    'product_id' => $productId,
-                    'variation_id' => $variationId,
-                    'warehouse' => $warehouse,
-                    'qty' => $new,
-                    'reserved' => 0,
-                    'updated_at' => current_time('mysql')
-                ], ['%d', '%d', '%s', '%d', '%d', '%s']);
-                if ($inserted === false) {
-                    throw new RuntimeException('ثبت ردیف موجودی ناموفق بود');
+                $report['products']++;
+                $result = self::mirror($product, 'repair');
+                if (empty($result['ok'])) {
+                    $report['errors']++;
+                } elseif ($result['old'] !== $result['new']) {
+                    $report['qty_fixed']++;
                 }
             }
-            $wpdb->query('COMMIT');
-            return ['ok' => true, 'old' => $old, 'new' => $new];
-        } catch (Throwable $error) {
-            $wpdb->query('ROLLBACK');
-            return ['ok' => false, 'error' => $error->getMessage()];
         }
+
+        $inventory = OSH_Plugin::table('inventory');
+        $reservations = OSH_Plugin::table('reservations');
+        $candidates = $wpdb->get_results(
+            "SELECT i.product_id, i.variation_id, i.warehouse
+             FROM {$inventory} i
+             LEFT JOIN (SELECT product_id, variation_id, warehouse, SUM(qty) qty FROM {$reservations} WHERE status = 'reserved' GROUP BY product_id, variation_id, warehouse) r
+               ON r.product_id = i.product_id AND r.variation_id = i.variation_id AND r.warehouse = i.warehouse
+             WHERE i.reserved <> COALESCE(r.qty, 0)"
+        );
+        $fixed = self::transaction(static function () use ($wpdb, $inventory, $reservations, $candidates) {
+            $fixed = 0;
+            foreach ($candidates as $candidate) {
+                // Same lock order as reserve(): holds first, then the stock row.
+                $holds = $wpdb->get_results($wpdb->prepare(
+                    "SELECT qty FROM {$reservations} WHERE product_id = %d AND variation_id = %d AND warehouse = %s AND status = 'reserved' FOR UPDATE",
+                    $candidate->product_id, $candidate->variation_id, $candidate->warehouse
+                ));
+                if ($wpdb->last_error) {
+                    throw new RuntimeException('خواندن رزروها ناموفق بود.');
+                }
+                $actual = array_sum(array_map('intval', wp_list_pluck($holds, 'qty')));
+                $stock = self::lockedRow((int) $candidate->product_id, (int) $candidate->variation_id, (string) $candidate->warehouse);
+                if (!$stock || (int) $stock->reserved === $actual) {
+                    continue;
+                }
+                if ($wpdb->update($inventory, ['reserved' => $actual, 'updated_at' => current_time('mysql')], ['id' => (int) $stock->id], ['%d', '%s'], ['%d']) !== 1) {
+                    throw new RuntimeException('اصلاح شمارنده رزرو ناموفق بود.');
+                }
+                self::ledger((int) $stock->product_id, (int) $stock->variation_id, (string) $stock->warehouse, 'repair', (int) $stock->qty, (int) $stock->qty, (int) $stock->reserved, $actual);
+                $fixed++;
+            }
+            return ['fixed' => $fixed];
+        });
+        if (empty($fixed['ok'])) {
+            $report['errors']++;
+        } else {
+            $report['reserved_fixed'] = $fixed['fixed'];
+        }
+        return $report;
     }
 }

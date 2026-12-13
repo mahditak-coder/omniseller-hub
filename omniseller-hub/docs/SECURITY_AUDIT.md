@@ -1,23 +1,27 @@
-# Security Audit (self-review, 1.3.18)
+# Security Audit (self-review, 1.3.19)
 
 | Control | Status |
 |---|---|
-| Capability checks (`manage_woocommerce`) on all handlers | PASS |
-| Nonce (`check_admin_referer`) on all admin-post actions | PASS |
+| Capability checks (`manage_woocommerce`) on admin handlers | PASS |
+| Nonce (`check_admin_referer`) on admin-post actions | PASS |
+| AJAX endpoint requires nonce and capability | PASS (unauthenticated request returns HTTP 400) |
 | Output escaping (`esc_html`, `wp_kses_post`, `esc_url`) | PASS |
 | SQL prepared statements / no raw user SQL | PASS |
 | Telegram token encrypted with sodium, key derived from `AUTH_KEY` | PASS |
+| Secret storage fails closed when sodium or a strong `AUTH_KEY` is missing | PASS (no reversible fallback; legacy `plain:` values are rejected and must be re-entered) |
 | Token never printed in notices or logs | PASS |
-| Feed requires a 24-char key; empty/wrong key returns 403 | PASS (bug fixed) |
+| Feed requires a 24-char key; empty/wrong key returns 403 | PASS |
+| Uninstall data policy | PASS (opt-in deletes every plugin table and option) |
+| Failed schema upgrade fails closed | PASS (plugin operations stop, retry backoff, no version bump) |
+| Inventory and reservation writes are transactional | PASS (row locks, ledger, rollback) |
 | Rate limiting on the feed | FAIL |
 | Independent penetration test | NOT TESTED |
 | WordPress security plugin compatibility | NOT TESTED |
-| Uninstall data policy | FAIL (no uninstall.php yet) |
 
 ## Known risks
-- Encryption key comes from `wp-config.php`; if that file leaks, stored tokens leak.
-- The feed key is in the URL and may appear in proxy/browser logs.
-- `plain:` fallback exists if sodium is unavailable; it is labelled, not hidden.
+- The encryption key is derived from `wp-config.php`; if that file leaks, stored tokens can be decrypted.
+- The Torob feed key travels in the URL and may appear in proxy or browser logs.
+- Third-party channel APIs are outside this review.
 
 ## Verdict
-Baseline hardening is present, but this is not a certified security audit. A critical review by an external reviewer is still required before sale.
+Baseline hardening is present, but this is not a certified security audit. An external review is still required before sale.

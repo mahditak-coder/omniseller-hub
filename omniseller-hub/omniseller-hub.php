@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.18
+ * Version:     1.3.19
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,12 +18,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.18');
+define('OSH_VERSION', '1.3.19');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
 
 require_once OSH_DIR . 'includes/class-osh-pricing.php';
+require_once OSH_DIR . 'includes/class-osh-upgrades.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
@@ -36,8 +37,10 @@ final class OSH_Plugin
 
     public static function init(): void
     {
-        register_activation_hook(OSH_FILE, [self::class, 'activate']);
-        add_action('admin_menu', [self::class, 'menu']);
+        if (!OSH_Upgrades::ensure()) {
+            add_action('admin_notices', [OSH_Upgrades::class, 'notice']);
+            return;
+        }        add_action('admin_menu', [self::class, 'menu']);
         add_action('admin_enqueue_scripts', [self::class, 'assets']);
         add_action('admin_post_osh_save_telegram', [self::class, 'saveTelegram']);
         add_action('admin_post_osh_test_telegram', [self::class, 'testTelegram']);
@@ -76,8 +79,10 @@ final class OSH_Plugin
         add_action('admin_post_osh_update_order', [self::class, 'updateOrder']);
         add_action('admin_post_osh_save_automation_schedule', [self::class, 'saveAutomationSchedule']);
         add_action('osh_run_automation', [OSH_Automation::class, 'run']);
-        add_action('woocommerce_order_status_processing', [self::class, 'reserveOrder']);
-        add_action('woocommerce_order_status_completed', [self::class, 'reserveOrder']);
+        add_action('woocommerce_product_set_stock', [OSH_Inventory::class, 'stockChanged']);
+        add_action('woocommerce_variation_set_stock', [OSH_Inventory::class, 'stockChanged']);
+        add_action('woocommerce_reduce_order_stock', [self::class, 'settleOrder'], 20);
+        add_action('woocommerce_order_status_completed', [self::class, 'settleOrder'], 20);
         add_action('woocommerce_order_status_cancelled', [self::class, 'releaseOrder']);
         add_action('woocommerce_order_status_refunded', [self::class, 'releaseOrder']);
         add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
@@ -85,9 +90,8 @@ final class OSH_Plugin
         add_action('admin_post_osh_adjust_inventory', [self::class, 'adjustInventory']);
         add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
-        add_action('init', [self::class, 'torobEndpoint']);
+        add_action('wp_loaded', [self::class, 'torobEndpoint']);
         add_action('admin_init', [self::class, 'catchUpCampaigns']);
-        add_action('before_woocommerce_init', [self::class, 'declareHpos']);
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
         add_action('admin_notices', [self::class, 'wooNotice']);
         add_action('osh_process_job', [self::class, 'processJob']);
@@ -97,11 +101,18 @@ final class OSH_Plugin
 
     public static function activate(): void
     {
+        if (!OSH_Upgrades::ensure(true)) {
+            wp_die(esc_html(OSH_Upgrades::message()));
+        }
+    }
+
+    public static function installBase(): void
+    {
         global $wpdb;
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         $charset = $wpdb->get_charset_collate();
         $p = $wpdb->prefix . 'osh_';
-        dbDelta("CREATE TABLE {$p}channels (
+        $schema = "CREATE TABLE {$p}channels (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             channel_key varchar(64) NOT NULL,
             label varchar(190) NOT NULL,
@@ -270,46 +281,17 @@ final class OSH_Plugin
             last_actions int(11) NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
             PRIMARY KEY (id)
-        ) $charset;");
-        $campaignItems = $wpdb->prefix . 'osh_campaign_products';
-        $legacyCampaignIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$campaignItems} WHERE Key_name = %s", 'campaign_product'));
-        if ($legacyCampaignIndex) {
-            $wpdb->query("ALTER TABLE {$campaignItems} DROP INDEX campaign_product");
-        }
-        $newCampaignIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$campaignItems} WHERE Key_name = %s", 'campaign_item'));
-        if (!$newCampaignIndex) {
-            $wpdb->query("DELETE c1 FROM {$campaignItems} c1 INNER JOIN {$campaignItems} c2 ON c1.campaign_id = c2.campaign_id AND c1.product_id = c2.product_id AND c1.variation_id = c2.variation_id AND c1.id < c2.id");
-            $wpdb->query("ALTER TABLE {$campaignItems} ADD UNIQUE KEY campaign_item (campaign_id, product_id, variation_id)");
-        }
-        $channelPrices = $wpdb->prefix . 'osh_channel_prices';
-        $legacyChannelIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$channelPrices} WHERE Key_name = %s", 'product_channel'));
-        if ($legacyChannelIndex) {
-            $wpdb->query("ALTER TABLE {$channelPrices} DROP INDEX product_channel");
-        }
-        $newChannelIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$channelPrices} WHERE Key_name = %s", 'product_variation_channel'));
-        if (!$newChannelIndex) {
-            $wpdb->query("DELETE c1 FROM {$channelPrices} c1 INNER JOIN {$channelPrices} c2 ON c1.product_id = c2.product_id AND c1.variation_id = c2.variation_id AND c1.channel_key = c2.channel_key AND c1.id < c2.id");
-            $wpdb->query("ALTER TABLE {$channelPrices} ADD UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key)");
-        }
-        $reservations = $wpdb->prefix . 'osh_reservations';
-        $legacyIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$reservations} WHERE Key_name = %s", 'order_product'));
-        if ($legacyIndex) {
-            $wpdb->query("ALTER TABLE {$reservations} DROP INDEX order_product");
-        }
-        $legacyReservationIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$reservations} WHERE Key_name = %s", 'order_product_variation'));
-        if ($legacyReservationIndex) {
-            $wpdb->query("ALTER TABLE {$reservations} DROP INDEX order_product_variation");
-        }
-        $warehouseIndex = $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM {$reservations} WHERE Key_name = %s", 'order_product_variation_warehouse'));
-        if (!$warehouseIndex) {
-            $wpdb->query("DELETE r1 FROM {$reservations} r1 INNER JOIN {$reservations} r2 ON r1.order_id = r2.order_id AND r1.product_id = r2.product_id AND r1.variation_id = r2.variation_id AND r1.warehouse = r2.warehouse AND r1.id < r2.id");
-            $wpdb->query("ALTER TABLE {$reservations} ADD UNIQUE KEY order_product_variation_warehouse (order_id, product_id, variation_id, warehouse)");
-        }
+        ) $charset;";
+        // dbDelta parses exactly one index per line.
+        OSH_Upgrades::applySchema(str_replace([', UNIQUE KEY ', ', KEY '], [",\n UNIQUE KEY ", ",\n KEY "], $schema));
+        OSH_Upgrades::verifyKeys();
         self::seedChannels();
         if (!get_option('osh_feed_key')) {
             update_option('osh_feed_key', wp_generate_password(24, false), false);
         }
-        update_option('osh_db_version', OSH_VERSION, false);
+        if (!get_option('osh_feed_key')) {
+            throw new RuntimeException('feed');
+        }
     }
 
     private static function seedChannels(): void
@@ -322,7 +304,9 @@ final class OSH_Plugin
             if ($exists) {
                 continue;
             }
-            $wpdb->insert($table, ['channel_key' => $key, 'label' => $label, 'status' => $key === 'woocommerce' ? 'active' : 'inactive', 'created_at' => $now, 'updated_at' => $now], ['%s', '%s', '%s', '%s', '%s']);
+            if (!$wpdb->insert($table, ['channel_key' => $key, 'label' => $label, 'status' => $key === 'woocommerce' ? 'active' : 'inactive', 'created_at' => $now, 'updated_at' => $now], ['%s', '%s', '%s', '%s', '%s'])) {
+                throw new RuntimeException('channels');
+            }
         }
     }
 
@@ -949,6 +933,8 @@ final class OSH_Plugin
             $warehouses = $wpdb->get_results('SELECT warehouse, SUM(qty) qty, SUM(reserved) reserved FROM ' . self::table('inventory') . ' GROUP BY warehouse');
             $inventoryProducts = wc_get_products(['limit' => 30, 'return' => 'objects', 'status' => 'publish']);
             $low = wc_get_products(['limit' => 12, 'return' => 'objects', 'stock_status' => 'instock', 'orderby' => 'meta_value_num', 'meta_key' => '_stock', 'order' => 'ASC']);
+            $ledgerRows = $wpdb->get_results('SELECT * FROM ' . self::table('stock_ledger') . ' ORDER BY id DESC LIMIT 25');
+            $ledgerLabels = ['opening' => 'افتتاحیه', 'sync' => 'همگام‌سازی', 'woo_stock_sync' => 'تغییر ووکامرس', 'repair' => 'اصلاح مغایرت', 'adjust' => 'تعدیل', 'reserve' => 'رزرو', 'release' => 'آزادسازی'];
             ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
                 <?php wp_nonce_field('osh_sync_inventory', 'osh_nonce'); ?>
@@ -960,6 +946,7 @@ final class OSH_Plugin
                 <select name="warehouse"><option value="">همه انبارها</option><?php foreach ($warehouses as $warehouseRow) : ?><option value="<?php echo esc_attr($warehouseRow->warehouse); ?>" <?php selected($warehouse, $warehouseRow->warehouse); ?>><?php echo esc_html($warehouseRow->warehouse); ?></option><?php endforeach; ?></select>
                 <button class="button">فیلتر انبار</button>
             </form>
+            <p class="muted">انبار <code>main</code> آینه موجودی ووکامرس است و فقط از طریق موجودی محصول در ووکامرس تغییر می‌کند. انبارهای دیگر مستقل‌اند و تعدیل آن‌ها در دفتر گردش ثبت می‌شود.</p>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form osh-panel">
                 <?php wp_nonce_field('osh_adjust_inventory', 'osh_nonce'); ?>
                 <input type="hidden" name="action" value="osh_adjust_inventory">
@@ -986,6 +973,11 @@ final class OSH_Plugin
                 <?php foreach ($low as $product) : ?><tr><td><?php echo esc_html($product->get_name()); ?></td><td><?php echo esc_html($product->get_stock_quantity() ?? '—'); ?></td><td><?php echo wp_kses_post($product->get_price_html()); ?></td></tr><?php endforeach; ?>
                 </tbody></table></section>
             </div>
+            <section class="osh-panel"><h2>گردش اخیر موجودی</h2>
+            <table class="osh-table"><thead><tr><th>زمان</th><th>محصول</th><th>انبار</th><th>رویداد</th><th>موجودی</th><th>رزرو</th></tr></thead><tbody>
+            <?php if (!$ledgerRows) : ?><tr><td colspan="6" class="muted">هنوز حرکتی ثبت نشده است.</td></tr><?php endif; ?>
+            <?php foreach ($ledgerRows as $ledgerRow) : ?><tr><td><?php echo esc_html(OSH_Utils::jdate($ledgerRow->created_at)); ?></td><td>#<?php echo esc_html($ledgerRow->product_id); ?><?php echo $ledgerRow->variation_id ? ' / ' . esc_html($ledgerRow->variation_id) : ''; ?></td><td><?php echo esc_html($ledgerRow->warehouse); ?></td><td><?php echo esc_html($ledgerLabels[$ledgerRow->event] ?? $ledgerRow->event); ?></td><td><?php echo esc_html($ledgerRow->qty_before . ' → ' . $ledgerRow->qty_after); ?></td><td><?php echo esc_html($ledgerRow->reserved_before . ' → ' . $ledgerRow->reserved_after); ?></td></tr><?php endforeach; ?>
+            </tbody></table></section>
             <?php
         });
     }
@@ -2739,19 +2731,21 @@ public static function applyPricing(): void
         self::redirect('osh-pricing', isset($result['error']) ? $result['error'] : sprintf('%d قیمت کانال از %d قاعده به‌روزرسانی شد.', $result['updated'], $result['rules']), isset($result['error']) ? 'error' : 'success');
     }
 
-    /** Reserves central stock for every line item of a paid order. */
-    public static function reserveOrder(int $orderId): void
+    /** Woo has already deducted physical stock. Retire matching main holds only. */
+    public static function settleOrder($order): void
     {
-        $order = wc_get_order($orderId);
+        $order = is_numeric($order) ? wc_get_order($order) : $order;
         if (!$order) {
             return;
         }
         foreach ($order->get_items() as $item) {
-            $productId = (int) $item->get_product_id();
-            $variationId = (int) $item->get_variation_id();
-            $qty = (int) $item->get_quantity();
-            $result = OSH_Inventory::reserve($productId, $qty, $orderId, $variationId);
-            self::audit('order_reserved', 'order', $orderId, ['product' => $productId, 'variation' => $variationId, 'qty' => $qty, 'result' => $result]);
+            if ((float) $item->get_meta('_reduced_stock', true) <= 0) {
+                continue;
+            }
+            $result = OSH_Inventory::release($order->get_id(), 'main', $item->get_product_id(), $item->get_variation_id());
+            if (!$result['ok'] || $result['released']) {
+                self::audit('order_settled', 'order', $order->get_id(), $result);
+            }
         }
     }
 
@@ -2916,7 +2910,9 @@ public static function undoPricing(): void
         if ($delta === 0) {
             self::redirect('osh-inventory', 'مقدار تغییر صفر است.', 'error');
         }
-        $result = OSH_Inventory::adjustStock($productId, $variationId, $warehouse, $delta);
+        $result = $warehouse === OSH_Inventory::PRIMARY_WAREHOUSE
+            ? OSH_Inventory::adjustWooStock($productId, $variationId, $delta, $reason)
+            : OSH_Inventory::adjustStock($productId, $variationId, $warehouse, $delta, $reason);
         if (empty($result['ok'])) {
             self::redirect('osh-inventory', $result['error'] ?? 'تعدیل ناموفق بود.', 'error');
         }
@@ -2932,7 +2928,11 @@ public static function undoPricing(): void
         }
         $result = OSH_Inventory::syncAll();
         self::audit('inventory_synced', 'inventory', 0, $result);
-        self::redirect('osh-inventory', sprintf('موجودی %d محصول در %d صفحه همگام شد؛ %d ردیف (رزروها حفظ شدند).', $result['products'], $result['pages'], $result['rows']));
+        $message = sprintf('موجودی %d محصول در %d صفحه بررسی شد؛ %d ردیف مطابق ووکامرس شد (رزروها حفظ شدند).', $result['products'], $result['pages'], $result['rows']);
+        if ($result['errors']) {
+            self::redirect('osh-inventory', $message . sprintf(' %d مورد ناموفق بود؛ جزئیات در تاریخچه عملیات ثبت شد.', $result['errors']), 'error');
+        }
+        self::redirect('osh-inventory', $message);
     }
 
     /* ---------- Torob feed ---------- */
@@ -2994,4 +2994,8 @@ public static function undoPricing(): void
     }
 }
 
-OSH_Plugin::init();
+register_activation_hook(OSH_FILE, [OSH_Plugin::class, 'activate']);
+// HPOS must be declared before WooCommerce fires this hook.
+add_action('before_woocommerce_init', [OSH_Plugin::class, 'declareHpos']);
+// After WooCommerce has registered its product types (init 5) and statuses (init 9).
+add_action('init', [OSH_Plugin::class, 'init'], 20);

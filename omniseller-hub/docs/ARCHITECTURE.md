@@ -1,15 +1,36 @@
 # Architecture
 
 ## Layers
-- `omniseller-hub.php` bootstrap: constants, activation (dbDelta), admin menu, handlers, Torob endpoint.
+- `omniseller-hub.php` bootstrap: constants, schema, admin menu, handlers, Torob endpoint.
+- `includes/class-osh-upgrades.php` versioned, restartable schema migrations and integrity checks.
 - `includes/class-osh-pricing.php` pure pricing domain (unit tested, no WordPress dependency in tests).
+- `includes/class-osh-inventory.php` stock mirror, reservations, warehouse ledger.
+- `includes/class-osh-batches.php` durable batch processor.
+- `includes/class-osh-campaigns.php` campaign targeting, application and restoration.
 - `assets/admin.css` design system for the admin UI.
 
 ## Tables (prefix `wp_osh_`)
 - `channels` per-channel settings (Telegram token encrypted, chat id) and status.
 - `audit` every privileged operation with user id and JSON details.
 - `jobs` outbound channel operations with status/attempts/error.
-- `inventory` central stock per product/variation/warehouse with reservations.
+- `inventory` stock per product/variation/warehouse with reservations.
+- `reservations` active holds per order line and warehouse.
+- `stock_ledger` append-only movements (opening, sync, repair, adjust, reserve, release).
+- `price_history`, `batches`, `batch_items` pricing history and durable jobs.
+- `campaigns`, `campaign_products` scheduled discounts and their targets.
+- `market_rates`, `product_market`, `price_rules`, `channel_prices`, `rules` pricing and automation data.
+
+## Inventory source of truth
+1. WooCommerce owns physical stock for the `main` warehouse. Direct admin changes go through `wc_update_product_stock()`; `woocommerce_product_set_stock` / `woocommerce_variation_set_stock` mirror the value into `inventory`.
+2. Secondary warehouses are independent rows adjusted inside a transaction with a row lock.
+3. A paid order deducts stock once in WooCommerce. OmniSeller's `woocommerce_reduce_order_stock` listener only retires a matching pre-existing hold, so the same units are never counted twice.
+4. Cancel/refund/failure releases holds. Every change writes a `stock_ledger` row in the same transaction.
+
+## Upgrades
+- `OSH_Upgrades::ensure()` runs after WooCommerce registers product types (`init` priority 20) and before admin menus.
+- It takes a connection-owned `GET_LOCK`, checks `osh_db_version`, runs numbered steps, and only then checkpoints the version.
+- Failures leave the old version, set `osh_upgrade_failure` with a retry time, and stop plugin operations. DDL is not transactional, so each step is idempotent and a dry `dbDelta` pass must converge before a checkpoint.
+- A newer database version than the plugin is refused (no downgrade).
 
 ## Flows
 1. Admin action -> `guard()` (capability + nonce) -> domain work -> `audit()` -> redirect with a real notice.
@@ -22,5 +43,5 @@
 
 ## Decisions
 - Server-rendered admin pages (fast on shared hosting, no SPA build step).
-- WooCommerce CRUD + HPOS-friendly order reads.
+- WooCommerce CRUD + HPOS-friendly order reads, with HPOS declared before WooCommerce initializes.
 - No forced license server.
