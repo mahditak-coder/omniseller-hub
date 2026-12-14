@@ -19,7 +19,7 @@ $jobIds = [];
 add_filter('osh_batch_max_attempts', fn () => 2);
 add_filter('osh_batch_backoff', fn () => [0]);
 $telegram = OSH_Plugin::channel('telegram');
-$oldSettings = $telegram ? json_decode((string) $telegram->settings, true) : [];
+$oldSettings = $telegram ? (json_decode((string) $telegram->settings, true) ?: []) : [];
 $oldStatus = $telegram->status ?? 'inactive';
 try {
     $batchId = OSH_Batches::create('integration', [
