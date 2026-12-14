@@ -72,12 +72,14 @@ jobs:
           wp core download
           wp config create --dbname=wordpress_test --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           wp core install --url=http://127.0.0.1:8099 --title=OmniSeller --admin_user=admin --admin_password=admin --admin_email=test@example.com --skip-email
-          wp plugin install woocommerce
-          wp option update woocommerce_custom_orders_table_enabled yes
-          wp option update woocommerce_custom_orders_table_data_sync_enabled yes
-          wp plugin activate woocommerce
-          ln -s "$GITHUB_WORKSPACE/omniseller-hub" wp-content/plugins/omniseller-hub
-          wp plugin activate omniseller-hub
+          wp plugin install woocommerce --activate
+          wp wc hpos enable
+          cp -r "$GITHUB_WORKSPACE/omniseller-hub" wp-content/plugins/omniseller-hub
+          wp plugin activate omniseller-hub || true
+          if ! wp plugin is-active omniseller-hub; then
+            wp eval 'require_once ABSPATH . "wp-admin/includes/plugin.php"; activate_plugin("omniseller-hub/omniseller-hub.php");'
+          fi
+          wp plugin is-active omniseller-hub
           wp plugin list
       - name: Record versions
         run: |
@@ -88,7 +90,7 @@ jobs:
             echo "| PHP | $(php -r 'echo PHP_VERSION;') |"
             echo "| WordPress | $(wp core version --path=wp) |"
             echo "| WooCommerce | $(wp plugin get woocommerce --field=version --path=wp) |"
-            echo "| HPOS | $(wp option get woocommerce_custom_orders_table_enabled --path=wp) |"
+            echo "| HPOS | $(wp wc hpos status --path=wp 2>/dev/null | head -1) |"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Integration suites
         run: |

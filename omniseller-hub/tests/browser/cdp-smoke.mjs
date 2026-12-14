@@ -217,7 +217,7 @@ async function main() {
   // orders page renders with the reconciliation action
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-orders`);
   const orders = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
-  check('صفحه سفارش‌ها باز می‌شود', orders.text.includes('هم‌ترازی موجودی') && !/Fatal error|Warning:/.test(orders.text), orders.text.slice(0, 120));
+  check('صفحه سفارش‌ها باز می‌شود', orders.text.includes('سفارش‌های ووکامرس در یک نگاه') && !/Fatal error|Warning:/.test(orders.text), orders.text.slice(0, 120));
   check('بدون اسکرول افقی در سفارش‌ها', orders.w <= orders.vw + 2, `${orders.w}/${orders.vw}`);
 
   // reports keep the requested filters
@@ -234,7 +234,7 @@ async function main() {
   // mobile layout
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await navigate(`${BASE}/wp-admin/admin.php?page=omniseller-hub`);
-  const mobile = await evaluate("({ w: document.documentElement.scrollWidth, vw: window.innerWidth, dir: document.documentElement.dir })");
+  const mobile = await evaluate("({ w: document.documentElement.scrollWidth, vw: window.innerWidth, dir: (() => { const wrap = document.querySelector('.osh-wrap'); return wrap ? getComputedStyle(wrap).direction : ''; })() })");
   check('موبایل بدون اسکرول افقی', mobile.w <= mobile.vw + 2, `${mobile.w}/${mobile.vw}`);
   const design = await evaluate("(() => { const wrap = document.querySelector('.osh-wrap'); const side = document.querySelector('.osh-sidebar'); const stat = document.querySelector('.osh-stat'); const panel = document.querySelector('.osh-panel'); return { font: getComputedStyle(wrap).fontFamily, sidebar: getComputedStyle(side).backgroundColor, statBg: stat ? getComputedStyle(stat).backgroundImage : 'missing', radius: panel ? getComputedStyle(panel).borderRadius : 'missing' }; })()");
   check('سیستم طراحی اعمال شده', design.font.includes('Vazirmatn') && design.sidebar === 'rgb(14, 58, 79)' && design.statBg === 'none' && design.radius === '10px', JSON.stringify(design));

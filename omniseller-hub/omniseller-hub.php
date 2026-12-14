@@ -518,7 +518,7 @@ final class OSH_Plugin
             'osh-guide' => ['راهنما', 'dashicons-editor-help'],
         ];
         $current = sanitize_key(wp_unslash($_GET['page'] ?? 'omniseller-hub'));
-        echo '<div class="wrap osh-wrap osh-app">';
+        echo '<div class="wrap osh-wrap osh-app" dir="rtl" lang="fa">';
         echo '<aside class="osh-sidebar">';
         echo '<div class="osh-topbar-title"><span class="osh-logo-mark" aria-hidden="true"><span class="dashicons dashicons-store"></span></span><div><strong>OmniSeller Hub</strong><small>مدیریت یکپارچه فروش چندکاناله</small></div></div>';
         echo '<nav class="osh-tabs" aria-label="بخش‌های افزونه">';
