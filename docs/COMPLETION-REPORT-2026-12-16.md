@@ -61,7 +61,7 @@ All confirmed critical/high/medium defects found in the prior audit and this com
 | Clean install from ZIP | **PASS** | Fresh install after removing plugin dir: active 1.9.0, 18 tables, 3 channels, db_version 1.9.0; activation 22 + upgrade 11 + completion 57 checks PASS |
 | Destructive uninstall with explicit opt-in | **PASS (disposable)** | Before: 18 tables, 8 plugin options/transients, audit rows 1487. After: 0 plugin tables, 0 plugin options/transients, 0 plugin AS actions; plugin inactive. |
 | Backup/restore rehearsal | **PASS (disposable)** | DB export 4,274,929 bytes; restore returned active plugin, 18 tables, 8 options/transients, 1487 audit rows. Backup deleted after restore. |
-| GitHub Actions | Pending push; recorded in final control ledger/owner summary | Workflow runs lint+unit PHP 8.1/8.3 and integration+browser PHP 8.3. |
+| GitHub Actions | **PASS** | Run `49676777655` on code/package commit `b58e87f`: all 3 jobs success — PHP 8.1 & 8.3 lint+unit, WordPress integration + Chromium browser. |
 
 ## 5. Remaining gates / explicitly NOT TESTED or BLOCKED
 
@@ -84,7 +84,7 @@ All confirmed critical/high/medium defects found in the prior audit and this com
 ## 6. Installable artifact
 
 - Path: `dist/omniseller-hub-1.9.0.zip`
-- Size/SHA-256: 366,421 bytes; `d26a907cc7cbb3a29cc0ac774a27a36f71b7b04c1d59e9c33f84d4e9ee5bfb3a`
+- Size/SHA-256: 366,483 bytes; `21b1466c896de4c6a18fe06c86ae5babec25016b2174cc647545fe0c082d0013`
 - Contents: `omniseller-hub/` runtime package (main plugin, `includes/`, `assets/`, `docs/`, `readme.txt`, `uninstall.php`); excludes `tests/`.
 - Install on a **staging/backup-first** WordPress + WooCommerce site via Plugins → Add New → Upload Plugin.
 - Preserve existing data: deactivation does not delete data; uninstall deletion only occurs if explicitly enabled in Dashboard → General Settings.

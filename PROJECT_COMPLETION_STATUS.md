@@ -50,7 +50,7 @@ Phase D — Completion candidate prepared, locally verified, packaged, and ready
 | Clean install from zip | PASS (active 1.9.0, 18 tables, 3 channels, db_version 1.9.0; activation 22 + upgrade 11 + completion 57) |
 | Destructive uninstall opt-in on disposable | PASS (0 tables/options/transients/AS actions remain) |
 | Backup/restore rehearsal on disposable | PASS (restored 18 tables/8 options/1487 audit rows, plugin active) |
-| GitHub Actions final run | Verifying after push; recorded in final control ledger/owner summary |
+| GitHub Actions final run | PASS — run `49676777655` on code/package commit `b58e87f`: all 3 jobs success (PHP 8.1/8.3 lint+unit; WordPress integration+browser) |
 
 Full details and per-finding records: `PROJECT_BACKLOG.md`, `docs/COMPLETION-REPORT-2026-12-16.md`, `PROJECT_TEST_MATRIX.md`.
 
@@ -74,8 +74,8 @@ Full details and per-finding records: `PROJECT_BACKLOG.md`, `docs/COMPLETION-REP
 
 ## Artifact
 
-`dist/omniseller-hub-1.9.0.zip` — 38 files, 366,421 bytes, SHA-256 `d26a907cc7cbb3a29cc0ac774a27a36f71b7b04c1d59e9c33f84d4e9ee5bfb3a`; installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
+`dist/omniseller-hub-1.9.0.zip` — 38 files, 366,483 bytes, SHA-256 `21b1466c896de4c6a18fe06c86ae5babec25016b2174cc647545fe0c082d0013`; installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
 
 ## Next action
 
-Push completion branch, verify GitHub Actions green on the final commit, record final commit/run evidence, then deliver concise owner acceptance summary. Do not merge/release/deploy/start Phase 8 without explicit owner authorization.
+Completion branch pushed to `origin`; GitHub Actions verified green (run `49676777655`). Deliver concise owner acceptance summary; do not merge/release/deploy/start Phase 8 without explicit owner authorization.

@@ -13,7 +13,7 @@
 | Browser Chromium/CDP | ۳۳/۳۳ PASS بدون خطای PHP/JS/شبکه |
 | Uninstall مخرب + بازگردانی پشتیبان روی نصب دورانداختنی | PASS (۰ جدول/گزینه/Transient/Action باقی‌مانده؛ بازگردانی کامل) |
 | نصب تمیز از ZIP بسته‌بندی (`dist/omniseller-hub-1.9.0.zip`) | PASS (فعال‌سازی + ۱۸ جدول + ۳ کانال + مجموعه‌های activation/upgrade/completion) |
-| CI نهایی این شاخه | پس از Push بررسی و ثبت می‌شود |
+| CI (GitHub Actions) | روی هر Push اجرا می‌شود: PHP 8.1/8.3 lint+unit و WordPress integration + Chromium browser؛ نتایج در صفحه Actions و `PROJECT_TEST_MATRIX.md` ثبت می‌شود |
 
 بخش زیر سابقه Phase 7B است (اعداد جدول «شمارش» مربوط به آن تاریخ است)؛ ردیف‌های ماتریس پوشش که با اجرای تکمیل تغییر کرده‌اند به‌روزرسانی شده‌اند.
 

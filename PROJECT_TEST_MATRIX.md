@@ -47,7 +47,7 @@ Last updated: 2026-12-16 (completion session)
 | 2026-12-16 | working tree (pre-commit) | local `osh_ci_repro`, HPOS disabled legacy | **PASS** | 23 suites / 440 checks, 0 failures (`osh-completion-hpos-off-final.log`), `OSH_EXPECT_LEGACY_ORDERS=1`. |
 | 2026-12-16 | working tree (pre-commit) | local Chromium/CDP | **PASS** | 33/33 checks, skipped [], consoleErrors [], networkFailures []. |
 | 2026-12-16 | working tree (pre-commit) | local packaging/uninstall/backup-restore | **PASS** | Clean zip install, destructive uninstall opt-in, DB restore verified on disposable. |
-| 2026-12-16 | final completion commit | GitHub Actions | Pending push / recorded in final status update | Verify all 3 jobs on final HEAD after push. |
+| 2026-12-16 | `b58e87f` (code/package completion commit) | GitHub Actions run `49676777655` | **PASS** | All 3 jobs success: PHP 8.1 & 8.3 lint+unit; WordPress integration + Chromium browser (completed in ~2 min). |
 
 ## Explicitly excluded / blocked validations
 
