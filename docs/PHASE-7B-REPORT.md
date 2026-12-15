@@ -1,5 +1,7 @@
 # Phase 7B Report — Reports, Campaign Lifecycle & Notification Truthfulness
 
+> این سند گزارش تاریخی Baseline Phase 7B است. نقص‌های P0/P1 ممیزی RC پس از آن روی شاخه `remediation/rc-audit-2026-12-15` اصلاح شدند؛ شواهد جدید در `docs/RC-REMEDIATION-2026-12-15.md` ثبت شده و Release Gateهای باز همچنان در `omniseller-hub/docs/KNOWN_LIMITATIONS.md` فهرست هستند.
+
 - تاریخ: ۱۵ دسامبر ۲۰۲۶
 - شاخه: `phase-7b-reports-notifications` (مبنا: `0e30b03` — پذیرش مستندات Phase 7A)
 - نسخه: `1.9.0` (بدون افزایش نسخه/نسخه Schema؛ بدون جدول، ستون، Backfill یا Migration جدید)

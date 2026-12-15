@@ -1,15 +1,15 @@
 # وضعیت پروژه OmniSeller Hub
 
-آخرین به‌روزرسانی: ۱۵ دسامبر ۲۰۲۶
+آخرین به‌روزرسانی: ۱۵ دسامبر ۲۰۲۶ (پس از Remediation ممیزی RC)
 
 | مورد | مقدار |
 |---|---|
 | فاز جاری | **Phase 7B — Reports, Campaign Lifecycle & Notification Truthfulness** |
 | وضعیت | **IMPLEMENTED برای Scope 7B؛ آماده بازبینی و پذیرش انسانی؛ Phase 8 آغاز نشده** |
 | نسخه | 1.9.0 (بدون تغییر نسخه/Schema؛ بدون جدول، ستون، Backfill یا Migration جدید) |
-| شاخه | `phase-7b-reports-notifications` (مبنا: `0e30b03` — پذیرش مستندات Phase 7A) |
-| آخرین Commit کد | `07e4ef2` (Phase 7B؛ Commit مستندات در ادامه همین شاخه) |
-| آخرین تست موفق | واحد ۱۰۴/۱۰۴ (۵ فایل) · یکپارچه ۳۰۷/۳۰۷ (۱۶ مجموعه) · مرورگر ۳۰/۳۰ (۱ گروه شرطی SKIP) · CI run `49595221487` PASS |
+| شاخه جاری | `remediation/rc-audit-2026-12-15` (مبنا: `c70bf08`؛ شاخه Phase 7B تاریخی) |
+| آخرین Commit کد | `aa52447` (Remediation RC؛ Commit مستندات پس از آن) |
+| آخرین تست موفق | واحد ۱۰۷/۱۰۷ (۵ فایل) · یکپارچه ۳۸۲/۳۸۲ (۲۲ مجموعه) · PHP lint ۴۴ فایل · CI این شاخه NOT RUN · مرورگر پس از اصلاحات NOT RERUN |
 | سند مرجع | `docs/MASTER-ARCHITECTURE-IMPLEMENTATION-PLAN.md` |
 
 ## وضعیت فازها
@@ -24,8 +24,17 @@
 | Phase 5 | COMPLETE (Scope درخواستی) | یک مورد Schema به ADR-009 منتقل شد |
 | Phase 6 | COMPLETE (تأییدشده) | Workspace محصول، انتخاب بین صفحات و کمپین Variation |
 | Phase 7A | ACCEPTED (Scope درخواستی) | خطای مبهم HTTP، تست دسترسی تلگرام، مالکیت صریح قیمت کانال، پایان کمپین، اعلان واقعی؛ محدودیت‌ها/Release Gateها مستند و باز |
-| Phase 7B | **READY FOR REVIEW** | گزارش فروش Canonical WooCommerce، شفافیت چرخه کمپین و وضعیت صادقانه اعلان‌ها |
+| Phase 7B | **ACCEPTED — Baseline تاریخی** | گزارش فروش Canonical WooCommerce، شفافیت چرخه کمپین و وضعیت صادقانه اعلان‌ها |
+| Remediation RC | **اصلاحات انجام شده ولی هنوز آماده انتشار نیست** | رفع CD-01..CD-12 روی شاخه `remediation/rc-audit-2026-12-15`؛ Release Gateها باز |
 | Phase 7C / Phase 8 | NOT_STARTED | Phase 8 نیازمند پذیرش صریح 7B و تصمیم محصول جداگانه |
+
+## تغییرات Remediation RC (۱۵ دسامبر ۲۰۲۶)
+
+- **کمپین‌ها:** سریال‌سازی Apply/End با Advisory Lock و ژورنال قابل‌ازسرگیری، Catch-up و بستن خودکار کمپین منقضی، محافظت حذف، و سیاست مالکیت پیش‌فرض `skip` با Opt-in صریح `overwrite` و Audit کامل.
+- **اتوماسیون:** `block_channel` به Soft-block وضعیت کانال با حفظ قیمت/مالکیت/تاریخچه تبدیل شد؛ پیمایش محصولات صفحه‌بندی‌شده؛ Cooldown اعلان و شمارنده‌های تفکیک‌شده.
+- **Torob:** صفحه منسوخ/خارج از v1، Endpoint پیش‌فرض 410 و فقط با Opt-in + کلید ذخیره‌شده (هدر ترجیحی)، Rate Limit، کش گذرا، بدون نوشتن پایدار روی GET، حفظ کامل داده‌ها.
+- **سایر:** اصلاح `jdate` با Timezone سایت؛ تأیید تلگرام با Fingerprint و Redaction کامل توکن؛ خنثی‌سازی CSV؛ پاک‌سازی Deactivation/Uninstall اختیاری؛ صفحه‌بندی Reconcile و حذف Queryهای `limit=-1`؛ بدون تغییر نسخه/Schema.
+- **شواهد:** `docs/RC-REMEDIATION-2026-12-15.md`؛ lint ۴۴ فایل PASS، واحد ۱۰۷/۱۰۷، یکپارچه ۲۲ مجموعه/۳۸۲ بررسی PASS؛ CI/مرورگر این شاخه اجرا نشده و Release Gateهای باز در گزارش فهرست شده‌اند.
 
 ## تغییرات Phase 7B
 
@@ -66,4 +75,4 @@
 - گزارش سود/ارزش انبار و دریافت سفارش کانال وجود ندارد و طبق ADR-010 خارج از Scope است؛ بدون Attribution قابل اتکا فروش کانال گزارش نمی‌شود.
 - چند انبار/تخصیص کانال و Torob فقط حفظ داده/Deprecation آینده؛ قابلیت جدید ندارند.
 
-جزئیات: `docs/PHASE-7B-REPORT.md`، `docs/PHASE-7A-REPORT.md` و `omniseller-hub/docs/KNOWN_LIMITATIONS.md`.
+جزئیات: `docs/RC-REMEDIATION-2026-12-15.md`، `docs/PHASE-7B-REPORT.md`، `docs/PHASE-7A-REPORT.md` و `omniseller-hub/docs/KNOWN_LIMITATIONS.md`.

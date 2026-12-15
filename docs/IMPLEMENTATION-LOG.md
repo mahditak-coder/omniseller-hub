@@ -106,3 +106,16 @@
 - **نتیجه:** Scope Phase 7B **IMPLEMENTED و آماده بازبینی/پذیرش انسانی**؛ Phase 8 آغاز نشد؛ Release Gateهای تجاری همچنان باز هستند.
 - **گزارش:** `docs/PHASE-7B-REPORT.md`.
 - **Commit کد:** `07e4ef2b51300ffcca349ea54d67823f947b8dbf` روی شاخه `phase-7b-reports-notifications` (Commit مستندات در ادامه همین شاخه).
+
+
+## Remediation RC Audit (۱۵ دسامبر ۲۰۲۶)
+
+- **شاخه:** `remediation/rc-audit-2026-12-15` (مبنا: `c70bf08`؛ بدون Rewrite تاریخچه).
+- **تغییرات Production:** فقط کد، تست‌ها و مستندات مخزن؛ فروشگاه واقعی، کلون QA قدیمی، داده Production و سرویس‌های بیرونی لمس نشدند. هیچ ایمیل/پیام تلگرام واقعی ارسال و هیچ Secret/توکن واقعی ثبت/چاپ نشد.
+- **Schema/Migration:** **هیچ.** بدون تغییر جدول/ستون/ایندکس/Backfill/Migration یا نسخه؛ نسخه `1.9.0` باقی ماند.
+- **Commitها:** `4ff694c` (CD-01/CD-03 چرخه کمپین)، `c470863` (CD-04/CD-05 اتوماسیون/اعلان)، `0fd1262` (CD-07/CD-08 Torob)، `cc40537` (CD-02 مالکیت کمپین)، `dad24c2` (CD-06 jdate)، `02e4cfe` (CD-09 تلگرام)، `78180bb` (CD-11 CSV)، `09e63a2` (CD-10 lifecycle/uninstall)، `aa52447` (CD-12 صفحه‌بندی Query/Reconcile).
+- **رفتارهای کلیدی:** Apply/End کمپین سریال و ژورنالی با Catch-up/محافظت حذف؛ مالکیت پیش‌فرض کمپین `skip` با Opt-in صریح بازنویسی؛ `block_channel` نرم با حفظ قیمت و آزادسازی خودکار؛ Cooldown و شمارنده‌های اعلان؛ Torob منسوخ/410 پیش‌فرض با Rate Limit و هدر کلید ذخیره‌شده و حفظ داده؛ `jdate` با Timezone سایت؛ تأیید تلگرام مبتنی بر Fingerprint و Redaction توکن؛ CSV امن؛ پاک‌سازی Deactivation/Uninstall اختیاری؛ Reconcile و Queryهای کاتالوگ صفحه‌بندی‌شده.
+- **تست‌ها:** PHP lint ۴۴ فایل PASS؛ تست واحد ۱۰۷/۱۰۷ در ۵ فایل؛ یکپارچه ۳۸۲/۳۸۲ در ۲۲ مجموعه روی `runtime/ci-repro` دورانداختنی (PHP 8.5.13 / WordPress 7.2 / WooCommerce 11.3.2 / HPOS فعال)، شامل شش مجموعه جدید Remediation (۱۴+۱۱+۸+۱۴+۱۴+۷)؛ `security` ۱۶/۱۶ PASS.
+- **انجام‌نشده/مسدود:** CI این شاخه NOT RUN؛ مرورگر پس از اصلاحات NOT RERUN؛ HPOS غیرفعال، بازبینی امنیتی مستقل/Pentest، PHPCS/WPCS، بنچمارک ۱۰k و ایندکس Audit، Fixture واقعی ارتقا، Action Scheduler میزبان واقعی، Uninstall مخرب واقعی + Backup/Restore، مرورگر غیر Chromium/دسترس‌پذیری، Checkout/پرداخت واقعی، حداقل نسخه‌های WP/WC/PHP، پذیرش بازارگاه Torob، تلگرام زنده (BLOCKED) و SMTP واقعی (BLOCKED/NOT TESTED).
+- **نتیجه:** **اصلاحات انجام شده ولی هنوز آماده انتشار نیست**؛ Phase 8 آغاز نشد و هر اقدام Production/Release نیازمند مجوز صریح مالک است.
+- **گزارش:** `docs/RC-REMEDIATION-2026-12-15.md`.
