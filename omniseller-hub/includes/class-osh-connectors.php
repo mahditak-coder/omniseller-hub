@@ -84,6 +84,8 @@ final class OSH_WooCommerce_Connector extends OSH_Connector_Base
 
 final class OSH_Telegram_Connector extends OSH_Connector_Base
 {
+    public const VERIFIED_OPTION = 'osh_telegram_verification';
+
     public function key(): string
     {
         return 'telegram';
@@ -110,18 +112,50 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
         return [OSH_Plugin::telegramToken(), (string) ($this->settings()['chat_id'] ?? '')];
     }
 
+    private function credentialFingerprint(string $token, string $chat): string
+    {
+        return hash('sha256', 'telegram|' . $token . '|' . $chat);
+    }
+
+    private function redactToken(string $text, string $token): string
+    {
+        if ($token === '') {
+            return $text;
+        }
+        return str_replace([$token, rawurlencode($token)], '[REDACTED]', $text);
+    }
+
+    /** Clears stored verification for the current credentials before a new test run. */
+    private function clearVerification(string $fingerprint): void
+    {
+        $stored = get_option(self::VERIFIED_OPTION, []);
+        if (is_array($stored) && isset($stored['fingerprint']) && hash_equals((string) $stored['fingerprint'], $fingerprint)) {
+            delete_option(self::VERIFIED_OPTION);
+        }
+    }
+
     public function status(): array
     {
-        global $wpdb;
-        $configured = $this->credentials()[0] !== '' && $this->credentials()[1] !== '';
-        $last = $configured ? $wpdb->get_var("SELECT MAX(updated_at) FROM " . OSH_Plugin::table('jobs') . " WHERE channel_key = 'telegram' AND status = 'done'") : null;
-        return [
-            'configured' => $configured,
-            'verified' => (bool) $last,
-            'detail' => !$configured
-                ? 'تنظیم‌نشده (توکن یا مقصد نیست)'
-                : ($last ? 'آخرین ارسال موفق: ' . OSH_Utils::jdate((string) $last) : 'تنظیم‌شده؛ هنوز ارسال موفقی تأیید نشده'),
-        ];
+        [$token, $chat] = $this->credentials();
+        $configured = $token !== '' && $chat !== '';
+        $verified = false;
+        $verifiedAt = 0;
+        if ($configured) {
+            $stored = get_option(self::VERIFIED_OPTION, []);
+            if (is_array($stored) && isset($stored['fingerprint']) && isset($stored['verified_at'])) {
+                $fingerprint = $this->credentialFingerprint($token, $chat);
+                if (hash_equals((string) $stored['fingerprint'], $fingerprint)) {
+                    $verified = true;
+                    $verifiedAt = (int) $stored['verified_at'];
+                }
+            }
+        }
+        $detail = !$configured
+            ? 'تنظیم‌نشده (توکن یا مقصد نیست)'
+            : ($verified
+                ? 'اتصال تأییدشده با آزمایش اتصال در ' . OSH_Utils::jdate(wp_date('Y-m-d H:i:s', $verifiedAt))
+                : 'تنظیم‌شده؛ تأیید اتصال (توکن و دسترسی کانال) برای این تنظیمات ثبت نشده یا معتبر نیست');
+        return ['configured' => $configured, 'verified' => $verified, 'detail' => $detail];
     }
 
     /**
@@ -131,6 +165,10 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
     public function test(): array
     {
         $token = OSH_Plugin::telegramToken();
+        $chat = trim((string) ($this->settings()['chat_id'] ?? ''));
+        if ($token !== '' && $chat !== '') {
+            $this->clearVerification($this->credentialFingerprint($token, $chat));
+        }
         if ($token === '') {
             return ['ok' => false, 'error' => 'توکن تلگرام موجود نیست.'];
         }
@@ -143,7 +181,6 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
         if ($botId <= 0) {
             return ['ok' => false, 'error' => 'پاسخ getMe شناسه ربات معتبر نداشت.'];
         }
-        $chat = trim((string) ($this->settings()['chat_id'] ?? ''));
         if ($chat === '') {
             return ['ok' => false, 'error' => 'توکن معتبر است، اما شناسه کانال/گروه مقصد تنظیم نشده است؛ دسترسی کانال تأیید نشد.'];
         }
@@ -181,6 +218,10 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
             }
             return ['ok' => false, 'error' => 'ربات به انتشار در «' . $chatTitle . '» دسترسی ندارد (' . $reason . ').'];
         }
+        update_option(self::VERIFIED_OPTION, [
+            'fingerprint' => $this->credentialFingerprint($token, $chat),
+            'verified_at' => time(),
+        ], false);
         return [
             'ok' => true,
             'detail' => sprintf(
@@ -199,7 +240,7 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
             $url = add_query_arg($query, $url);
         }
         $response = wp_remote_get($url, ['timeout' => 15]);
-        $redact = static fn (string $text): string => $token === '' ? $text : str_replace($token, '[REDACTED]', $text);
+        $redact = fn (string $text): string => $this->redactToken($text, $token);
         if (is_wp_error($response)) {
             return ['ok' => false, 'error' => $redact($response->get_error_message())];
         }
@@ -242,7 +283,7 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
                 'timeout' => 20,
                 'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
             ]);
-        return $this->classify($response, false, '', '', $image ? 'photo' : 'text', $fingerprint);
+        return $this->classify($response, false, '', '', $image ? 'photo' : 'text', $fingerprint, $token);
     }
 
     private function sync(array $payload): array
@@ -270,17 +311,17 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
             $method = 'editMessageText';
         }
         $response = wp_remote_post('https://api.telegram.org/bot' . $token . '/' . $method, ['timeout' => 20, 'body' => $body]);
-        return $this->classify($response, true, (string) $state->remote_id, $kind, $kind, $fingerprint);
+        return $this->classify($response, true, (string) $state->remote_id, $kind, $kind, $fingerprint, $token);
     }
 
     /**
      * A 400 "message is not modified" while editing means the desired state
      * already exists, which is an idempotent success.
      */
-    private function classify($response, bool $editing, string $remoteId, string $remoteKind, string $kind, string $fingerprint): array
+    private function classify($response, bool $editing, string $remoteId, string $remoteKind, string $kind, string $fingerprint, string $token = ''): array
     {
         if (is_wp_error($response)) {
-            $message = $response->get_error_message();
+            $message = $this->redactToken($response->get_error_message(), $token);
             $ambiguous = (bool) preg_match('/timed out|timeout|cURL error 28|cURL error 52|cURL error 56|empty reply|connection reset/i', $message);
             return ['ok' => false, 'error' => $message, 'retryable' => !$ambiguous, 'ambiguous' => $ambiguous];
         }
@@ -298,9 +339,10 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
         if ($editing && $code === 400 && stripos((string) ($decoded['description'] ?? ''), 'message is not modified') !== false) {
             return ['ok' => true, 'external_id' => $remoteId, 'remote_kind' => $remoteKind, 'fingerprint' => $fingerprint];
         }
+        $safeBody = $this->redactToken(substr($body, 0, 200), $token);
         return [
             'ok' => false,
-            'error' => 'HTTP ' . $code . ' ' . substr($body, 0, 200),
+            'error' => 'HTTP ' . $code . ' ' . $safeBody,
             'http_status' => $code,
             'retryable' => $code === 429,
             'ambiguous' => $code >= 500,

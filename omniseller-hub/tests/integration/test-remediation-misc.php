@@ -23,4 +23,91 @@ try {
     }
 }
 
+
+// CD-09: explicit Telegram verification metadata and universal token redaction.
+$telegram = OSH_Plugin::channel('telegram');
+$oldSettings = $telegram ? (json_decode((string) $telegram->settings, true) ?: []) : [];
+$oldStatus = $telegram->status ?? 'inactive';
+$oldVerified = get_option(OSH_Telegram_Connector::VERIFIED_OPTION, null);
+$jobsTable = OSH_Plugin::table('jobs');
+$jobIds = [];
+$productIds = [];
+try {
+    update_option(OSH_Telegram_Connector::VERIFIED_OPTION, ['fingerprint' => 'stale', 'verified_at' => time() - 3600], false);
+    OSH_Plugin::updateChannel('telegram', ['token' => OSH_Plugin::encrypt('123456:TESTTOKEN'), 'chat_id' => '@osh_chan'], 'active');
+    $wpdb->insert($jobsTable, ['created_at' => current_time('mysql'), 'channel_key' => 'telegram', 'action' => 'publish_product', 'payload' => '{}', 'status' => 'done', 'attempts' => 1, 'updated_at' => current_time('mysql')]);
+    $jobIds[] = (int) $wpdb->insert_id;
+    $connector = OSH_Connector_Registry::get('telegram');
+    $staleStatus = $connector->status();
+    osh_check('old successful job never infers Telegram verification without matching credentials', empty($staleStatus['verified']), $staleStatus);
+
+    $tgCalls = [];
+    $tgHttp = function ($pre, $args, $url) use (&$tgCalls) {
+        if (is_array($pre) || is_wp_error($pre)) {
+            return $pre;
+        }
+        $method = basename((string) parse_url((string) $url, PHP_URL_PATH));
+        $tgCalls[] = $method;
+        $body = match ($method) {
+            'getMe' => ['ok' => true, 'result' => ['id' => 12345, 'username' => 'osh_test_bot']],
+            'getChat' => ['ok' => true, 'result' => ['type' => 'channel', 'title' => 'کانال آزمایشی']],
+            'getChatMember' => ['ok' => true, 'result' => ['status' => 'administrator', 'can_post_messages' => true]],
+            default => ['ok' => false, 'description' => 'unexpected'],
+        };
+        return ['response' => ['code' => 200, 'message' => 'OK'], 'body' => wp_json_encode($body), 'headers' => [], 'cookies' => []];
+    };
+    add_filter('pre_http_request', $tgHttp, 10, 3);
+    $tgOk = $connector->test();
+    remove_filter('pre_http_request', $tgHttp, 10);
+    $verifiedOption = get_option(OSH_Telegram_Connector::VERIFIED_OPTION, []);
+    $verifiedJson = wp_json_encode($verifiedOption);
+    $verifiedStatus = $connector->status();
+    osh_check('successful Telegram connection test stores explicit credential-fingerprint verification', !empty($tgOk['ok']) && $tgCalls === ['getMe', 'getChat', 'getChatMember'] && !empty($verifiedStatus['verified']) && str_contains((string) ($verifiedStatus['detail'] ?? ''), 'اتصال تأییدشده') && !empty($verifiedOption['verified_at']), [$tgOk, $verifiedStatus, $verifiedOption]);
+    osh_check('stored Telegram verification metadata never contains raw token or chat id', !str_contains((string) $verifiedJson, 'TESTTOKEN') && !str_contains((string) $verifiedJson, '@osh_chan') && isset($verifiedOption['fingerprint']), $verifiedJson);
+
+    OSH_Plugin::updateChannel('telegram', ['token' => OSH_Plugin::encrypt('123456:TESTTOKEN'), 'chat_id' => '@osh_other'], 'active');
+    $changedStatus = $connector->status();
+    osh_check('changing Telegram chat invalidates prior verification', empty($changedStatus['verified']), $changedStatus);
+    OSH_Plugin::updateChannel('telegram', ['token' => OSH_Plugin::encrypt('123456:TESTTOKEN'), 'chat_id' => '@osh_chan'], 'active');
+
+    $tgTimeout = static fn ($pre, $args, $url) => new WP_Error('http_request_failed', 'cURL error 28: https://api.telegram.org/bot123456:TESTTOKEN/getMe timed out');
+    add_filter('pre_http_request', $tgTimeout, 10, 3);
+    $tgFailed = $connector->test();
+    remove_filter('pre_http_request', $tgTimeout, 10);
+    $afterFail = $connector->status();
+    osh_check('failed Telegram test clears verification and redacts token', empty($tgFailed['ok']) && str_contains((string) ($tgFailed['error'] ?? ''), '[REDACTED]') && !str_contains(wp_json_encode($tgFailed), 'TESTTOKEN') && empty($afterFail['verified']), [$tgFailed, $afterFail]);
+
+    $product = osh_make_product(['name' => 'OSHR TG ' . wp_generate_password(5, false), 'stock' => 3]);
+    $pid = $product->get_id();
+    $productIds[] = $pid;
+    $tgError = static fn ($pre, $args, $url) => new WP_Error('http_request_failed', 'cURL error 28: https://api.telegram.org/bot123456:TESTTOKEN/sendMessage timed out');
+    add_filter('pre_http_request', $tgError, 10, 3);
+    $deliverError = $connector->deliver('publish_product', ['product_id' => $pid]);
+    remove_filter('pre_http_request', $tgError, 10);
+    osh_check('publish transport errors redact Telegram token', empty($deliverError['ok']) && str_contains((string) ($deliverError['error'] ?? ''), '[REDACTED]') && !str_contains(wp_json_encode($deliverError), 'TESTTOKEN'), $deliverError);
+
+    $tgHttpBodyLeak = static fn ($pre, $args, $url) => ['response' => ['code' => 400, 'message' => 'Bad Request'], 'body' => wp_json_encode(['ok' => false, 'description' => 'bad url https://api.telegram.org/bot123456:TESTTOKEN/sendMessage']), 'headers' => [], 'cookies' => []];
+    add_filter('pre_http_request', $tgHttpBodyLeak, 10, 3);
+    $deliverBody = $connector->deliver('publish_product', ['product_id' => $pid]);
+    remove_filter('pre_http_request', $tgHttpBodyLeak, 10);
+    osh_check('publish HTTP error bodies redact Telegram token', empty($deliverBody['ok']) && str_contains((string) ($deliverBody['error'] ?? ''), '[REDACTED]') && !str_contains(wp_json_encode($deliverBody), 'TESTTOKEN'), $deliverBody);
+} finally {
+    remove_all_filters('pre_http_request');
+    OSH_Plugin::updateChannel('telegram', $oldSettings, $oldStatus);
+    if ($oldVerified === null) {
+        delete_option(OSH_Telegram_Connector::VERIFIED_OPTION);
+    } else {
+        update_option(OSH_Telegram_Connector::VERIFIED_OPTION, $oldVerified, false);
+    }
+    foreach ($jobIds as $jobId) {
+        $wpdb->delete($jobsTable, ['id' => $jobId]);
+    }
+    foreach ($productIds as $productId) {
+        $p = wc_get_product($productId);
+        if ($p) {
+            $p->delete(true);
+        }
+    }
+}
+
 osh_summary();
