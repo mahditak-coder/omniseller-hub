@@ -37,3 +37,13 @@
 - **نتیجه:** Scope درخواستی COMPLETE؛ حذف تخصیص/چند انبار باز و نیازمند تصمیم است.
 - **گزارش:** `docs/PHASE-2-REPORT.md`.
 - **Commit:** روی شاخه `phase-2-inventory-orders` (برای SHA: `git log --oneline -1`).
+
+## Phase 3 — Operation Center (۱۵ دسامبر ۲۰۲۶)
+
+- **تغییرات Production:** مدل خواندن یکپارچه `OSH_Operations`، وضعیت `unknown` و تطبیق دستی، Correlation/Actor در دو صف، UI مرکز عملیات؛ Migration `1.5.0` برای ستون‌های `jobs` و `batches`.
+- **فایل‌ها:** `omniseller-hub.php`، `includes/class-osh-operations.php`، `includes/class-osh-batches.php`، `includes/class-osh-connectors.php`، `includes/class-osh-upgrades.php`، `readme.txt`، `tests/integration/test-phase3.php`، `tests/run-integration.sh`.
+- **علت:** مشاهده‌پذیری یکپارچه، تفکیک Unknown از Failed، تطبیق دستی و جلوگیری از Retry کورکورانه.
+- **تست‌ها:** lint، واحد ۷۰/۷۰، یکپارچه ۱۵۳/۱۵۳، مرورگر ۲۴/۲۴.
+- **نتیجه:** Scope درخواستی COMPLETE؛ ادغام فیزیکی صف‌ها و پردازش موازی Batch نیازمند ADR جداگانه است.
+- **گزارش:** `docs/PHASE-3-REPORT.md`.
+- **Commit:** روی شاخه `phase-3-operation-center` (برای SHA: `git log --oneline -1`).

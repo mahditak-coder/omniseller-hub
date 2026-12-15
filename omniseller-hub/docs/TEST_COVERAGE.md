@@ -9,8 +9,8 @@
 | Lint همه فایل‌های PHP | PASS | PASS |
 | تست‌های واحد (۴ فایل) | ۶۳ بررسی | **۷۰ بررسی** |
 | تست مرورگر Chromium/CDP | ۲۴ بررسی | ۲۴ بررسی (بدون تغییر) |
-| تست‌های یکپارچه داخل مخزن | ۰ | **۱۳۳ بررسی در ۱۰ مجموعه** |
-| مجموع بررسی‌های قابل اجرا در مخزن | ۸۷ | **۲۲۷** |
+| تست‌های یکپارچه داخل مخزن | ۰ | **۱۵۳ بررسی در ۱۱ مجموعه** |
+| مجموع بررسی‌های قابل اجرا در مخزن | ۸۷ | **۲۴۷** |
 
 اعداد یکپارچه از اجرای محلی روی کلون WordPress 7.2 / WooCommerce 11.3.2 به دست آمده است. در CI نسخه‌ها ممکن است متفاوت باشند و خروجی واقعی همان اجرا ملاک است.
 
@@ -24,6 +24,7 @@
 | ارتقای idempotent و جلوگیری از نزول | `test-upgrade.php` | PASS |
 | منطقه زمانی، زمان‌بندی پایان/لغو/ویرایش، بازار و اولویت قیمت | `test-phase1.php` | PASS (۲۱/۲۱) |
 | سفارش دستی Canonical، منبع سفارش، وضعیت کانال و semantics موجودی | `test-phase2.php` | PASS (۱۹/۱۹) |
+| Operation Center، Correlation/Actor، Unknown و تطبیق | `test-phase3.php` | PASS (۲۰/۲۰) |
 | قیمت‌گذاری و اولویت قوانین | `test-pricing.php` + `test-security.php` | PASS |
 | محاسبات قیمت ارز | `test-pricing.php` | PASS |
 | Batch و Job Queue | `test-queue.php` | PASS |
@@ -33,7 +34,7 @@
 | سفارش ووکامرس | `test-orders.php` | PASS |
 | لغو سفارش | `test-orders.php` | PASS |
 | بازپرداخت جزئی و Marhooi | `test-orders.php` | PASS |
-| HPOS | `test-orders.php` (اجبار فعال بودن) | PASS در محیط HPOS فعال |
+| HPOS | `test-orders.php` (اجبار فعال بودن) | PASS در محیط HPOS فعال · **HPOS غیرفعال: NOT TESTED (در برنامه سازگاری)** |
 | Uninstall و حفظ داده | `test-uninstall.php` | PASS (فقط سیاست و فهرست؛ حذف واقعی اجرا نمی‌شود) |
 | کنترل Nonce و دسترسی | `test-security.php` | PASS |
 | اعتبارسنجی ورودی | `test-security.php` + تست‌های واحد | PASS |

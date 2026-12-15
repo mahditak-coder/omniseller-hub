@@ -177,6 +177,7 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
         return [
             'ok' => false,
             'error' => 'HTTP ' . $code . ' ' . substr($body, 0, 200),
+            'http_status' => $code,
             'retryable' => $code === 429 || $code >= 500,
             'retry_after' => (int) ($decoded['parameters']['retry_after'] ?? 0)
         ];

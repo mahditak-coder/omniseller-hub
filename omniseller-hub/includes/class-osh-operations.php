@@ -1,0 +1,158 @@
+<?php
+/**
+ * Unified, read-only operation view over the two existing queues.
+ *
+ * @package OmniSellerHub
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class OSH_Operations
+{
+    public const STATUSES = [
+        'queued' => 'در صف',
+        'running' => 'در حال اجرا',
+        'succeeded' => 'موفق',
+        'partial' => 'بخشی موفق',
+        'failed' => 'ناموفق',
+        'unknown' => 'نامشخص',
+        'cancelled' => 'لغوشده',
+        'paused' => 'متوقف',
+    ];
+
+    public static function normalizeJob(string $status): string
+    {
+        return match ($status) {
+            'pending' => 'queued',
+            'running' => 'running',
+            'done' => 'succeeded',
+            'failed' => 'failed',
+            'unknown' => 'unknown',
+            'cancelled' => 'cancelled',
+            default => 'queued',
+        };
+    }
+
+    public static function normalizeBatch(object $batch): string
+    {
+        return match ($batch->status) {
+            'pending' => 'queued',
+            'running' => 'running',
+            'paused' => 'paused',
+            'cancelled' => 'cancelled',
+            'done' => match (true) {
+                (int) $batch->failed > 0 && (int) $batch->success > 0 => 'partial',
+                (int) $batch->failed > 0 => 'failed',
+                default => 'succeeded',
+            },
+            default => 'queued',
+        };
+    }
+
+    /**
+     * @return array{rows: array<int, object>, total: int, pages: int}
+     */
+    public static function list(array $filters = [], int $perPage = 20, int $page = 1): array
+    {
+        global $wpdb;
+        $jobs = OSH_Plugin::table('jobs');
+        $batches = OSH_Plugin::table('batches');
+        $jobWhere = ['1 = 1'];
+        $batchWhere = ['1 = 1'];
+        $jobParams = [];
+        $batchParams = [];
+
+        $kind = (string) ($filters['kind'] ?? '');
+        if ($kind === 'job') {
+            $batchWhere[] = '1 = 0';
+        } elseif ($kind === 'batch') {
+            $jobWhere[] = '1 = 0';
+        }
+
+        $status = (string) ($filters['status'] ?? '');
+        if ($status !== '') {
+            $jobStatuses = match ($status) {
+                'queued' => ['pending'],
+                'running' => ['running'],
+                'succeeded' => ['done'],
+                'failed' => ['failed'],
+                'unknown' => ['unknown'],
+                'cancelled' => ['cancelled'],
+                default => [],
+            };
+            if ($jobStatuses) {
+                $jobWhere[] = 'status IN (' . implode(',', array_fill(0, count($jobStatuses), '%s')) . ')';
+                $jobParams = array_merge($jobParams, $jobStatuses);
+            } else {
+                $jobWhere[] = '1 = 0';
+            }
+            $batchStatus = match ($status) {
+                'queued' => "status = 'pending'",
+                'running' => "status = 'running'",
+                'paused' => "status = 'paused'",
+                'cancelled' => "status = 'cancelled'",
+                'succeeded' => "status = 'done' AND failed = 0",
+                'partial' => "status = 'done' AND failed > 0 AND success > 0",
+                'failed' => "status = 'done' AND failed > 0 AND success = 0",
+                default => '1 = 0',
+            };
+            $batchWhere[] = $batchStatus;
+        }
+
+        $actor = (int) ($filters['actor'] ?? 0);
+        if ($actor > 0) {
+            $jobWhere[] = 'actor_id = %d';
+            $jobParams[] = $actor;
+            $batchWhere[] = 'actor_id = %d';
+            $batchParams[] = $actor;
+        }
+        $correlation = trim((string) ($filters['correlation'] ?? ''));
+        if ($correlation !== '') {
+            $like = '%' . $wpdb->esc_like($correlation) . '%';
+            $jobWhere[] = 'correlation_id LIKE %s';
+            $jobParams[] = $like;
+            $batchWhere[] = 'correlation_id LIKE %s';
+            $batchParams[] = $like;
+        }
+
+        $union = "SELECT 'job' kind, id ref, channel_key channel, action title, status raw_status, attempts, created_at, updated_at, correlation_id, actor_id, error, 0 total, 0 success, 0 failed FROM {$jobs} WHERE " . implode(' AND ', $jobWhere)
+            . " UNION ALL "
+            . "SELECT 'batch' kind, id ref, type channel, type title, status raw_status, 0 attempts, created_at, updated_at, correlation_id, actor_id, message error, total, success, failed FROM {$batches} WHERE " . implode(' AND ', $batchWhere);
+        $args = array_merge($jobParams, $batchParams);
+        $perPage = max(1, min(100, $perPage));
+        $offset = (max(1, $page) - 1) * $perPage;
+        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM ({$union}) operations", ...$args));
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM ({$union}) operations ORDER BY created_at DESC LIMIT %d OFFSET %d", ...array_merge($args, [$perPage, $offset])));
+
+        foreach ($rows as $row) {
+            $row->status = $row->kind === 'job'
+                ? self::normalizeJob((string) $row->raw_status)
+                : self::normalizeBatch((object) ['status' => $row->raw_status, 'success' => $row->success, 'failed' => $row->failed]);
+            $row->progress = $row->kind === 'batch'
+                ? ((int) $row->total > 0 ? (int) round((($row->success + $row->failed) / $row->total) * 100) : 0)
+                : (in_array($row->raw_status, ['pending', 'running'], true) ? 0 : 100);
+            $user = (int) $row->actor_id ? get_userdata((int) $row->actor_id) : null;
+            $row->actor = $user ? $user->display_name : '—';
+        }
+        return ['rows' => $rows, 'total' => $total, 'pages' => max(1, (int) ceil($total / $perPage))];
+    }
+
+    /** Users that actually appear as an operation actor. */
+    public static function actors(): array
+    {
+        global $wpdb;
+        $ids = $wpdb->get_col(
+            'SELECT DISTINCT actor_id FROM (SELECT actor_id FROM ' . OSH_Plugin::table('jobs') . ' UNION ALL SELECT actor_id FROM ' . OSH_Plugin::table('batches') . ') actors WHERE actor_id > 0'
+        );
+        $out = [];
+        foreach ($ids as $id) {
+            $user = get_userdata((int) $id);
+            if ($user) {
+                $out[(int) $id] = $user->display_name;
+            }
+        }
+        return $out;
+    }
+}

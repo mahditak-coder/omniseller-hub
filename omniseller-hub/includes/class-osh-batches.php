@@ -36,8 +36,9 @@ final class OSH_Batches
             $now = current_time('mysql');
             if ($wpdb->insert(OSH_Plugin::table('batches'), [
                 'id' => $id, 'type' => $type, 'status' => 'pending', 'total' => count($unique),
-                'success' => 0, 'failed' => 0, 'message' => '', 'created_at' => $now, 'updated_at' => $now
-            ], ['%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s']) === false) {
+                'success' => 0, 'failed' => 0, 'message' => '', 'created_at' => $now, 'updated_at' => $now,
+                'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()), 'actor_id' => get_current_user_id()
+            ], ['%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d']) === false) {
                 throw new RuntimeException('ثبت عملیات ناموفق بود.');
             }
             foreach ($unique as $row) {

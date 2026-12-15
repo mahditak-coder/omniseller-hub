@@ -255,3 +255,7 @@
     .osh-wrap .osh-stats, .osh-wrap .osh-grid.cards { grid-template-columns: 1fr; }
     .osh-wrap .osh-tab { padding: 7px 8px; }
 }
+
+/* operation center */
+.osh-wrap .osh-op-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.osh-wrap .osh-op-actions select, .osh-wrap .osh-op-actions input[type="text"] { min-height: 32px; font-size: .74rem; }

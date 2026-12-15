@@ -4,12 +4,12 @@
 
 | مورد | مقدار |
 |---|---|
-| فاز جاری | **Phase 2 — موجودی مرکزی و سفارش Canonical** |
-| وضعیت | **COMPLETE برای Scope درخواستی؛ PARTIAL نسبت به Master (حذف تخصیص/چند انبار باز است) — منتظر تأیید Phase 3** |
-| نسخه | 1.4.0 |
-| شاخه | `phase-2-inventory-orders` (مبنا: `phase-1-financial-safety`) |
+| فاز جاری | **Phase 3 — Operation Center** |
+| وضعیت | **PARTIAL — Operation Center کامل؛ ادغام فیزیکی صف و پردازش موازی Batch واگذار شد — منتظر تأیید Phase 4** |
+| نسخه | 1.5.0 |
+| شاخه | `phase-3-operation-center` (مبنا: `phase-2-inventory-orders`) |
 | آخرین نسخه ثبت‌شده | Commit مستندات Phase 0 روی همین شاخه |
-| آخرین تست موفق | واحد ۷۰/۷۰ · یکپارچه ۱۳۳/۱۳۳ · مرورگر ۲۴/۲۴ |
+| آخرین تست موفق | واحد ۷۰/۷۰ · یکپارچه ۱۵۳/۱۵۳ · مرورگر ۲۴/۲۴ |
 | سند مرجع | `docs/MASTER-ARCHITECTURE-IMPLEMENTATION-PLAN.md` |
 
 ## وضعیت فازها
@@ -18,8 +18,9 @@
 |---|---|---|
 | Phase 0 | COMPLETE | ممیزی انجام شد؛ بدون تغییر Production |
 | Phase 1 | PARTIALLY COMPLETE (تأییدشده) | قفل موازی Batch به Phase 3 منتقل شد |
-| Phase 2 | IN_PROGRESS | Scope درخواستی کامل؛ حذف تخصیص/چند انبار نیازمند تصمیم است |
-| Phase 3–7 | NOT_STARTED | پس از پذیرش Phase 2 |
+| Phase 2 | COMPLETE (Scope درخواستی) | حذف تخصیص/چند انبار باز است |
+| Phase 3 | IN_PROGRESS | Operation Center کامل؛ ادغام فیزیکی صف و Batch موازی واگذار شد |
+| Phase 4–7 | NOT_STARTED | پس از پذیرش Phase 3 |
 | Phase 8 | NOT_STARTED | نیازمند تصمیم محصول جداگانه |
 
 ## موانع (Blockers)
