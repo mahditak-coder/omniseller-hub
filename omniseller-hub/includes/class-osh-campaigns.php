@@ -265,72 +265,349 @@ final class OSH_Campaigns
         return $map;
     }
 
-    /** Applies the campaign to WooCommerce (sale price) and to channel prices. */
+    /** Acquires a named MySQL advisory lock on this site's connection. */
+    private static function acquireLock(string $name, int $timeout = 10): string
+    {
+        global $wpdb;
+        $lock = 'osh_c_' . substr(md5((defined('DB_NAME') ? DB_NAME : '') . '|' . $name), 0, 40);
+        $got = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, $timeout));
+        return (int) $got === 1 ? $lock : '';
+    }
+
+    private static function releaseLock(string $lock): void
+    {
+        if ($lock === '') {
+            return;
+        }
+        global $wpdb;
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+    }
+
+    /** Whether a campaign still owns or has unresolved applied state. */
+    public static function hasAppliedState(int $campaignId): bool
+    {
+        global $wpdb;
+        $cmpLike = $wpdb->esc_like('cmp_') . '%';
+        $open = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM " . OSH_Plugin::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE %s AND status IN ('applied','pending','ending')",
+            $campaignId,
+            $cmpLike
+        ));
+        if ($open > 0) {
+            return true;
+        }
+        $owned = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM " . OSH_Plugin::table('channel_prices') . " WHERE owner_type = 'campaign' AND owner_id = %d",
+            $campaignId
+        ));
+        return $owned > 0;
+    }
+
+    /** @return array{ok:bool, reason:string} */
+    public static function canDelete(int $campaignId): array
+    {
+        global $wpdb;
+        $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $campaignId));
+        if (!$campaign) {
+            return ['ok' => false, 'reason' => 'کمپین پیدا نشد.'];
+        }
+        if ($campaign->status === 'running') {
+            return ['ok' => false, 'reason' => 'کمپین فعال را اول پایان بده یا بازگردانی کن.'];
+        }
+        if (self::hasAppliedState($campaignId)) {
+            return ['ok' => false, 'reason' => 'این کمپین تاریخچه اعمال‌شده یا مالکیت کانال دارد؛ اول آن را پایان بده یا بازگردانی کن.'];
+        }
+        return ['ok' => true, 'reason' => ''];
+    }
+
+    /** Marks a still-scheduled/blocked campaign that expired without applying as ended. */
+    public static function expireUnapplied(object $campaign, string $phase = 'expire'): array
+    {
+        global $wpdb;
+        $id = (int) $campaign->id;
+        if (self::hasAppliedState($id)) {
+            return self::end($id, 'ended');
+        }
+        $wpdb->update(OSH_Plugin::table('campaigns'), ['status' => 'ended', 'updated_at' => current_time('mysql')], ['id' => $id]);
+        $details = ['status' => 'ended', 'expired' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0, 'phase' => $phase];
+        OSH_Plugin::audit('campaign_ended', 'campaign', $id, $details);
+        return ['ok' => true, 'expired' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0];
+    }
+
+    /**
+     * Applies the campaign to WooCommerce (sale price) and to channel prices.
+     * All campaign mutations are serialized with a DB advisory lock. Each target
+     * is journaled in price_history as pending before the write and marked
+     * applied after it, so a crash or retry resumes without compounding discounts.
+     */
     public static function apply(int $campaignId): array
+    {
+        $lock = self::acquireLock('campaign_engine');
+        if ($lock === '') {
+            return ['ok' => false, 'error' => 'عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'busy' => true];
+        }
+        try {
+            return self::applyLocked($campaignId);
+        } catch (Throwable $error) {
+            $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
+            OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => $safe]);
+            return ['ok' => false, 'error' => 'اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ' . $safe];
+        } finally {
+            self::releaseLock($lock);
+        }
+    }
+
+    private static function applyLocked(int $campaignId): array
     {
         global $wpdb;
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $campaignId));
         if (!$campaign) {
             return ['ok' => false, 'error' => 'کمپین پیدا نشد'];
         }
+        $table = OSH_Plugin::table('campaigns');
+        $status = (string) $campaign->status;
+        if (in_array($status, ['ended', 'cancelled'], true)) {
+            return ['ok' => false, 'error' => 'وضعیت کمپین اجازه اعمال ندارد.'];
+        }
         self::flushTargetCache();
+        $now = time();
+        $start = OSH_Utils::toTimestamp((string) $campaign->start_at);
+        $end = OSH_Utils::toTimestamp((string) $campaign->end_at);
+        if ($start === null || $end === null) {
+            return ['ok' => false, 'error' => 'تاریخ شروع یا پایان کمپین معتبر نیست.'];
+        }
+        if ($end <= $now) {
+            if (in_array($status, ['scheduled', 'blocked'], true)) {
+                self::expireUnapplied($campaign, 'apply_expired');
+            }
+            return ['ok' => false, 'error' => 'زمان پایان کمپین گذشته است.', 'expired' => true];
+        }
+        if ($start > $now) {
+            return ['ok' => false, 'error' => 'کمپین هنوز به زمان شروع نرسیده است.', 'not_started' => true];
+        }
+
+        $cmpLike = $wpdb->esc_like('cmp_') . '%';
+        $historyTable = OSH_Plugin::table('price_history');
+        $existingRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$historyTable} WHERE rule_id = %d AND batch_id LIKE %s ORDER BY id ASC",
+            $campaignId,
+            $cmpLike
+        )) ?: [];
+        $journal = [];
+        $batchId = '';
+        $appliedBefore = 0;
+        $skippedBefore = 0;
+        $hasPending = false;
+        foreach ($existingRows as $row) {
+            $key = $row->channel_key . '|' . (int) $row->product_id . '|' . (int) $row->variation_id;
+            if (!isset($journal[$key]) || in_array($row->status, ['pending', 'applied'], true)) {
+                $journal[$key] = $row;
+            }
+            if ($row->status === 'pending') {
+                $hasPending = true;
+            } elseif ($row->status === 'applied') {
+                $appliedBefore++;
+            } elseif ($row->status === 'skipped') {
+                $skippedBefore++;
+            }
+            if ($batchId === '' && $row->status === 'pending') {
+                $batchId = (string) $row->batch_id;
+            }
+        }
+        if ($status === 'running' && $appliedBefore > 0 && !$hasPending) {
+            // Idempotent repeated call: never compound or duplicate an already running campaign.
+            return ['ok' => true, 'batch' => (string) ($existingRows[0]->batch_id ?? ''), 'applied' => $appliedBefore, 'skipped' => $skippedBefore, 'already_applied' => true];
+        }
+
         $conflict = self::conflict($campaign);
         if ($conflict) {
             return ['ok' => false, 'error' => $conflict, 'conflict' => true];
         }
+
+        if ($batchId === '') {
+            $batchId = 'cmp_' . $campaignId . '_' . gmdate('YmdHis');
+        }
         $channels = self::channels($campaign);
-        $batchId = 'cmp_' . $campaignId . '_' . gmdate('YmdHis');
-        $history = OSH_Plugin::table('price_history');
         $prices = OSH_Plugin::table('channel_prices');
         $applied = 0;
         $skipped = 0;
+        $overrides = [];
         $parentsDone = [];
-        foreach (self::targets($campaign) as [$item, $productId, $variationId, $label]) {
-            $regular = (float) $item->get_regular_price();
-            if ($regular <= 0) {
-                continue;
-            }
-            foreach ($channels as $channel) {
-                $old = 0.0;
-                $oldSale = '';
-                $base = $channel === 'woocommerce' ? $regular : (self::channelPrice($productId, $channel, $variationId) ?? 0.0);
-                if ($base <= 0) {
-                    $skipped++;
-                    continue; // a channel without an explicit price is not discounted from the Woo price
-                }
-                $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
-                if ($new <= 0) {
+        try {
+            foreach (self::targets($campaign) as [$item, $productId, $variationId, $label]) {
+                $regular = (float) $item->get_regular_price();
+                if ($regular <= 0) {
                     continue;
                 }
-                if ($channel === 'woocommerce') {
-                    $oldSale = (string) $item->get_sale_price();
-                    if ($oldSale !== '' && !$item->get_meta('_osh_campaign_id')) {
-                        $skipped++;
+                foreach ($channels as $channel) {
+                    $key = $channel . '|' . $productId . '|' . $variationId;
+                    $journalRow = $journal[$key] ?? null;
+                    if ($journalRow && in_array($journalRow->status, ['applied', 'skipped'], true)) {
+                        if ($journalRow->status === 'applied') {
+                            $applied++;
+                        } else {
+                            $skipped++;
+                        }
                         continue;
                     }
-                    $item->set_sale_price((string) $new);
-                    if ($campaign->start_at) {
-                        $item->set_date_on_sale_from($campaign->start_at);
-                    }
-                    if ($campaign->end_at) {
-                        $item->set_date_on_sale_to($campaign->end_at);
-                    }
-                    $item->update_meta_data('_osh_campaign_id', $campaignId);
-                    $item->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
-                    $item->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
-                    $item->save();
-                    if ($variationId && empty($parentsDone[$productId])) {
-                        $parentsDone[$productId] = true;
-                        $parent = wc_get_product($productId);
-                        if ($parent) {
-                            $parent->update_meta_data('_osh_campaign_id', $campaignId);
-                            $parent->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
-                            $parent->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
-                            $parent->save();
+
+                    if ($journalRow && $journalRow->status === 'pending') {
+                        $histId = (int) $journalRow->id;
+                        $new = (float) $journalRow->new_price;
+                        $old = (float) $journalRow->old_price;
+                        if ($channel === 'woocommerce') {
+                            $fresh = $variationId ? wc_get_product($variationId) : wc_get_product($productId);
+                            $currentSale = $fresh ? (string) $fresh->get_sale_price() : '';
+                            $ownedByCampaign = $fresh && (int) $fresh->get_meta('_osh_campaign_id') === $campaignId;
+                            if ($fresh && $ownedByCampaign && abs((float) $currentSale - $new) <= 0.009) {
+                                $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
+                                $applied++;
+                            } elseif ($fresh && ($currentSale === ($old > 0 ? (string) $old : '') || ($old <= 0 && $currentSale === '' && !$ownedByCampaign))) {
+                                do_action('osh_campaign_apply_item', $campaignId, $productId, $variationId, $channel, $batchId);
+                                $fresh->set_sale_price((string) $new);
+                                if ($campaign->start_at) {
+                                    $fresh->set_date_on_sale_from($campaign->start_at);
+                                }
+                                if ($campaign->end_at) {
+                                    $fresh->set_date_on_sale_to($campaign->end_at);
+                                }
+                                $fresh->update_meta_data('_osh_campaign_id', $campaignId);
+                                $fresh->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
+                                $fresh->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                                $fresh->save();
+                                if ($variationId && empty($parentsDone[$productId])) {
+                                    $parentsDone[$productId] = true;
+                                    $parent = wc_get_product($productId);
+                                    if ($parent) {
+                                        $parent->update_meta_data('_osh_campaign_id', $campaignId);
+                                        $parent->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
+                                        $parent->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                                        $parent->save();
+                                    }
+                                }
+                                $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
+                                $applied++;
+                            } else {
+                                $wpdb->update($historyTable, ['status' => 'skipped'], ['id' => $histId], ['%s'], ['%d']);
+                                $skipped++;
+                            }
+                        } else {
+                            $current = OSH_Plugin::channelPriceRow($productId, $channel, $variationId);
+                            $currentPrice = $current ? (float) $current->price : 0.0;
+                            $ownedByCampaign = $current && $current->owner_type === 'campaign' && (int) $current->owner_id === $campaignId;
+                            if ($current && $ownedByCampaign && abs($currentPrice - $new) <= 0.009) {
+                                $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
+                                $applied++;
+                            } elseif ($current && !($current->owner_type === 'campaign' && (int) $current->owner_id !== $campaignId) && ($currentPrice <= 0 || abs($currentPrice - $old) <= 0.009)) {
+                                do_action('osh_campaign_apply_item', $campaignId, $productId, $variationId, $channel, $batchId);
+                                $wpdb->replace($prices, [
+                                    'product_id' => $productId,
+                                    'variation_id' => $variationId,
+                                    'channel_key' => $channel,
+                                    'price' => $new,
+                                    'rule_id' => $campaignId,
+                                    'owner_type' => 'campaign',
+                                    'owner_id' => $campaignId,
+                                    'updated_at' => current_time('mysql')
+                                ]);
+                                $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
+                                $applied++;
+                            } else {
+                                $wpdb->update($historyTable, ['status' => 'skipped'], ['id' => $histId], ['%s'], ['%d']);
+                                $skipped++;
+                            }
                         }
+                        continue;
                     }
-                } else {
-                    $old = self::channelPrice($productId, $channel, $variationId) ?? 0.0;
+
+                    $old = 0.0;
+                    $oldSale = '';
+                    if ($channel === 'woocommerce') {
+                        $base = $regular;
+                        $oldSale = (string) $item->get_sale_price();
+                        if ($oldSale !== '' && !$item->get_meta('_osh_campaign_id')) {
+                            $skipped++;
+                            continue;
+                        }
+                        $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
+                        if ($new <= 0) {
+                            continue;
+                        }
+                        $old = $oldSale !== '' ? (float) $oldSale : 0.0;
+                        $wpdb->insert($historyTable, [
+                            'batch_id' => $batchId,
+                            'created_at' => current_time('mysql'),
+                            'user_id' => get_current_user_id(),
+                            'channel_key' => $channel,
+                            'rule_id' => $campaignId,
+                            'product_id' => $productId,
+                            'variation_id' => $variationId,
+                            'old_price' => $old,
+                            'new_price' => $new,
+                            'status' => 'pending'
+                        ]);
+                        $histId = (int) $wpdb->insert_id;
+                        do_action('osh_campaign_apply_item', $campaignId, $productId, $variationId, $channel, $batchId);
+                        $item->set_sale_price((string) $new);
+                        if ($campaign->start_at) {
+                            $item->set_date_on_sale_from($campaign->start_at);
+                        }
+                        if ($campaign->end_at) {
+                            $item->set_date_on_sale_to($campaign->end_at);
+                        }
+                        $item->update_meta_data('_osh_campaign_id', $campaignId);
+                        $item->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
+                        $item->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                        $item->save();
+                        if ($variationId && empty($parentsDone[$productId])) {
+                            $parentsDone[$productId] = true;
+                            $parent = wc_get_product($productId);
+                            if ($parent) {
+                                $parent->update_meta_data('_osh_campaign_id', $campaignId);
+                                $parent->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
+                                $parent->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                                $parent->save();
+                            }
+                        }
+                        $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
+                        $journal[$key] = (object) ['id' => $histId, 'status' => 'applied', 'batch_id' => $batchId, 'channel_key' => $channel, 'product_id' => $productId, 'variation_id' => $variationId, 'old_price' => $old, 'new_price' => $new];
+                        $applied++;
+                        continue;
+                    }
+
+                    $currentRow = OSH_Plugin::channelPriceRow($productId, $channel, $variationId);
+                    $base = $currentRow ? (float) $currentRow->price : 0.0;
+                    if ($base <= 0) {
+                        $skipped++;
+                        continue; // a channel without an explicit price is not discounted from the Woo price
+                    }
+                    if ($currentRow && $currentRow->owner_type === 'campaign' && (int) $currentRow->owner_id !== $campaignId) {
+                        $skipped++;
+                        $overrides[$channel . ':' . (int) $currentRow->owner_id] = (int) $currentRow->owner_id;
+                        continue;
+                    }
+                    $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
+                    if ($new <= 0) {
+                        continue;
+                    }
+                    $old = $base;
+                    if ($currentRow && $currentRow->owner_type !== '' && !($currentRow->owner_type === 'campaign' && (int) $currentRow->owner_id === $campaignId)) {
+                        $overrides[$currentRow->owner_type . ':' . (int) $currentRow->owner_id] = (int) $currentRow->owner_id;
+                    }
+                    $wpdb->insert($historyTable, [
+                        'batch_id' => $batchId,
+                        'created_at' => current_time('mysql'),
+                        'user_id' => get_current_user_id(),
+                        'channel_key' => $channel,
+                        'rule_id' => $campaignId,
+                        'product_id' => $productId,
+                        'variation_id' => $variationId,
+                        'old_price' => $old,
+                        'new_price' => $new,
+                        'status' => 'pending'
+                    ]);
+                    $histId = (int) $wpdb->insert_id;
+                    do_action('osh_campaign_apply_item', $campaignId, $productId, $variationId, $channel, $batchId);
                     $wpdb->replace($prices, [
                         'product_id' => $productId,
                         'variation_id' => $variationId,
@@ -341,29 +618,31 @@ final class OSH_Campaigns
                         'owner_id' => $campaignId,
                         'updated_at' => current_time('mysql')
                     ]);
+                    $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
+                    $journal[$key] = (object) ['id' => $histId, 'status' => 'applied', 'batch_id' => $batchId, 'channel_key' => $channel, 'product_id' => $productId, 'variation_id' => $variationId, 'old_price' => $old, 'new_price' => $new];
+                    $applied++;
                 }
-                $wpdb->insert($history, [
-                    'batch_id' => $batchId,
-                    'created_at' => current_time('mysql'),
-                    'user_id' => get_current_user_id(),
-                    'channel_key' => $channel,
-                    'rule_id' => $campaignId,
-                    'product_id' => $productId,
-                    'variation_id' => $variationId,
-                    'old_price' => $channel === 'woocommerce' ? (float) ($oldSale ?? 0) : (float) $old,
-                    'new_price' => $new,
-                    'status' => 'applied'
-                ]);
-                $applied++;
             }
+        } catch (Throwable $error) {
+            $wpdb->update($table, ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
+            $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
+            OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => $safe, 'resumable' => true]);
+            return ['ok' => false, 'error' => 'اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ' . $safe, 'resumable' => true];
         }
-        $wpdb->update(OSH_Plugin::table('campaigns'), ['status' => 'running', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
-        OSH_Plugin::audit('campaign_applied', 'campaign', $campaignId, ['batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped]);
+
+        $wpdb->update($table, ['status' => 'running', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
+        $details = ['batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped];
+        if ($overrides) {
+            $details['owner_overrides'] = array_values(array_unique(array_map('strval', array_keys($overrides))));
+        }
+        OSH_Plugin::audit('campaign_applied', 'campaign', $campaignId, $details);
         return ['ok' => true, 'batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped];
     }
 
     /**
      * Ends or cancels a campaign using explicit ownership state.
+     * Serialized with apply/end; applied/pending entries are journaled as ending
+     * while processed so a retry can finish interrupted restoration safely.
      * WooCommerce sale prices are restored only when unchanged; channel prices
      * owned by the campaign are recalculated from active rules when available,
      * otherwise restored to the pre-campaign price without guessing from stale
@@ -371,7 +650,27 @@ final class OSH_Campaigns
      */
     public static function end(int $campaignId, string $status = 'ended'): array
     {
+        $lock = self::acquireLock('campaign_engine');
+        if ($lock === '') {
+            return ['ok' => false, 'error' => 'عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'busy' => true];
+        }
+        try {
+            return self::endLocked($campaignId, $status);
+        } catch (Throwable $error) {
+            $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
+            OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'end', 'error' => $safe, 'resumable' => true]);
+            return ['ok' => false, 'error' => 'پایان کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ' . $safe, 'resumable' => true];
+        } finally {
+            self::releaseLock($lock);
+        }
+    }
+
+    private static function endLocked(int $campaignId, string $status = 'ended'): array
+    {
         global $wpdb;
+        if (!in_array($status, ['ended', 'cancelled'], true)) {
+            $status = 'ended';
+        }
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $campaignId));
         if (!$campaign) {
             return ['ok' => false, 'error' => 'کمپین پیدا نشد'];
@@ -380,43 +679,78 @@ final class OSH_Campaigns
         $history = OSH_Plugin::table('price_history');
         $prices = OSH_Plugin::table('channel_prices');
         $cmpLike = $wpdb->esc_like('cmp_') . '%';
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$history} WHERE rule_id = %d AND batch_id LIKE %s AND status = 'applied' ORDER BY id DESC", $campaignId, $cmpLike));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$history} WHERE rule_id = %d AND batch_id LIKE %s AND status IN ('applied','pending','ending') ORDER BY id DESC",
+            $campaignId,
+            $cmpLike
+        )) ?: [];
+        $ownedRows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$prices} WHERE owner_type = 'campaign' AND owner_id = %d ORDER BY id", $campaignId)) ?: [];
+        if (!$rows && !$ownedRows && in_array($campaign->status, ['ended', 'cancelled'], true)) {
+            if ($campaign->status !== $status) {
+                $wpdb->update(OSH_Plugin::table('campaigns'), ['updated_at' => current_time('mysql')], ['id' => $campaignId]);
+            }
+            return ['ok' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0, 'already_ended' => true];
+        }
         $processed = [];
         $restored = 0;
         $skipped = 0;
         $recalculated = 0;
 
-        // 1. WooCommerce sale prices come from their applied history rows.
+        // 1. WooCommerce sale prices come from their applied/pending history rows.
         foreach ($rows as $row) {
             if ($row->channel_key !== 'woocommerce') {
                 continue;
             }
+            $wpdb->update($history, ['status' => 'ending'], ['id' => (int) $row->id], ['%s'], ['%d']);
             $processed[(int) $row->id] = true;
             $item = (int) $row->variation_id ? wc_get_product((int) $row->variation_id) : wc_get_product((int) $row->product_id);
-            if (!$item || abs((float) $item->get_sale_price() - (float) $row->new_price) > 0.009) {
+            if (!$item) {
                 $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
                 $skipped++;
                 continue;
             }
-            $item->set_sale_price((float) $row->old_price > 0 ? (string) $row->old_price : '');
-            $item->delete_meta_data('_osh_campaign_id');
-            $item->delete_meta_data('_osh_campaign_label');
-            $item->delete_meta_data('_osh_campaign_strike');
-            $item->set_date_on_sale_from('');
-            $item->set_date_on_sale_to('');
-            $item->save();
-            $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
-            $restored++;
+            $currentSale = (string) $item->get_sale_price();
+            $oldPrice = (float) $row->old_price;
+            $restoredSale = $oldPrice > 0 ? (string) $oldPrice : '';
+            if (abs((float) $currentSale - (float) $row->new_price) <= 0.009) {
+                do_action('osh_campaign_end_item', $campaignId, (int) $row->product_id, (int) $row->variation_id, 'woocommerce');
+                $item->set_sale_price($restoredSale);
+                $item->delete_meta_data('_osh_campaign_id');
+                $item->delete_meta_data('_osh_campaign_label');
+                $item->delete_meta_data('_osh_campaign_strike');
+                $item->set_date_on_sale_from('');
+                $item->set_date_on_sale_to('');
+                $item->save();
+                $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                $restored++;
+            } elseif ($currentSale === $restoredSale && ($row->status === 'pending' || $currentSale === '' || abs((float) $currentSale - $oldPrice) <= 0.009)) {
+                if ($row->status === 'pending') {
+                    $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                    $skipped++;
+                    continue;
+                }
+                // Already restored by an interrupted end; finish the journal entry.
+                if ((int) $item->get_meta('_osh_campaign_id') === $campaignId) {
+                    $item->delete_meta_data('_osh_campaign_id');
+                    $item->delete_meta_data('_osh_campaign_label');
+                    $item->delete_meta_data('_osh_campaign_strike');
+                    $item->save();
+                }
+                $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                $restored++;
+            } else {
+                $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                $skipped++;
+            }
         }
 
         // 2. Channel prices explicitly owned by this campaign are the source of truth.
-        $ownedRows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$prices} WHERE owner_type = 'campaign' AND owner_id = %d ORDER BY id", $campaignId));
         foreach ($ownedRows as $row) {
             $channel = (string) $row->channel_key;
             $productId = (int) $row->product_id;
             $variationId = (int) $row->variation_id;
             $hist = $wpdb->get_row($wpdb->prepare(
-                "SELECT * FROM {$history} WHERE rule_id = %d AND batch_id LIKE %s AND channel_key = %s AND product_id = %d AND variation_id = %d AND status = 'applied' ORDER BY id DESC LIMIT 1",
+                "SELECT * FROM {$history} WHERE rule_id = %d AND batch_id LIKE %s AND channel_key = %s AND product_id = %d AND variation_id = %d AND status IN ('applied','ending','pending') ORDER BY id DESC LIMIT 1",
                 $campaignId,
                 $cmpLike,
                 $channel,
@@ -434,6 +768,7 @@ final class OSH_Campaigns
                 $skipped++;
                 continue;
             }
+            $wpdb->update($history, ['status' => 'ending'], ['id' => (int) $hist->id], ['%s'], ['%d']);
             $expected = (float) $hist->new_price;
             if (abs((float) $row->price - $expected) > 0.009) {
                 // A newer price exists; release campaign ownership without overwriting it.
@@ -447,6 +782,7 @@ final class OSH_Campaigns
                 $skipped++;
                 continue;
             }
+            do_action('osh_campaign_end_item', $campaignId, $productId, $variationId, $channel);
             $recalc = OSH_Plugin::channelRulePrice($productId, $variationId, $channel);
             if ($recalc !== null) {
                 $wpdb->replace($prices, [
@@ -460,7 +796,7 @@ final class OSH_Campaigns
                     'updated_at' => current_time('mysql')
                 ]);
                 $recalculated++;
-            } elseif ($hist && (float) $hist->old_price > 0) {
+            } elseif ((float) $hist->old_price > 0) {
                 $wpdb->replace($prices, [
                     'product_id' => $productId,
                     'variation_id' => $variationId,
@@ -474,14 +810,12 @@ final class OSH_Campaigns
             } else {
                 $wpdb->delete($prices, ['product_id' => $productId, 'variation_id' => $variationId, 'channel_key' => $channel]);
             }
-            if ($hist) {
-                $processed[(int) $hist->id] = true;
-                $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $hist->id], ['%s'], ['%d']);
-            }
+            $processed[(int) $hist->id] = true;
+            $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $hist->id], ['%s'], ['%d']);
             $restored++;
         }
 
-        // 3. Any remaining applied history row has no explicit ownership; never guess or overwrite.
+        // 3. Any remaining journal row has no explicit ownership; never guess or overwrite.
         foreach ($rows as $row) {
             if (isset($processed[(int) $row->id])) {
                 continue;

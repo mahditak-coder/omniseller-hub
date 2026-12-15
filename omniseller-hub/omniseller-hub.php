@@ -113,7 +113,9 @@ final class OSH_Plugin
         add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('wp_loaded', [self::class, 'torobEndpoint']);
-        add_action('admin_init', [self::class, 'catchUpCampaigns']);
+        add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
+        add_action('init', [self::class, 'ensureCatchupSchedule']);
+        add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
         add_action('admin_init', [OSH_Batches::class, 'recover']);
         add_action('admin_init', [self::class, 'recoverJobs']);
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
@@ -3321,7 +3323,8 @@ public static function applyPricing(): void
                             <?php endif; ?>
                             <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'campaign_id' => (int) $campaign->id], admin_url('admin.php'))); ?>">ویرایش</a>
                             <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'history_id' => (int) $campaign->id], admin_url('admin.php'))); ?>">تاریخچه</a>
-                            <?php if ($campaign->status !== 'running') : ?>
+                            <?php $deleteCheck = OSH_Campaigns::canDelete((int) $campaign->id); ?>
+                            <?php if ($deleteCheck['ok']) : ?>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button">حذف</button></form>
                             <?php endif; ?>
                         </td>
@@ -3432,12 +3435,43 @@ public static function applyPricing(): void
             return;
         }
         if ($campaign->status === 'scheduled' && $start !== null) {
+            if ($end !== null && $end <= $now) {
+                // Already expired while still scheduled: let catch-up close it truthfully.
+                as_schedule_single_action($now + 1, 'osh_campaign_catchup', [], 'omniseller-hub');
+                return;
+            }
             as_schedule_single_action(max($now + 1, $start), 'osh_campaign_start', [$id], 'omniseller-hub');
             if ($end !== null && $end > $now) {
                 // Also guard the end if the start action is delayed or lost.
                 as_schedule_single_action($end, 'osh_campaign_end', [$id], 'omniseller-hub');
             }
         }
+    }
+
+    /** Ensures the server-side campaign catch-up runs even without admin page loads. */
+    public static function ensureCatchupSchedule(): void
+    {
+        if (!function_exists('as_schedule_recurring_action') || !function_exists('as_next_scheduled_action')) {
+            return;
+        }
+        if (as_next_scheduled_action('osh_campaign_catchup', [], 'omniseller-hub') === false) {
+            as_schedule_recurring_action(time() + 60, 5 * MINUTE_IN_SECONDS, 'osh_campaign_catchup', [], 'omniseller-hub');
+        }
+    }
+
+    /** Action Scheduler callback for campaign catch-up (no admin session required). */
+    public static function campaignCron(): void
+    {
+        self::catchUpCampaigns();
+    }
+
+    public static function adminCatchUpCampaigns(): void
+    {
+        if (get_transient('osh_campaign_admin_catchup')) {
+            return;
+        }
+        set_transient('osh_campaign_admin_catchup', 1, MINUTE_IN_SECONDS);
+        self::catchUpCampaigns();
     }
 
     public static function applyCampaignHandler(): void
@@ -3449,6 +3483,9 @@ public static function applyPricing(): void
         if (!$campaign) {
             self::redirect('osh-campaigns', 'کمپین پیدا نشد.', 'error');
         }
+        if (in_array($campaign->status, ['ended', 'cancelled'], true)) {
+            self::redirect('osh-campaigns', 'کمپین پایان‌یافته یا لغوشده دوباره اعمال نمی‌شود؛ ویرایش و ذخیره آن را به پیش‌نویس برمی‌گرداند.', 'error');
+        }
         $now = time();
         $start = OSH_Utils::toTimestamp($campaign->start_at);
         $end = OSH_Utils::toTimestamp($campaign->end_at);
@@ -3458,11 +3495,15 @@ public static function applyPricing(): void
         if ($campaign->status === 'running') {
             self::redirect('osh-campaigns', 'این کمپین در حال اجراست.', 'error');
         }
-        $openRows = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . self::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE 'cmp\\_%' AND status = 'applied'", $id));
-        if ($openRows > 0) {
+        $openRows = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . self::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE 'cmp\\_%' AND status IN ('applied','pending','ending')", $id));
+        if ($openRows > 0 && $campaign->status !== 'blocked') {
             self::redirect('osh-campaigns', 'این کمپین از قبل اعمال شده است؛ اول آن را پایان بده یا بازگردانی کن.', 'error');
         }
         if ($end <= $now) {
+            if (in_array($campaign->status, ['scheduled', 'blocked'], true)) {
+                OSH_Campaigns::expireUnapplied($campaign, 'manual_apply_expired');
+                self::rescheduleCampaign($id);
+            }
             self::redirect('osh-campaigns', 'زمان پایان کمپین گذشته است.', 'error');
         }
         if ($start > $now) {
@@ -3476,6 +3517,9 @@ public static function applyPricing(): void
         }
         $result = OSH_Campaigns::apply($id);
         if (empty($result['ok'])) {
+            if (!empty($result['conflict'])) {
+                $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $id]);
+            }
             self::audit('campaign_failed', 'campaign', $id, ['phase' => 'apply', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال ناموفق بود.')), 0, 200)]);
             self::redirect('osh-campaigns', $result['error'] ?? 'اعمال ناموفق بود.', 'error');
         }
@@ -3504,32 +3548,35 @@ public static function applyPricing(): void
         global $wpdb;
         $id = (int) ($_POST['campaign_id'] ?? 0);
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
-        if ($campaign && $campaign->status === 'running') {
-            self::redirect('osh-campaigns', 'کمپین فعال را اول پایان بده.', 'error');
+        if (!$campaign) {
+            self::redirect('osh-campaigns', 'کمپین پیدا نشد.', 'error');
         }
-        if ($campaign) {
-            $wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']);
-            $wpdb->delete(self::table('campaigns'), ['id' => $id], ['%d']);
-            self::audit('campaign_deleted', 'campaign', $id);
+        $check = OSH_Campaigns::canDelete($id);
+        if (!$check['ok']) {
+            self::redirect('osh-campaigns', $check['reason'], 'error');
         }
+        $wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']);
+        $wpdb->delete(self::table('campaigns'), ['id' => $id], ['%d']);
+        self::audit('campaign_deleted', 'campaign', $id);
         self::rescheduleCampaign($id);
         self::redirect('osh-campaigns', 'کمپین حذف شد.');
     }
 
-    /** Safety net: applies due campaigns and ends expired ones even if the queue is not running. */
+    /** Safety net: applies due campaigns and closes expired ones even if the queue is not running. */
     public static function catchUpCampaigns(): void
     {
-        if (!current_user_can(self::CAP) || !self::wooActive()) {
+        if (!self::wooActive()) {
             return;
         }
         global $wpdb;
+        $table = self::table('campaigns');
         $now = current_time('mysql');
-        $due = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'scheduled' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
+        $due = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE status = 'scheduled' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
         foreach ($due as $campaign) {
             $result = OSH_Campaigns::apply((int) $campaign->id);
             if (empty($result['ok'])) {
                 if (!empty($result['conflict'])) {
-                    $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
+                    $wpdb->update($table, ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
                 }
                 self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_apply', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال خودکار کمپین ناموفق بود.')), 0, 200)]);
             }
@@ -3538,7 +3585,7 @@ public static function applyPricing(): void
         }
         // Retry blocked campaigns slowly; the conflict may have ended since.
         if (!get_transient('osh_blocked_campaign_retry')) {
-            $blocked = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'blocked' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
+            $blocked = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE status = 'blocked' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
             foreach ($blocked as $campaign) {
                 $result = OSH_Campaigns::apply((int) $campaign->id);
                 self::audit('campaign_blocked_retry', 'campaign', (int) $campaign->id, $result);
@@ -3546,13 +3593,19 @@ public static function applyPricing(): void
             }
             set_transient('osh_blocked_campaign_retry', 1, 5 * MINUTE_IN_SECONDS);
         }
-        $expired = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'running' AND end_at <= %s LIMIT 3", $now));
+        // Expired scheduled/blocked campaigns are auto-closed; any applied state is restored safely.
+        $expired = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE status IN ('running','scheduled','blocked') AND end_at <= %s ORDER BY (status = 'running') DESC, id ASC LIMIT 3", $now));
         foreach ($expired as $campaign) {
-            $result = OSH_Campaigns::end((int) $campaign->id, 'ended');
-            if (empty($result['ok'])) {
-                self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_end', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان خودکار کمپین ناموفق بود.')), 0, 200)]);
+            if (in_array($campaign->status, ['scheduled', 'blocked'], true) && !OSH_Campaigns::hasAppliedState((int) $campaign->id)) {
+                $result = OSH_Campaigns::expireUnapplied($campaign, 'catchup_expired');
+                self::audit('campaign_catchup_expired', 'campaign', (int) $campaign->id, $result);
+            } else {
+                $result = OSH_Campaigns::end((int) $campaign->id, 'ended');
+                if (empty($result['ok'])) {
+                    self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_end', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان خودکار کمپین ناموفق بود.')), 0, 200)]);
+                }
+                self::audit('campaign_catchup_ended', 'campaign', (int) $campaign->id, $result);
             }
-            self::audit('campaign_catchup_ended', 'campaign', (int) $campaign->id, $result);
             self::rescheduleCampaign((int) $campaign->id);
         }
     }
@@ -3560,10 +3613,36 @@ public static function applyPricing(): void
     public static function campaignStart(int $id): void
     {
         global $wpdb;
+        $table = self::table('campaigns');
+        $campaign = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id));
+        if (!$campaign) {
+            $result = OSH_Campaigns::apply($id);
+            if (empty($result['ok'])) {
+                self::audit('campaign_failed', 'campaign', $id, ['phase' => 'start', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
+            }
+            self::rescheduleCampaign($id);
+            self::audit('campaign_started_scheduled', 'campaign', $id, $result);
+            return;
+        }
+        // Delayed callbacks must never apply a cancelled/ended/edited-away campaign.
+        if (!in_array($campaign->status, ['scheduled', 'blocked'], true)) {
+            self::audit('campaign_start_ignored', 'campaign', $id, ['status' => $campaign->status]);
+            self::rescheduleCampaign($id);
+            return;
+        }
+        $end = OSH_Utils::toTimestamp((string) $campaign->end_at);
+        if ($end !== null && $end <= time()) {
+            $result = OSH_Campaigns::expireUnapplied($campaign, 'scheduled_start_expired');
+            if (empty($result['ok'])) {
+                self::audit('campaign_failed', 'campaign', $id, ['phase' => 'start', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
+            }
+            self::rescheduleCampaign($id);
+            return;
+        }
         $result = OSH_Campaigns::apply($id);
         if (empty($result['ok'])) {
             if (!empty($result['conflict'])) {
-                $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $id]);
+                $wpdb->update($table, ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $id]);
             }
             self::audit('campaign_failed', 'campaign', $id, ['phase' => 'start', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
         }
@@ -3573,6 +3652,38 @@ public static function applyPricing(): void
 
     public static function campaignEnd(int $id): void
     {
+        global $wpdb;
+        $table = self::table('campaigns');
+        $campaign = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id));
+        if (!$campaign) {
+            $result = OSH_Campaigns::end($id, 'ended');
+            if (empty($result['ok'])) {
+                self::audit('campaign_failed', 'campaign', $id, ['phase' => 'end_scheduled', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
+            }
+            self::rescheduleCampaign($id);
+            self::audit('campaign_ended_scheduled', 'campaign', $id, $result);
+            return;
+        }
+        // A delayed end callback must not overwrite an explicit cancellation or finish a campaign that never started.
+        if (in_array($campaign->status, ['cancelled', 'ended', 'draft'], true)) {
+            self::audit('campaign_end_ignored', 'campaign', $id, ['status' => $campaign->status]);
+            self::rescheduleCampaign($id);
+            return;
+        }
+        if ($campaign->status === 'scheduled') {
+            $end = OSH_Utils::toTimestamp((string) $campaign->end_at);
+            if ($end !== null && $end <= time()) {
+                $result = OSH_Campaigns::expireUnapplied($campaign, 'scheduled_end_expired');
+                if (empty($result['ok'])) {
+                    self::audit('campaign_failed', 'campaign', $id, ['phase' => 'end_scheduled', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
+                }
+                self::rescheduleCampaign($id);
+                return;
+            }
+            self::audit('campaign_end_ignored', 'campaign', $id, ['status' => $campaign->status, 'reason' => 'not_running']);
+            self::rescheduleCampaign($id);
+            return;
+        }
         $result = OSH_Campaigns::end($id, 'ended');
         if (empty($result['ok'])) {
             self::audit('campaign_failed', 'campaign', $id, ['phase' => 'end_scheduled', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
