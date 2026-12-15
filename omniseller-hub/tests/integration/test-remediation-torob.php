@@ -74,6 +74,7 @@ try {
     $_SERVER['REMOTE_ADDR'] = '203.0.113.22';
     $allowed = OSH_Plugin::torobFeedResponse();
     osh_check('legacy Torob endpoint serves RSS when explicitly enabled and authorized', ($allowed['status'] ?? 0) === 200 && str_contains((string) ($allowed['headers']['Content-Type'] ?? ''), 'application/rss+xml') && str_contains((string) ($allowed['body'] ?? ''), 'OSHR Torob Included ' . $suffix), mb_substr((string) ($allowed['body'] ?? ''), 0, 300));
+    osh_check('legacy Torob endpoint consistently sends no-store cache headers on every response', ($disabled['headers']['Cache-Control'] ?? '') === 'no-store, max-age=0' && ($forbidden['headers']['Cache-Control'] ?? '') === 'no-store, max-age=0' && ($allowed['headers']['Cache-Control'] ?? '') === 'no-store, max-age=0' && !str_contains((string) ($allowed['headers']['Cache-Control'] ?? ''), 'max-age=600'), [$disabled['headers'] ?? null, $forbidden['headers'] ?? null, $allowed['headers'] ?? null]);
     osh_check('legacy feed starts with XML/RSS wrapper', str_starts_with((string) ($allowed['body'] ?? ''), '<?xml version="1.0" encoding="UTF-8"?>') && str_contains((string) ($allowed['body'] ?? ''), '<rss version="2.0">'), mb_substr((string) ($allowed['body'] ?? ''), 0, 120));
 
     $_GET = ['osh_torob_feed' => '1'];

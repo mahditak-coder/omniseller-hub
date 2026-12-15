@@ -121,6 +121,58 @@ function osh_delete_order(?WC_Order $order): void
     $order->delete(true);
 }
 
+/**
+ * Runs an admin-post handler and captures its final redirect instead of exiting.
+ * Throwing from the WordPress redirect filter unwinds before the handler's exit().
+ *
+ * @return array{url:string, page:string, notice:string, type:string}
+ */
+function osh_capture_redirect(callable $handler): array
+{
+    $captured = ['url' => ''];
+    $filter = static function ($location) use (&$captured) {
+        $captured['url'] = (string) $location;
+        throw new RuntimeException('osh_test_redirect');
+    };
+    add_filter('wp_redirect', $filter, 1);
+    try {
+        $handler();
+    } catch (RuntimeException $exception) {
+        if ($exception->getMessage() !== 'osh_test_redirect') {
+            throw $exception;
+        }
+    } finally {
+        remove_filter('wp_redirect', $filter, 1);
+    }
+    $query = (string) parse_url($captured['url'], PHP_URL_QUERY);
+    parse_str($query, $args);
+    $notice = isset($args['osh_notice']) ? (string) $args['osh_notice'] : '';
+    if (str_contains($notice, '%')) {
+        $notice = rawurldecode($notice);
+    }
+    return [
+        'url' => $captured['url'],
+        'page' => isset($args['page']) ? (string) $args['page'] : '',
+        'notice' => $notice,
+        'type' => isset($args['osh_type']) ? (string) $args['osh_type'] : '',
+    ];
+}
+
+/** Invokes an admin-post handler with a temporary POST/REQUEST payload. */
+function osh_post(callable $handler, array $payload): array
+{
+    $oldPost = $_POST;
+    $oldRequest = $_REQUEST;
+    $_POST = $payload;
+    $_REQUEST = $payload;
+    try {
+        return osh_capture_redirect($handler);
+    } finally {
+        $_POST = $oldPost;
+        $_REQUEST = $oldRequest;
+    }
+}
+
 /** Extracts a method body from a PHP source file by brace matching. */
 function osh_method_body(string $source, string $method): ?string
 {

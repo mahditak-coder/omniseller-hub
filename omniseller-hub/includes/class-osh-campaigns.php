@@ -102,8 +102,8 @@ final class OSH_Campaigns
             $errors[] = 'نوع تخفیف نامعتبر است';
         }
         $amount = (float) ($data['amount'] ?? 0);
-        if ($amount <= 0) {
-            $errors[] = 'مقدار تخفیف باید مثبت باشد';
+        if (!is_finite($amount) || $amount <= 0) {
+            $errors[] = 'مقدار تخفیف باید عددی متناهی و مثبت باشد';
         }
         if (($data['type'] ?? '') === 'percent' && $amount > 95) {
             $errors[] = 'تخفیف درصدی بیش از ۹۵٪ مجاز نیست';

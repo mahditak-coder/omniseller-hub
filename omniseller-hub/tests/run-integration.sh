@@ -8,6 +8,7 @@
 #
 # The target database name must contain test, qa, sandbox or ci.
 # Optional: OSH_TEST_SUITE="activation upgrade orders" to run a subset.
+# For a legacy (HPOS disabled) run set OSH_EXPECT_LEGACY_ORDERS=1 after disabling HPOS.
 set -u
 
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -40,7 +41,7 @@ echo "PHP: $(php -r 'echo PHP_VERSION;')"
 echo "WordPress: $(wp_run core version 2>/dev/null)"
 echo "WooCommerce: $(wp_run plugin get woocommerce --field=version 2>/dev/null || echo 'not installed')"
 
-SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries remediation-torob reservations allocations queue orders security uninstall"}
+SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries remediation-torob completion reservations allocations queue orders security uninstall"}
 failures=0
 for suite in $SUITES; do
     echo

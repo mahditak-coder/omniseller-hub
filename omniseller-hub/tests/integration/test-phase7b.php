@@ -105,7 +105,8 @@ try {
     $makeOrder('2026-03-21 10:03:00', 'failed', 5, 'IRR', 0, $salesProduct);
 
     $report = OSH_Reports::salesReport('2026-03-21', '2026-03-21');
-    osh_check('sales report runs with HPOS enabled', osh_hpos_enabled() && !empty($report['ok']), [$report['error'] ?? '', osh_hpos_enabled()]);
+    $expectLegacy = getenv('OSH_EXPECT_LEGACY_ORDERS') === '1';
+    osh_check($expectLegacy ? 'sales report runs with legacy order storage' : 'sales report runs with HPOS enabled', ($expectLegacy ? !osh_hpos_enabled() : osh_hpos_enabled()) && !empty($report['ok']), [$report['error'] ?? '', osh_hpos_enabled()]);
     osh_check('sales report declares site timezone and UTC bounds', ($report['timezone'] ?? '') === 'Asia/Tehran' && ($report['start_utc'] ?? '') === '2026-03-20T20:30:00+00:00' && ($report['end_exclusive_utc'] ?? '') === '2026-03-21T20:30:00+00:00', [$report['timezone'] ?? '', $report['start_utc'] ?? '', $report['end_exclusive_utc'] ?? '']);
     osh_check('exact local day boundaries include start and end, exclude adjacent days', (int) ($report['orders'] ?? -1) === 4, [$report['orders'] ?? null, $report['scanned_orders'] ?? null]);
     $irr = $report['currencies']['IRR'] ?? [];

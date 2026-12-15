@@ -149,13 +149,14 @@ async function main() {
 
   // login
   await navigate(`${BASE}/wp-login.php`);
+  const loginLoaded = cdp.waitFor('Page.loadEventFired');
   await evaluate(`(() => {
     document.querySelector('#user_login').value = ${JSON.stringify(USER)};
     document.querySelector('#user_pass').value = ${JSON.stringify(PASS)};
     document.querySelector('#wp-submit').click();
     return true;
   })()`);
-  await cdp.waitFor('Page.loadEventFired');
+  await loginLoaded;
   await sleep(600);
   const loggedIn = await evaluate("location.href.includes('/wp-admin')");
   check('ورود به پنل مدیریت', loggedIn, await evaluate('location.href'));

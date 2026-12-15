@@ -47,7 +47,8 @@ final class OSH_Plugin
         if (!OSH_Upgrades::ensure()) {
             add_action('admin_notices', [OSH_Upgrades::class, 'notice']);
             return;
-        }        add_action('admin_menu', [self::class, 'menu']);
+        }
+        add_action('admin_menu', [self::class, 'menu']);
         add_action('admin_enqueue_scripts', [self::class, 'assets']);
         add_action('admin_post_osh_save_telegram', [self::class, 'saveTelegram']);
         add_action('admin_post_osh_test_telegram', [self::class, 'testTelegram']);
@@ -668,15 +669,17 @@ final class OSH_Plugin
                 }
             }
             $audit = $wpdb->get_results('SELECT * FROM ' . self::table('audit') . ' ORDER BY id DESC LIMIT 8');
-            $daily = $wpdb->get_results('SELECT DATE(created_at) d, COUNT(*) n FROM ' . self::table('audit') . ' WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) GROUP BY DATE(created_at) ORDER BY d');
+            $nowTimestamp = time();
+            $cutoff = wp_date('Y-m-d H:i:s', $nowTimestamp - 7 * DAY_IN_SECONDS);
+            $daily = $wpdb->get_results($wpdb->prepare('SELECT DATE(created_at) d, COUNT(*) n FROM ' . self::table('audit') . ' WHERE created_at >= %s GROUP BY DATE(created_at) ORDER BY d', $cutoff));
             $byDay = [];
             foreach ($daily as $row) {
                 $byDay[$row->d] = (int) $row->n;
             }
             $days = [];
             for ($i = 6; $i >= 0; $i--) {
-                $date = wp_date('Y-m-d', strtotime("-{$i} days"));
-                $days[] = ['label' => wp_date('l', strtotime($date)), 'value' => $byDay[$date] ?? 0];
+                $dayTimestamp = $nowTimestamp - $i * DAY_IN_SECONDS;
+                $days[] = ['label' => wp_date('l', $dayTimestamp), 'value' => $byDay[wp_date('Y-m-d', $dayTimestamp)] ?? 0];
             }
             $max = max(1, ...array_column($days, 'value'));
             $telegramProof = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('jobs') . " WHERE channel_key = 'telegram' AND status = 'done'");
@@ -774,6 +777,19 @@ final class OSH_Plugin
                         <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=' . $slug)); ?>"><span class="dashicons <?php echo esc_attr($icon); ?>" aria-hidden="true"></span><?php echo esc_html($label); ?></a>
                     <?php endforeach; ?>
                 </div>
+            </section>
+
+            <section class="osh-panel">
+                <h2>تنظیمات عمومی</h2>
+                <p class="osh-help">غیرفعال‌سازی افزونه داده‌های فروشگاه را حذف نمی‌کند. حذف کامل جدول‌ها و تنظیمات فقط هنگام حذف (Uninstall) افزونه و تنها اگر گزینه زیر را صریحاً فعال کنید انجام می‌شود. پیش از فعال‌کردن این گزینه از پایگاه داده پشتیبان کامل بگیرید.</p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_save_general', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_save_general">
+                    <label class="osh-check"><input type="checkbox" name="delete_data" value="1" <?php checked(get_option('osh_delete_data_on_uninstall', 'no'), 'yes'); ?>> حذف کامل داده‌های افزونه هنگام حذف افزونه (غیرقابل بازگشت)</label>
+                    <div class="osh-inline">
+                        <button class="button button-primary">ذخیره تنظیمات عمومی</button>
+                    </div>
+                </form>
             </section>
             <?php
         });
@@ -930,7 +946,7 @@ final class OSH_Plugin
             $catalogStock = sanitize_key(wp_unslash($_GET['catalog_stock'] ?? ''));
             $catalogType = sanitize_key(wp_unslash($_GET['catalog_type'] ?? ''));
             $catalogPage = max(1, (int) ($_GET['catalog_page'] ?? 1));
-            $catalogArgs = ['limit' => 20, 'page' => $catalogPage, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
+            $catalogArgs = ['limit' => 20, 'page' => $catalogPage, 'return' => 'objects', 'status' => 'publish', 'paginate' => true, 'orderby' => 'ID', 'order' => 'DESC'];
             if ($catalogQ !== '') {
                 $catalogArgs['s'] = $catalogQ;
                 $skuMatches = wc_get_products(['limit' => 10, 'return' => 'ids', 'sku' => $catalogQ]);
@@ -1193,7 +1209,7 @@ final class OSH_Plugin
                         <label>نرخ دلار<input type="number" name="rate_usd" step="1" min="1" value="<?php echo esc_attr($savedRates['USD'] ?? 60000); ?>"></label>
                         <label>نرخ یورو<input type="number" name="rate_eur" step="1" min="1" value="<?php echo esc_attr($savedRates['EUR'] ?? 65000); ?>"></label>
                         <label>نرخ درهم<input type="number" name="rate_aed" step="1" min="1" value="<?php echo esc_attr($savedRates['AED'] ?? 16000); ?>"></label>
-                        <label>دسته‌بندی<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>" <?php selected((int) ($editing->category_id ?? 0), (int) $cat->term_id); ?>><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                        <label>دسته‌بندی<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
                     </div>
                     <label class="osh-wide">محصولات (چندتایی، اختیاری)<select name="products[]" multiple size="5"><?php foreach ($marketProducts as $marketProduct) : ?><option value="<?php echo esc_attr($marketProduct->get_id()); ?>"><?php echo esc_html($marketProduct->get_name()); ?></option><?php endforeach; ?></select></label>
                     <button class="button button-secondary">پیش‌نمایش گروهی</button>
@@ -2788,7 +2804,8 @@ final class OSH_Plugin
     }
 
     public static function publishTelegram(): void
-    {        self::guard('osh_nonce', 'osh_publish_telegram');
+    {
+        self::guard('osh_nonce', 'osh_publish_telegram');
         $connector = OSH_Connector_Registry::get('telegram');
         $status = $connector ? $connector->status() : ['configured' => false];
         $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
@@ -2808,20 +2825,24 @@ final class OSH_Plugin
         self::redirect('osh-channels', 'انتشار محصول در صف قرار گرفت (شناسه ' . $jobId . ').');
     }
 
-public static function applyPricing(): void
+    public static function applyPricing(): void
     {
         self::guard('osh_nonce', 'osh_apply_pricing');
         if (!self::wooActive()) {
             self::redirect('osh-pricing', 'ووکامرس فعال نیست.', 'error');
         }
         $mode = ($_POST['mode'] ?? 'percent') === 'fixed' ? 'fixed' : (($_POST['mode'] ?? '') === 'set' ? 'set' : 'percent');
-        $amount = (float) ($_POST['amount'] ?? 0);
-        if (!is_finite($amount)) {
-            $amount = 0.0;
+        $amountValue = self::parseFiniteNumber($_POST['amount'] ?? 0);
+        if ($amountValue === null) {
+            self::redirect('osh-pricing', 'مقدار تغییر قیمت نامعتبر است.', 'error');
         }
-        $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
+        $amount = $mode === 'percent' ? max(-95, min(500, $amountValue)) : max(-1.0e12, min(1.0e12, $amountValue));
         $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
         $category = (int) ($_POST['category'] ?? 0);
+        $categoryCheck = self::validatePriceCategory($category);
+        if (!$categoryCheck['ok']) {
+            self::redirect('osh-pricing', $categoryCheck['error'], 'error');
+        }
         $selected = array_values(array_unique(array_map('intval', (array) ($_POST['products'] ?? []))));
         if (($_POST['scope'] ?? '') === 'catalog' && !$selected) {
             self::redirect('osh-pricing', 'حداقل یک محصول از کاتالوگ انتخاب کنید.', 'error');
@@ -2831,6 +2852,9 @@ public static function applyPricing(): void
 
         if ($phase === 'preview') {
             $result = self::applyPriceBatch($options + ['dryRun' => true]);
+            if (!empty($result['error'])) {
+                self::redirect('osh-pricing', $result['error'], 'error');
+            }
             set_transient('osh_price_preview_' . get_current_user_id(), [
                 'params' => ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'selected' => count($selected), 'at' => current_time('mysql')],
                 'rows' => $result['rows']
@@ -2864,7 +2888,11 @@ public static function applyPricing(): void
     public static function applyPriceBatch(array $options): array
     {
         $mode = in_array($options['mode'] ?? 'percent', ['percent', 'fixed', 'set'], true) ? $options['mode'] : 'percent';
-        $amount = (float) ($options['amount'] ?? 0);
+        $amountValue = self::parseFiniteNumber($options['amount'] ?? 0);
+        if ($amountValue === null) {
+            return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => 'مقدار تغییر قیمت نامعتبر است.'];
+        }
+        $amount = $mode === 'percent' ? max(-95, min(500, $amountValue)) : max(-1.0e12, min(1.0e12, $amountValue));
         $round = max(1, (int) ($options['round'] ?? 1000));
         $category = (int) ($options['category'] ?? 0);
         $productId = (int) ($options['productId'] ?? 0);
@@ -2872,13 +2900,14 @@ public static function applyPricing(): void
         $min = max(0, (float) ($options['min'] ?? 0));
         $max = isset($options['max']) ? (float) $options['max'] : null;
         $dryRun = !empty($options['dryRun']);
+        $categoryCheck = self::validatePriceCategory($category);
+        if (!$categoryCheck['ok']) {
+            return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => $categoryCheck['error']];
+        }
 
         $args = ['limit' => 100, 'page' => 1, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
         if ($category) {
-            $term = get_term($category, 'product_cat');
-            if ($term && !is_wp_error($term)) {
-                $args['category'] = [$term->slug];
-            }
+            $args['category'] = [$categoryCheck['slug']];
         }
         if ($productIds) {
             $args['include'] = $productIds;
@@ -2946,23 +2975,75 @@ public static function applyPricing(): void
         return ['batchId' => $batchId, 'rows' => $rows, 'applied' => false, 'queued' => count($pending)];
     }
 
+    /** Validates a category filter: 0 means all; any non-zero ID must be a real product_cat term. */
+    public static function validatePriceCategory(int $category): array
+    {
+        if ($category === 0) {
+            return ['ok' => true, 'slug' => '', 'error' => ''];
+        }
+        if ($category < 0) {
+            return ['ok' => false, 'slug' => '', 'error' => 'دسته‌بندی انتخاب‌شده نامعتبر است.'];
+        }
+        $term = get_term($category, 'product_cat');
+        if (!$term || is_wp_error($term) || ($term->taxonomy ?? '') !== 'product_cat') {
+            return ['ok' => false, 'slug' => '', 'error' => 'دسته‌بندی انتخاب‌شده وجود ندارد یا از نوع دسته محصول نیست.'];
+        }
+        return ['ok' => true, 'slug' => (string) $term->slug, 'error' => ''];
+    }
+
+    /** Parses a scalar numeric input into a finite float, or returns null for invalid input. */
+    public static function parseFiniteNumber($raw): ?float
+    {
+        if (!is_scalar($raw)) {
+            return null;
+        }
+        $text = trim((string) $raw);
+        if ($text === '' || !is_numeric($text)) {
+            return null;
+        }
+        $value = (float) $text;
+        return is_finite($value) ? $value : null;
+    }
+
+    /** Validates and parses posted currency rates; rejects non-finite or non-positive values. */
+    public static function parseCurrencyRates(array $input): array
+    {
+        $defaults = ['USD' => 60000.0, 'EUR' => 65000.0, 'AED' => 16000.0];
+        $rates = ['IRT' => 1.0, 'IRR' => 0.1];
+        foreach ($defaults as $code => $default) {
+            $key = 'rate_' . strtolower($code);
+            if (!array_key_exists($key, $input)) {
+                $rates[$code] = $default;
+                continue;
+            }
+            $value = self::parseFiniteNumber($input[$key]);
+            if ($value === null) {
+                return ['ok' => false, 'rates' => [], 'error' => 'نرخ ارز نامعتبر است.'];
+            }
+            if ($value < 1 || $value > 1.0e12) {
+                return ['ok' => false, 'rates' => [], 'error' => 'نرخ ارز باید عددی متناهی و بزرگ‌تر یا مساوی ۱ باشد.'];
+            }
+            $rates[$code] = $value;
+        }
+        return ['ok' => true, 'rates' => $rates, 'error' => ''];
+    }
+
     public static function convertCurrency(): void
     {
         self::guard('osh_nonce', 'osh_convert_currency');
         $currencies = ['IRT', 'IRR', 'USD', 'EUR', 'AED'];
-        $amount = (float) ($_POST['amount'] ?? 0);
+        $amountValue = self::parseFiniteNumber($_POST['amount'] ?? 0);
         $from = strtoupper(sanitize_key($_POST['from'] ?? 'USD'));
         $to = strtoupper(sanitize_key($_POST['to'] ?? 'IRT'));
-        if (!in_array($from, $currencies, true) || !in_array($to, $currencies, true) || !is_finite($amount) || $amount < 0) {
+        if (!in_array($from, $currencies, true) || !in_array($to, $currencies, true) || $amountValue === null || $amountValue < 0) {
             self::redirect('osh-pricing', 'ورودی تبدیل ارز نامعتبر است.', 'error');
         }
-        $rates = [
-            'IRT' => 1.0,
-            'IRR' => 0.1,
-            'USD' => max(1, (float) ($_POST['rate_usd'] ?? 60000)),
-            'EUR' => max(1, (float) ($_POST['rate_eur'] ?? 65000)),
-            'AED' => max(1, (float) ($_POST['rate_aed'] ?? 16000))
-        ];
+        $amount = $amountValue;
+        $rateCheck = self::parseCurrencyRates($_POST);
+        if (!$rateCheck['ok']) {
+            self::redirect('osh-pricing', $rateCheck['error'], 'error');
+        }
+        $rates = $rateCheck['rates'];
         update_option('osh_currency_rates', $rates, false);
         $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
         $raw = OSH_Pricing::convert($amount, $from, $to, $rates);
@@ -2981,12 +3062,13 @@ public static function applyPricing(): void
         if (!$category && !$productIds) {
             return [];
         }
+        $categoryCheck = self::validatePriceCategory($category);
+        if (!$categoryCheck['ok']) {
+            return [];
+        }
         $args = ['limit' => 100, 'page' => 1, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
         if ($category) {
-            $term = get_term($category, 'product_cat');
-            if ($term && !is_wp_error($term)) {
-                $args['category'] = [$term->slug];
-            }
+            $args['category'] = [$categoryCheck['slug']];
         }
         if ($productIds) {
             $args['include'] = array_map('intval', $productIds);
@@ -3029,17 +3111,23 @@ public static function applyPricing(): void
         if (!in_array($from, $currencies, true) || !in_array($to, $currencies, true)) {
             self::redirect('osh-pricing', 'ارز نامعتبر است.', 'error');
         }
-        $rates = [
-            'IRT' => 1.0,
-            'IRR' => 0.1,
-            'USD' => max(1, (float) ($_POST['rate_usd'] ?? 60000)),
-            'EUR' => max(1, (float) ($_POST['rate_eur'] ?? 65000)),
-            'AED' => max(1, (float) ($_POST['rate_aed'] ?? 16000))
-        ];
+        $rateCheck = self::parseCurrencyRates($_POST);
+        if (!$rateCheck['ok']) {
+            self::redirect('osh-pricing', $rateCheck['error'], 'error');
+        }
+        $marginValue = self::parseFiniteNumber($_POST['margin'] ?? 0);
+        if ($marginValue === null) {
+            self::redirect('osh-pricing', 'درصد سود/تخفیف نامعتبر است.', 'error');
+        }
+        $margin = max(-95, min(500, $marginValue));
+        $category = (int) ($_POST['category'] ?? 0);
+        $categoryCheck = self::validatePriceCategory($category);
+        if (!$categoryCheck['ok']) {
+            self::redirect('osh-pricing', $categoryCheck['error'], 'error');
+        }
+        $rates = $rateCheck['rates'];
         update_option('osh_currency_rates', $rates, false);
         $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
-        $margin = max(-95, min(500, (float) ($_POST['margin'] ?? 0)));
-        $category = (int) ($_POST['category'] ?? 0);
         $productIds = array_map('intval', (array) ($_POST['products'] ?? []));
         $targets = self::collectPriceTargets($category, $productIds);
         if (!$targets) {
@@ -3160,7 +3248,7 @@ public static function applyPricing(): void
             self::redirect('osh-pricing', 'نرخ باید عددی مثبت باشد.', 'error');
         }
         $unit = in_array($_POST['unit'] ?? '', ['toman', 'toman_per_gram'], true) ? $_POST['unit'] : 'toman';
-        $wpdb->insert(self::table('market_rates'), [
+        $inserted = $wpdb->insert(self::table('market_rates'), [
             'indicator' => $indicator,
             'rate' => $rate,
             'unit' => $unit,
@@ -3169,6 +3257,9 @@ public static function applyPricing(): void
             'entered_by' => get_current_user_id(),
             'note' => sanitize_textarea_field(wp_unslash($_POST['note'] ?? ''))
         ], ['%s', '%f', '%s', '%s', '%s', '%d', '%s']);
+        if (!$inserted || (int) $wpdb->insert_id <= 0) {
+            self::redirect('osh-pricing', 'ثبت نرخ بازار ناموفق بود.', 'error');
+        }
         self::audit('market_rate_saved', 'market_rate', (int) $wpdb->insert_id, ['indicator' => $indicator, 'rate' => $rate, 'unit' => $unit]);
         self::redirect('osh-pricing', 'نرخ بازار ثبت شد (Snapshot).');
     }
@@ -3186,12 +3277,14 @@ public static function applyPricing(): void
             $indicator = 'none';
         }
         $share = max(0, min(100, (int) ($_POST['dependency'] ?? 100)));
-        $wpdb->replace(self::table('product_market'), [
+        if ($wpdb->replace(self::table('product_market'), [
             'product_id' => $productId,
             'indicator' => $indicator,
             'dependency_percent' => $share,
             'updated_at' => current_time('mysql')
-        ]);
+        ]) === false) {
+            self::redirect('osh-pricing', 'ذخیره وابستگی بازار ناموفق بود.', 'error');
+        }
         self::audit('product_market_saved', 'product', $productId, ['indicator' => $indicator, 'dependency' => $share]);
         self::redirect('osh-pricing', 'وابستگی بازار محصول ذخیره شد.');
     }
@@ -3293,10 +3386,14 @@ public static function applyPricing(): void
             }
             $availableVariations = [];
             foreach ($products as $campaignProduct) {
-                if (!$campaignProduct->is_type('variable')) continue;
+                if (!$campaignProduct->is_type('variable')) {
+                    continue;
+                }
                 foreach ($campaignProduct->get_children() as $variationId) {
                     $variation = wc_get_product($variationId);
-                    if ($variation) $availableVariations[] = ['pair' => $campaignProduct->get_id() . ':' . $variationId, 'label' => $campaignProduct->get_name() . ' / ' . $variation->get_name()];
+                    if ($variation) {
+                        $availableVariations[] = ['pair' => $campaignProduct->get_id() . ':' . $variationId, 'label' => $campaignProduct->get_name() . ' / ' . $variation->get_name()];
+                    }
                 }
             }
             $counts = [];
@@ -3310,8 +3407,12 @@ public static function applyPricing(): void
                 $day = wp_date('Y-m-d', strtotime("+{$dayOffset} days"));
                 $names = [];
                 foreach ($campaigns as $row) {
-                    if ($row->status === 'cancelled') continue;
-                    if (substr($row->start_at, 0, 10) <= $day && substr($row->end_at, 0, 10) >= $day) $names[] = $row->name;
+                    if ($row->status === 'cancelled') {
+                        continue;
+                    }
+                    if (substr($row->start_at, 0, 10) <= $day && substr($row->end_at, 0, 10) >= $day) {
+                        $names[] = $row->name;
+                    }
                 }
                 if ($names) $calendarDays[$day] = $names;
             }
@@ -3431,28 +3532,87 @@ public static function applyPricing(): void
         });
     }
 
+    /** Validates posted "parent:variation" pairs without allowing malformed rows or foreign variations. */
+    public static function parseCampaignVariations($raw): array
+    {
+        if ($raw === null || $raw === '') {
+            return ['ok' => true, 'pairs' => [], 'error' => ''];
+        }
+        if (!is_array($raw)) {
+            return ['ok' => false, 'pairs' => [], 'error' => 'شناسه Variation نامعتبر است.'];
+        }
+        $pairs = [];
+        $seen = [];
+        foreach ($raw as $pair) {
+            if (!is_scalar($pair)) {
+                return ['ok' => false, 'pairs' => [], 'error' => 'شناسه Variation نامعتبر است.'];
+            }
+            $pairText = sanitize_text_field(wp_unslash((string) $pair));
+            if (!preg_match('/^[1-9]\d*:[1-9]\d*$/D', $pairText)) {
+                return ['ok' => false, 'pairs' => [], 'error' => 'شناسه Variation نامعتبر است.'];
+            }
+            [$parentId, $variationId] = array_map('intval', explode(':', $pairText));
+            $variation = function_exists('wc_get_product') ? wc_get_product($variationId) : null;
+            if (!$variation || (int) $variation->get_parent_id() !== $parentId) {
+                return ['ok' => false, 'pairs' => [], 'error' => 'Variation انتخاب‌شده متعلق به محصول والد نیست.'];
+            }
+            $pairKey = $parentId . ':' . $variationId;
+            if (!isset($seen[$pairKey])) {
+                $seen[$pairKey] = true;
+                $pairs[] = [$parentId, $variationId];
+            }
+        }
+        return ['ok' => true, 'pairs' => $pairs, 'error' => ''];
+    }
+
     public static function saveCampaign(): void
     {
         self::guard('osh_nonce', 'osh_save_campaign');
         global $wpdb;
+        if (!self::wooActive()) {
+            self::redirect('osh-campaigns', 'ووکامرس فعال نیست.', 'error');
+        }
         $id = (int) ($_POST['campaign_id'] ?? 0);
+        $amountValue = self::parseFiniteNumber($_POST['amount'] ?? 0);
+        if ($amountValue === null) {
+            self::redirect('osh-campaigns', 'مقدار تخفیف باید عددی متناهی باشد.', 'error');
+        }
         $data = [
             'name' => sanitize_text_field(wp_unslash($_POST['name'] ?? '')),
             'description' => sanitize_text_field(wp_unslash($_POST['description'] ?? '')),
             'start_at' => str_replace('T', ' ', sanitize_text_field(wp_unslash($_POST['start_at'] ?? ''))),
             'end_at' => str_replace('T', ' ', sanitize_text_field(wp_unslash($_POST['end_at'] ?? ''))),
             'type' => sanitize_key(wp_unslash($_POST['type'] ?? 'percent')),
-            'amount' => (float) ($_POST['amount'] ?? 0),
+            'amount' => $amountValue,
             'round_to' => max(1, min(1_000_000, (int) ($_POST['round_to'] ?? 1000))),
             'channels' => implode(',', array_values(array_intersect(['woocommerce', 'telegram', 'torob'], array_map('sanitize_key', (array) ($_POST['channels'] ?? []))))),
             'category_id' => (int) ($_POST['category'] ?? 0),
             'show_label' => isset($_POST['show_label']) ? 1 : 0,
             'show_strikethrough' => isset($_POST['show_strikethrough']) ? 1 : 0
         ];
-        $productIds = array_values(array_unique(array_map('intval', (array) ($_POST['products'] ?? []))));
+        $productIds = [];
+        foreach ((array) ($_POST['products'] ?? []) as $rawProductId) {
+            $productId = is_scalar($rawProductId) ? (int) $rawProductId : 0;
+            if ($productId <= 0 || !wc_get_product($productId)) {
+                self::redirect('osh-campaigns', 'محصول انتخاب‌شده پیدا نشد.', 'error');
+            }
+            $productIds[] = $productId;
+        }
+        $productIds = array_values(array_unique($productIds));
+        $variationCheck = self::parseCampaignVariations($_POST['variations'] ?? []);
+        if (!$variationCheck['ok']) {
+            self::redirect('osh-campaigns', $variationCheck['error'], 'error');
+        }
+        $variationPairs = $variationCheck['pairs'];
         $check = OSH_Campaigns::validate($data);
         if (!$check['ok']) {
             self::redirect('osh-campaigns', implode(' · ', $check['errors']), 'error');
+        }
+        if ($data['category_id'] !== 0) {
+            $categoryCheck = self::validatePriceCategory($data['category_id']);
+            if (!$categoryCheck['ok']) {
+                self::redirect('osh-campaigns', $categoryCheck['error'], 'error');
+            }
         }
         if (!$productIds && !$data['category_id']) {
             self::redirect('osh-campaigns', 'حداقل یک محصول یا یک دسته‌بندی انتخاب کن.', 'error');
@@ -3460,33 +3620,42 @@ public static function applyPricing(): void
         $data['updated_at'] = current_time('mysql');
         if ($id) {
             $existing = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
-            if ($existing && $existing->status === 'running') {
+            if (!$existing) {
+                self::redirect('osh-campaigns', 'کمپین برای ویرایش پیدا نشد.', 'error');
+            }
+            if ($existing->status === 'running') {
                 self::redirect('osh-campaigns', 'کمپین در حال اجراست؛ اول آن را پایان بده.', 'error');
             }
-            if ($existing && in_array($existing->status, ['ended', 'cancelled'], true)) {
+            if (in_array($existing->status, ['ended', 'cancelled'], true)) {
                 $data['status'] = 'draft';
             }
-            $wpdb->update(self::table('campaigns'), $data, ['id' => $id]);
+            if ($wpdb->update(self::table('campaigns'), $data, ['id' => $id]) === false) {
+                self::redirect('osh-campaigns', 'ذخیره کمپین ناموفق بود.', 'error');
+            }
         } else {
             $data['created_at'] = current_time('mysql');
             $data['status'] = 'draft';
-            $wpdb->insert(self::table('campaigns'), $data);
+            if (!$wpdb->insert(self::table('campaigns'), $data) || (int) $wpdb->insert_id <= 0) {
+                self::redirect('osh-campaigns', 'ثبت کمپین ناموفق بود.', 'error');
+            }
             $id = (int) $wpdb->insert_id;
         }
         OSH_Campaigns::setOwnershipPolicy($id, isset($_POST['overwrite_owned']) ? 'overwrite' : 'skip');
-        $wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']);
-        foreach ($productIds as $productId) {
-            $wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => 0], ['%d', '%d', '%d']);
+        if ($wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']) === false) {
+            self::redirect('osh-campaigns', 'به‌روزرسانی محصولات کمپین ناموفق بود.', 'error');
         }
-        foreach ((array) ($_POST['variations'] ?? []) as $pair) {
-            [$parentId, $variationId] = array_map('intval', explode(':', sanitize_text_field(wp_unslash($pair))));
-            $variation = $variationId ? wc_get_product($variationId) : null;
-            if ($variation && (int) $variation->get_parent_id() === $parentId) {
-                $wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $parentId, 'variation_id' => $variationId], ['%d', '%d', '%d']);
+        foreach ($productIds as $productId) {
+            if ($wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => 0], ['%d', '%d', '%d']) === false) {
+                self::redirect('osh-campaigns', 'ذخیره محصولات کمپین ناموفق بود.', 'error');
+            }
+        }
+        foreach ($variationPairs as [$parentId, $variationId]) {
+            if ($wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $parentId, 'variation_id' => $variationId], ['%d', '%d', '%d']) === false) {
+                self::redirect('osh-campaigns', 'ذخیره Variationهای کمپین ناموفق بود.', 'error');
             }
         }
         OSH_Campaigns::flushTargetCache();
-        self::audit('campaign_saved', 'campaign', $id, ['name' => $data['name'], 'products' => count($productIds), 'channels' => $data['channels']]);
+        self::audit('campaign_saved', 'campaign', $id, ['name' => $data['name'], 'products' => count($productIds), 'variations' => count($variationPairs), 'channels' => $data['channels']]);
         self::rescheduleCampaign($id);
         if (($_POST['phase'] ?? 'save') === 'preview') {
             $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
@@ -3641,8 +3810,12 @@ public static function applyPricing(): void
         if (!$check['ok']) {
             self::redirect('osh-campaigns', $check['reason'], 'error');
         }
-        $wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']);
-        $wpdb->delete(self::table('campaigns'), ['id' => $id], ['%d']);
+        if ($wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']) === false) {
+            self::redirect('osh-campaigns', 'حذف انتخاب‌های کمپین ناموفق بود.', 'error');
+        }
+        if ($wpdb->delete(self::table('campaigns'), ['id' => $id], ['%d']) !== 1) {
+            self::redirect('osh-campaigns', 'حذف کمپین ناموفق بود.', 'error');
+        }
         self::audit('campaign_deleted', 'campaign', $id);
         self::rescheduleCampaign($id);
         self::redirect('osh-campaigns', 'کمپین حذف شد.');
@@ -4124,7 +4297,19 @@ public static function applyPricing(): void
     public static function csvSafeCell($value): string
     {
         $text = (string) $value;
-        if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        if ($text === '') {
+            return '';
+        }
+        if (in_array($text[0], ["\t", "\r", "\n"], true)) {
+            return "'" . $text;
+        }
+        // Spreadsheet apps may ignore leading whitespace/control characters before
+        // evaluating a formula prefix, so inspect the first non-whitespace byte.
+        $leadingTrimmed = preg_replace('/^[\x00-\x20\x7F\p{Z}\x{FEFF}]+/u', '', $text);
+        if (!is_string($leadingTrimmed)) {
+            $leadingTrimmed = preg_replace('/^[\x00-\x20\x7F]+/', '', $text);
+        }
+        if ($leadingTrimmed !== '' && in_array($leadingTrimmed[0], ['=', '+', '-', '@'], true)) {
             return "'" . $text;
         }
         return $text;
@@ -4178,12 +4363,28 @@ public static function applyPricing(): void
             self::redirect('osh-pricing', 'کانال نامعتبر است.', 'error');
         }
         $mode = in_array($_POST['mode'] ?? '', ['percent', 'fixed', 'set'], true) ? $_POST['mode'] : 'percent';
-        $amount = (float) ($_POST['amount'] ?? 0);
-        $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
-        $wpdb->insert(self::table('price_rules'), [
+        $amountValue = self::parseFiniteNumber($_POST['amount'] ?? 0);
+        if ($amountValue === null) {
+            self::redirect('osh-pricing', 'مقدار قاعده کانال نامعتبر است.', 'error');
+        }
+        $amount = $mode === 'percent' ? max(-95, min(500, $amountValue)) : max(-1.0e12, min(1.0e12, $amountValue));
+        $categoryId = (int) ($_POST['category'] ?? 0);
+        if ($categoryId > 0) {
+            $categoryCheck = self::validatePriceCategory($categoryId);
+            if (!$categoryCheck['ok']) {
+                self::redirect('osh-pricing', $categoryCheck['error'], 'error');
+            }
+        } elseif ($categoryId < 0) {
+            self::redirect('osh-pricing', 'دسته‌بندی انتخاب‌شده نامعتبر است.', 'error');
+        }
+        $productId = max(0, (int) ($_POST['product'] ?? 0));
+        if ($productId > 0 && (!function_exists('wc_get_product') || !wc_get_product($productId))) {
+            self::redirect('osh-pricing', 'محصول انتخاب‌شده پیدا نشد.', 'error');
+        }
+        $inserted = $wpdb->insert(self::table('price_rules'), [
             'channel_key' => $channel,
-            'category_id' => (int) ($_POST['category'] ?? 0),
-            'product_id' => (int) ($_POST['product'] ?? 0),
+            'category_id' => $categoryId,
+            'product_id' => $productId,
             'priority' => max(0, min(1000, (int) ($_POST['priority'] ?? 10))),
             'mode' => $mode,
             'amount' => $amount,
@@ -4191,6 +4392,9 @@ public static function applyPricing(): void
             'active' => 1,
             'created_at' => current_time('mysql')
         ]);
+        if (!$inserted || (int) $wpdb->insert_id <= 0) {
+            self::redirect('osh-pricing', 'ثبت قاعده کانال ناموفق بود.', 'error');
+        }
         self::audit('channel_rule_saved', 'price_rule', (int) $wpdb->insert_id, ['channel' => $channel, 'mode' => $mode, 'amount' => $amount]);
         self::redirect('osh-pricing', 'قاعده کانال ذخیره شد.');
     }
@@ -4200,10 +4404,14 @@ public static function applyPricing(): void
         self::guard('osh_nonce', 'osh_delete_channel_rule');
         global $wpdb;
         $id = (int) ($_POST['rule_id'] ?? 0);
-        if ($id) {
-            $wpdb->delete(self::table('price_rules'), ['id' => $id], ['%d']);
-            self::audit('channel_rule_deleted', 'price_rule', $id);
+        if ($id <= 0) {
+            self::redirect('osh-pricing', 'قاعده کانال پیدا نشد.', 'error');
         }
+        $deleted = $wpdb->delete(self::table('price_rules'), ['id' => $id], ['%d']);
+        if ($deleted !== 1) {
+            self::redirect('osh-pricing', 'قاعده کانال پیدا نشد یا قبلاً حذف شده است.', 'error');
+        }
+        self::audit('channel_rule_deleted', 'price_rule', $id);
         self::redirect('osh-pricing', 'قاعده حذف شد.');
     }
 
@@ -4392,16 +4600,39 @@ public static function applyPricing(): void
         if (!in_array($channelKey, $validChannels, true)) {
             self::redirect('osh-automation', 'کانال هدف قاعده نامعتبر است.', 'error');
         }
-        $wpdb->insert(self::table('rules'), [
-            'name' => sanitize_text_field(wp_unslash($_POST['name'] ?? '')),
+        $name = sanitize_text_field(wp_unslash($_POST['name'] ?? ''));
+        if (trim($name) === '') {
+            self::redirect('osh-automation', 'نام قاعده لازم است.', 'error');
+        }
+        $categoryId = (int) ($_POST['category'] ?? 0);
+        if ($categoryId !== 0) {
+            $categoryCheck = self::validatePriceCategory($categoryId);
+            if (!$categoryCheck['ok']) {
+                self::redirect('osh-automation', $categoryCheck['error'], 'error');
+            }
+        }
+        $thresholdRaw = $_POST['threshold'] ?? '';
+        if (!is_scalar($thresholdRaw)) {
+            self::redirect('osh-automation', 'مقدار شرط نامعتبر است.', 'error');
+        }
+        $thresholdText = trim((string) $thresholdRaw);
+        if ($thresholdText === '' || !is_numeric($thresholdText) || !is_finite((float) $thresholdText)) {
+            self::redirect('osh-automation', 'مقدار شرط باید عددی باشد.', 'error');
+        }
+        $threshold = (int) $thresholdText;
+        $inserted = $wpdb->insert(self::table('rules'), [
+            'name' => $name,
             'channel_key' => $channelKey,
-            'category_id' => (int) ($_POST['category'] ?? 0),
+            'category_id' => $categoryId,
             'operator' => $operator,
-            'threshold' => (int) ($_POST['threshold'] ?? 0),
+            'threshold' => $threshold,
             'action' => $ruleAction,
             'active' => 1,
             'created_at' => current_time('mysql')
         ]);
+        if (!$inserted || (int) $wpdb->insert_id <= 0) {
+            self::redirect('osh-automation', 'ثبت قاعده ناموفق بود.', 'error');
+        }
         self::audit('rule_saved', 'rule', (int) $wpdb->insert_id, ['operator' => $operator, 'action' => $ruleAction]);
         self::redirect('osh-automation', 'قاعده ذخیره شد.');
     }
@@ -4411,14 +4642,19 @@ public static function applyPricing(): void
         self::guard('osh_nonce', 'osh_delete_rule');
         global $wpdb;
         $id = (int) ($_POST['rule_id'] ?? 0);
-        if ($id) {
-            $rule = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('rules') . ' WHERE id = %d', $id));
-            if ($rule) {
-                OSH_Automation::releaseRule($id, (string) $rule->channel_key);
-            }
-            $wpdb->delete(self::table('rules'), ['id' => $id], ['%d']);
-            self::audit('rule_deleted', 'rule', $id);
+        if ($id <= 0) {
+            self::redirect('osh-automation', 'قاعده پیدا نشد.', 'error');
         }
+        $rule = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('rules') . ' WHERE id = %d', $id));
+        if (!$rule) {
+            self::redirect('osh-automation', 'قاعده پیدا نشد یا قبلاً حذف شده است.', 'error');
+        }
+        OSH_Automation::releaseRule($id, (string) $rule->channel_key);
+        $deleted = $wpdb->delete(self::table('rules'), ['id' => $id], ['%d']);
+        if ($deleted !== 1) {
+            self::redirect('osh-automation', 'حذف قاعده ناموفق بود.', 'error');
+        }
+        self::audit('rule_deleted', 'rule', $id);
         self::redirect('osh-automation', 'قاعده حذف شد.');
     }
 
@@ -4427,14 +4663,18 @@ public static function applyPricing(): void
         self::guard('osh_nonce', 'osh_toggle_rule');
         global $wpdb;
         $id = (int) ($_POST['rule_id'] ?? 0);
-        if ($id) {
-            $rule = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('rules') . ' WHERE id = %d', $id));
-            $wpdb->query($wpdb->prepare('UPDATE ' . self::table('rules') . ' SET active = 1 - active WHERE id = %d', $id));
-            if ($rule && (int) $rule->active === 1) {
-                OSH_Automation::releaseRule($id, (string) $rule->channel_key);
-            }
-            self::audit('rule_toggled', 'rule', $id);
+        $rule = $id > 0 ? $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('rules') . ' WHERE id = %d', $id)) : null;
+        if (!$rule) {
+            self::redirect('osh-automation', 'قاعده پیدا نشد.', 'error');
         }
+        $updated = $wpdb->query($wpdb->prepare('UPDATE ' . self::table('rules') . ' SET active = 1 - active WHERE id = %d', $id));
+        if ($updated !== 1) {
+            self::redirect('osh-automation', 'تغییر وضعیت قاعده ناموفق بود.', 'error');
+        }
+        if ((int) $rule->active === 1) {
+            OSH_Automation::releaseRule($id, (string) $rule->channel_key);
+        }
+        self::audit('rule_toggled', 'rule', $id);
         self::redirect('osh-automation', 'وضعیت قاعده تغییر کرد.');
     }
 
@@ -4454,7 +4694,7 @@ public static function applyPricing(): void
         self::redirect('osh-automation', $message, !empty($result['notifications_failed']) ? 'error' : 'success');
     }
 
-public static function undoPricing(): void
+    public static function undoPricing(): void
     {
         self::guard('osh_nonce', 'osh_undo_pricing');
         if (!self::wooActive()) {
@@ -4713,7 +4953,6 @@ public static function undoPricing(): void
             'status' => 200,
             'headers' => $baseHeaders + [
                 'Content-Type' => 'application/rss+xml; charset=utf-8',
-                'Cache-Control' => 'private, max-age=600',
             ],
             'body' => $xml,
         ];

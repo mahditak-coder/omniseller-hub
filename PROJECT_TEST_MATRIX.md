@@ -1,46 +1,67 @@
 # OmniSeller Hub — Test Matrix
 
-Last updated: 2026-12-16 (session start)
+Last updated: 2026-12-16 (completion session)
 
 ## Environments
 
 | Env | Purpose | Safety | Notes |
 |---|---|---|---|
-| `runtime/ci-repro` (DB `osh_ci_repro`) | Local WordPress integration/browser testing | Disposable/test-writable | WP 7.2, WC 11.3.2, PHP 8.5.13, MariaDB, HPOS enabled baseline. Never production. |
-| GitHub Actions ubuntu-latest | CI unit + integration + Chromium CDP | Hosted disposable MySQL/WordPress | PHP 8.1 & 8.3 unit matrix; PHP 8.3 integration matrix; HPOS enabled. |
-| Production store `wordpress/` (DB `woo100`) | Owner live store | DO NOT TOUCH without explicit authorization | Must remain untouched. |
-| QA clone `runtime/osh-1319` | Older QA clone | DO NOT TOUCH | Preserve existing data. |
+| `runtime/ci-repro` (DB `osh_ci_repro`) | Local WordPress integration/browser/package/uninstall rehearsal | Disposable/test-writable | WP 7.2, WC 11.3.2, PHP 8.5.13, MariaDB 13.1.2. HPOS enabled for default runs; temporarily disabled for legacy run then restored. Never production. |
+| GitHub Actions ubuntu-latest | CI unit + integration + Chromium CDP | Hosted disposable MySQL/WordPress | `.github/workflows/tests.yml`: PHP 8.1 & 8.3 lint/unit; PHP 8.3 integration + browser. |
+| Production store `wordpress/` (DB `woo100`) | Owner live store | DO NOT TOUCH without explicit authorization | Untouched. |
+| QA clone `runtime/osh-1319` | Older QA clone | DO NOT TOUCH | Untouched. |
 
-## Baseline executed evidence (prior remediation, inspected run)
+## Baseline executed evidence (prior remediation)
 
 - PHP lint: 44 files PASS.
 - Unit tests: 5 files / 107 checks PASS.
-- Integration tests: 22 suites / 382 checks PASS on `osh_ci_repro` (HPOS enabled).
-- Browser: GitHub Actions Chromium/CDP smoke PASS; local rerun not executed in that session.
-- GitHub Actions run `49640827428` on `329b702` = **success** all 3 jobs.
+- Integration tests: 22 suites / 382 checks PASS (HPOS enabled).
+- GitHub Actions run `49640827428` on `329b702` = success all 3 jobs.
 
-## Completion mission planned test layers
+## Completion test layers and status
 
-| Layer | Tooling | Status | Notes |
+| Layer | Tooling | Status | Evidence / notes |
 |---|---|---|---|
-| 1. Syntax/static analysis | `php -l`, scans | IN_PROGRESS | Extend to full source audit; check JS/CSS syntax. |
-| 2. Unit tests | `tests/test-*.php` | OPEN | Keep existing, add new unit cases (pricing, reports, utils, automation). |
-| 3. Integration tests | WP-CLI `run-integration.sh` | OPEN | Existing 22 suites; add completion suites for fixes. |
-| 4. Security tests | `test-security.php` + dedicated checks | OPEN | Handler guards, nonces, caps, SQL/XSS/SSRF/redaction/CSV. |
-| 5. Regression tests | Existing + new | OPEN | Every fixed issue gets regression check. |
-| 6. DB/migration tests | activation/upgrade suites | OPEN | Verify interrupted/partial recovery simulation; real fixtures still open. |
-| 7. Failure recovery | remediation suites | OPEN | Extend fault injection, partial writes, retries, timeouts. |
-| 8. Concurrency/idempotency | disposable integration | OPEN | Advisory lock/lifecycle/queue/campaign/job duplicate scenarios. |
-| 9. Browser/admin workflow | `tests/browser/cdp-smoke.mjs` | OPEN | Local Chromium availability check; CI runs CDP smoke. Add workflows for new fixes if needed. |
-| 10. Accessibility/usability | browser/static audit | OPEN | Keyboard focus, labels, contrast, RTL, status wording; document limits. |
-| 11. Compatibility matrix | HPOS on/off; PHP/WP/WC versions | OPEN | HPOS disabled needs dedicated disposable run; lower-bound versions may be constrained. |
-| 12. Performance/load | benchmark scripts | OPEN | Generate large catalog/orders on disposable DB safely; measure and document; cleanup. |
-| 13. Packaging/install | zip build + clean install | OPEN | Produce installable artifact and validate activation/upgrade. |
-| 14. Upgrade/rollback/backup/restore | disposable DB backup + test | OPEN | Backup/restore rehearsal only on disposable env; never production. |
+| 1. Syntax/static analysis | `php -l`, `node --check`, source scans | **PASS** | All plugin/test PHP files lint clean; `admin.js`/`cdp-smoke.mjs` syntax clean; extended security/source assertions pass. |
+| 2. Unit tests | `tests/test-*.php` | **PASS** | 5 files / 107 checks: automation 7, pricing 51, release 5, reports 29, utils 15. |
+| 3. Integration tests | WP-CLI `run-integration.sh` | **PASS** | 23 suites / 440 checks, 0 failures on disposable DB (HPOS enabled). Includes new `completion` 57 checks and remediation suites. |
+| 4. Security tests | `test-security.php` + handler/completion tests + source review | **PASS (self-review)** | Guard/nonce/capability checks 16/16; real handler validation tests in completion; static scans. Independent pentest NOT TESTED. |
+| 5. Regression tests | `test-completion.php`, extended `test-remediation-torob.php`, `test-remediation-misc.php` | **PASS** | Every CM issue has automated regression assertions; CM-11 verified via browser suite; CM-10 via lint. |
+| 6. DB/migration tests | `test-activation.php`, `test-upgrade.php`, clean zip install | **PASS (simulated/clean)** | Activation 22/22, upgrade 11/11 incl. checkpoint 1.6.0 simulation; clean zip install recreated 18 tables/3 channels/db 1.9.0. Real legacy fixtures NOT TESTED. |
+| 7. Failure recovery | `test-remediation.php`, `test-queue.php`, flash/retry tests | **PASS** | Campaign apply/end fault resume, queue 429 retry/dead-letter/no duplicate. |
+| 8. Concurrency/idempotency | disposable integration suites | **PASS (covered cases)** | Advisory lock/journal, atomic batch/job claims, idempotency tests pass; real multi-process/host benchmark NOT TESTED. |
+| 9. Browser/admin workflow | `tests/browser/cdp-smoke.mjs` (Chromium/CDP) | **PASS (local)** | 33/33 checks, 0 skipped, 0 console/network errors against `ci-repro` (admin pages, RTL, mobile, fonts, AJAX, currency round-trip, selection persistence, truthful wording, no CSS leak). Login wait race fixed (CM-11). |
+| 10. Accessibility/usability | browser/static review | **PARTIAL** | Chromium desktop 1280×900 + mobile 390×844 overflow/RTL/labels checked; screen-reader/keyboard and non-Chromium browsers NOT TESTED. |
+| 11. Compatibility matrix | HPOS on/off; PHP/WP/WC versions | **PASS (HPOS both modes) / NOT TESTED (lower bounds)** | HPOS enabled: 23/440 PASS. HPOS disabled/Legacy (`OSH_EXPECT_LEGACY_ORDERS=1`): 23/440 PASS (including orders/phase2/phase7b sales report). Min WP 6.0/WC 8.0/PHP 8.0 NOT TESTED. |
+| 12. Performance/load | benchmark | **NOT TESTED** | Query bounds/pagination verified; 10k products/orders, refund/audit cost and Audit composite-index benchmark not run. |
+| 12b. Adversarial diff/self-review | Manual source review + regression tests | **PASS (internal)** | Reviewed full completion diff and admin handlers; found/fixed CM-13 (campaign product existence/dedupe, direct batch finite guard), CM-14 (market/campaign write-result guards) and CM-15 (deterministic catalog pagination); tests extended to 57 checks. Independent pentest remains NOT TESTED. |
+| 13. Packaging/install | zip build + clean install | **PASS** | `dist/omniseller-hub-1.9.0.zip` (38 files, excludes tests); removed plugin dir, installed from zip via WP-CLI, active 1.9.0, 18 tables, 3 channels; activation/upgrade/completion suites PASS. |
+| 14. Upgrade/rollback/backup/restore | disposable DB export/import + uninstall rehearsal | **PASS (disposable)** | Opt-in destructive uninstall on `osh_ci_repro`: 18→0 plugin tables, 8→0 plugin options/transients, 0 plugin AS actions, plugin inactive; fresh zip install recreated schema; restore recovered 18 tables/8 options/1487 audit rows and active plugin. Production uninstall not performed. |
 
 ## Completion test run log
 
 | Date | Commit | Environment | Result | Notes |
 |---|---|---|---|---|
 | 2026-12-16 | `329b702` baseline | GitHub Actions `49640827428` | PASS | Prior remediation branch; inspected via `gh run list`. |
-| 2026-12-16 | pending | local `osh_ci_repro` | Pending | Run after completion fixes. |
+| 2026-12-16 | working tree (pre-commit) | local `osh_ci_repro`, HPOS enabled | **PASS** | 23 suites / 440 checks, 0 failures (`osh-completion-integration-final.log`). |
+| 2026-12-16 | working tree (pre-commit) | local `osh_ci_repro`, HPOS disabled legacy | **PASS** | 23 suites / 440 checks, 0 failures (`osh-completion-hpos-off-final.log`), `OSH_EXPECT_LEGACY_ORDERS=1`. |
+| 2026-12-16 | working tree (pre-commit) | local Chromium/CDP | **PASS** | 33/33 checks, skipped [], consoleErrors [], networkFailures []. |
+| 2026-12-16 | working tree (pre-commit) | local packaging/uninstall/backup-restore | **PASS** | Clean zip install, destructive uninstall opt-in, DB restore verified on disposable. |
+| 2026-12-16 | final completion commit | GitHub Actions | Pending push / recorded in final status update | Verify all 3 jobs on final HEAD after push. |
+
+## Explicitly excluded / blocked validations
+
+- Live Telegram delivery/connection (BLOCKED: no token/authorization; mocked HTTP only).
+- Real SMTP/inbox delivery (BLOCKED: mock only).
+- Real checkout/payment gateway (BLOCKED/NOT TESTED).
+- Independent third-party pentest (NOT TESTED).
+- PHPCS/WPCS (NOT TESTED, tools unavailable).
+- Lower-bound WP/WC/PHP versions (NOT TESTED).
+- 10k scale benchmark (NOT TESTED).
+- Real legacy upgrade packages/interrupted migration on real data (NOT TESTED).
+- Real-host Action Scheduler/cron (NOT TESTED).
+- Production destructive uninstall (not performed; disposable rehearsal only).
+- HPOS ↔ legacy data migration (NOT TESTED).
+- Non-Chromium browsers/full accessibility (NOT TESTED).
+- Torob marketplace acceptance/live rate limit (out of v1 scope / NOT TESTED).
+- Sales report product/accounting definitions (pending human sign-off).

@@ -13,7 +13,8 @@ $oldSettings = $telegram ? (json_decode((string) $telegram->settings, true) ?: [
 $oldStatus = $telegram->status ?? 'inactive';
 $reservations = OSP_Res();
 try {
-    osh_check('HPOS is enabled for Phase 2 order tests', osh_hpos_enabled(), 'HPOS must be enabled');
+    $expectLegacy = getenv('OSH_EXPECT_LEGACY_ORDERS') === '1';
+    osh_check($expectLegacy ? 'legacy order storage is active for Phase 2 order tests' : 'HPOS is enabled for Phase 2 order tests', $expectLegacy ? !osh_hpos_enabled() : osh_hpos_enabled(), $expectLegacy ? 'HPOS must be disabled for this run' : 'HPOS must be enabled');
 
     // 1. A manual phone order is a canonical WooCommerce order with attribution.
     $manual = OSH_Orders::createManual([

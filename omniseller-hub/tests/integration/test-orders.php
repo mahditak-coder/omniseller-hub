@@ -14,7 +14,8 @@ $reservations = OSH_Plugin::table('reservations');
 $orderA = null;
 $orderB = null;
 try {
-    osh_check('HPOS is enabled for the order suite', osh_hpos_enabled(), 'HPOS must be enabled for this test');
+    $expectLegacy = getenv('OSH_EXPECT_LEGACY_ORDERS') === '1';
+    osh_check($expectLegacy ? 'legacy order storage is active for the order suite' : 'HPOS is enabled for the order suite', $expectLegacy ? !osh_hpos_enabled() : osh_hpos_enabled(), $expectLegacy ? 'HPOS must be disabled for this run' : 'HPOS must be enabled for this test');
 
     $orderA = wc_create_order(['status' => 'pending']);
     $orderA->add_product(wc_get_product($simpleId), 2);

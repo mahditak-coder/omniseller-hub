@@ -33,7 +33,7 @@ node --check omniseller-hub/tests/browser/cdp-smoke.mjs
 for f in omniseller-hub/tests/test-*.php; do php "$f" || exit 1; done
 ```
 
-چهار فایل `test-release.php`، `test-pricing.php`، `test-automation.php` و `test-utils.php` در مجموع ۷۵ بررسی دارند. این تست‌ها به WordPress نیاز ندارند. هر فایل در پایان می‌نویسد `N checks, M failures` و با کد خروج غیرصفر در صورت شکست خارج می‌شود.
+پنج فایل `test-release.php`، `test-pricing.php`، `test-automation.php`، `test-reports.php` و `test-utils.php` در مجموع ۱۰۷ بررسی دارند. این تست‌ها به WordPress نیاز ندارند. هر فایل در پایان می‌نویسد `N checks, M failures` و با کد خروج غیرصفر در صورت شکست خارج می‌شود.
 
 ## ۵. تست مرورگر
 
@@ -79,6 +79,21 @@ bash omniseller-hub/tests/run-integration.sh
 OSH_TEST_SUITE="phase7a" bash omniseller-hub/tests/run-integration.sh
 ```
 
+### اجرای حالت HPOS غیرفعال (Legacy/CPT)
+
+روی همان نصب دورانداختنی ابتدا HPOS را غیرفعال کنید (`wp wc hpos disable`) و سپس با پرچم انتظار حالت Legacy اجرا کنید:
+
+```bash
+wp wc hpos disable --path=/path/to/wordpress
+OSH_EXPECT_LEGACY_ORDERS=1 \
+OSH_TEST_WP_PATH=/path/to/wordpress \
+OSH_TEST_ALLOW_WRITE=1 \
+OSH_TEST_WP="$(command -v wp)" \
+bash omniseller-hub/tests/run-integration.sh
+```
+
+پس از اجرا HPOS را دوباره فعال کنید (`wp wc hpos enable`).
+
 ### محافظ‌های ایمنی
 
 `tests/integration/bootstrap.php` در این شرایط اجرا نمی‌شود:
@@ -106,9 +121,12 @@ OSH_TEST_SUITE="phase7a" bash omniseller-hub/tests/run-integration.sh
 | فاز ۵ | `test-phase5.php` | کاتالوگ، انتخاب گروهی، Variation، قیمت مستقیم کانال و اولویت کمپین |
 | فاز ۶ | `test-phase6.php` | Workspace، Partial SKU، کمپین Variation و عملیات محصول |
 | فاز ۷A | `test-phase7a.php` | خطای مبهم HTTP، آزمون دسترسی تلگرام با HTTP جعلی، مالکیت صریح قیمت و Backfill، پایان کمپین، اعلان واقعی ایمیل و UI آن |
-| حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی) |
+| فاز ۷B | `test-phase7b.php` | گزارش فروش Canonical، چرخه کمپین، خلاصه اعلان‌ها و صداقت UI |
+| اصلاح RC | `test-remediation*.php` | قفل/ژورنال کمپین، مالکیت، Soft-block اتوماسیون، Cooldown، jdate، Telegram Redaction، Torob Gate/Rate Limit، صفحه‌بندی Queryها |
+| تکمیل | `test-completion.php` | اعتبارسنجی دسته/ارز/کمپین، CSV، تنظیمات Uninstall، هندلرهای واقعی قواعد و قیمت |
+| حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی در مجموعه خودکار) |
 
-ترتیب پیش‌فرض در `run-integration.sh` فازها را به صورت `activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a reservations allocations queue orders security uninstall` اجرا می‌کند. `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. مجموع فعلی ۱۵ مجموعه و ۲۵۹ بررسی است.
+ترتیب پیش‌فرض در `run-integration.sh` همه ۲۳ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries remediation-torob completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. مجموع فعلی ۲۳ مجموعه و ۴۴۰ بررسی است.
 
 ### نکته درباره ایمیل و HTTP در تست‌ها
 

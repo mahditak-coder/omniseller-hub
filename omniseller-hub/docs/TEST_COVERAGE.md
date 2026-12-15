@@ -1,6 +1,25 @@
 # پوشش تست OmniSeller Hub
 
-تاریخ: ۱۵ دسامبر ۲۰۲۶ · نسخه: 1.9.0 · Phase 7B (فعلی) · مبنای ثبت‌شده قبلی: Phase 7A (`0e30b03`)
+## به‌روزرسانی تکمیل — ۱۶ دسامبر ۲۰۲۶ (نسخه 1.9.0)
+
+اجرای محلی روی `runtime/ci-repro` (PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB):
+
+| لایه | نتیجه |
+|---|---|
+| Lint PHP همه فایل‌ها | PASS |
+| Unit tests | ۵ فایل / ۱۰۷ بررسی PASS |
+| Integration (HPOS فعال) | ۲۳ مجموعه / ۴۴۰ بررسی PASS |
+| Integration (HPOS غیرفعال/Legacy با `OSH_EXPECT_LEGACY_ORDERS=1`) | ۲۳ مجموعه / ۴۴۰ بررسی PASS |
+| Browser Chromium/CDP | ۳۳/۳۳ PASS بدون خطای PHP/JS/شبکه |
+| Uninstall مخرب + بازگردانی پشتیبان روی نصب دورانداختنی | PASS (۰ جدول/گزینه/Transient/Action باقی‌مانده؛ بازگردانی کامل) |
+| نصب تمیز از ZIP بسته‌بندی (`dist/omniseller-hub-1.9.0.zip`) | PASS (فعال‌سازی + ۱۸ جدول + ۳ کانال + مجموعه‌های activation/upgrade/completion) |
+| CI نهایی این شاخه | پس از Push بررسی و ثبت می‌شود |
+
+بخش زیر سابقه Phase 7B است (اعداد جدول «شمارش» مربوط به آن تاریخ است)؛ ردیف‌های ماتریس پوشش که با اجرای تکمیل تغییر کرده‌اند به‌روزرسانی شده‌اند.
+
+---
+
+تاریخ: ۱۵ دسامبر ۲۰۲۶ · نسخه: 1.9.0 · Phase 7B (سابقه) · مبنای ثبت‌شده قبلی: Phase 7A (`0e30b03`)
 
 آخرین اجرای محلی روی نصب دورانداختنی `runtime/ci-repro` (WordPress 7.2، WooCommerce 11.3.2، PHP 8.5.13، MariaDB 13.1.2، HPOS فعال): **PASS**. CI run `49595221487` روی Commit `07e4ef2b51300ffcca349ea54d67823f947b8dbf` نیز در هر سه Job **PASS** شد.
 
@@ -23,7 +42,7 @@
 
 | حوزه | تست | وضعیت |
 |---|---|---|
-| فعال‌سازی و ساخت ۱۶ جدول | `test-activation.php` | PASS (۲۲/۲۲) |
+| فعال‌سازی و ساخت ۱۸ جدول | `test-activation.php` | PASS (۲۲/۲۲) |
 | موتور InnoDB برای موجودی | `test-activation.php` | PASS |
 | نسخه و checkpoint دیتابیس | `test-activation.php`, `test-upgrade.php` | PASS |
 | ارتقای Idempotent، جلوگیری از نزول و Upgrade از checkpoint نسخه ۱.۶.۰ | `test-upgrade.php` | PASS (۱۱/۱۱) |
@@ -50,10 +69,11 @@
 | رزرو و آزادسازی موجودی | `test-reservations.php` | PASS (۵/۵) |
 | تخصیص موجودی کانال | `test-allocations.php` | PASS (۱۱/۱۱) |
 | سفارش ووکامرس، لغو، بازپرداخت جزئی و Marhooi | `test-orders.php` | PASS (۱۱/۱۱) |
-| HPOS | `test-orders.php` (اجبار فعال بودن) + `test-phase7b.php` | **HPOS فعال: PASS · HPOS غیرفعال: NOT TESTED (Release Gate طبق ADR-011)** |
-| Uninstall و حفظ داده | `test-uninstall.php` | PASS (۷/۷) (فقط سیاست و فهرست؛ حذف واقعی اجرا نمی‌شود) |
+| HPOS | `test-orders.php`, `test-phase2.php`, `test-phase7b.php` + همه مجموعه‌ها | **HPOS فعال: PASS · HPOS غیرفعال/Legacy: PASS (هر دو ۲۳ مجموعه / ۴۴۰ بررسی؛ مهاجرت بین حالت‌ها NOT TESTED)** |
+| Uninstall و حفظ داده | `test-uninstall.php` + اجرای دورانداختنی مستند | PASS (۱۴/۱۴ + اجرای واقعی حذف با Opt-in روی DB دورانداختنی و بازگردانی کامل پشتیبان) |
 | کنترل Nonce و دسترسی، Guard، رمزنگاری، صفحه‌بندی | `test-security.php` | PASS (۱۶/۱۶) |
-| رابط کاربری، RTL، موبایل، فونت، نشت CSS، اتوماسیون/کانال‌ها/گزارش‌ها | `tests/browser/cdp-smoke.mjs` | PASS (۳۰/۳۰؛ ۱ SKIP شرطی) |
+| رابط کاربری، RTL، موبایل، فونت، نشت CSS، اتوماسیون/کانال‌ها/گزارش‌ها | `tests/browser/cdp-smoke.mjs` | PASS (۳۳/۳۳ در اجرای تکمیل با ۲۵ محصول؛ گروه شرطی در کاتالوگ کوچک SKIP می‌شود) |
+| اعتبارسنجی قیمت/کمپین/CSV/تنظیمات Uninstall و هندلرهای واقعی | `test-completion.php` | PASS (۵۷/۵۷) |
 | ارسال زنده تلگرام | — | **BLOCKED (توکن/دسترسی)** |
 | اتصال بله | — | **NOT IMPLEMENTED (فقط Feasibility)** |
 | پذیرش ترب | — | **NOT TESTED (خارج از Scope v1)** |
@@ -70,9 +90,9 @@
 
 - ارسال واقعی شبکه‌ای به کانال‌ها و Telegram API (فقط HTTP جعلی؛ به‌عنوان تست واقعی کانال معرفی نمی‌شود).
 - تحویل واقعی ایمیل و رفتار SMTP میزبان (فقط `wp_mail` با فیلتر `pre_wp_mail` Mock شده است)؛ هیچ شاهد تحویل واقعی وجود ندارد.
-- HPOS غیرفعال و مهاجرت داده بین دو حالت.
+- مهاجرت داده بین HPOS فعال و Legacy/CPT و داده واقعی نسخه‌های قدیمی (هر دو حالت جداگانه تست شده‌اند).
 - بنچمارک بار واقعی گزارش فروش در سقف ۱۰٬۰۰۰ سفارش/بازپرداخت و گزارش کمپین در حجم بالای Audit.
-- حذف واقعی داده در Uninstall (عمداً؛ مخرب است و فقط فهرست و سیاست بررسی می‌شود).
+- حذف واقعی داده روی فروشگاه Production (فقط روی DB دورانداختنی با پشتیبان/بازگردانی اجرا شد).
 - هم‌زمانی واقعی چند پردازش/میزبان در مجموعه داخلی.
 - درگاه پرداخت واقعی و چرخه کامل Checkout.
 - داده واقعی نسخه‌های منتشرشده قبلی برای ارتقا.
