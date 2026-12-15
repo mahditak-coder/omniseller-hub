@@ -506,6 +506,7 @@ try {
     osh_check('notify rule sends one real wp_mail attempt', $notifyTermId && (int) ($run['notifications_sent'] ?? -1) === 1 && (int) ($run['notifications_failed'] ?? -1) === 0 && count($mails) === 1, [$run, $mails]);
     osh_check('notify mail contains product, rule and stock context', count($mails) === 1 && str_contains((string) $mails[0]['subject'], wc_get_product($notifyProduct)->get_name()) && str_contains((string) $mails[0]['message'], 'OSH7 Notify Rule ' . $suffix) && str_contains((string) $mails[0]['message'], 'موجودی فعلی: 2'), $mails);
     osh_check('notify success is recorded as transport accepted, not delivery confirmed', $notifyDetail && ($notifyDetail['status'] ?? '') === 'accepted' && ($notifyDetail['transport_accepted'] ?? false) === true && ($notifyDetail['delivery_confirmed'] ?? true) === false && ($auditDetails['transport_accepted'] ?? false) === true && ($auditDetails['delivery_confirmed'] ?? true) === false && !isset($auditDetails['delivered']) && ($auditDetails['status'] ?? '') === 'accepted', [$notifyDetail, $auditDetails]);
+    OSH_Automation::clearNotificationCooldown($notifyRule, $notifyProduct);
     remove_filter('pre_wp_mail', $mailSuccess, 10);
 
     $mailFail = function ($pre, $atts) {

@@ -809,7 +809,7 @@ final class OSH_Plugin
                             $workspaceCampaigns[] = $runningCampaign;
                         }
                     }
-                    $workspaceStateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'failed' => 'ناموفق', 'unknown' => 'نامشخص'];
+                    $workspaceStateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'blocked' => 'مسدود (قاعده خودکار)', 'failed' => 'ناموفق', 'unknown' => 'نامشخص'];
                     $workspaceOpsRows = [];
                     foreach ($workspaceOps['jobs'] as $jobRow) {
                         $workspaceOpsRows[] = ['kind' => 'ارسال', 'ref' => 'J#' . $jobRow->id, 'status' => OSH_Operations::normalizeJob((string) $jobRow->status), 'attempts' => (int) $jobRow->attempts, 'at' => $jobRow->updated_at ?: $jobRow->created_at, 'error' => (string) $jobRow->error];
@@ -1652,7 +1652,7 @@ final class OSH_Plugin
                     </div>
                     <button class="button button-primary">ذخیره قاعده</button>
                 </form>
-                <p class="osh-help">«ارسال ایمیل هشدار» برای هر محصول منطبق یک ایمیل به مدیر فروشگاه می‌فرستد. پیش از تماس با wp_mail رکورد «تلاش‌شده» ثبت می‌شود؛ اگر wp_mail مقدار true برگرداند وضعیت «پذیرفته‌شده توسط انتقال‌دهنده ایمیل» است، نه «تحویل تأییدشده». خطاها و تلاش‌های ناتمام صریح نمایش داده می‌شوند. این نسخه صف پایدار اعلان ایمیل ندارد.</p>
+                <p class="osh-help">«توقف انتشار در کانال» یک مسدودسازی نرم است: ردیف قیمت، مالکیت کمپین/قاعده و تاریخچه دست‌نخورده می‌ماند و فقط انتشار محصول در آن کانال تا رفع شرط یا غیرفعال‌شدن قاعده مسدود می‌شود. «ارسال ایمیل هشدار» برای هر محصول منطبق ایمیل به مدیر فروشگاه می‌فرستد؛ پس از پذیرش انتقال‌دهنده تا یک ساعت (قابل تنظیم با فیلتر) برای همان قاعده/محصول/گیرنده اعلان تکراری ارسال نمی‌شود. پیش از تماس با wp_mail رکورد «تلاش‌شده» ثبت می‌شود؛ اگر wp_mail مقدار true برگرداند وضعیت «پذیرفته‌شده توسط انتقال‌دهنده ایمیل» است، نه «تحویل تأییدشده». خطاها و تلاش‌های ناتمام صریح نمایش داده می‌شوند. این نسخه صف پایدار اعلان ایمیل ندارد.</p>
             </section>
             <section class="osh-panel">
                 <h2>قواعد</h2>
@@ -1769,7 +1769,7 @@ final class OSH_Plugin
                 <?php endforeach; ?>
                 </tbody></table>
             </section>
-            <?php $stateSummary = OSH_Channel_State::summary(); $stateRows = OSH_Channel_State::recent(25); $stateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'failed' => 'ناموفق', 'unknown' => 'نامشخص']; ?>
+            <?php $stateSummary = OSH_Channel_State::summary(); $stateRows = OSH_Channel_State::recent(25); $stateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'blocked' => 'مسدود (قاعده خودکار)', 'failed' => 'ناموفق', 'unknown' => 'نامشخص']; ?>
             <section class="osh-panel">
                 <h2>وضعیت محصول در کانال‌ها</h2>
                 <p class="osh-help">«تغییر پس از انتشار» یعنی قیمت یا موجودی محصول پس از آخرین انتشار موفق عوض شده و پیام کانال قدیمی است؛ به معنی ارسال خودکار نیست.</p>
@@ -2240,6 +2240,10 @@ final class OSH_Plugin
         $product = wc_get_product($productId);
         if (!$product) {
             return ['ok' => false, 'reason' => 'محصول وجود ندارد'];
+        }
+        $channelState = OSH_Channel_State::get($productId, 0, $channel);
+        if ($channelState && $channelState->state === 'blocked') {
+            return ['ok' => false, 'reason' => 'انتشار در این کانال توسط قاعده خودکار مسدود شده است؛ قیمت‌ها حفظ شده‌اند.'];
         }
         $sellable = OSH_Allocations::physical($productId, 0);
         $share = OSH_Allocations::available($productId, 0, $channel);
@@ -4291,9 +4295,14 @@ public static function applyPricing(): void
         global $wpdb;
         $operator = in_array($_POST['operator'] ?? '', OSH_Automation::OPERATORS, true) ? $_POST['operator'] : 'lte';
         $ruleAction = in_array($_POST['rule_action'] ?? '', OSH_Automation::ACTIONS, true) ? $_POST['rule_action'] : 'notify';
+        $channelKey = sanitize_key(wp_unslash($_POST['channel'] ?? ''));
+        $validChannels = array_map(static fn ($row) => (string) $row->channel_key, OSH_Automation::channels());
+        if (!in_array($channelKey, $validChannels, true)) {
+            self::redirect('osh-automation', 'کانال هدف قاعده نامعتبر است.', 'error');
+        }
         $wpdb->insert(self::table('rules'), [
             'name' => sanitize_text_field(wp_unslash($_POST['name'] ?? '')),
-            'channel_key' => sanitize_key(wp_unslash($_POST['channel'] ?? '')),
+            'channel_key' => $channelKey,
             'category_id' => (int) ($_POST['category'] ?? 0),
             'operator' => $operator,
             'threshold' => (int) ($_POST['threshold'] ?? 0),
@@ -4311,6 +4320,10 @@ public static function applyPricing(): void
         global $wpdb;
         $id = (int) ($_POST['rule_id'] ?? 0);
         if ($id) {
+            $rule = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('rules') . ' WHERE id = %d', $id));
+            if ($rule) {
+                OSH_Automation::releaseRule($id, (string) $rule->channel_key);
+            }
             $wpdb->delete(self::table('rules'), ['id' => $id], ['%d']);
             self::audit('rule_deleted', 'rule', $id);
         }
@@ -4323,7 +4336,11 @@ public static function applyPricing(): void
         global $wpdb;
         $id = (int) ($_POST['rule_id'] ?? 0);
         if ($id) {
+            $rule = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('rules') . ' WHERE id = %d', $id));
             $wpdb->query($wpdb->prepare('UPDATE ' . self::table('rules') . ' SET active = 1 - active WHERE id = %d', $id));
+            if ($rule && (int) $rule->active === 1) {
+                OSH_Automation::releaseRule($id, (string) $rule->channel_key);
+            }
             self::audit('rule_toggled', 'rule', $id);
         }
         self::redirect('osh-automation', 'وضعیت قاعده تغییر کرد.');
@@ -4334,11 +4351,12 @@ public static function applyPricing(): void
         self::guard('osh_nonce', 'osh_run_rules');
         $result = OSH_Automation::run();
         $message = sprintf('%d قاعده اجرا شد؛ %d اقدام انجام شد.', (int) ($result['rules'] ?? 0), (int) ($result['actions'] ?? 0));
-        if (!empty($result['notifications_sent']) || !empty($result['notifications_failed'])) {
+        if (!empty($result['notifications_sent']) || !empty($result['notifications_failed']) || !empty($result['notifications_suppressed'])) {
             $message .= sprintf(
-                ' %d ایمیل توسط انتقال‌دهنده پذیرفته شد (تحویل به صندوق تأیید نشده)؛ %d ایمیل ناموفق بود.',
+                ' %d ایمیل توسط انتقال‌دهنده پذیرفته شد (تحویل به صندوق تأیید نشده)؛ %d ایمیل ناموفق بود؛ %d اعلان تکراری سرکوب شد.',
                 (int) ($result['notifications_accepted'] ?? $result['notifications_sent'] ?? 0),
-                (int) ($result['notifications_failed'] ?? 0)
+                (int) ($result['notifications_failed'] ?? 0),
+                (int) ($result['notifications_suppressed'] ?? 0)
             );
         }
         self::redirect('osh-automation', $message, !empty($result['notifications_failed']) ? 'error' : 'success');

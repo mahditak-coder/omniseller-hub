@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
 
 final class OSH_Channel_State
 {
-    public const STATES = ['draft', 'queued', 'published', 'unpublished', 'failed', 'unknown'];
+    public const STATES = ['draft', 'queued', 'published', 'unpublished', 'blocked', 'failed', 'unknown'];
     public const TABLE = 'channel_product_state';
 
     /** @param array{remote_id?:string, fingerprint?:string, error?:string|null} $extra */

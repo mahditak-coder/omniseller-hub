@@ -308,6 +308,7 @@ try {
     $acceptedDetails = $acceptedAudit ? (json_decode((string) $acceptedAudit->details, true) ?: []) : [];
     osh_check('attempted audit row exists before wp_mail is called', $attemptSeen, [$attemptSeen]);
     osh_check('wp_mail true updates attempt to transport accepted, not delivery confirmed', ($acceptedDetails['status'] ?? '') === 'accepted' && ($acceptedDetails['transport_accepted'] ?? false) === true && ($acceptedDetails['delivery_confirmed'] ?? true) === false && !isset($acceptedDetails['delivered']) && (int) ($runAccepted['notifications_accepted'] ?? -1) === 1 && count($mails) === 1, [$runAccepted, $acceptedDetails, count($mails)]);
+    OSH_Automation::clearNotificationCooldown($notifyRule, $notifyProductId);
     remove_filter('pre_wp_mail', $accept, 10);
 
     $reject = static fn ($pre, $atts) => $pre !== null ? $pre : false;
