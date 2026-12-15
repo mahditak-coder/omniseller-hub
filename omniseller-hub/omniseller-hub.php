@@ -36,6 +36,7 @@ require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
 require_once OSH_DIR . 'includes/class-osh-utils.php';
+require_once OSH_DIR . 'includes/class-osh-reports.php';
 
 final class OSH_Plugin
 {
@@ -535,6 +536,9 @@ final class OSH_Plugin
 
     public static function shell(string $title, string $subtitle, callable $render): void
     {
+        if (!current_user_can(self::CAP)) {
+            wp_die('دسترسی مجاز نیست.', 403);
+        }
         $pages = [
             'omniseller-hub' => ['داشبورد', 'dashicons-dashboard'],
             'osh-pricing' => ['محصولات و قیمت', 'dashicons-tag'],
@@ -1646,7 +1650,7 @@ final class OSH_Plugin
                     </div>
                     <button class="button button-primary">ذخیره قاعده</button>
                 </form>
-                <p class="osh-help">«ارسال ایمیل هشدار» برای هر محصول منطبق یک ایمیل به مدیر فروشگاه می‌فرستد. نتیجه فقط وقتی «ارسال شد» ثبت می‌شود که wp_mail موفق برگردد؛ در غیر این صورت خطا به‌عنوان ناموفق ثبت می‌شود.</p>
+                <p class="osh-help">«ارسال ایمیل هشدار» برای هر محصول منطبق یک ایمیل به مدیر فروشگاه می‌فرستد. پیش از تماس با wp_mail رکورد «تلاش‌شده» ثبت می‌شود؛ اگر wp_mail مقدار true برگرداند وضعیت «پذیرفته‌شده توسط انتقال‌دهنده ایمیل» است، نه «تحویل تأییدشده». خطاها و تلاش‌های ناتمام صریح نمایش داده می‌شوند. این نسخه صف پایدار اعلان ایمیل ندارد.</p>
             </section>
             <section class="osh-panel">
                 <h2>قواعد</h2>
@@ -1675,19 +1679,25 @@ final class OSH_Plugin
             </section>
             <section class="osh-panel">
                 <h2>آخرین اعلان‌های ایمیل</h2>
-                <p class="osh-help">وضعیت «ارسال شد» فقط وقتی ثبت می‌شود که wp_mail نتیجه موفق برگرداند؛ موفقیت wp_mail به معنی تضمین رسیدن به صندوق ورودی نیست.</p>
-                <?php $notificationRows = $wpdb->get_results("SELECT * FROM " . self::table('audit') . " WHERE action = 'automation_notify' ORDER BY id DESC LIMIT 15"); ?>
+                <p class="osh-help">وضعیت‌ها از هم جدا هستند: «تلاش‌شده» یعنی فراخوانی wp_mail آغاز شده ولی نتیجه نهایی ثبت نشده؛ «پذیرفته‌شده توسط انتقال‌دهنده ایمیل» فقط یعنی wp_mail مقدار true برگردانده و تضمین رسیدن به صندوق ورودی نیست؛ «تحویل تأییدشده» فقط با شاهد تحویل واقعی ثبت می‌شود. موفقیت wp_mail به معنی تضمین رسیدن به صندوق ورودی نیست.</p>
+                <?php $notificationAll = OSH_Reports::notificationReport(); $notificationCounts = $notificationAll['counts']; $notificationRows = array_slice($notificationAll['items'], 0, 15); ?>
+                <div class="osh-stats">
+                    <div class="osh-stat stat-blue"><span>پذیرفته‌شده توسط انتقال‌دهنده</span><strong><?php echo esc_html(number_format_i18n($notificationCounts['accepted'])); ?></strong><small>تحویل تأیید نشده</small></div>
+                    <div class="osh-stat stat-gold"><span>ناموفق</span><strong><?php echo esc_html(number_format_i18n($notificationCounts['failed'])); ?></strong><small>خطای wp_mail یا گیرنده</small></div>
+                    <div class="osh-stat stat-purple"><span>تلاش‌شده / در صف</span><strong><?php echo esc_html(number_format_i18n($notificationCounts['attempted'] + $notificationCounts['queued'])); ?></strong><small>در صف: <?php echo esc_html(number_format_i18n($notificationCounts['queued'])); ?> · تلاش‌شده: <?php echo esc_html(number_format_i18n($notificationCounts['attempted'])); ?></small></div>
+                    <div class="osh-stat stat-green"><span>تحویل تأییدشده</span><strong><?php echo esc_html(number_format_i18n($notificationCounts['delivery_confirmed'])); ?></strong><small>فقط با شاهد تحویل</small></div>
+                </div>
+                <p class="osh-help">شمارنده‌ها از <?php echo esc_html(number_format_i18n(OSH_Reports::MAX_NOTIFICATION_ROWS)); ?> رکورد اخیر محاسبه شده‌اند؛ «نامشخص (ثبت قدیمی)»: <?php echo esc_html(number_format_i18n($notificationCounts['unknown'])); ?>.</p>
                 <table class="osh-table"><thead><tr><th>زمان</th><th>محصول</th><th>قاعده</th><th>گیرنده</th><th>وضعیت</th><th>خطا</th></tr></thead><tbody>
                 <?php if (!$notificationRows) : ?><tr><td colspan="6" class="muted">هنوز اعلانی تلاش نشده است.</td></tr><?php endif; ?>
-                <?php foreach ($notificationRows as $notificationRow) : $nd = json_decode((string) $notificationRow->details, true) ?: []; ?>
+                <?php foreach ($notificationRows as $notificationRow) : ?>
                     <tr>
-                        <td><?php echo esc_html(OSH_Utils::jdate($notificationRow->created_at)); ?></td>
-                        <td>#<?php echo esc_html($notificationRow->object_id); ?></td>
-                        <td>#<?php echo esc_html($nd['rule'] ?? '—'); ?></td>
-                        <td><?php echo esc_html($nd['recipient'] ?? '—'); ?></td>
-                        <?php $notificationStatus = (string) ($nd['status'] ?? ''); ?>
-                        <td><span class="osh-pill <?php echo esc_attr($notificationStatus === 'sent' ? 'ok' : ($notificationStatus === 'failed' ? 'danger' : 'muted')); ?>"><?php echo esc_html($notificationStatus === 'sent' ? 'ارسال شد' : ($notificationStatus === 'failed' ? 'ناموفق' : 'نامشخص (ثبت قدیمی)')); ?></span></td>
-                        <td><?php echo esc_html($notificationStatus === 'failed' ? ($nd['error'] ?? '') : ''); ?></td>
+                        <td><?php echo esc_html(OSH_Utils::jdate($notificationRow['created_at'])); ?></td>
+                        <td>#<?php echo esc_html($notificationRow['object_id']); ?></td>
+                        <td>#<?php echo esc_html($notificationRow['rule'] ?: '—'); ?></td>
+                        <td><?php echo esc_html($notificationRow['recipient'] ?: '—'); ?></td>
+                        <td><span class="osh-pill <?php echo esc_attr($notificationRow['class']); ?>"><?php echo esc_html($notificationRow['label']); ?></span></td>
+                        <td><?php echo esc_html($notificationRow['state'] === 'failed' ? $notificationRow['error'] : ''); ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody></table>
@@ -3270,9 +3280,9 @@ public static function applyPricing(): void
                 ?>
                 <section class="osh-panel">
                     <h2>تاریخچه کمپین «<?php echo esc_html($historyCampaign->name ?? $historyId); ?>»</h2>
-                    <p class="osh-help">قیمت قبل/بعد هر محصول و Variation در هر کانال. بازگردانی امن فقط با دکمه «پایان و بازگردانی» در فهرست کمپین‌ها انجام می‌شود.</p>
+                    <p class="osh-help">قیمت قبل/بعد هر محصول و Variation در هر کانال. بازگردانی امن فقط با دکمه «پایان و بازگردانی» در فهرست کمپین‌ها انجام می‌شود. نبود تاریخچه به معنی بازگردانی موفق نیست.</p>
                     <table class="osh-table"><thead><tr><th>زمان</th><th>محصول</th><th>Variation</th><th>کانال</th><th>قیمت قبل</th><th>قیمت بعد</th><th>وضعیت</th></tr></thead><tbody>
-                    <?php if (!$historyRows) : ?><tr><td colspan="7" class="muted">تاریخچه‌ای برای این کمپین ثبت نشده است.</td></tr><?php endif; ?>
+                    <?php if (!$historyRows) : ?><tr><td colspan="7" class="muted">تاریخچه‌ای برای این کمپین ثبت نشده است؛ این وضعیت شاهد بازگردانی موفق نیست.</td></tr><?php endif; ?>
                     <?php foreach ($historyRows as $historyRow) : $historyProduct = wc_get_product((int) $historyRow->variation_id ?: (int) $historyRow->product_id); ?>
                         <tr>
                             <td><?php echo esc_html(OSH_Utils::jdate($historyRow->created_at)); ?></td>
@@ -3281,7 +3291,7 @@ public static function applyPricing(): void
                             <td><?php echo esc_html($historyRow->channel_key); ?></td>
                             <td><?php echo wp_kses_post(wc_price((float) $historyRow->old_price)); ?></td>
                             <td><?php echo wp_kses_post(wc_price((float) $historyRow->new_price)); ?></td>
-                            <td><span class="osh-pill <?php echo $historyRow->status === 'applied' ? 'ok' : 'muted'; ?>"><?php echo esc_html($historyRow->status); ?></span></td>
+                            <td><span class="osh-pill <?php echo $historyRow->status === 'applied' ? 'ok' : ($historyRow->status === 'failed' ? 'danger' : ($historyRow->status === 'skipped' ? 'warn' : ($historyRow->status === 'undone' ? 'ok' : 'muted'))); ?>"><?php echo esc_html(OSH_Reports::historyStatusLabel((string) $historyRow->status)); ?></span></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody></table>
@@ -3466,6 +3476,7 @@ public static function applyPricing(): void
         }
         $result = OSH_Campaigns::apply($id);
         if (empty($result['ok'])) {
+            self::audit('campaign_failed', 'campaign', $id, ['phase' => 'apply', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال ناموفق بود.')), 0, 200)]);
             self::redirect('osh-campaigns', $result['error'] ?? 'اعمال ناموفق بود.', 'error');
         }
         self::rescheduleCampaign($id);
@@ -3481,6 +3492,7 @@ public static function applyPricing(): void
         $result = OSH_Campaigns::end($id, $status);
         self::rescheduleCampaign($id);
         if (empty($result['ok'])) {
+            self::audit('campaign_failed', 'campaign', $id, ['phase' => 'end', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان کمپین ناموفق بود.')), 0, 200)]);
             self::redirect('osh-campaigns', $result['error'] ?? 'پایان کمپین ناموفق بود.', 'error');
         }
         self::redirect('osh-campaigns', sprintf('کمپین پایان یافت: %d قیمت بازگردانده شد، %d مورد رد شد.', $result['restored'], $result['skipped']));
@@ -3515,8 +3527,11 @@ public static function applyPricing(): void
         $due = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'scheduled' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
         foreach ($due as $campaign) {
             $result = OSH_Campaigns::apply((int) $campaign->id);
-            if (empty($result['ok']) && !empty($result['conflict'])) {
-                $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
+            if (empty($result['ok'])) {
+                if (!empty($result['conflict'])) {
+                    $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
+                }
+                self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_apply', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال خودکار کمپین ناموفق بود.')), 0, 200)]);
             }
             self::audit('campaign_catchup_applied', 'campaign', (int) $campaign->id, $result);
             self::rescheduleCampaign((int) $campaign->id);
@@ -3534,6 +3549,9 @@ public static function applyPricing(): void
         $expired = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . " WHERE status = 'running' AND end_at <= %s LIMIT 3", $now));
         foreach ($expired as $campaign) {
             $result = OSH_Campaigns::end((int) $campaign->id, 'ended');
+            if (empty($result['ok'])) {
+                self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_end', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان خودکار کمپین ناموفق بود.')), 0, 200)]);
+            }
             self::audit('campaign_catchup_ended', 'campaign', (int) $campaign->id, $result);
             self::rescheduleCampaign((int) $campaign->id);
         }
@@ -3543,8 +3561,11 @@ public static function applyPricing(): void
     {
         global $wpdb;
         $result = OSH_Campaigns::apply($id);
-        if (empty($result['ok']) && !empty($result['conflict'])) {
-            $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $id]);
+        if (empty($result['ok'])) {
+            if (!empty($result['conflict'])) {
+                $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $id]);
+            }
+            self::audit('campaign_failed', 'campaign', $id, ['phase' => 'start', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
         }
         self::rescheduleCampaign($id);
         self::audit('campaign_started_scheduled', 'campaign', $id, $result);
@@ -3553,6 +3574,9 @@ public static function applyPricing(): void
     public static function campaignEnd(int $id): void
     {
         $result = OSH_Campaigns::end($id, 'ended');
+        if (empty($result['ok'])) {
+            self::audit('campaign_failed', 'campaign', $id, ['phase' => 'end_scheduled', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان زمان‌بندی‌شده ناموفق بود.')), 0, 200)]);
+        }
         self::rescheduleCampaign($id);
         self::audit('campaign_ended_scheduled', 'campaign', $id, $result);
     }
@@ -3715,6 +3739,10 @@ public static function applyPricing(): void
                 }
             }
             $channels = $wpdb->get_results('SELECT channel_key, label FROM ' . self::table('channels') . ' ORDER BY id');
+            $salesReport = self::wooActive() ? OSH_Reports::salesReport($from, $to) : ['ok' => false, 'error' => 'ووکامرس فعال نیست.', 'currencies' => [], 'orders' => 0, 'truncated' => false, 'from' => $from, 'to' => $to, 'timezone' => wp_timezone_string(), 'scanned_pages' => 0, 'max_orders' => OSH_Reports::ORDER_PAGE_SIZE * OSH_Reports::MAX_ORDER_PAGES, 'status_counts' => []];
+            $campaignReport = OSH_Reports::campaignReport($from, $to, $channelFilterKey);
+            $notificationSummary = OSH_Reports::notificationReport(OSH_Reports::MAX_NOTIFICATION_ROWS)['counts'];
+            $campaignStatusLabels = ['draft' => 'پیش‌نویس', 'scheduled' => 'زمان‌بندی‌شده', 'running' => 'فعال', 'blocked' => 'مسدود (تداخل)', 'ended' => 'پایان‌یافته', 'cancelled' => 'لغوشده'];
             ?>
             <form method="get" class="osh-filters">
                 <input type="hidden" name="page" value="osh-reports">
@@ -3723,6 +3751,77 @@ public static function applyPricing(): void
                 <label>کانال<select name="channel"><option value="">همه کانال‌ها</option><?php foreach ($channels as $channelRow) : ?><option value="<?php echo esc_attr($channelRow->channel_key); ?>" <?php selected($channelFilterKey, $channelRow->channel_key); ?>><?php echo esc_html($channelRow->label); ?></option><?php endforeach; ?></select></label>
                 <button class="button">اعمال فیلتر</button>
             </form>
+
+            <section class="osh-panel">
+                <h2>گزارش فروش ووکامرس (منبع رسمی)</h2>
+                <p class="osh-help">مبنای تاریخ: تاریخ ایجاد سفارش به وقت سایت (<?php echo esc_html($salesReport['timezone']); ?>) از <?php echo esc_html($from); ?> ۰۰:۰۰:۰۰ تا پایان <?php echo esc_html($to); ?>. وضعیت‌های شامل: در حال انجام، تکمیل‌شده، بازپرداخت‌شده (سفارش‌های کاملاً بازپرداخت‌شده حذف نمی‌شوند). خارج از گزارش: در انتظار پرداخت، در انتظار بررسی، ناموفق، لغوشده، پیش‌نویس و زباله. فروش ناخالص مجموع مبلغ اصلی سفارش‌ها، بازپرداخت مجموع بازپرداخت‌های ثبت‌شده روی همان سفارش‌ها تا لحظه گزارش، و فروش خالص = ناخالص − بازپرداخت است. سود، حاشیه و ارزش انبار محاسبه نمی‌شود و بدون انتساب قابل اتکا سفارش به کانال، فروش کانال گزارش نمی‌شود؛ فیلتر کانال روی این بخش اعمال نمی‌شود.</p>
+                <?php if (empty($salesReport['ok'])) : ?>
+                    <p class="muted"><?php echo esc_html((string) ($salesReport['error'] ?? 'گزارش فروش در دسترس نیست.')); ?></p>
+                <?php else : ?>
+                    <?php if (!empty($salesReport['truncated'])) : ?>
+                        <p class="osh-help"><span class="osh-pill danger">گزارش ناقص</span> تعداد سفارش‌های بازه از سقف <?php echo esc_html(number_format_i18n((int) $salesReport['max_orders'])); ?> بیشتر است؛ اعداد فقط تا سقف پیمایش‌شده‌اند و نباید به‌عنوان کل بازه تفسیر شوند.</p>
+                    <?php endif; ?>
+                    <?php if (!$salesReport['currencies']) : ?>
+                        <p class="muted">سفارش واجد شرایطی در این بازه پیدا نشد.</p>
+                    <?php endif; ?>
+                    <?php if ($salesReport['currencies']) : ?>
+                        <div class="osh-stats">
+                            <div class="osh-stat stat-blue"><span>تعداد سفارش‌ها</span><strong><?php echo esc_html(number_format_i18n((int) $salesReport['orders'])); ?></strong><small>سفارش canonical ووکامرس</small></div>
+                            <?php foreach ($salesReport['currencies'] as $currencyCode => $currencyTotals) : ?>
+                                <div class="osh-stat stat-green"><span>فروش ناخالص (<?php echo esc_html($currencyCode); ?>)</span><strong><?php echo wp_kses_post(wc_price((float) $currencyTotals['gross'], ['currency' => $currencyCode])); ?></strong><small>پیش از بازپرداخت</small></div>
+                            <?php endforeach; ?>
+                        </div>
+                        <table class="osh-table"><thead><tr><th>ارز</th><th>سفارش‌ها</th><th>فروش ناخالص</th><th>بازپرداخت</th><th>فروش خالص</th></tr></thead><tbody>
+                        <?php foreach ($salesReport['currencies'] as $currencyCode => $currencyTotals) : ?>
+                            <tr>
+                                <td><?php echo esc_html($currencyCode); ?></td>
+                                <td><?php echo esc_html(number_format_i18n((int) $currencyTotals['orders'])); ?></td>
+                                <td><?php echo wp_kses_post(wc_price((float) $currencyTotals['gross'], ['currency' => $currencyCode])); ?></td>
+                                <td><?php echo wp_kses_post(wc_price((float) $currencyTotals['refunds'], ['currency' => $currencyCode])); ?></td>
+                                <td><?php echo wp_kses_post(wc_price((float) $currencyTotals['net'], ['currency' => $currencyCode])); ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody></table>
+                        <p class="osh-help">صفحات پیمایش‌شده: <?php echo esc_html(number_format_i18n((int) $salesReport['scanned_pages'])); ?> از حداکثر <?php echo esc_html(number_format_i18n(OSH_Reports::MAX_ORDER_PAGES)); ?> (هر صفحه <?php echo esc_html(number_format_i18n(OSH_Reports::ORDER_PAGE_SIZE)); ?> سفارش).</p>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </section>
+
+            <section class="osh-panel">
+                <h2>چرخه کمپین‌ها</h2>
+                <p class="osh-help">کمپین‌های دارای بازه مشترک با بازه گزارش. «اعمال‌شده فعال» ردیف‌های applied، «بازگردانده‌شده» فقط ردیف‌های undone با شاهد صریح، «ردشده» ردیف‌های skipped، «ردشده هنگام اعمال» از Audit اعمال، و «ناموفق» فقط خطاهای ثبت‌شده است. پایان یا لغو بدون شاهد بازگردانی هرگز موفق گزارش نمی‌شود و در ستون «نیازمند بررسی» با علت مشخص می‌آید. ستون‌های رویداد برای کانال انتخابی فیلتر می‌شوند، اما ستون «نیازمند بررسی» همیشه کل کمپین را در همه کانال‌ها می‌سنجد تا خطای یک کانال پنهان نماند. خطاهای Audit سطح کمپین کانال ندارند و در فیلتر کانال نیز شمرده می‌شوند.</p>
+                <?php if (!empty($campaignReport['truncated'])) : ?><p class="osh-help"><span class="osh-pill danger">فهرست محدود</span> فقط <?php echo esc_html(number_format_i18n(OSH_Reports::MAX_CAMPAIGNS)); ?> کمپین اول نمایش داده شده است.</p><?php endif; ?>
+                <table class="osh-table"><thead><tr><th>کمپین</th><th>وضعیت</th><th>بازه</th><th>اعمال‌شده فعال</th><th>بازگردانده‌شده</th><th>ردشده</th><th>ردشده هنگام اعمال</th><th>ناموفق</th><th>مالکیت کانال</th><th>نیازمند بررسی</th></tr></thead><tbody>
+                <?php if (empty($campaignReport['campaigns'])) : ?><tr><td colspan="10" class="muted">کمپینی در این بازه پیدا نشد.</td></tr><?php endif; ?>
+                <?php foreach ($campaignReport['campaigns'] as $campaignRow) : ?>
+                    <tr>
+                        <td><?php echo esc_html($campaignRow['name']); ?> <small class="muted">#<?php echo esc_html($campaignRow['id']); ?></small></td>
+                        <td><span class="osh-pill <?php echo $campaignRow['status'] === 'running' ? 'ok' : 'muted'; ?>"><?php echo esc_html($campaignStatusLabels[$campaignRow['status']] ?? $campaignRow['status']); ?></span></td>
+                        <td><?php echo esc_html(OSH_Utils::jdate($campaignRow['start_at'], false)); ?> تا <?php echo esc_html(OSH_Utils::jdate($campaignRow['end_at'], false)); ?></td>
+                        <td><?php echo esc_html(number_format_i18n((int) $campaignRow['applied_open'])); ?></td>
+                        <td><?php echo esc_html(number_format_i18n((int) $campaignRow['restored'])); ?></td>
+                        <td><?php echo esc_html(number_format_i18n((int) $campaignRow['skipped'])); ?></td>
+                        <td><?php echo $campaignRow['apply_skipped'] === null ? '—' : esc_html(number_format_i18n((int) $campaignRow['apply_skipped'])); ?></td>
+                        <td><?php echo esc_html(number_format_i18n((int) $campaignRow['failed'])); ?></td>
+                        <td><?php echo esc_html(number_format_i18n((int) $campaignRow['owned'])); ?></td>
+                        <td><?php if ($campaignRow['unresolved']) : ?><span class="osh-pill danger" title="<?php echo esc_attr(implode('، ', $campaignRow['unresolved_reasons'])); ?>">نیازمند بررسی</span><small class="muted"><?php echo esc_html(implode('، ', $campaignRow['unresolved_reasons'])); ?></small><?php else : ?><span class="osh-pill ok">شفاف</span><?php endif; ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+            </section>
+
+            <section class="osh-panel">
+                <h2>خلاصه وضعیت اعلان‌ها</h2>
+                <p class="osh-help">تفکیک واقعی «در صف»، «تلاش‌شده»، «پذیرفته‌شده توسط انتقال‌دهنده ایمیل»، «ناموفق» و «تحویل تأییدشده» بر پایه <?php echo esc_html(number_format_i18n(OSH_Reports::MAX_NOTIFICATION_ROWS)); ?> رکورد اخیر. اعلان‌های ایمیل این نسخه همگام‌اند و صف پایدار ندارند؛ wp_mail موفق فقط پذیرش انتقال‌دهنده است و تحویل به صندوق را ثابت نمی‌کند.</p>
+                <div class="osh-stats">
+                    <div class="osh-stat stat-purple"><span>در صف / تلاش‌شده</span><strong><?php echo esc_html(number_format_i18n($notificationSummary['queued'] + $notificationSummary['attempted'])); ?></strong><small>در صف: <?php echo esc_html(number_format_i18n($notificationSummary['queued'])); ?> · تلاش‌شده: <?php echo esc_html(number_format_i18n($notificationSummary['attempted'])); ?></small></div>
+                    <div class="osh-stat stat-blue"><span>پذیرفته‌شده توسط انتقال‌دهنده</span><strong><?php echo esc_html(number_format_i18n($notificationSummary['accepted'])); ?></strong><small>تحویل تأیید نشده</small></div>
+                    <div class="osh-stat stat-gold"><span>ناموفق</span><strong><?php echo esc_html(number_format_i18n($notificationSummary['failed'])); ?></strong><small>خطای ثبت‌شده</small></div>
+                    <div class="osh-stat stat-green"><span>تحویل تأییدشده</span><strong><?php echo esc_html(number_format_i18n($notificationSummary['delivery_confirmed'])); ?></strong><small>شاهد تحویل واقعی</small></div>
+                </div>
+                <p class="osh-help">رکوردهای نامشخص قدیمی: <?php echo esc_html(number_format_i18n($notificationSummary['unknown'])); ?> · نمای کامل در <a href="<?php echo esc_url(admin_url('admin.php?page=osh-automation')); ?>">صفحه اتوماسیون</a>.</p>
+            </section>
+
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
                 <?php wp_nonce_field('osh_export_price_history', 'osh_nonce'); ?>
                 <input type="hidden" name="action" value="osh_export_price_history">
@@ -3756,7 +3855,7 @@ public static function applyPricing(): void
                     <h2>تغییرات قیمت در بازه</h2>
                     <table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت</th><th>تعداد</th></tr></thead><tbody>
                     <?php if (!$changes) : ?><tr><td colspan="3" class="muted">تغییری ثبت نشده است.</td></tr><?php endif; ?>
-                    <?php foreach ($changes as $row) : ?><tr><td><?php echo esc_html($row->channel_key); ?></td><td><span class="osh-pill <?php echo $row->status === 'applied' ? 'ok' : 'muted'; ?>"><?php echo esc_html($row->status); ?></span></td><td><?php echo esc_html(number_format_i18n($row->n)); ?></td></tr><?php endforeach; ?>
+                    <?php foreach ($changes as $row) : ?><tr><td><?php echo esc_html($row->channel_key); ?></td><td><span class="osh-pill <?php echo $row->status === 'applied' || $row->status === 'undone' ? 'ok' : ($row->status === 'failed' ? 'danger' : ($row->status === 'skipped' ? 'warn' : 'muted')); ?>"><?php echo esc_html(OSH_Reports::historyStatusLabel((string) $row->status)); ?></span></td><td><?php echo esc_html(number_format_i18n($row->n)); ?></td></tr><?php endforeach; ?>
                     </tbody></table>
                 </section>
             </div>
@@ -3798,7 +3897,11 @@ public static function applyPricing(): void
     {
         $date = static function ($value): string {
             $value = sanitize_text_field(wp_unslash((string) $value));
-            return preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) && strtotime($value . ' 00:00:00') ? $value : '';
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
+                return '';
+            }
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value, wp_timezone());
+            return $parsed && $parsed->format('Y-m-d') === $value ? $value : '';
         };
         $from = $date($input['from'] ?? '');
         $to = $date($input['to'] ?? '');
@@ -3811,8 +3914,10 @@ public static function applyPricing(): void
         if ($from > $to) {
             [$from, $to] = [$to, $from];
         }
-        if (strtotime($to) - strtotime($from) > 366 * DAY_IN_SECONDS) {
-            $from = wp_date('Y-m-d', strtotime($to) - 366 * DAY_IN_SECONDS);
+        $fromDate = DateTimeImmutable::createFromFormat('!Y-m-d', $from, wp_timezone());
+        $toDate = DateTimeImmutable::createFromFormat('!Y-m-d', $to, wp_timezone());
+        if ($fromDate && $toDate && (int) $fromDate->diff($toDate)->days > 366) {
+            $from = $toDate->modify('-366 days')->format('Y-m-d');
         }
         $channel = sanitize_key((string) ($input['channel'] ?? ''));
         return [$from, $to, $channel, $from . ' 00:00:00', $to . ' 23:59:59'];
@@ -4120,8 +4225,8 @@ public static function applyPricing(): void
         $message = sprintf('%d قاعده اجرا شد؛ %d اقدام انجام شد.', (int) ($result['rules'] ?? 0), (int) ($result['actions'] ?? 0));
         if (!empty($result['notifications_sent']) || !empty($result['notifications_failed'])) {
             $message .= sprintf(
-                ' %d ایمیل ارسال شد؛ %d ایمیل ناموفق بود.',
-                (int) ($result['notifications_sent'] ?? 0),
+                ' %d ایمیل توسط انتقال‌دهنده پذیرفته شد (تحویل به صندوق تأیید نشده)؛ %d ایمیل ناموفق بود.',
+                (int) ($result['notifications_accepted'] ?? $result['notifications_sent'] ?? 0),
                 (int) ($result['notifications_failed'] ?? 0)
             );
         }

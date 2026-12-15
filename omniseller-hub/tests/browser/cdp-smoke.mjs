@@ -241,10 +241,11 @@ async function main() {
   check('صفحه سفارش‌ها باز می‌شود', orders.text.includes('سفارش‌های ووکامرس در یک نگاه') && !/Fatal error|Warning:/.test(orders.text), orders.text.slice(0, 120));
   check('بدون اسکرول افقی در سفارش‌ها', orders.w <= orders.vw + 2, `${orders.w}/${orders.vw}`);
 
-  // reports keep the requested filters
+  // reports keep the requested filters and show canonical sales, campaign lifecycle and notification summaries
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-reports&from=2026-01-01&to=2026-12-31&channel=woocommerce`);
   const reports = await evaluate("({ text: document.body.innerText, from: document.querySelector('input[name=from]')?.value, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
   check('صفحه گزارش‌ها فیلتر را نگه می‌دارد', reports.from === '2026-01-01' && reports.text.includes('خروجی CSV') && !/Fatal error|Warning:/.test(reports.text), reports.from);
+  check('گزارش فروش، چرخه کمپین و خلاصه اعلان‌ها نمایش داده می‌شود', reports.text.includes('گزارش فروش ووکامرس') && reports.text.includes('چرخه کمپین‌ها') && reports.text.includes('خلاصه وضعیت اعلان‌ها') && reports.text.includes('منبع رسمی'), reports.text.slice(0, 160));
   check('بدون اسکرول افقی در گزارش‌ها', reports.w <= reports.vw + 2, `${reports.w}/${reports.vw}`);
 
   // campaigns page
@@ -255,7 +256,8 @@ async function main() {
   // automation notification UI states real email action, history and transport disclaimer
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-automation`);
   const automation = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
-  check('صفحه اتوماسیون اقدام ایمیل واقعی و تاریخچه را نشان می‌دهد', automation.text.includes('ایمیل هشدار') && automation.text.includes('آخرین اعلان‌های ایمیل') && automation.text.includes('تضمین رسیدن به صندوق ورودی نیست') && !/Fatal error|Warning:/.test(automation.text), automation.text.slice(0, 120));
+  check('صفحه اتوماسیون اقدام ایمیل واقعی و تاریخچه را نشان می‌دهد', automation.text.includes('ایمیل هشدار') && automation.text.includes('آخرین اعلان‌های ایمیل') && automation.text.includes('تضمین رسیدن به صندوق ورودی نیست') && automation.text.includes('پذیرفته‌شده توسط انتقال‌دهنده ایمیل') && !/Fatal error|Warning:/.test(automation.text), automation.text.slice(0, 120));
+  check('وضعیت تحویل تأییدشده بدون شاهد تحویل ادعا نمی‌شود', automation.text.includes('تحویل تأییدشده') && automation.text.includes('صف پایدار اعلان ایمیل ندارد') && !automation.text.includes('ارسال موفق'), automation.text.slice(0, 160));
   check('بدون اسکرول افقی در اتوماسیون', automation.w <= automation.vw + 2, `${automation.w}/${automation.vw}`);
 
   // channels page explains channel access test without claiming a test message was sent

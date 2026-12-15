@@ -71,11 +71,29 @@ final class OSH_Automation
                 } else {
                     $actions++;
                     $recipient = sanitize_email((string) apply_filters('osh_notification_email', get_option('admin_email'), $rule, $product));
-                    $sent = false;
+                    $accepted = false;
                     $error = '';
+                    $status = 'failed';
+                    $detailsRow = [
+                        'rule' => (int) $rule->id,
+                        'stock' => $stock,
+                        'channel' => $rule->channel_key,
+                        'recipient' => $recipient,
+                        'transport_accepted' => false,
+                        'delivery_confirmed' => false,
+                        'status' => 'failed',
+                        'error' => $error,
+                    ];
                     if ($recipient === '') {
                         $error = 'گیرنده ایمیل معتبر تنظیم نشده است';
+                        $detailsRow['error'] = $error;
+                        OSH_Plugin::audit('automation_notify', 'product', $product->get_id(), $detailsRow);
                     } else {
+                        // Durable attempt marker: if the process dies during wp_mail this remains "attempted", never accepted.
+                        $detailsRow['status'] = 'attempted';
+                        $detailsRow['state'] = 'attempted';
+                        OSH_Plugin::audit('automation_notify', 'product', $product->get_id(), $detailsRow);
+                        $attemptAuditId = (int) $wpdb->insert_id;
                         $subject = sprintf('[%s] هشدار موجودی: %s', wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES), $product->get_name());
                         $message = sprintf(
                             "قاعده: %s\nمحصول: %s (#%d)\nکانال: %s\nموجودی فعلی: %s\nشرط: %s %d\n",
@@ -89,33 +107,42 @@ final class OSH_Automation
                         );
                         try {
                             $mailResult = wp_mail($recipient, $subject, $message);
-                            $sent = $mailResult === true;
+                            $accepted = $mailResult === true;
                             if (is_wp_error($mailResult)) {
                                 $error = $mailResult->get_error_message();
-                            } elseif (!$sent) {
+                            } elseif (!$accepted) {
                                 $error = 'wp_mail ارسال را تأیید نکرد';
                             }
                         } catch (Throwable $e) {
-                            $sent = false;
+                            $accepted = false;
                             $error = $e->getMessage();
                         }
+                        $error = mb_substr(sanitize_text_field($error), 0, 200);
+                        $status = $accepted ? 'accepted' : 'failed';
+                        $detailsRow['status'] = $status;
+                        $detailsRow['state'] = $status;
+                        $detailsRow['transport_accepted'] = $accepted;
+                        $detailsRow['delivery_confirmed'] = false;
+                        $detailsRow['error'] = $error;
+                        $encoded = wp_json_encode($detailsRow, JSON_UNESCAPED_UNICODE);
+                        if ($attemptAuditId > 0) {
+                            $wpdb->update(
+                                OSH_Plugin::table('audit'),
+                                ['details' => $encoded],
+                                ['id' => $attemptAuditId],
+                                ['%s'],
+                                ['%d']
+                            );
+                        } else {
+                            OSH_Plugin::audit('automation_notify', 'product', $product->get_id(), $detailsRow);
+                        }
                     }
-                    if ($sent) {
+                    if ($accepted) {
                         $notificationsSent++;
                     } else {
                         $notificationsFailed++;
                     }
-                    $status = $sent ? 'sent' : 'failed';
-                    $details[] = ['rule' => (int) $rule->id, 'product' => $product->get_id(), 'stock' => $stock, 'channel' => $rule->channel_key, 'status' => $status, 'recipient' => $recipient, 'error' => $error];
-                    OSH_Plugin::audit('automation_notify', 'product', $product->get_id(), [
-                        'rule' => (int) $rule->id,
-                        'stock' => $stock,
-                        'channel' => $rule->channel_key,
-                        'recipient' => $recipient,
-                        'delivered' => $sent,
-                        'status' => $status,
-                        'error' => $error,
-                    ]);
+                    $details[] = ['rule' => (int) $rule->id, 'product' => $product->get_id(), 'stock' => $stock, 'channel' => $rule->channel_key, 'status' => $status, 'transport_accepted' => $accepted, 'delivery_confirmed' => false, 'recipient' => $recipient, 'error' => $error];
                 }
             }
             $wpdb->update(
@@ -130,12 +157,14 @@ final class OSH_Automation
             'rules' => count($rules),
             'actions' => $actions,
             'notifications_sent' => $notificationsSent,
+            'notifications_accepted' => $notificationsSent,
             'notifications_failed' => $notificationsFailed,
         ]);
         return [
             'rules' => count($rules),
             'actions' => $actions,
             'notifications_sent' => $notificationsSent,
+            'notifications_accepted' => $notificationsSent,
             'notifications_failed' => $notificationsFailed,
             'details' => $details,
         ];

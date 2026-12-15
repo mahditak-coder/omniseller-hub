@@ -505,7 +505,7 @@ try {
     $auditDetails = $audit ? (json_decode((string) $audit->details, true) ?: []) : [];
     osh_check('notify rule sends one real wp_mail attempt', $notifyTermId && (int) ($run['notifications_sent'] ?? -1) === 1 && (int) ($run['notifications_failed'] ?? -1) === 0 && count($mails) === 1, [$run, $mails]);
     osh_check('notify mail contains product, rule and stock context', count($mails) === 1 && str_contains((string) $mails[0]['subject'], wc_get_product($notifyProduct)->get_name()) && str_contains((string) $mails[0]['message'], 'OSH7 Notify Rule ' . $suffix) && str_contains((string) $mails[0]['message'], 'موجودی فعلی: 2'), $mails);
-    osh_check('notify success is recorded as sent', $notifyDetail && ($notifyDetail['status'] ?? '') === 'sent' && $auditDetails['delivered'] === true && ($auditDetails['status'] ?? '') === 'sent', [$notifyDetail, $auditDetails]);
+    osh_check('notify success is recorded as transport accepted, not delivery confirmed', $notifyDetail && ($notifyDetail['status'] ?? '') === 'accepted' && ($notifyDetail['transport_accepted'] ?? false) === true && ($notifyDetail['delivery_confirmed'] ?? true) === false && ($auditDetails['transport_accepted'] ?? false) === true && ($auditDetails['delivery_confirmed'] ?? true) === false && !isset($auditDetails['delivered']) && ($auditDetails['status'] ?? '') === 'accepted', [$notifyDetail, $auditDetails]);
     remove_filter('pre_wp_mail', $mailSuccess, 10);
 
     $mailFail = function ($pre, $atts) {
@@ -515,7 +515,7 @@ try {
     $runFail = OSH_Automation::run();
     $auditFail = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$A} WHERE action = 'automation_notify' AND object_id = %d ORDER BY id DESC LIMIT 1", $notifyProduct));
     $auditFailDetails = $auditFail ? (json_decode((string) $auditFail->details, true) ?: []) : [];
-    osh_check('wp_mail false is recorded as failed, never sent', (int) ($runFail['notifications_sent'] ?? -1) === 0 && (int) ($runFail['notifications_failed'] ?? -1) === 1 && $auditFailDetails['delivered'] === false && ($auditFailDetails['status'] ?? '') === 'failed' && str_contains((string) ($auditFailDetails['error'] ?? ''), 'wp_mail'), [$runFail, $auditFailDetails]);
+    osh_check('wp_mail false is recorded as failed, never accepted', (int) ($runFail['notifications_sent'] ?? -1) === 0 && (int) ($runFail['notifications_failed'] ?? -1) === 1 && ($auditFailDetails['transport_accepted'] ?? true) === false && ($auditFailDetails['delivery_confirmed'] ?? true) === false && ($auditFailDetails['status'] ?? '') === 'failed' && str_contains((string) ($auditFailDetails['error'] ?? ''), 'wp_mail'), [$runFail, $auditFailDetails]);
     remove_filter('pre_wp_mail', $mailFail, 10);
 
     $mailError = function ($pre, $atts) {
@@ -525,7 +525,7 @@ try {
     $runError = OSH_Automation::run();
     $auditError = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$A} WHERE action = 'automation_notify' AND object_id = %d ORDER BY id DESC LIMIT 1", $notifyProduct));
     $auditErrorDetails = $auditError ? (json_decode((string) $auditError->details, true) ?: []) : [];
-    osh_check('wp_mail WP_Error is recorded as failed with its error', (int) ($runError['notifications_failed'] ?? -1) === 1 && $auditErrorDetails['delivered'] === false && str_contains((string) ($auditErrorDetails['error'] ?? ''), 'SMTP connection refused'), [$runError, $auditErrorDetails]);
+    osh_check('wp_mail WP_Error is recorded as failed with its error', (int) ($runError['notifications_failed'] ?? -1) === 1 && ($auditErrorDetails['transport_accepted'] ?? true) === false && ($auditErrorDetails['delivery_confirmed'] ?? true) === false && str_contains((string) ($auditErrorDetails['error'] ?? ''), 'SMTP connection refused'), [$runError, $auditErrorDetails]);
     remove_filter('pre_wp_mail', $mailError, 10);
 
     $mails = [];
@@ -537,7 +537,7 @@ try {
     $runInvalid = OSH_Automation::run();
     $auditInvalid = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$A} WHERE action = 'automation_notify' AND object_id = %d ORDER BY id DESC LIMIT 1", $notifyProduct));
     $auditInvalidDetails = $auditInvalid ? (json_decode((string) $auditInvalid->details, true) ?: []) : [];
-    osh_check('invalid notification recipient fails without calling wp_mail', (int) ($runInvalid['notifications_sent'] ?? -1) === 0 && (int) ($runInvalid['notifications_failed'] ?? -1) === 1 && count($mails) === 0 && $auditInvalidDetails['delivered'] === false && str_contains((string) ($auditInvalidDetails['error'] ?? ''), 'گیرنده'), [$runInvalid, $auditInvalidDetails, $mails]);
+    osh_check('invalid notification recipient fails without calling wp_mail', (int) ($runInvalid['notifications_sent'] ?? -1) === 0 && (int) ($runInvalid['notifications_failed'] ?? -1) === 1 && count($mails) === 0 && ($auditInvalidDetails['transport_accepted'] ?? true) === false && ($auditInvalidDetails['delivery_confirmed'] ?? true) === false && str_contains((string) ($auditInvalidDetails['error'] ?? ''), 'گیرنده'), [$runInvalid, $auditInvalidDetails, $mails]);
     remove_filter('osh_notification_email', $invalidEmailFilter, 10);
     remove_filter('pre_wp_mail', $mailSuccess, 10);
 
@@ -555,7 +555,7 @@ try {
     ob_start();
     OSH_Plugin::pageAutomation();
     $automationHtml = (string) ob_get_clean();
-    osh_check('automation UI shows real email action and delivery history', str_contains($automationHtml, 'ایمیل هشدار') && str_contains($automationHtml, 'آخرین اعلان‌های ایمیل') && str_contains($automationHtml, 'ارسال شد') && str_contains($automationHtml, 'ناموفق') && !str_contains($automationHtml, 'Warning:') && !str_contains($automationHtml, 'Fatal error'), mb_substr($automationHtml, 0, 160));
+    osh_check('automation UI shows real email action and delivery history', str_contains($automationHtml, 'ایمیل هشدار') && str_contains($automationHtml, 'آخرین اعلان‌های ایمیل') && str_contains($automationHtml, 'پذیرفته‌شده توسط انتقال‌دهنده') && str_contains($automationHtml, 'ناموفق') && !str_contains($automationHtml, 'Warning:') && !str_contains($automationHtml, 'Fatal error'), mb_substr($automationHtml, 0, 160));
     osh_check('automation UI labels legacy audit rows as unknown, not sent', str_contains($automationHtml, 'نامشخص (ثبت قدیمی)'), mb_substr($automationHtml, 0, 160));
     osh_check('automation UI explicitly disclaims guaranteed inbox delivery', str_contains($automationHtml, 'تضمین رسیدن به صندوق ورودی نیست'), 'help text missing');
     $_GET = [];
