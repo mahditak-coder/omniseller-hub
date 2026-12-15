@@ -13,7 +13,7 @@
 | تست واحد (release, pricing, automation, utils) | ۷۵ بررسی / ۴ فایل | **PASS** |
 | تست یکپارچه (۱۵ مجموعه) | ۲۵۹ بررسی | **PASS** روی دیتابیس دورانداختنی `osh_ci_repro` (شامل Phase 7A: ۵۹/۵۹ و upgrade: ۱۱/۱۱) |
 | تست مرورگر Chromium/CDP | ۲۸ بررسی | **PASS** (۲۸/۲۸)؛ یک گروه شرطی «ماندگاری انتخاب گروهی» به دلیل کاتالوگ کمتر از دو صفحه SKIP شد |
-| GitHub Actions | — | CI Phase 6 روی Commit `2f0bcb9`/شاخه قبلی PASS بود؛ CI Commit نهایی Phase 7A پس از Push روی همین شاخه بررسی و در تحویل نهایی گزارش می‌شود |
+| GitHub Actions | ۳ Job | **PASS** روی Commit `e22f7ab` (run `49571354968`): lint/unit روی PHP 8.1 و 8.3 و مجموعه WordPress Integration + Browser |
 
 ### نکات اجرای تست‌ها
 

@@ -78,7 +78,7 @@
 
 - اجرای تست‌های یکپارچه روی `osh_ci_repro` با `OSH_TEST_ALLOW_WRITE=1` و `PHP 8.5.13 / WordPress 7.2 / WooCommerce 11.3.2 / MariaDB 13.1.2 / HPOS فعال`. تست‌های Phase 7A شامل ۵۹ بررسی و تست‌های Upgrade شامل ۱۱ بررسی هستند.
 - تست مرورگر روی سرور توسعه PHP موقت `127.0.0.1:8097` با ریشه `runtime/ci-repro` و Chromium اجرا شد؛ ۲۸ بررسی PASS، خطای JavaScript/شبکه صفر و گروه شرطی «ماندگاری انتخاب گروهی» به دلیل کاتالوگ کمتر از دو صفحه SKIP شد. بررسی‌های جدید Phase 7A برای متن/تاریخچه اتوماسیون، متن آزمایش اتصال/دسترسی کانال و نبود سرریز افقی PASS شدند.
-- **CI:** برای Commit نهایی این شاخه پس از Push بررسی می‌شود و نتیجه در تحویل نهایی گزارش خواهد شد. CI قبلی Phase 6 روی `2f0bcb9` PASS بود.
+- **CI:** GitHub Actions run `49571354968` روی Commit `e22f7ab2a88b70eb0154d26c7c8b991dbc63c580` **PASS** شد: هر سه Job (`Lint and unit (PHP 8.3)`, `Lint and unit (PHP 8.1)` و `WordPress integration and browser` شامل Integration suites و Browser smoke) با موفقیت کامل شدند. تغییر Commit بعدی فقط مستندات همین نتیجه است. CI قبلی Phase 6 روی `2f0bcb9` نیز PASS بود.
 - **محدودیت‌های اجرای تست:** در مجموعه‌های قدیمی `phase2`/`orders` پیام محیطی `sh: /usr/sbin/sendmail: inaccessible or not found` دیده شد که تست‌ها را FAIL نکرد. تست‌های اعلان Phase 7A با `pre_wp_mail` Mock شده‌اند و هیچ ایمیل واقعی ارسال نشد. تست‌های تلگرام با `pre_http_request` Mock شده‌اند و هیچ درخواست واقعی ارسال نشد.
 
 ### تست‌های انجام‌نشده، مسدود یا معادل‌نشده
