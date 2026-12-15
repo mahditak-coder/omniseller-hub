@@ -31,8 +31,13 @@ preg_match_all('/CREATE TABLE \{\$p\}([a-z_]+)/', $main, $matches);
 $declared = array_values(array_unique($matches[1]));
 $missing = array_values(array_filter($declared, fn ($table) => !str_contains($uninstall, "'{$table}'")));
 osh_check('every declared table is in the uninstall list', $missing === [], $missing);
-foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_delete_data_on_uninstall'] as $option) {
+foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_delete_data_on_uninstall', 'osh_campaign_ownership_policies', 'osh_telegram_verification', 'osh_torob_feed_enabled'] as $option) {
     osh_check("uninstall handles {$option}", str_contains($uninstall, "'{$option}'"));
 }
+osh_check('uninstall cleans Action Scheduler hooks for the plugin group', str_contains($uninstall, "as_unschedule_all_actions") && str_contains($uninstall, "osh_campaign_catchup") && str_contains($uninstall, "osh_process_job"));
+osh_check('uninstall cleans plugin transients', str_contains($uninstall, "_transient_osh_") && str_contains($uninstall, "_site_transient_osh_"));
+$mainSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+osh_check('plugin registers a deactivation cleanup hook', str_contains($mainSource, "register_deactivation_hook(OSH_FILE, [OSH_Plugin::class, 'deactivate'])") && str_contains($mainSource, 'function deactivate(): void'));
+osh_check('deactivation preserves durable store options', !str_contains(substr($mainSource, strpos($mainSource, 'public static function deactivate'), 500), 'delete_option'));
 
 osh_summary();

@@ -1,7 +1,8 @@
 <?php
 /**
  * Uninstall policy: keeps all data unless the store owner explicitly opted in
- * to deletion from the OmniSeller Hub dashboard.
+ * to deletion from the OmniSeller Hub dashboard. When opted in, removes plugin
+ * tables, options, transients and plugin-group Action Scheduler actions.
  *
  * @package OmniSellerHub
  */
@@ -15,9 +16,45 @@ if (get_option('osh_delete_data_on_uninstall') !== 'yes') {
 }
 
 global $wpdb;
+$oshHooks = ['osh_process_batch', 'osh_campaign_start', 'osh_campaign_end', 'osh_campaign_catchup', 'osh_run_automation', 'osh_process_job'];
+
+// Unschedule plugin actions via API when Action Scheduler is loaded.
+if (function_exists('as_unschedule_all_actions')) {
+    as_unschedule_all_actions('', [], 'omniseller-hub');
+}
+
+// Also remove them directly from Action Scheduler tables when AS is not loaded.
+$oshActions = $wpdb->prefix . 'actionscheduler_actions';
+$oshGroups = $wpdb->prefix . 'actionscheduler_groups';
+if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $oshActions)) === $oshActions) {
+    $oshPlaceholders = implode(',', array_fill(0, count($oshHooks), '%s'));
+    $oshGroupIds = [];
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $oshGroups)) === $oshGroups) {
+        $oshGroupIds = array_map('intval', $wpdb->get_col($wpdb->prepare("SELECT group_id FROM {$oshGroups} WHERE slug = %s", 'omniseller-hub')));
+    }
+    $oshWhere = "hook IN ({$oshPlaceholders})";
+    $oshArgs = $oshHooks;
+    if ($oshGroupIds) {
+        $oshWhere .= ' OR group_id IN (' . implode(',', array_fill(0, count($oshGroupIds), '%d')) . ')';
+        $oshArgs = array_merge($oshArgs, $oshGroupIds);
+    }
+    $oshActionIds = array_map('intval', $wpdb->get_col($wpdb->prepare("SELECT action_id FROM {$oshActions} WHERE {$oshWhere}", ...$oshArgs)));
+    if ($oshActionIds) {
+        $oshIdPlaceholders = implode(',', array_fill(0, count($oshActionIds), '%d'));
+        $oshLogs = $wpdb->prefix . 'actionscheduler_logs';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $oshLogs)) === $oshLogs) {
+            $wpdb->query($wpdb->prepare("DELETE FROM {$oshLogs} WHERE action_id IN ({$oshIdPlaceholders})", ...$oshActionIds));
+        }
+        $wpdb->query($wpdb->prepare("DELETE FROM {$oshActions} WHERE action_id IN ({$oshIdPlaceholders})", ...$oshActionIds));
+    }
+}
+
 foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'stock_ledger', 'price_rules', 'channel_prices', 'price_history', 'rules', 'campaigns', 'campaign_products', 'batches', 'batch_items', 'market_rates', 'product_market', 'channel_allocations', 'channel_product_state'] as $table) {
     $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}osh_{$table}");
 }
-foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_feed_key', 'osh_feed_last_build', 'osh_feed_last_pages', 'osh_feed_last_items', 'osh_last_price_batch', 'osh_last_batch_id', 'osh_last_channel_batch_id', 'osh_currency_rates', 'osh_automation_interval', 'osh_delete_data_on_uninstall'] as $option) {
+foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_feed_key', 'osh_feed_last_build', 'osh_feed_last_pages', 'osh_feed_last_items', 'osh_last_price_batch', 'osh_last_batch_id', 'osh_last_channel_batch_id', 'osh_currency_rates', 'osh_automation_interval', 'osh_delete_data_on_uninstall', 'osh_campaign_ownership_policies', 'osh_telegram_verification', 'osh_torob_feed_enabled', 'osh_last_channel_owner_backfill', 'osh_legacy_ambiguous_jobs_marked'] as $option) {
     delete_option($option);
+}
+foreach (['_transient_osh_', '_transient_timeout_osh_', '_site_transient_osh_', '_site_transient_timeout_osh_'] as $oshPrefix) {
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like($oshPrefix) . '%'));
 }

@@ -132,6 +132,60 @@ final class OSH_Plugin
         }
     }
 
+    /** Plugin Action Scheduler hooks registered by this plugin. @return string[] */
+    public static function scheduledActions(): array
+    {
+        return ['osh_process_batch', 'osh_campaign_start', 'osh_campaign_end', 'osh_campaign_catchup', 'osh_run_automation', 'osh_process_job'];
+    }
+
+    /** Cancels plugin scheduled actions without touching stored store data. */
+    public static function unscheduleScheduledActions(): void
+    {
+        if (function_exists('as_unschedule_all_actions')) {
+            // Empty hook + plugin group cancels every action in the group regardless of args.
+            as_unschedule_all_actions('', [], 'omniseller-hub');
+        }
+    }
+
+    /** Clears plugin-created transients (previews, cooldowns, feed cache) and cooldown options. */
+    public static function clearPluginTransients(): void
+    {
+        global $wpdb;
+        foreach (['osh_batch_recover', 'osh_job_recover', 'osh_campaign_admin_catchup', 'osh_blocked_campaign_retry', 'osh_torob_feed_last'] as $transient) {
+            delete_transient($transient);
+        }
+        $prefixes = ['_transient_timeout_osh_', '_transient_osh_', '_site_transient_timeout_osh_', '_site_transient_osh_'];
+        $where = [];
+        $args = [];
+        foreach ($prefixes as $prefix) {
+            $where[] = 'option_name LIKE %s';
+            $args[] = $wpdb->esc_like($prefix) . '%';
+        }
+        $names = $wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE " . implode(' OR ', $where), ...$args));
+        foreach ((array) $names as $name) {
+            $name = (string) $name;
+            if (str_starts_with($name, '_transient_timeout_osh_')) {
+                delete_transient(substr($name, strlen('_transient_timeout_')));
+            } elseif (str_starts_with($name, '_transient_osh_')) {
+                delete_transient(substr($name, strlen('_transient_')));
+            } elseif (str_starts_with($name, '_site_transient_timeout_osh_')) {
+                delete_site_transient(substr($name, strlen('_site_transient_timeout_')));
+            } elseif (str_starts_with($name, '_site_transient_osh_')) {
+                delete_site_transient(substr($name, strlen('_site_transient_')));
+            }
+        }
+        foreach ($prefixes as $prefix) {
+            $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like($prefix) . '%'));
+        }
+    }
+
+    /** Deactivation keeps all store data but removes orphaned plugin schedules/transients. */
+    public static function deactivate(): void
+    {
+        self::unscheduleScheduledActions();
+        self::clearPluginTransients();
+    }
+
     public static function installBase(): void
     {
         global $wpdb;
@@ -4657,6 +4711,7 @@ public static function undoPricing(): void
 }
 
 register_activation_hook(OSH_FILE, [OSH_Plugin::class, 'activate']);
+register_deactivation_hook(OSH_FILE, [OSH_Plugin::class, 'deactivate']);
 // HPOS must be declared before WooCommerce fires this hook.
 add_action('before_woocommerce_init', [OSH_Plugin::class, 'declareHpos']);
 // After WooCommerce has registered its product types (init 5) and statuses (init 9).

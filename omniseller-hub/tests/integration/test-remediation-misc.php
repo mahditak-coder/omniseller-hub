@@ -131,4 +131,44 @@ osh_check('CSV cells neutralize spreadsheet formula prefixes without altering no
 $mainSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
 osh_check('price history CSV export maps every cell through formula neutralization', str_contains($mainSource, "array_map([self::class, 'csvSafeCell'], array_values(\$row))"));
 
+
+// CD-10: deactivation clears plugin schedules/transients without touching store data.
+$channelsBefore = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Plugin::table('channels'));
+$intervalBefore = get_option('osh_automation_interval', null);
+try {
+    update_option('osh_automation_interval', 'hourly', false);
+    set_transient('osh_tg_preview_123', ['x' => 1], 300);
+    set_transient('osh_price_preview_123', ['x' => 1], 300);
+    set_transient('osh_n_55_test', 1, 300);
+    set_transient('osh_tfc_test', 'xml', 300);
+    set_transient('osh_blocked_campaign_retry', 1, 300);
+    if (function_exists('as_schedule_single_action')) {
+        as_schedule_single_action(time() + 3600, 'osh_campaign_start', [987654], 'omniseller-hub');
+        as_schedule_single_action(time() + 3600, 'osh_process_job', [987654], 'omniseller-hub');
+        as_schedule_recurring_action(time() + 3600, 3600, 'osh_run_automation', [], 'omniseller-hub');
+    }
+    OSH_Plugin::deactivate();
+    $schedulesLeft = 0;
+    if (function_exists('as_next_scheduled_action')) {
+        foreach (['osh_campaign_start', 'osh_process_job', 'osh_run_automation'] as $hook) {
+            if (as_next_scheduled_action($hook, [], 'omniseller-hub') !== false) {
+                $schedulesLeft++;
+            }
+        }
+        // Check specific campaign/job args too (as_next_scheduled_action without args supports any args only if null).
+        if (as_next_scheduled_action('osh_campaign_start', [987654], 'omniseller-hub') !== false) {
+            $schedulesLeft++;
+        }
+    }
+    osh_check('deactivation unschedules plugin Action Scheduler hooks', $schedulesLeft === 0, $schedulesLeft);
+    osh_check('deactivation clears plugin transients', get_transient('osh_tg_preview_123') === false && get_transient('osh_n_55_test') === false && get_transient('osh_tfc_test') === false && get_transient('osh_blocked_campaign_retry') === false && get_transient('osh_price_preview_123') === false);
+    osh_check('deactivation preserves durable store data and options', (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Plugin::table('channels')) === $channelsBefore && get_option('osh_automation_interval') === 'hourly', get_option('osh_automation_interval'));
+} finally {
+    if ($intervalBefore === null) {
+        delete_option('osh_automation_interval');
+    } else {
+        update_option('osh_automation_interval', $intervalBefore, false);
+    }
+}
+
 osh_summary();
