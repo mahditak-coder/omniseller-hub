@@ -67,20 +67,31 @@ final class OSH_Utils
         return $date->getTimestamp();
     }
 
-    /** "2026-12-13 06:00:00" -> "۲۲ آذر ۱۴۰۵ · ۰۶:۰۰" */
-    public static function jdate(?string $mysql, bool $withTime = true): string
+    /**
+     * Site-local MySQL datetime -> Jalali display string.
+     * Uses the site timezone explicitly instead of PHP's default timezone so
+     * stored local datetimes are never shifted when PHP runs in UTC.
+     *
+     * "2026-12-13 06:00:00" -> "۲۲ آذر ۱۴۰۵ · ۰۶:۰۰"
+     */
+    public static function jdate(?string $mysql, bool $withTime = true, ?DateTimeZone $timezone = null): string
     {
         if (!$mysql || $mysql === '0000-00-00 00:00:00') {
             return '—';
         }
-        $timestamp = strtotime($mysql);
-        if (!$timestamp) {
-            return '—';
+        $timezone = $timezone ?? (function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC'));
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $mysql, $timezone);
+        if (!$date) {
+            try {
+                $date = new DateTimeImmutable($mysql, $timezone);
+            } catch (Throwable $error) {
+                return '—';
+            }
         }
-        [$year, $month, $day] = self::toJalali((int) date('Y', $timestamp), (int) date('n', $timestamp), (int) date('j', $timestamp));
+        [$year, $month, $day] = self::toJalali((int) $date->format('Y'), (int) $date->format('n'), (int) $date->format('j'));
         $text = self::faDigits($day . ' ' . self::MONTHS[$month - 1] . ' ' . $year);
         if ($withTime) {
-            $text .= ' · ' . self::faDigits(date('H:i', $timestamp));
+            $text .= ' · ' . self::faDigits($date->format('H:i'));
         }
         return $text;
     }
