@@ -47,3 +47,13 @@
 - **نتیجه:** Scope درخواستی COMPLETE؛ ادغام فیزیکی صف‌ها و پردازش موازی Batch نیازمند ADR جداگانه است.
 - **گزارش:** `docs/PHASE-3-REPORT.md`.
 - **Commit:** روی شاخه `phase-3-operation-center` (برای SHA: `git log --oneline -1`).
+
+## Phase 4 — Channel synchronization and connector feasibility (۱۵ دسامبر ۲۰۲۶)
+
+- **تغییرات Production:** Connector تلگرام با ویرایش پیام و Dedupe، ماتریس قابلیت‌ها، چرخه عمر وضعیت کانال؛ Migration `1.6.0`.
+- **فایل‌ها:** `omniseller-hub.php`، `includes/class-osh-connectors.php`، `includes/class-osh-channel-state.php`، `includes/class-osh-upgrades.php`، `readme.txt`، `tests/integration/test-phase4.php`، `tests/run-integration.sh`، `docs/BALE-FEASIBILITY.md`.
+- **علت:** همگام‌سازی کنترل‌شده قیمت/موجودی با همان پیام تلگرام، جلوگیری از ارسال تکراری و اعلام صریح قابلیت‌ها.
+- **تست‌ها:** lint، واحد ۷۰/۷۰، یکپارچه ۱۷۱/۱۷۱، مرورگر ۲۴/۲۴.
+- **نتیجه:** Scope درخواستی COMPLETE؛ کانال زنده و بله BLOCKED/امکان‌سنجی.
+- **گزارش:** `docs/PHASE-4-REPORT.md`.
+- **Commit:** روی شاخه `phase-4-channel-sync` (برای SHA: `git log --oneline -1`).

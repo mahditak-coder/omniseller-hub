@@ -2,6 +2,7 @@
 /** Phase 3: operation center, correlation/actor, unknown state and reconciliation. */
 require_once __DIR__ . '/bootstrap.php';
 osh_require_woocommerce();
+wp_set_current_user(1);
 
 global $wpdb;
 $product = osh_make_product(['stock' => 8]);

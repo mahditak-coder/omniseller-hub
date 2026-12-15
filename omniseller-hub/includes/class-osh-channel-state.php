@@ -33,6 +33,9 @@ final class OSH_Channel_State
         if (array_key_exists('error', $extra)) {
             $data['error'] = $extra['error'] === null || $extra['error'] === '' ? null : substr((string) $extra['error'], 0, 300);
         }
+        if (array_key_exists('remote_kind', $extra)) {
+            $data['remote_kind'] = in_array($extra['remote_kind'], ['text', 'photo'], true) ? $extra['remote_kind'] : '';
+        }
         if ($state === 'published') {
             $data['last_confirmed_at'] = current_time('mysql');
         }

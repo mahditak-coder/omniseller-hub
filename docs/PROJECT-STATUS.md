@@ -4,12 +4,12 @@
 
 | مورد | مقدار |
 |---|---|
-| فاز جاری | **Phase 3 — Operation Center** |
-| وضعیت | **PARTIAL — Operation Center کامل؛ ادغام فیزیکی صف و پردازش موازی Batch واگذار شد — منتظر تأیید Phase 4** |
-| نسخه | 1.5.0 |
-| شاخه | `phase-3-operation-center` (مبنا: `phase-2-inventory-orders`) |
+| فاز جاری | **Phase 4 — Channel Synchronization** |
+| وضعیت | **COMPLETE برای Scope درخواستی؛ کانال‌های زنده BLOCKED — منتظر تأیید Phase 5** |
+| نسخه | 1.6.0 |
+| شاخه | `phase-4-channel-sync` (مبنا: `phase-3-operation-center`) |
 | آخرین نسخه ثبت‌شده | Commit مستندات Phase 0 روی همین شاخه |
-| آخرین تست موفق | واحد ۷۰/۷۰ · یکپارچه ۱۵۳/۱۵۳ · مرورگر ۲۴/۲۴ |
+| آخرین تست موفق | واحد ۷۰/۷۰ · یکپارچه ۱۷۱/۱۷۱ · مرورگر ۲۴/۲۴ |
 | سند مرجع | `docs/MASTER-ARCHITECTURE-IMPLEMENTATION-PLAN.md` |
 
 ## وضعیت فازها
@@ -19,8 +19,9 @@
 | Phase 0 | COMPLETE | ممیزی انجام شد؛ بدون تغییر Production |
 | Phase 1 | PARTIALLY COMPLETE (تأییدشده) | قفل موازی Batch به Phase 3 منتقل شد |
 | Phase 2 | COMPLETE (Scope درخواستی) | حذف تخصیص/چند انبار باز است |
-| Phase 3 | IN_PROGRESS | Operation Center کامل؛ ادغام فیزیکی صف و Batch موازی واگذار شد |
-| Phase 4–7 | NOT_STARTED | پس از پذیرش Phase 3 |
+| Phase 3 | COMPLETE (Scope درخواستی) | ادغام فیزیکی صف و Batch موازی واگذار شد |
+| Phase 4 | IN_PROGRESS | Telegram sync کامل با HTTP جعلی؛ Bale فقط امکان‌سنجی؛ LIVE BLOCKED |
+| Phase 5–7 | NOT_STARTED | پس از پذیرش Phase 4 |
 | Phase 8 | NOT_STARTED | نیازمند تصمیم محصول جداگانه |
 
 ## موانع (Blockers)

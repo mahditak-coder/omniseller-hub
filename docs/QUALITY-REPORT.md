@@ -1,6 +1,6 @@
-# گزارش کیفیت — Phase 3
+# گزارش کیفیت — Phase 4
 
-تاریخ: ۱۵ دسامبر ۲۰۲۶ · نسخه: 1.5.0 · محیط: WordPress 7.2، WooCommerce 11.3.2، PHP 8.5.13، MariaDB 13.1.2، HPOS فعال
+تاریخ: ۱۵ دسامبر ۲۰۲۶ · نسخه: 1.6.0 · محیط: WordPress 7.2، WooCommerce 11.3.2، PHP 8.5.13، MariaDB 13.1.2، HPOS فعال
 
 ## نتیجه اجرا
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | PHP lint | ۲۹ فایل | **PASS** |
 | تست واحد (release, pricing, automation, utils) | ۷۰ | **PASS** |
-| تست یکپارچه (۱۱ مجموعه) | ۱۵۳ | **PASS** روی دیتابیس دورانداختنی `osh_ci_repro` |
+| تست یکپارچه (۱۲ مجموعه) | ۱۷۱ | **PASS** روی دیتابیس دورانداختنی `osh_ci_repro` |
 | تست مرورگر Chromium/CDP | ۲۴ | **PASS** روی نصب دورانداختنی |
 | GitHub Actions | ۳ Job | **PASS** تا Commit `d289d56`؛ اجرای شاخه‌های جدید در GitHub Actions بررسی می‌شود |
 

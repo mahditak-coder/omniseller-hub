@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.5.0';
+    public const VERSION = '1.6.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -197,6 +197,17 @@ final class OSH_Upgrades
                     throw new RuntimeException('operation columns');
                 }
             }
+        }
+    }
+
+    private static function channelSync(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $jobs = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('jobs'), 0);
+        $state = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('channel_product_state'), 0);
+        if (!in_array('dedupe_key', $jobs, true) || !in_array('remote_kind', $state, true)) {
+            throw new RuntimeException('channel sync columns');
         }
     }
 

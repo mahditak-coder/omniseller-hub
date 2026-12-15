@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.5.0
+ * Version:     1.6.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.5.0');
+define('OSH_VERSION', '1.6.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -97,6 +97,9 @@ final class OSH_Plugin
         add_action('woocommerce_restore_order_stock', [self::class, 'releaseOrderStock'], 20);
         add_action('woocommerce_checkout_create_order', [OSH_Orders::class, 'tagCheckout']);
         add_action('admin_post_osh_create_manual_order', [self::class, 'createManualOrderHandler']);
+        add_action('woocommerce_update_product', [self::class, 'queueChannelSync'], 30, 1);
+        add_action('woocommerce_update_product_variation', [self::class, 'queueChannelSync'], 30, 1);
+        add_action('before_delete_post', [self::class, 'forgetProductOperations']);
         add_action('woocommerce_order_refunded', [self::class, 'refundOrder'], 20, 2);
         add_action('admin_post_osh_reconcile_order', [self::class, 'reconcileOrderHandler']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
@@ -166,7 +169,8 @@ final class OSH_Plugin
             updated_at datetime NULL,
             correlation_id varchar(64) NOT NULL DEFAULT '',
             actor_id bigint(20) unsigned NOT NULL DEFAULT 0,
-            PRIMARY KEY (id), KEY status (status), KEY channel_key (channel_key), KEY correlation_id (correlation_id)
+            dedupe_key varchar(191) NOT NULL DEFAULT '',
+            PRIMARY KEY (id), KEY status (status), KEY channel_key (channel_key), KEY correlation_id (correlation_id), KEY dedupe_key (dedupe_key)
         ) $charset;
         CREATE TABLE {$p}inventory (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -195,6 +199,7 @@ final class OSH_Plugin
             remote_id varchar(190) NOT NULL DEFAULT '',
             state varchar(20) NOT NULL DEFAULT 'draft',
             fingerprint varchar(32) NOT NULL DEFAULT '',
+            remote_kind varchar(20) NOT NULL DEFAULT '',
             error text NULL,
             last_confirmed_at datetime NULL,
             created_at datetime NOT NULL,
@@ -1601,6 +1606,21 @@ final class OSH_Plugin
                     </div>
                 <?php endif; ?>
             </section>
+            <?php $capabilityLabels = ['catalog' => 'کاتالوگ', 'push_product' => 'انتشار محصول', 'sync_product' => 'به‌روزرسانی پیام', 'push_price' => 'ارسال قیمت', 'push_stock' => 'ارسال موجودی', 'pull_orders' => 'دریافت سفارش', 'feed' => 'فید', 'test' => 'تست اتصال']; $registry = OSH_Connector_Registry::all(); ?>
+            <section class="osh-panel">
+                <h2>قابلیت‌های واقعی کانال‌ها</h2>
+                <p class="osh-help">«دارد» یعنی مسیر کد وجود دارد و در تست محلی پوشش داده شده؛ به معنی آزمون زنده با API واقعی نیست. کانال بدون «دریافت سفارش» نباید سفارش‌گیر معرفی شود.</p>
+                <table class="osh-table"><thead><tr><th>کانال</th><?php foreach ($capabilityLabels as $capabilityLabel) : ?><th><?php echo esc_html($capabilityLabel); ?></th><?php endforeach; ?></tr></thead><tbody>
+                <?php foreach ($registry as $connector) : $caps = $connector->capabilities(); $connectorStatus = $connector->status(); ?>
+                    <tr>
+                        <td><strong><?php echo esc_html($connector->label()); ?></strong><small class="muted"><?php echo esc_html($connectorStatus['detail']); ?></small></td>
+                        <?php foreach ($capabilityLabels as $capabilityKey => $capabilityLabel) : ?>
+                            <td><span class="osh-pill <?php echo in_array($capabilityKey, $caps, true) ? 'ok' : 'muted'; ?>"><?php echo in_array($capabilityKey, $caps, true) ? 'دارد' : 'ندارد'; ?></span></td>
+                        <?php endforeach; ?>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+            </section>
             <?php $stateSummary = OSH_Channel_State::summary(); $stateRows = OSH_Channel_State::recent(25); $stateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'failed' => 'ناموفق', 'unknown' => 'نامشخص']; ?>
             <section class="osh-panel">
                 <h2>وضعیت محصول در کانال‌ها</h2>
@@ -1624,7 +1644,7 @@ final class OSH_Plugin
                 </tbody></table>
             </section>
             <section class="osh-panel"><h2>کانال‌های برنامه‌ریزی‌شده</h2><table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت نسخه ۱</th></tr></thead><tbody>
-                <tr><td>بله</td><td><span class="osh-pill muted">BLOCKED — نیازمند API و توکن</span></td></tr>
+                <tr><td>بله</td><td><span class="osh-pill muted">امکان‌سنجی مستند انجام شد؛ اجرای زنده BLOCKED (توکن/دسترسی)</span></td></tr>
                 <tr><td>روبیکا</td><td><span class="osh-pill muted">BLOCKED — دسترسی رسمی محدود</span></td></tr>
                 <tr><td>دیجی‌کالا</td><td><span class="osh-pill muted">BLOCKED — نیازمند مجوز فروشنده</span></td></tr>
                 <tr><td>اسنپ</td><td><span class="osh-pill muted">BLOCKED — نیازمند قرارداد فروشنده</span></td></tr>
@@ -1713,11 +1733,21 @@ final class OSH_Plugin
     /* ---------- queue ---------- */
 
     /** Persists a job and schedules it; returns 0 when it cannot be stored. */
-    public static function enqueue(string $channel, string $action, array $payload = []): int
+    public static function enqueue(string $channel, string $action, array $payload = [], string $dedupeKey = '', int $excludeJobId = 0): int
     {
         global $wpdb;
         if ($channel === '' || $action === '') {
             return 0;
+        }
+        if ($dedupeKey !== '') {
+            $existing = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT id FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status IN ('pending','running') AND id <> %d ORDER BY id DESC LIMIT 1",
+                $dedupeKey,
+                $excludeJobId
+            ));
+            if ($existing) {
+                return $existing;
+            }
         }
         $inserted = $wpdb->insert(self::table('jobs'), [
             'created_at' => current_time('mysql'),
@@ -1728,8 +1758,9 @@ final class OSH_Plugin
             'attempts' => 0,
             'updated_at' => current_time('mysql'),
             'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()),
-            'actor_id' => get_current_user_id()
-        ], ['%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d']);
+            'actor_id' => get_current_user_id(),
+            'dedupe_key' => substr($dedupeKey, 0, 191)
+        ], ['%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d', '%s']);
         if (!$inserted) {
             return 0;
         }
@@ -1786,7 +1817,7 @@ final class OSH_Plugin
         $payload = json_decode((string) $job->payload, true) ?: [];
         $connector = OSH_Connector_Registry::get($job->channel_key);
         $result = ['ok' => false, 'error' => 'اقدام ناشناخته: ' . $job->channel_key . '/' . $job->action, 'retryable' => false];
-        if ($connector && $job->action === 'publish_product' && in_array('push_product', $connector->capabilities(), true)) {
+        if ($connector && in_array($job->action, ['publish_product', 'sync_product'], true) && in_array($job->action === 'sync_product' ? 'sync_product' : 'push_product', $connector->capabilities(), true)) {
             $lock = 'osh_send_' . preg_replace('/[^a-z0-9_]/', '', $job->channel_key);
             $held = (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 20)', $lock)) === 1;
             if (!$held) {
@@ -1828,16 +1859,26 @@ final class OSH_Plugin
             }
         }
         $stateProduct = $productId ? wc_get_product($productId) : null;
-        if ($stateProduct && $connector && in_array('push_product', $connector->capabilities(), true)) {
-            $fingerprint = OSH_Channel_State::fingerprint($stateProduct);
+        $stateCapability = $job->action === 'sync_product' ? 'sync_product' : 'push_product';
+        if ($stateProduct && $connector && in_array($stateCapability, $connector->capabilities(), true)) {
             if ($finalStatus === 'done') {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['remote_id' => (string) ($result['external_id'] ?? ''), 'fingerprint' => $fingerprint, 'error' => null]);
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
+                    'remote_id' => (string) ($result['external_id'] ?? ''),
+                    'remote_kind' => (string) ($result['remote_kind'] ?? ''),
+                    'fingerprint' => (string) ($result['fingerprint'] ?? OSH_Channel_State::fingerprint($stateProduct)),
+                    'error' => null
+                ]);
+                // A product change during the request leaves drift: queue one follow-up.
+                $fresh = OSH_Channel_State::get($productId, 0, $job->channel_key);
+                if ($fresh && OSH_Channel_State::drifted($fresh)) {
+                    self::enqueue($job->channel_key, 'sync_product', ['product_id' => $productId], 'sync:' . $job->channel_key . ':' . $productId, $id);
+                }
             } elseif ($finalStatus === 'pending') {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['fingerprint' => $fingerprint, 'error' => (string) ($result['error'] ?? '')]);
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['error' => (string) ($result['error'] ?? '')]);
             } elseif ($finalStatus === 'unknown') {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['fingerprint' => $fingerprint, 'error' => (string) ($result['error'] ?? '')]);
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['error' => (string) ($result['error'] ?? '')]);
             } else {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['fingerprint' => $fingerprint, 'error' => (string) ($result['error'] ?? '')]);
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
             }
         }
         self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => !empty($result['ok']), 'retry' => $retry, 'status' => $finalStatus, 'external_id' => $result['external_id'] ?? '']);
@@ -2168,7 +2209,7 @@ final class OSH_Plugin
         $price = self::channelPriceText($product, 'telegram');
         $terms = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'names']);
         $tags = implode(' ', array_map(static fn ($name) => '#' . preg_replace('/\s+/u', '_', trim($name)), array_slice((array) $terms, 0, 3)));
-        $lines = [$title, '', $short, '', '💰 ' . trim($price), '🔗 ' . get_permalink($product->get_id())];
+        $lines = [$title, '', $short, '', '💰 ' . trim($price), $product->is_in_stock() ? '📦 موجود' : '⛔ ناموجود', '🔗 ' . get_permalink($product->get_id())];
         if ($tags !== '') {
             $lines[] = '';
             $lines[] = $tags;
@@ -2352,9 +2393,74 @@ final class OSH_Plugin
         self::redirect('osh-channels', $ok ? ($result['detail'] ?? 'اتصال تلگرام تأیید شد.') : 'اتصال تلگرام ناموفق: ' . ($result['error'] ?? 'خطای نامشخص'), $ok ? 'success' : 'error');
     }
 
-    public static function publishTelegram(): void
+    /** Cancels a queued job; an in-flight request is never claimed as stopped. */
+    public static function cancelJob(int $id): bool
     {
-        self::guard('osh_nonce', 'osh_publish_telegram');
+        global $wpdb;
+        $updated = $wpdb->query($wpdb->prepare(
+            "UPDATE " . self::table('jobs') . " SET status = 'cancelled', next_attempt_at = NULL, updated_at = %s WHERE id = %d AND status = 'pending'",
+            current_time('mysql'),
+            $id
+        ));
+        if ($updated === 1) {
+            if (function_exists('as_unschedule_action')) {
+                as_unschedule_action('osh_process_job', [$id], 'omniseller-hub');
+            }
+            wp_clear_scheduled_hook('osh_process_job', [$id]);
+        }
+        return $updated === 1;
+    }
+
+    /** A deleted product must not leave channel state or queued syncs behind. */
+    public static function forgetProductOperations(int $postId): void
+    {
+        $post = get_post($postId);
+        if (!$post || !in_array($post->post_type, ['product', 'product_variation'], true)) {
+            return;
+        }
+        global $wpdb;
+        $parentId = $post->post_type === 'product_variation' ? (int) $post->post_parent : $postId;
+        if ($post->post_type === 'product_variation') {
+            $wpdb->delete(self::table('channel_product_state'), ['product_id' => $parentId, 'variation_id' => $postId]);
+            self::queueChannelSync($parentId);
+            return;
+        }
+        $wpdb->delete(self::table('channel_product_state'), ['product_id' => $parentId]);
+        foreach (['sync:telegram:' . $parentId, 'publish:telegram:' . $parentId] as $dedupeKey) {
+            foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status = 'pending'", $dedupeKey)) as $jobId) {
+                self::cancelJob((int) $jobId);
+            }
+        }
+    }
+
+    /**
+     * A saved product that already has a published Telegram post gets one
+     * deduplicated sync job. Pending publishes win over syncs.
+     */
+    public static function queueChannelSync(int $productId): void
+    {
+        $product = wc_get_product($productId);
+        if (!$product) {
+            return;
+        }
+        $parentId = $product->is_type('variation') ? (int) $product->get_parent_id() : (int) $product->get_id();
+        $state = OSH_Channel_State::get($parentId, 0, 'telegram');
+        if (!$state || $state->state !== 'published') {
+            return;
+        }
+        global $wpdb;
+        $publishing = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status IN ('pending','running')",
+            'publish:telegram:' . $parentId
+        ));
+        if ($publishing) {
+            return;
+        }
+        self::enqueue('telegram', 'sync_product', ['product_id' => $parentId], 'sync:telegram:' . $parentId);
+    }
+
+    public static function publishTelegram(): void
+    {        self::guard('osh_nonce', 'osh_publish_telegram');
         $connector = OSH_Connector_Registry::get('telegram');
         $status = $connector ? $connector->status() : ['configured' => false];
         $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
@@ -2368,8 +2474,8 @@ final class OSH_Plugin
         if (!$check['ok']) {
             self::redirect('osh-channels', 'انتشار انجام نشد: ' . $check['reason'], 'error');
         }
-        $jobId = self::enqueue('telegram', 'publish_product', ['product_id' => $product->get_id()]);
-        OSH_Channel_State::record($product->get_id(), 0, 'telegram', 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product)]);
+        $jobId = self::enqueue('telegram', 'publish_product', ['product_id' => $product->get_id()], 'publish:telegram:' . $product->get_id());
+        OSH_Channel_State::record($product->get_id(), 0, 'telegram', 'queued');
         self::audit('telegram_publish_queued', 'product', $product->get_id(), ['job' => $jobId]);
         self::redirect('osh-channels', 'انتشار محصول در صف قرار گرفت (شناسه ' . $jobId . ').');
     }
