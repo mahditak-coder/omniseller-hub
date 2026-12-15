@@ -117,6 +117,7 @@ function osh6_campaign(int $productId, string $channel, string $type, float $amo
     $wpdb->insert($C, ['name' => $label !== '' ? $label : 'OSH6 Campaign ' . wp_generate_password(5, false), 'description' => '', 'start_at' => wp_date('Y-m-d H:i:s', time() - 3600), 'end_at' => wp_date('Y-m-d H:i:s', time() + 3600), 'type' => $type, 'amount' => $amount, 'round_to' => 1000, 'channels' => $channel, 'category_id' => 0, 'show_label' => 1, 'show_strikethrough' => 1, 'status' => 'scheduled', 'created_at' => $now, 'updated_at' => $now]);
     $id = (int) $wpdb->insert_id;
     $wpdb->insert($CPD, ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => $variationId]);
+    OSH_Campaigns::setOwnershipPolicy($id, 'overwrite');
     return $id;
 }
 osh_summary();

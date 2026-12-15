@@ -3260,6 +3260,7 @@ public static function applyPricing(): void
                         <label>کانال‌ها<select name="channels[]" multiple size="3"><?php foreach ($channels as $channel) : ?><option value="<?php echo esc_attr($channel->channel_key); ?>" <?php selected(in_array($channel->channel_key, $editingChannels, true)); ?>><?php echo esc_html($channel->label); ?></option><?php endforeach; ?></select></label>
                         <label class="osh-check"><input type="checkbox" name="show_label" <?php checked($editing ? (int) $editing->show_label : 1); ?>> نمایش برچسب کمپین</label>
                         <label class="osh-check"><input type="checkbox" name="show_strikethrough" <?php checked($editing ? (int) $editing->show_strikethrough : 1); ?>> نمایش قیمت قبلی خط‌خورده</label>
+                        <label class="osh-check"><input type="checkbox" name="overwrite_owned" <?php checked($editing && OSH_Campaigns::ownershipPolicy((int) $editing->id) === 'overwrite'); ?>> بازنویسی قیمت‌های کانال متعلق به قاعده/دستی (پیش‌فرض: حفظ مالکیت)</label>
                     </div>
                     <div class="osh-inline">
                         <button class="button button-primary" name="phase" value="save">ذخیره کمپین</button>
@@ -3308,7 +3309,7 @@ public static function applyPricing(): void
 
             <section class="osh-panel">
                 <h2>کمپین‌ها</h2>
-                <p class="osh-help">سیاست عدم انباشت: دو کمپین که هم‌زمان روی یک محصول/Variation و کانال مشترک اثر بگذارند اعمال نمی‌شوند. کمپین دسته‌محور هم در این بررسی شمرده می‌شود.</p>
+                <p class="osh-help">سیاست عدم انباشت: دو کمپین که هم‌زمان روی یک محصول/Variation و کانال مشترک اثر بگذارند اعمال نمی‌شوند. کمپین دسته‌محور هم در این بررسی شمرده می‌شود. پیش‌فرض مالکیت: قیمت‌های کانال متعلق به قاعده یا تنظیم دستی حفظ و در پیش‌نمایش/اجرا «ردشده» گزارش می‌شوند؛ بازنویسی فقط با تیک صریح همین کمپین انجام می‌شود.</p>
                 <table class="osh-table"><thead><tr><th>نام</th><th>بازه</th><th>تخفیف</th><th>کانال</th><th>محصولات</th><th>وضعیت</th><th>تداخل</th><th>اقدامات</th></tr></thead><tbody>
                 <?php if (!$campaigns) : ?><tr><td colspan="8" class="muted">کمپینی ساخته نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($campaigns as $campaign) : ?>
@@ -3316,7 +3317,7 @@ public static function applyPricing(): void
                         <td><?php echo esc_html($campaign->name); ?></td>
                         <td><?php echo esc_html(OSH_Utils::jdate($campaign->start_at)); ?> تا <?php echo esc_html(OSH_Utils::jdate($campaign->end_at)); ?></td>
                         <td><?php echo esc_html($campaign->type === 'percent' ? $campaign->amount . '٪' : ($campaign->type === 'fixed' ? number_format_i18n($campaign->amount) . ' تومان' : 'قیمت ' . number_format_i18n($campaign->amount))); ?></td>
-                        <td><?php echo esc_html($campaign->channels); ?></td>
+                        <td><?php echo esc_html($campaign->channels); ?><br><small class="muted">مالکیت غیرکمپینی: <?php echo esc_html(OSH_Campaigns::ownershipPolicy((int) $campaign->id) === 'overwrite' ? 'بازنویسی صریح' : 'حفظ'); ?></small></td>
                         <td><?php echo esc_html($counts[(int) $campaign->id] ?? 0); ?></td>
                         <td><span class="osh-pill <?php echo $campaign->status === 'running' ? 'ok' : 'muted'; ?>"><?php echo esc_html($statusLabels[$campaign->status] ?? $campaign->status); ?></span></td>
                         <td><?php $rowConflicts = $conflictMap[(int) $campaign->id] ?? []; ?><?php if ($rowConflicts) : ?><span class="osh-pill muted" title="<?php echo esc_attr(implode('، ', array_map(static fn ($conflictRow) => $conflictRow['name'] . ' (' . $conflictRow['items'] . ')', $rowConflicts))); ?>">⚠️ <?php echo esc_html(count($rowConflicts)); ?> تداخل</span><?php else : ?>—<?php endif; ?></td>
@@ -3394,6 +3395,7 @@ public static function applyPricing(): void
             $wpdb->insert(self::table('campaigns'), $data);
             $id = (int) $wpdb->insert_id;
         }
+        OSH_Campaigns::setOwnershipPolicy($id, isset($_POST['overwrite_owned']) ? 'overwrite' : 'skip');
         $wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']);
         foreach ($productIds as $productId) {
             $wpdb->insert(self::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => 0], ['%d', '%d', '%d']);

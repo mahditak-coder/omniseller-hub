@@ -40,6 +40,7 @@ $make = function (string $name) use (&$productIds, &$campaignIds, $wpdb, $C, $CP
     $cid = (int) $wpdb->insert_id;
     $campaignIds[] = $cid;
     $wpdb->insert($CPD, ['campaign_id' => $cid, 'product_id' => $pid, 'variation_id' => 0]);
+    OSH_Campaigns::setOwnershipPolicy($cid, 'overwrite');
     return [$cid, $pid];
 };
 $makeCampaign = function (array $over = []) use ($wpdb, $C, &$campaignIds): int {
@@ -62,6 +63,7 @@ $makeCampaign = function (array $over = []) use ($wpdb, $C, &$campaignIds): int 
     ], $over));
     $id = (int) $wpdb->insert_id;
     $campaignIds[] = $id;
+    OSH_Campaigns::setOwnershipPolicy($id, 'overwrite');
     return $id;
 };
 try {

@@ -22,6 +22,55 @@ final class OSH_Campaigns
         self::$targetCache = [];
     }
 
+    public const OWNERSHIP_POLICIES = ['skip', 'overwrite'];
+
+    /** Explicit per-campaign policy for non-campaign-owned channel prices (default: preserve). */
+    public static function ownershipPolicy(int $campaignId): string
+    {
+        $map = get_option('osh_campaign_ownership_policies', []);
+        $policy = is_array($map) ? sanitize_key((string) ($map[$campaignId] ?? 'skip')) : 'skip';
+        if (!in_array($policy, self::OWNERSHIP_POLICIES, true)) {
+            $policy = 'skip';
+        }
+        return (string) apply_filters('osh_campaign_ownership_policy', $policy, $campaignId);
+    }
+
+    public static function setOwnershipPolicy(int $campaignId, string $policy): void
+    {
+        if ($campaignId <= 0) {
+            return;
+        }
+        $policy = in_array($policy, self::OWNERSHIP_POLICIES, true) ? $policy : 'skip';
+        $map = get_option('osh_campaign_ownership_policies', []);
+        $map = is_array($map) ? $map : [];
+        $map[$campaignId] = $policy;
+        update_option('osh_campaign_ownership_policies', $map, false);
+    }
+
+    /**
+     * Returns a user-facing ownership conflict reason when a channel price row
+     * belongs to a different owner and the campaign policy does not overwrite it.
+     */
+    public static function ownershipConflict(?object $row, int $campaignId, string $policy): string
+    {
+        if (!$row) {
+            return '';
+        }
+        $ownerType = (string) ($row->owner_type ?? '');
+        $ownerId = (int) ($row->owner_id ?? 0);
+        if ($ownerType === 'campaign') {
+            return $ownerId === $campaignId ? '' : 'قیمت کانال متعلق به کمپین #' . $ownerId . ' است';
+        }
+        if ($ownerType === '' ) {
+            return $policy === 'overwrite' ? '' : 'قیمت کانال مالکیت مشخصی ندارد؛ سیاست کمپین حفظ مالکیت است';
+        }
+        if ($policy === 'overwrite') {
+            return '';
+        }
+        $label = $ownerType === 'rule' ? 'قاعده #' . $ownerId : ($ownerType === 'manual' ? 'تنظیم دستی' : $ownerType . ' #' . $ownerId);
+        return 'قیمت کانال متعلق به ' . $label . ' است؛ سیاست کمپین حفظ مالکیت است';
+    }
+
     /** Campaign selling price from a base price. Amount is a discount for percent/fixed. */
     public static function price(float $base, string $type, float $amount, int $round = 1000): float
     {
@@ -172,12 +221,14 @@ final class OSH_Campaigns
                         $skip = 'محصول از قبل قیمت حراج دارد';
                     }
                 } else {
-                    $existing = self::channelPrice($productId, $channel, $variationId);
+                    $existingRow = OSH_Plugin::channelPriceRow($productId, $channel, $variationId);
+                    $existing = $existingRow ? (float) $existingRow->price : null;
                     if ($existing === null || $existing <= 0) {
                         continue; // never fall back to the WooCommerce price for a channel
                     }
                     $base = $existing;
                     $oldSale = (string) $existing;
+                    $skip = self::ownershipConflict($existingRow, (int) $campaign->id, self::ownershipPolicy((int) $campaign->id));
                 }
                 $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
                 if ($new <= 0) {
@@ -432,6 +483,8 @@ final class OSH_Campaigns
         $applied = 0;
         $skipped = 0;
         $overrides = [];
+        $ownershipSkips = [];
+        $ownershipPolicy = self::ownershipPolicy($campaignId);
         $parentsDone = [];
         try {
             foreach (self::targets($campaign) as [$item, $productId, $variationId, $label]) {
@@ -495,10 +548,18 @@ final class OSH_Campaigns
                             $current = OSH_Plugin::channelPriceRow($productId, $channel, $variationId);
                             $currentPrice = $current ? (float) $current->price : 0.0;
                             $ownedByCampaign = $current && $current->owner_type === 'campaign' && (int) $current->owner_id === $campaignId;
-                            if ($current && $ownedByCampaign && abs($currentPrice - $new) <= 0.009) {
+                            $conflictReason = self::ownershipConflict($current, $campaignId, $ownershipPolicy);
+                            if ($conflictReason !== '' && !$ownedByCampaign) {
+                                $ownershipSkips[$key] = $conflictReason;
+                                $wpdb->update($historyTable, ['status' => 'skipped'], ['id' => $histId], ['%s'], ['%d']);
+                                $skipped++;
+                            } elseif ($current && $ownedByCampaign && abs($currentPrice - $new) <= 0.009) {
                                 $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
                                 $applied++;
-                            } elseif ($current && !($current->owner_type === 'campaign' && (int) $current->owner_id !== $campaignId) && ($currentPrice <= 0 || abs($currentPrice - $old) <= 0.009)) {
+                            } elseif ($current && ($currentPrice <= 0 || abs($currentPrice - $old) <= 0.009)) {
+                                if ($current && $current->owner_type !== '' && !($current->owner_type === 'campaign' && (int) $current->owner_id === $campaignId)) {
+                                    $overrides[$current->owner_type . ':' . (int) $current->owner_id] = true;
+                                }
                                 do_action('osh_campaign_apply_item', $campaignId, $productId, $variationId, $channel, $batchId);
                                 $wpdb->replace($prices, [
                                     'product_id' => $productId,
@@ -581,9 +642,10 @@ final class OSH_Campaigns
                         $skipped++;
                         continue; // a channel without an explicit price is not discounted from the Woo price
                     }
-                    if ($currentRow && $currentRow->owner_type === 'campaign' && (int) $currentRow->owner_id !== $campaignId) {
+                    $conflictReason = self::ownershipConflict($currentRow, $campaignId, $ownershipPolicy);
+                    if ($conflictReason !== '') {
                         $skipped++;
-                        $overrides[$channel . ':' . (int) $currentRow->owner_id] = (int) $currentRow->owner_id;
+                        $ownershipSkips[$key] = $conflictReason;
                         continue;
                     }
                     $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
@@ -592,7 +654,7 @@ final class OSH_Campaigns
                     }
                     $old = $base;
                     if ($currentRow && $currentRow->owner_type !== '' && !($currentRow->owner_type === 'campaign' && (int) $currentRow->owner_id === $campaignId)) {
-                        $overrides[$currentRow->owner_type . ':' . (int) $currentRow->owner_id] = (int) $currentRow->owner_id;
+                        $overrides[$currentRow->owner_type . ':' . (int) $currentRow->owner_id] = true;
                     }
                     $wpdb->insert($historyTable, [
                         'batch_id' => $batchId,
@@ -631,9 +693,12 @@ final class OSH_Campaigns
         }
 
         $wpdb->update($table, ['status' => 'running', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
-        $details = ['batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped];
+        $details = ['batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped, 'ownership_policy' => $ownershipPolicy];
         if ($overrides) {
             $details['owner_overrides'] = array_values(array_unique(array_map('strval', array_keys($overrides))));
+        }
+        if ($ownershipSkips) {
+            $details['ownership_skips'] = array_slice($ownershipSkips, 0, 50, true);
         }
         OSH_Plugin::audit('campaign_applied', 'campaign', $campaignId, $details);
         return ['ok' => true, 'batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped];

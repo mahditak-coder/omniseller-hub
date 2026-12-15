@@ -56,6 +56,7 @@ $makeCampaign = function (int $productId, string $channel, string $type, float $
     $id = (int) $wpdb->insert_id;
     $campaignIds[] = $id;
     $wpdb->insert($CPD, ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => 0]);
+    OSH_Campaigns::setOwnershipPolicy($id, 'overwrite');
     return $id;
 };
 $makeRule = function (int $productId, string $channel, string $mode, float $amount, int $priority = 100, string $action = 'block_channel') use ($wpdb, $R, &$ruleIds): int {

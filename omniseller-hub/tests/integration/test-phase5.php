@@ -164,6 +164,7 @@ function osh_helper_campaign(int $productId): int
     $wpdb->insert($C, ['name' => 'OSH Campaign ' . wp_generate_password(5, false), 'description' => '', 'start_at' => wp_date('Y-m-d H:i:s', time() - 3600), 'end_at' => wp_date('Y-m-d H:i:s', time() + 3600), 'type' => 'percent', 'amount' => 10, 'round_to' => 1000, 'channels' => 'telegram', 'category_id' => 0, 'show_label' => 1, 'show_strikethrough' => 1, 'status' => 'scheduled', 'created_at' => $now, 'updated_at' => $now]);
     $id = (int) $wpdb->insert_id;
     $wpdb->insert($CPD, ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => 0]);
+    OSH_Campaigns::setOwnershipPolicy($id, 'overwrite');
     return $id;
 }
 function osh_helper_cleanup_channel(int $productId, int $ruleId, string $batchId): void
