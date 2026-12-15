@@ -102,6 +102,11 @@ const consoleErrors = [];
 const networkFailures = [];
 let cdp;
 let passed = 0;
+const skipped = [];
+
+function skip(name, reason) {
+  skipped.push({ name, reason });
+}
 
 function check(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -201,6 +206,22 @@ async function main() {
   const afterConvert = await evaluate('document.body.innerText');
   check('فرم تبدیل ارز نتیجه واقعی می‌دهد', /نتیجه گردشده|نرخ مؤثر/.test(afterConvert) && !/Fatal error/.test(afterConvert), afterConvert.slice(0, 160));
 
+  // Bulk selection persists across catalog pages when the catalog has more than one page.
+  const selectionReady = await evaluate("!!document.getElementById('osh-bulk-price') && document.querySelectorAll('input[name=\"products[]\"]').length > 0 && !!document.querySelector('.osh-pagination')");
+  if (selectionReady) {
+    const firstId = await evaluate("(() => { const b = document.querySelector('input[name=\"products[]\"]'); b.click(); return b.value; })()");
+    await navigate(`${BASE}/wp-admin/admin.php?page=osh-pricing&catalog_page=2`);
+    const secondId = await evaluate("(() => { const b = document.querySelector('input[name=\"products[]\"]'); b.click(); return b.value; })()");
+    await navigate(`${BASE}/wp-admin/admin.php?page=osh-pricing`);
+    const restored = await evaluate(`(() => { const b = document.querySelector('input[name="products[]"][value="${firstId}"]'); const stored = JSON.parse(sessionStorage.getItem('oshSel:osh-pricing') || '[]'); const injected = window.oshPrepareBulkSelection(); return { checked: b ? b.checked : false, stored, injected }; })()`);
+    check('انتخاب گروهی بین صفحات حفظ می‌شود', restored.checked && restored.stored.includes(firstId) && restored.stored.includes(secondId), JSON.stringify(restored));
+    check('انتخاب خارج از صفحه هنگام ارسال تزریق می‌شود', restored.injected >= 1, JSON.stringify(restored));
+    const cleared = await evaluate("(() => { document.querySelector('[data-osh-clear-selection]').click(); const stored = JSON.parse(sessionStorage.getItem('oshSel:osh-pricing') || '[]'); const any = Array.from(document.querySelectorAll('input[name=\"products[]\"]')).some((b) => b.checked); return { stored, any }; })()");
+    check('پاک کردن انتخاب کار می‌کند', cleared.stored.length === 0 && !cleared.any, JSON.stringify(cleared));
+  } else {
+    skip('ماندگاری انتخاب گروهی', 'کاتالوگ کمتر از دو صفحه یا بدون محصول است');
+  }
+
   // sync center renders and stays inside the viewport
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-sync`);
   const sync = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
@@ -244,7 +265,7 @@ async function main() {
   check('بدون خطای JavaScript', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
   check('بدون درخواست شبکه ناموفق', networkFailures.length === 0, networkFailures.slice(0, 3).join(' | '));
 
-  const report = { base: BASE, passed, total: results.length, ok: passed === results.length, results, consoleErrors, networkFailures };
+  const report = { base: BASE, passed, total: results.length, ok: passed === results.length, results, skipped, consoleErrors, networkFailures };
   console.log(JSON.stringify(report, null, 2));
   ws.close();
   process.exitCode = report.ok ? 0 : 1;

@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.7.0';
+    public const VERSION = '1.8.0';
 
     public static function ensure(bool $force = false): bool
     {

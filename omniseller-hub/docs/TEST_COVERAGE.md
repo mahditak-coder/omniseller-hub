@@ -9,8 +9,8 @@
 | Lint همه فایل‌های PHP | PASS | PASS |
 | تست‌های واحد (۴ فایل) | ۶۳ بررسی | **۷۵ بررسی** |
 | تست مرورگر Chromium/CDP | ۲۴ بررسی | ۲۴ بررسی (بدون تغییر) |
-| تست‌های یکپارچه داخل مخزن | ۰ | **۱۸۷ بررسی در ۱۳ مجموعه** |
-| مجموع بررسی‌های قابل اجرا در مخزن | ۸۷ | **۲۸۶** |
+| تست‌های یکپارچه داخل مخزن | ۰ | **۱۹۸ بررسی در ۱۴ مجموعه** |
+| مجموع بررسی‌های قابل اجرا در مخزن | ۸۷ | **۳۰۰** |
 
 اعداد یکپارچه از اجرای محلی روی کلون WordPress 7.2 / WooCommerce 11.3.2 به دست آمده است. در CI نسخه‌ها ممکن است متفاوت باشند و خروجی واقعی همان اجرا ملاک است.
 
@@ -27,6 +27,7 @@
 | Operation Center، Correlation/Actor، Unknown و تطبیق | `test-phase3.php` | PASS (۲۰/۲۰) |
 | Capabilityهای Connector، Sync پیام تلگرام، Dedupe، Idempotency و Unknown | `test-phase4.php` | PASS (۱۸/۱۸) |
 | کاتالوگ، انتخاب گروهی، Variation و قیمت کانال/کمپین | `test-phase5.php` | PASS (۱۶/۱۶) |
+| Partial SKU، Workspace محصول، عملیات محصول و کمپین Variation | `test-phase6.php` | PASS (۱۱/۱۱) |
 | قیمت‌گذاری و اولویت قوانین | `test-pricing.php` + `test-security.php` | PASS |
 | محاسبات قیمت ارز | `test-pricing.php` | PASS |
 | Batch و Job Queue | `test-queue.php` | PASS |

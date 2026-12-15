@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.7.0
+ * Version:     1.8.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.7.0');
+define('OSH_VERSION', '1.8.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -784,6 +784,74 @@ final class OSH_Plugin
             <?php endif; ?>
 
             <?php
+            $workspaceId = (int) ($_GET['product_id'] ?? 0);
+            if ($workspaceId) :
+                $workspaceProduct = wc_get_product($workspaceId);
+                if (!$workspaceProduct) : ?>
+                    <section class="osh-panel"><p class="muted">محصول پیدا نشد.</p></section>
+                <?php else :
+                    $workspaceVariations = $workspaceProduct->is_type('variable') ? array_map('intval', $workspaceProduct->get_children()) : [];
+                    $workspacePrices = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('channel_prices') . ' WHERE product_id = %d ORDER BY channel_key, variation_id', $workspaceId));
+                    $workspaceStates = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('channel_product_state') . ' WHERE product_id = %d ORDER BY channel_key', $workspaceId));
+                    $workspaceOps = OSH_Operations::forProduct($workspaceId, 8);
+                    $workspacePrefixes = array_merge([$workspaceId . ':0'], array_map(static fn ($vid) => $workspaceId . ':' . (int) $vid, $workspaceVariations));
+                    $workspaceCampaigns = [];
+                    foreach ($wpdb->get_results("SELECT * FROM " . self::table('campaigns') . " WHERE status = 'running'") as $runningCampaign) {
+                        if (array_intersect(array_keys(OSH_Campaigns::targetKeys($runningCampaign)), $workspacePrefixes)) {
+                            $workspaceCampaigns[] = $runningCampaign;
+                        }
+                    }
+                    $workspaceStateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'failed' => 'ناموفق', 'unknown' => 'نامشخص'];
+                    $workspaceOpsRows = [];
+                    foreach ($workspaceOps['jobs'] as $jobRow) {
+                        $workspaceOpsRows[] = ['kind' => 'ارسال', 'ref' => 'J#' . $jobRow->id, 'status' => OSH_Operations::normalizeJob((string) $jobRow->status), 'attempts' => (int) $jobRow->attempts, 'at' => $jobRow->updated_at ?: $jobRow->created_at, 'error' => (string) $jobRow->error];
+                    }
+                    foreach ($workspaceOps['batches'] as $batchRow) {
+                        $workspaceOpsRows[] = ['kind' => 'گروهی', 'ref' => 'B#' . $batchRow->id, 'status' => OSH_Operations::normalizeBatch($batchRow), 'attempts' => 0, 'at' => $batchRow->updated_at, 'error' => (string) $batchRow->message];
+                    }
+                    usort($workspaceOpsRows, static fn ($a, $b) => strcmp((string) $b['at'], (string) $a['at']));
+                    ?>
+                    <section class="osh-panel">
+                        <div class="osh-page-head">
+                            <div><h2>Workspace محصول: <?php echo esc_html($workspaceProduct->get_name()); ?></h2><p class="osh-sub">#<?php echo esc_html($workspaceId); ?><?php echo $workspaceProduct->get_sku() ? ' · ' . esc_html($workspaceProduct->get_sku()) : ''; ?></p></div>
+                            <div class="osh-inline"><a class="button" href="<?php echo esc_url(get_edit_post_link($workspaceId)); ?>">ویرایش در ووکامرس</a><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-pricing')); ?>">بستن</a></div>
+                        </div>
+                        <div class="osh-grid two">
+                            <div>
+                                <h3>قیمت پایه و موجودی</h3>
+                                <ul class="osh-list">
+                                    <li>قیمت عادی: <strong><?php echo wp_kses_post(wc_price((float) $workspaceProduct->get_regular_price())); ?></strong></li>
+                                    <li>قیمت حراج: <strong><?php echo $workspaceProduct->get_sale_price() !== '' ? wp_kses_post(wc_price((float) $workspaceProduct->get_sale_price())) : '—'; ?></strong></li>
+                                    <li>موجودی: <strong><?php echo esc_html($workspaceProduct->managing_stock() ? ($workspaceProduct->get_stock_quantity() ?? '—') : $workspaceProduct->get_stock_status()); ?></strong></li>
+                                    <li>وضعیت: <strong><?php echo esc_html($workspaceProduct->get_status()); ?></strong></li>
+                                </ul>
+                                <h3>کمپین فعال</h3>
+                                <div class="osh-inline"><?php if (!$workspaceCampaigns) : ?><span class="muted">کمپین فعالی این محصول را پوشش نمی‌دهد.</span><?php endif; ?><?php foreach ($workspaceCampaigns as $workspaceCampaign) : ?><span class="osh-pill ok"><?php echo esc_html($workspaceCampaign->name); ?></span><?php endforeach; ?></div>
+                            </div>
+                            <div>
+                                <h3>وضعیت انتشار کانال</h3>
+                                <table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت</th><th>شناسه</th><th>آخرین تأیید</th></tr></thead><tbody>
+                                <?php if (!$workspaceStates) : ?><tr><td colspan="4" class="muted">هنوز در کانالی منتشر نشده است.</td></tr><?php endif; ?>
+                                <?php foreach ($workspaceStates as $workspaceState) : ?><tr><td><?php echo esc_html($workspaceState->channel_key); ?></td><td><span class="osh-pill <?php echo $workspaceState->state === 'published' ? 'ok' : ($workspaceState->state === 'failed' ? 'danger' : 'muted'); ?>"><?php echo esc_html($workspaceStateLabels[$workspaceState->state] ?? $workspaceState->state); ?></span></td><td><?php echo esc_html($workspaceState->remote_id ?: '—'); ?></td><td><?php echo esc_html($workspaceState->last_confirmed_at ? OSH_Utils::jdate($workspaceState->last_confirmed_at) : '—'); ?></td></tr><?php endforeach; ?>
+                                </tbody></table>
+                            </div>
+                        </div>
+                        <h3>قیمت کانال‌ها</h3>
+                        <table class="osh-table"><thead><tr><th>کانال</th><th>Variation</th><th>قیمت</th><th>شناسه قاعده/کمپین</th><th>آخرین به‌روزرسانی</th></tr></thead><tbody>
+                        <?php if (!$workspacePrices) : ?><tr><td colspan="5" class="muted">قیمت کانالی ثبت نشده است.</td></tr><?php endif; ?>
+                        <?php foreach ($workspacePrices as $workspacePrice) : ?><tr><td><?php echo esc_html($workspacePrice->channel_key); ?></td><td><?php echo esc_html($workspacePrice->variation_id ?: '—'); ?></td><td><?php echo wp_kses_post(wc_price((float) $workspacePrice->price)); ?></td><td><?php echo esc_html($workspacePrice->rule_id ?: '—'); ?></td><td><?php echo esc_html(OSH_Utils::jdate($workspacePrice->updated_at)); ?></td></tr><?php endforeach; ?>
+                        </tbody></table>
+                        <h3>عملیات این محصول</h3>
+                        <table class="osh-table"><thead><tr><th>نوع</th><th>شناسه</th><th>وضعیت</th><th>تلاش</th><th>زمان</th><th>خطا</th></tr></thead><tbody>
+                        <?php if (!$workspaceOpsRows) : ?><tr><td colspan="6" class="muted">عملیاتی برای این محصول ثبت نشده است.</td></tr><?php endif; ?>
+                        <?php foreach ($workspaceOpsRows as $workspaceOp) : ?><tr><td><?php echo esc_html($workspaceOp['kind']); ?></td><td><?php echo esc_html($workspaceOp['ref']); ?></td><td><?php echo esc_html(OSH_Operations::STATUSES[$workspaceOp['status']] ?? $workspaceOp['status']); ?></td><td><?php echo esc_html($workspaceOp['attempts']); ?></td><td><?php echo esc_html(OSH_Utils::jdate($workspaceOp['at'])); ?></td><td><?php echo esc_html(mb_substr($workspaceOp['error'], 0, 80)); ?></td></tr><?php endforeach; ?>
+                        </tbody></table>
+                    </section>
+                <?php endif;
+            endif;
+            ?>
+
+            <?php
             $catalogQ = sanitize_text_field(wp_unslash($_GET['catalog_q'] ?? ''));
             $catalogCat = (int) ($_GET['catalog_cat'] ?? 0);
             $catalogStock = sanitize_key(wp_unslash($_GET['catalog_stock'] ?? ''));
@@ -793,6 +861,9 @@ final class OSH_Plugin
             if ($catalogQ !== '') {
                 $catalogArgs['s'] = $catalogQ;
                 $skuMatches = wc_get_products(['limit' => 10, 'return' => 'ids', 'sku' => $catalogQ]);
+                // Partial SKU search is a bounded meta lookup, not a full catalog load.
+                $skuLike = $wpdb->get_col($wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_sku' AND meta_value LIKE %s LIMIT 100", '%' . $wpdb->esc_like($catalogQ) . '%'));
+                $skuMatches = array_values(array_unique(array_merge(array_map('intval', $skuMatches), array_map('intval', $skuLike))));
                 if ($skuMatches) {
                     unset($catalogArgs['s']);
                     $catalogArgs['include'] = $skuMatches;
@@ -833,7 +904,9 @@ final class OSH_Plugin
                 <div class="osh-inline">
                     <button class="button button-secondary" name="phase" value="preview">پیش‌نمایش انتخاب‌شده‌ها</button>
                     <button class="button button-primary" name="phase" value="apply" onclick="return confirm('تغییر قیمت انتخاب‌شده‌ها اعمال شود؟');">اعمال انتخاب‌شده‌ها</button>
-                    <span class="osh-help">چک‌باکس‌های جدول به این فرم وصل‌اند؛ بدون انتخاب، عملیاتی اجرا نمی‌شود.</span>
+                    <span id="osh-selection-count" class="osh-help"></span>
+                    <button type="button" class="button" data-osh-clear-selection>پاک کردن انتخاب</button>
+                    <span class="osh-help">چک‌باکس‌های جدول به این فرم وصل‌اند؛ انتخاب بین صفحات حفظ می‌شود و بدون انتخاب، عملیاتی اجرا نمی‌شود.</span>
                 </div>
             </form>
             <section class="osh-panel">
@@ -861,7 +934,7 @@ final class OSH_Plugin
                             <td><?php echo esc_html($catalogProduct->managing_stock() ? ($catalogProduct->get_stock_quantity() ?? '—') : (['instock' => 'موجود', 'outofstock' => 'ناموجود', 'onbackorder' => 'پیش‌سفارش'][$catalogProduct->get_stock_status()] ?? $catalogProduct->get_stock_status())); ?></td>
                             <td><?php echo esc_html($catalogChannelCounts[$catalogProduct->get_id()] ?? 0); ?></td>
                             <td><span class="osh-pill <?php echo $catalogProduct->get_status() === 'publish' ? 'ok' : 'muted'; ?>"><?php echo esc_html(['publish' => 'منتشرشده', 'draft' => 'پیش‌نویس', 'pending' => 'در انتظار', 'private' => 'خصوصی'][$catalogProduct->get_status()] ?? $catalogProduct->get_status()); ?></span></td>
-                            <td><a class="button" href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>">ویرایش</a></td>
+                            <td><a class="button" href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>">ویرایش</a> <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-pricing', 'product_id' => $catalogProduct->get_id()], admin_url('admin.php'))); ?>">Workspace</a></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

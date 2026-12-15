@@ -139,9 +139,31 @@ final class OSH_Operations
         return ['rows' => $rows, 'total' => $total, 'pages' => max(1, (int) ceil($total / $perPage))];
     }
 
-    /** Users that actually appear as an operation actor. */
-    public static function actors(): array
+    /**
+     * Recent operations that touched one product (job payload or batch item).
+     *
+     * @return array{jobs: array<int, object>, batches: array<int, object>}
+     */
+    public static function forProduct(int $productId, int $limit = 10): array
     {
+        global $wpdb;
+        $limit = max(1, $limit);
+        $jobs = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . OSH_Plugin::table('jobs') . ' WHERE payload LIKE %s OR payload LIKE %s ORDER BY id DESC LIMIT %d',
+            '%"product_id":' . $productId . '}%',
+            '%"product_id":' . $productId . ',%',
+            $limit
+        ));
+        $batches = $wpdb->get_results($wpdb->prepare(
+            'SELECT DISTINCT b.* FROM ' . OSH_Plugin::table('batches') . ' b INNER JOIN ' . OSH_Plugin::table('batch_items') . ' i ON i.batch_id = b.id WHERE i.product_id = %d ORDER BY b.created_at DESC LIMIT %d',
+            $productId,
+            $limit
+        ));
+        return ['jobs' => $jobs, 'batches' => $batches];
+    }
+
+    /** Users that actually appear as an operation actor. */
+    public static function actors(): array    {
         global $wpdb;
         $ids = $wpdb->get_col(
             'SELECT DISTINCT actor_id FROM (SELECT actor_id FROM ' . OSH_Plugin::table('jobs') . ' UNION ALL SELECT actor_id FROM ' . OSH_Plugin::table('batches') . ') actors WHERE actor_id > 0'

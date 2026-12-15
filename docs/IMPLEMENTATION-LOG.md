@@ -67,3 +67,13 @@
 - **نتیجه:** Scope درخواستی COMPLETE؛ ثبت آیتم‌به‌آیتم اعمال قوانین کانال در Operation Center نیازمند Schema است.
 - **گزارش:** `docs/PHASE-5-REPORT.md`.
 - **Commit:** روی شاخه `phase-5-catalog-pricing` (برای SHA: `git log --oneline -1`).
+
+## Phase 6 — Product workspace and operational UX (۱۵ دسامبر ۲۰۲۶)
+
+- **تغییرات Production:** Workspace محصول، Partial SKU، ماندگاری انتخاب گروهی (sessionStorage)، اصلاح مبنای کمپین Variation، اسکرول جدول‌های عریض.
+- **فایل‌ها:** `omniseller-hub.php`، `includes/class-osh-campaigns.php`، `includes/class-osh-operations.php`، `assets/admin.js`، `assets/admin.css`، `tests/browser/cdp-smoke.mjs`، `.github/workflows/tests.yml`، `tests/integration/test-phase6.php`، `readme.txt`.
+- **علت:** تجربه منسجم محصول‌محور و پوشش کمپین Variation بدون تغییر مالی غیرضروری.
+- **تست‌ها:** lint، JS syntax، واحد ۷۵/۷۵، یکپارچه ۱۹۸/۱۹۸، مرورگر ۲۷/۲۷.
+- **نتیجه:** Scope درخواستی COMPLETE؛ ADR-009 برای انتقال قوانین کانال به Batch پیشنهاد شد.
+- **گزارش:** `docs/PHASE-6-REPORT.md`.
+- **Commit:** روی شاخه `phase-6-product-workspace` (برای SHA: `git log --oneline -1`).

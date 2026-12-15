@@ -98,12 +98,21 @@ jobs:
           OSH_TEST_ALLOW_WRITE=1 \
           OSH_TEST_WP="$(command -v wp)" \
           bash omniseller-hub/tests/run-integration.sh
+      - name: Seed browser fixtures
+        run: |
+          cd wp
+          wp eval 'for ($i = 1; $i <= 25; $i++) { $p = new WC_Product_Simple(); $p->set_name("Browser Fixture " . $i); $p->set_regular_price(100000 + $i * 1000); $p->set_manage_stock(true); $p->set_stock_quantity(10); $p->set_status("publish"); $p->update_meta_data("_osh_browser_fixture", 1); $p->save(); }'
       - name: Browser smoke (Chromium over CDP)
         run: |
           php -S 127.0.0.1:8099 -t wp > "$RUNNER_TEMP/wp-server.log" 2>&1 &
           sleep 2
           ADMIN_USER=admin ADMIN_PASS=admin CHROME_BIN=google-chrome \
             node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8099
+      - name: Remove browser fixtures
+        if: always()
+        run: |
+          cd wp
+          wp eval '$wpdb = $GLOBALS["wpdb"]; foreach ($wpdb->get_col("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = \"_osh_browser_fixture\"") as $id) { $p = wc_get_product((int) $id); if ($p) { $p->delete(true); } }'
       - name: Server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/wp-server.log" || true
