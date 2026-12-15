@@ -18,6 +18,12 @@
 - **نتیجه:** Phase 0 COMPLETE؛ Phase 1 پیشنهاد شد و منتظر تأیید است.
 - **Commit:** ثبت مستندات روی شاخه `phase-0-audit` (برای SHA دقیق: `git log --oneline -1`).
 
-## Phase 1
+## Phase 1 — Financial and scheduling safety (۱۵ دسامبر ۲۰۲۶)
 
-هنوز اجرا نشده است. پس از تأیید کاربر ثبت خواهد شد.
+- **تغییرات Production:** ۵ فایل PHP افزونه (بدون Schema/Migration).
+- **فایل‌ها:** `omniseller-hub.php`، `includes/class-osh-utils.php`، `includes/class-osh-pricing.php`، `includes/class-osh-batches.php`، `tests/integration/test-phase1.php` (جدید)، `tests/test-pricing.php`، `tests/test-utils.php`.
+- **علت:** رفع F-01، F-02، F-03 (کاهش ریسک)، F-04، F-05، F-09 و ایزوله‌سازی جزئی F-08.
+- **تست‌ها:** lint، واحد ۷۰/۷۰، یکپارچه ۱۱۴/۱۱۴، مرورگر ۲۴/۲۴.
+- **نتیجه:** PARTIALLY COMPLETE؛ پردازش موازی آیتم‌های Batch به Phase 3 منتقل شد.
+- **گزارش:** `docs/PHASE-1-REPORT.md`.
+- **Commit:** روی شاخه `phase-1-financial-safety` (برای SHA: `git log --oneline -1`).

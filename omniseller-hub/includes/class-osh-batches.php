@@ -119,7 +119,12 @@ final class OSH_Batches
         $retrying = 0;
         $failed = 0;
         foreach ($rows as $row) {
-            $outcome = self::applyItem($row, $id);
+            try {
+                $outcome = self::applyItem($row, $id);
+            } catch (Throwable $error) {
+                // One unexpected item failure must not abort the rest of the chunk.
+                $outcome = self::recordFailure($row, 'خطای پیش‌بینی‌نشده: ' . $error->getMessage());
+            }
             if (!empty($outcome['ok'])) {
                 $success++;
             } elseif (!empty($outcome['retry'])) {
@@ -217,20 +222,26 @@ final class OSH_Batches
         if ($result['ok']) {
             return ['ok' => true];
         }
+        return self::recordFailure($row, (string) ($result['error'] ?? 'خطای نامشخص'));
+    }
+
+    /** Bounded retry bookkeeping shared by handled and unexpected item errors. */
+    private static function recordFailure(object $row, string $message): array
+    {
+        global $wpdb;
         $attempts = (int) $row->attempts + 1;
         $max = max(1, (int) apply_filters('osh_batch_max_attempts', self::MAX_ATTEMPTS));
         $backoff = array_values((array) apply_filters('osh_batch_backoff', self::BACKOFF));
         $retry = $attempts < $max;
         $delay = $retry ? max(0, (int) ($backoff[min($attempts - 1, count($backoff) - 1)] ?? 60)) : 0;
-        $items = OSH_Plugin::table('batch_items');
-        $wpdb->update($items, [
+        $wpdb->update(OSH_Plugin::table('batch_items'), [
             'attempts' => $attempts,
             'status' => $retry ? 'pending' : 'failed',
             'next_attempt_at' => $retry ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
-            'error' => substr((string) ($result['error'] ?? 'خطای نامشخص'), 0, 300),
+            'error' => substr($message, 0, 300),
             'updated_at' => current_time('mysql')
         ], ['id' => (int) $row->id], ['%d', '%s', '%s', '%s', '%s'], ['%d']);
-        return ['ok' => false, 'retry' => $retry, 'error' => $result['error'] ?? ''];
+        return ['ok' => false, 'retry' => $retry, 'error' => $message];
     }
 
     public static function pause(string $id): void

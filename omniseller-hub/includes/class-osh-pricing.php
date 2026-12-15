@@ -11,21 +11,26 @@ if (!defined('ABSPATH') && !defined('OSH_TESTING')) {
 
 final class OSH_Pricing
 {
-    public const MODES = ['percent', 'fixed'];
+    public const MODES = ['percent', 'fixed', 'set'];
 
     /**
-     * Applies a percentage or fixed change and rounds to the nearest step.
-     * Prices are Toman amounts; the result is never negative.
+     * Applies a percentage, fixed or direct price change and rounds to the
+     * nearest step. Prices are Toman amounts; the result is never negative.
      */
     public static function compute(float $old, string $mode, float $amount, int $round = 1000, float $min = 0.0, ?float $max = null): float
     {
-        if ($old <= 0) {
+        if (!in_array($mode, self::MODES, true)) {
+            throw new InvalidArgumentException('نوع تغییر قیمت نامعتبر است');
+        }
+        if ($old <= 0 && $mode !== 'set') {
             return 0.0;
         }
         $round = max(1, $round);
-        $value = in_array($mode, self::MODES, true) && $mode === 'fixed'
-            ? $old + $amount
-            : $old * (1 + ($amount / 100));
+        $value = match ($mode) {
+            'fixed' => $old + $amount,
+            'set' => $amount,
+            default => $old * (1 + ($amount / 100)),
+        };
         $value = max(0.0, $value);
         if ($max !== null) {
             $value = min($value, max($min, $max));

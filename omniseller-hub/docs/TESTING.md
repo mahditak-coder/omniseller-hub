@@ -99,6 +99,7 @@ OSH_TEST_SUITE="orders security" bash omniseller-hub/tests/run-integration.sh
 | صف | `test-queue.php` | Batch/Job، retry، dead letter، عدم ارسال تکراری |
 | سفارش | `test-orders.php` | کاهش یک‌باره، لغو، بازپرداخت جزئی، HPOS، هم‌ترازی |
 | امنیت | `test-security.php` | guard همه هندلرها، nonce، نقش‌ها، اعتبارسنجی، رمز، صفحه‌بندی |
+| فاز ۱ | `test-phase1.php` | زمان‌بندی کمپین، ویرایش/لغو، بازار و اولویت قیمت |
 | حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی) |
 
 ترتیب پیش‌فرض در `run-integration.sh` همین است. `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند.

@@ -45,6 +45,28 @@ final class OSH_Utils
         return str_replace(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'], $value);
     }
 
+    /**
+     * Site-local MySQL datetime to a Unix timestamp.
+     * WordPress stores local dates in these columns, so plain strtotime()
+     * would interpret them as UTC.
+     */
+    public static function toTimestamp(?string $mysql, ?DateTimeZone $timezone = null): ?int
+    {
+        if (!$mysql || $mysql === '0000-00-00 00:00:00') {
+            return null;
+        }
+        $timezone = $timezone ?? (function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC'));
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $mysql, $timezone);
+        if (!$date) {
+            try {
+                $date = new DateTimeImmutable($mysql, $timezone);
+            } catch (Throwable $error) {
+                return null;
+            }
+        }
+        return $date->getTimestamp();
+    }
+
     /** "2026-12-13 06:00:00" -> "۲۲ آذر ۱۴۰۵ · ۰۶:۰۰" */
     public static function jdate(?string $mysql, bool $withTime = true): string
     {

@@ -27,7 +27,10 @@ check('rounds to step', OSH_Pricing::compute(1_234_567, 'percent', 0, 1000), 1_2
 check('never negative', OSH_Pricing::compute(100_000, 'fixed', -900_000, 1), 0.0);
 check('zero stays zero', OSH_Pricing::compute(0, 'percent', 20, 1), 0.0);
 check('invalid round is clamped', OSH_Pricing::compute(1_500, 'fixed', 0, 0), 1_500.0);
-check('unknown mode behaves as percent', OSH_Pricing::compute(1_000_000, 'weird', 10, 1), 1_100_000.0);
+check('direct set mode', OSH_Pricing::compute(1_000_000, 'set', 750_000, 1000), 750_000.0);
+check('direct set ignores a zero base', OSH_Pricing::compute(0, 'set', 90_000, 1000), 90_000.0);
+check('direct set respects bounds', OSH_Pricing::compute(1_000_000, 'set', 750_000, 1000, 800_000), 800_000.0);
+check('unknown mode throws', (function () { try { OSH_Pricing::compute(1_000_000, 'weird', 10, 1); return false; } catch (InvalidArgumentException $e) { return true; } })(), true);
 
 $preview = OSH_Pricing::preview([
     ['name' => 'A', 'price' => 1_000_000],

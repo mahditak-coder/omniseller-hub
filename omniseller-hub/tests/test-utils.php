@@ -26,6 +26,11 @@ check('jdate formats persian', OSH_Utils::jdate('2026-12-13 06:00:00'), '۲۲ آ
 check('jdate without time', OSH_Utils::jdate('2026-12-13 06:00:00', false), '۲۲ آذر ۱۴۰۵');
 check('jdate empty', OSH_Utils::jdate(''), '—');
 check('fa digits', OSH_Utils::faDigits('1405'), '۱۴۰۵');
+$tehran = new DateTimeZone('Asia/Tehran');
+check('local time converts with the site offset', OSH_Utils::toTimestamp('2026-12-15 10:00:00', $tehran) - OSH_Utils::toTimestamp('2026-12-15 10:00:00', new DateTimeZone('UTC')), -12600);
+check('local timestamp matches DateTimeImmutable', OSH_Utils::toTimestamp('2026-12-15 10:00:00', $tehran), (new DateTimeImmutable('2026-12-15 10:00:00', $tehran))->getTimestamp());
+check('empty date has no timestamp', OSH_Utils::toTimestamp('', $tehran), null);
+check('invalid date has no timestamp', OSH_Utils::toTimestamp('not-a-date', $tehran), null);
 
 echo "\n{$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

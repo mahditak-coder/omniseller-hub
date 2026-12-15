@@ -1883,6 +1883,16 @@ final class OSH_Plugin
         $channels = array_values(array_unique(array_column($rules, 'channel_key')));
         $rows = [];
         $updated = 0;
+        $skipped = 0;
+        $campaignOwned = [];
+        foreach ($wpdb->get_results(
+            'SELECT h.product_id, h.variation_id, h.channel_key FROM ' . self::table('price_history') . ' h
+             INNER JOIN ' . self::table('campaigns') . " c ON c.id = h.rule_id
+             WHERE h.status = 'applied' AND h.batch_id LIKE 'cmp\\_%' AND c.status = 'running'
+             GROUP BY h.product_id, h.variation_id, h.channel_key"
+        ) as $ownedRow) {
+            $campaignOwned[(int) $ownedRow->product_id . ':' . (int) $ownedRow->variation_id . ':' . $ownedRow->channel_key] = true;
+        }
         $processed = 0;
         $page = 1;
         do {
@@ -1924,7 +1934,11 @@ final class OSH_Plugin
                         (int) $winner->product_id ? 'محصول' : ((int) $winner->category_id ? 'دسته‌بندی' : 'عمومی'),
                         $winner->priority
                     );
-                    $rows[] = ['label' => $label, 'channel' => $channel, 'base' => $base, 'price' => $price, 'rule' => (int) $winner->id, 'reason' => $reason];
+                    $rows[] = ['label' => $label, 'channel' => $channel, 'base' => $base, 'price' => $price, 'rule' => (int) $winner->id, 'reason' => $reason, 'skip' => isset($campaignOwned[$product->get_id() . ':' . $variationId . ':' . $channel]) ? 'کمپین فعال مالک قیمت این کانال است' : ''];
+                    if (isset($campaignOwned[$product->get_id() . ':' . $variationId . ':' . $channel])) {
+                        $skipped++;
+                        continue;
+                    }
                     if (!$dryRun) {
                         $existingPrice = self::channelPrice($product->get_id(), $channel, $variationId);
                         if ($existingPrice !== null && abs($existingPrice - $price) < 0.009) {
@@ -1962,7 +1976,7 @@ final class OSH_Plugin
             update_option('osh_last_channel_batch_id', $batchId, false);
             self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $updated]);
         }
-        return ['rules' => count($rules), 'updated' => $updated, 'rows' => $rows, 'batchId' => $batchId];
+        return ['rules' => count($rules), 'updated' => $updated, 'skipped' => $skipped, 'rows' => $rows, 'batchId' => $batchId];
     }
 
     /** Highest specificity rule that matches a channel, product and its categories. */
@@ -2581,6 +2595,9 @@ public static function applyPricing(): void
     {
         self::guard('osh_nonce', 'osh_apply_market_price');
         $result = self::applyMarketSuggestion((int) ($_POST['product_id'] ?? 0));
+        if (!empty($result['noop'])) {
+            self::redirect('osh-pricing', $result['message'], 'success');
+        }
         if (empty($result['ok'])) {
             self::redirect('osh-pricing', $result['error'] ?? 'اعمال پیشنهاد ناموفق بود.', 'error');
         }
@@ -2608,11 +2625,21 @@ public static function applyPricing(): void
             return ['ok' => false, 'error' => 'قیمت پایه محصول نامعتبر است'];
         }
         $share = (float) $dependency->dependency_percent;
+        // The same market snapshot must never compound onto its own result.
+        $fingerprint = md5($dependency->indicator . '|' . $change . '|' . $share);
+        $last = $product->get_meta('_osh_market_applied');
+        if (is_array($last) && ($last['fingerprint'] ?? '') === $fingerprint && abs((float) ($last['applied_price'] ?? 0) - $old) < 0.009) {
+            return ['ok' => true, 'noop' => true, 'old' => $old, 'new' => $old, 'change' => $change, 'share' => $share, 'message' => 'این تغییر بازار قبلاً روی همین قیمت اعمال شده است.'];
+        }
         $suggested = OSH_Pricing::suggestPrice($old, $change, $share);
         if ($suggested <= 0) {
             return ['ok' => false, 'error' => 'قیمت پیشنهادی نامعتبر است'];
         }
+        if (abs($suggested - $old) < 0.009) {
+            return ['ok' => true, 'noop' => true, 'old' => $old, 'new' => $old, 'change' => $change, 'share' => $share, 'message' => 'قیمت پیشنهادی با قیمت فعلی یکسان است.'];
+        }
         $product->set_regular_price((string) $suggested);
+        $product->update_meta_data('_osh_market_applied', ['fingerprint' => $fingerprint, 'applied_price' => $suggested, 'change' => $change, 'share' => $share, 'at' => current_time('mysql')]);
         $product->save();
         $batchId = 'mk_' . gmdate('YmdHis');
         $wpdb->insert(self::table('price_history'), [
@@ -2696,7 +2723,7 @@ public static function applyPricing(): void
                         <label>نوع تخفیف<select name="type"><option value="percent" <?php selected($editing->type ?? 'percent', 'percent'); ?>>درصدی</option><option value="fixed" <?php selected($editing->type ?? '', 'fixed'); ?>>مبلغ ثابت</option><option value="set" <?php selected($editing->type ?? '', 'set'); ?>>قیمت فروش مستقیم</option></select></label>
                         <label>مقدار<input type="number" name="amount" step="0.01" min="0" value="<?php echo esc_attr($editing->amount ?? 10); ?>" required></label>
                         <label>گردکردن به<input type="number" name="round_to" min="1" value="<?php echo esc_attr($editing->round_to ?? 1000); ?>"></label>
-                        <label>دسته‌بندی (اختیاری)<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                        <label>دسته‌بندی (اختیاری)<select name="category"><option value="0">بدون دسته</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>" <?php selected((int) ($editing->category_id ?? 0), (int) $cat->term_id); ?>><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
                     </div>
                     <div class="osh-fields">
                         <label class="osh-wide">محصولات (چندتایی)<select name="products[]" multiple size="6"><?php foreach ($products as $campaignProduct) : ?><option value="<?php echo esc_attr($campaignProduct->get_id()); ?>" <?php selected(in_array($campaignProduct->get_id(), $editingProducts, true)); ?>><?php echo esc_html($campaignProduct->get_name()); ?></option><?php endforeach; ?></select></label>
@@ -2850,12 +2877,46 @@ public static function applyPricing(): void
         }
         OSH_Campaigns::flushTargetCache();
         self::audit('campaign_saved', 'campaign', $id, ['name' => $data['name'], 'products' => count($productIds), 'channels' => $data['channels']]);
+        self::rescheduleCampaign($id);
         if (($_POST['phase'] ?? 'save') === 'preview') {
             $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
             set_transient('osh_campaign_preview_' . get_current_user_id(), ['campaign' => $campaign, 'rows' => OSH_Campaigns::preview($campaign)], 10 * MINUTE_IN_SECONDS);
             self::redirect('osh-campaigns', 'پیش‌نمایش آماده است.');
         }
         self::redirect('osh-campaigns', 'کمپین ذخیره شد.');
+    }
+
+    /** Schedules exactly the next campaign action for its current state. */
+    public static function rescheduleCampaign(int $id): void
+    {
+        if (!function_exists('as_schedule_single_action')) {
+            return;
+        }
+        if (function_exists('as_unschedule_all_actions')) {
+            as_unschedule_all_actions('osh_campaign_start', [$id], 'omniseller-hub');
+            as_unschedule_all_actions('osh_campaign_end', [$id], 'omniseller-hub');
+        }
+        global $wpdb;
+        $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
+        if (!$campaign) {
+            return;
+        }
+        $now = time();
+        $start = OSH_Utils::toTimestamp($campaign->start_at);
+        $end = OSH_Utils::toTimestamp($campaign->end_at);
+        if ($campaign->status === 'running') {
+            if ($end !== null && $end > $now) {
+                as_schedule_single_action($end, 'osh_campaign_end', [$id], 'omniseller-hub');
+            }
+            return;
+        }
+        if ($campaign->status === 'scheduled' && $start !== null) {
+            as_schedule_single_action(max($now + 1, $start), 'osh_campaign_start', [$id], 'omniseller-hub');
+            if ($end !== null && $end > $now) {
+                // Also guard the end if the start action is delayed or lost.
+                as_schedule_single_action($end, 'osh_campaign_end', [$id], 'omniseller-hub');
+            }
+        }
     }
 
     public static function applyCampaignHandler(): void
@@ -2868,6 +2929,11 @@ public static function applyPricing(): void
             self::redirect('osh-campaigns', 'کمپین پیدا نشد.', 'error');
         }
         $now = time();
+        $start = OSH_Utils::toTimestamp($campaign->start_at);
+        $end = OSH_Utils::toTimestamp($campaign->end_at);
+        if ($start === null || $end === null) {
+            self::redirect('osh-campaigns', 'تاریخ شروع یا پایان کمپین معتبر نیست.', 'error');
+        }
         if ($campaign->status === 'running') {
             self::redirect('osh-campaigns', 'این کمپین در حال اجراست.', 'error');
         }
@@ -2875,33 +2941,23 @@ public static function applyPricing(): void
         if ($openRows > 0) {
             self::redirect('osh-campaigns', 'این کمپین از قبل اعمال شده است؛ اول آن را پایان بده یا بازگردانی کن.', 'error');
         }
-        if (strtotime($campaign->end_at) <= $now) {
+        if ($end <= $now) {
             self::redirect('osh-campaigns', 'زمان پایان کمپین گذشته است.', 'error');
         }
-        if (function_exists('as_unschedule_all_actions')) {
-            as_unschedule_all_actions('osh_campaign_start', [$id], 'omniseller-hub');
-        }
-        if (strtotime($campaign->start_at) > $now) {
+        if ($start > $now) {
             $conflict = OSH_Campaigns::conflict($campaign);
             if ($conflict) {
                 self::redirect('osh-campaigns', 'زمان‌بندی انجام نشد: ' . $conflict, 'error');
             }
             $wpdb->update(self::table('campaigns'), ['status' => 'scheduled', 'updated_at' => current_time('mysql')], ['id' => $id]);
-            if (function_exists('as_schedule_single_action')) {
-                as_schedule_single_action(strtotime($campaign->start_at), 'osh_campaign_start', [$id], 'omniseller-hub');
-            }
+            self::rescheduleCampaign($id);
             self::redirect('osh-campaigns', 'کمپین تا زمان شروع زمان‌بندی شد.');
         }
         $result = OSH_Campaigns::apply($id);
         if (empty($result['ok'])) {
             self::redirect('osh-campaigns', $result['error'] ?? 'اعمال ناموفق بود.', 'error');
         }
-        if (function_exists('as_unschedule_all_actions')) {
-            as_unschedule_all_actions('osh_campaign_end', [$id], 'omniseller-hub');
-        }
-        if (function_exists('as_schedule_single_action') && strtotime($campaign->end_at) > $now) {
-            as_schedule_single_action(strtotime($campaign->end_at), 'osh_campaign_end', [$id], 'omniseller-hub');
-        }
+        self::rescheduleCampaign($id);
         $type = $result['applied'] > 0 ? 'success' : 'error';
         self::redirect('osh-campaigns', sprintf('اعمال: %d قیمت تغییر کرد؛ %d مورد رد شد.', $result['applied'], $result['skipped']), $type);
     }
@@ -2912,10 +2968,7 @@ public static function applyPricing(): void
         $id = (int) ($_POST['campaign_id'] ?? 0);
         $status = ($_POST['mode'] ?? 'ended') === 'cancelled' ? 'cancelled' : 'ended';
         $result = OSH_Campaigns::end($id, $status);
-        if (function_exists('as_unschedule_all_actions')) {
-            as_unschedule_all_actions('osh_campaign_start', [$id], 'omniseller-hub');
-            as_unschedule_all_actions('osh_campaign_end', [$id], 'omniseller-hub');
-        }
+        self::rescheduleCampaign($id);
         if (empty($result['ok'])) {
             self::redirect('osh-campaigns', $result['error'] ?? 'پایان کمپین ناموفق بود.', 'error');
         }
@@ -2936,6 +2989,7 @@ public static function applyPricing(): void
             $wpdb->delete(self::table('campaigns'), ['id' => $id], ['%d']);
             self::audit('campaign_deleted', 'campaign', $id);
         }
+        self::rescheduleCampaign($id);
         self::redirect('osh-campaigns', 'کمپین حذف شد.');
     }
 
@@ -2954,6 +3008,7 @@ public static function applyPricing(): void
                 $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
             }
             self::audit('campaign_catchup_applied', 'campaign', (int) $campaign->id, $result);
+            self::rescheduleCampaign((int) $campaign->id);
         }
         // Retry blocked campaigns slowly; the conflict may have ended since.
         if (!get_transient('osh_blocked_campaign_retry')) {
@@ -2961,6 +3016,7 @@ public static function applyPricing(): void
             foreach ($blocked as $campaign) {
                 $result = OSH_Campaigns::apply((int) $campaign->id);
                 self::audit('campaign_blocked_retry', 'campaign', (int) $campaign->id, $result);
+                self::rescheduleCampaign((int) $campaign->id);
             }
             set_transient('osh_blocked_campaign_retry', 1, 5 * MINUTE_IN_SECONDS);
         }
@@ -2968,6 +3024,7 @@ public static function applyPricing(): void
         foreach ($expired as $campaign) {
             $result = OSH_Campaigns::end((int) $campaign->id, 'ended');
             self::audit('campaign_catchup_ended', 'campaign', (int) $campaign->id, $result);
+            self::rescheduleCampaign((int) $campaign->id);
         }
     }
 
@@ -2978,12 +3035,14 @@ public static function applyPricing(): void
         if (empty($result['ok']) && !empty($result['conflict'])) {
             $wpdb->update(self::table('campaigns'), ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $id]);
         }
+        self::rescheduleCampaign($id);
         self::audit('campaign_started_scheduled', 'campaign', $id, $result);
     }
 
     public static function campaignEnd(int $id): void
     {
         $result = OSH_Campaigns::end($id, 'ended');
+        self::rescheduleCampaign($id);
         self::audit('campaign_ended_scheduled', 'campaign', $id, $result);
     }
 
