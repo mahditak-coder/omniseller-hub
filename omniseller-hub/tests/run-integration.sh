@@ -40,7 +40,7 @@ echo "PHP: $(php -r 'echo PHP_VERSION;')"
 echo "WordPress: $(wp_run core version 2>/dev/null)"
 echo "WooCommerce: $(wp_run plugin get woocommerce --field=version 2>/dev/null || echo 'not installed')"
 
-SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 reservations allocations queue orders security uninstall"}
+SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 phase2 reservations allocations queue orders security uninstall"}
 failures=0
 for suite in $SUITES; do
     echo

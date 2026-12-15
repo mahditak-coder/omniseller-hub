@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.3.32
+ * Version:     1.4.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.3.32');
+define('OSH_VERSION', '1.4.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -29,6 +29,8 @@ require_once OSH_DIR . 'includes/class-osh-connectors.php';
 require_once OSH_DIR . 'includes/class-osh-upgrades.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
 require_once OSH_DIR . 'includes/class-osh-allocations.php';
+require_once OSH_DIR . 'includes/class-osh-orders.php';
+require_once OSH_DIR . 'includes/class-osh-channel-state.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
@@ -90,6 +92,9 @@ final class OSH_Plugin
         add_action('woocommerce_order_status_completed', [self::class, 'settleOrder'], 20);
         add_action('woocommerce_order_status_cancelled', [self::class, 'releaseOrder']);
         add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
+        add_action('woocommerce_restore_order_stock', [self::class, 'releaseOrderStock'], 20);
+        add_action('woocommerce_checkout_create_order', [OSH_Orders::class, 'tagCheckout']);
+        add_action('admin_post_osh_create_manual_order', [self::class, 'createManualOrderHandler']);
         add_action('woocommerce_order_refunded', [self::class, 'refundOrder'], 20, 2);
         add_action('admin_post_osh_reconcile_order', [self::class, 'reconcileOrderHandler']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
@@ -177,6 +182,20 @@ final class OSH_Plugin
             allocated int(11) NOT NULL DEFAULT 0,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key)
+        ) $charset;
+        CREATE TABLE {$p}channel_product_state (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            product_id bigint(20) unsigned NOT NULL,
+            variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            channel_key varchar(64) NOT NULL,
+            remote_id varchar(190) NOT NULL DEFAULT '',
+            state varchar(20) NOT NULL DEFAULT 'draft',
+            fingerprint varchar(32) NOT NULL DEFAULT '',
+            error text NULL,
+            last_confirmed_at datetime NULL,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key), KEY channel_state (channel_key, state)
         ) $charset;
         CREATE TABLE {$p}campaigns (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -1361,10 +1380,15 @@ final class OSH_Plugin
                 return;
             }
             $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
+            $source = sanitize_key(wp_unslash($_GET['source'] ?? ''));
             $args = ['limit' => 30, 'orderby' => 'date', 'order' => 'DESC', 'paginate' => true];
             if ($status !== '') {
                 $args['status'] = $status;
             }
+            if ($source !== '' && isset(OSH_Orders::SOURCES[$source])) {
+                $args['meta_query'] = [['key' => '_osh_order_source', 'value' => $source, 'compare' => '=']];
+            }
+            $manualProducts = wc_get_products(['limit' => 50, 'return' => 'objects', 'status' => 'publish']);
             $result = wc_get_orders($args);
             $holdMap = [];
             if ($result->orders) {
@@ -1382,16 +1406,44 @@ final class OSH_Plugin
             }
             echo '</div>';
             ?>
+            <form method="get" class="osh-filters">
+                <input type="hidden" name="page" value="osh-orders">
+                <?php if ($status !== '') : ?><input type="hidden" name="status" value="<?php echo esc_attr($status); ?>"><?php endif; ?>
+                <label>منبع سفارش<select name="source"><option value="">همه منابع</option><?php foreach (OSH_Orders::SOURCES as $sourceKey => $sourceLabel) : ?><option value="<?php echo esc_attr($sourceKey); ?>" <?php selected($source, $sourceKey); ?>><?php echo esc_html($sourceLabel); ?></option><?php endforeach; ?></select></label>
+                <button class="button">فیلتر منبع</button>
+            </form>
+
+            <section class="osh-panel">
+                <h2>ثبت سفارش دستی (تلفنی/حضوری)</h2>
+                <p class="osh-help">این فرم یک سفارش واقعی ووکامرس می‌سازد. با وضعیت «در حال انجام» موجودی دقیقاً از چرخه خود ووکامرس کم می‌شود، نه به‌صورت موازی.</p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_create_manual_order', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_create_manual_order">
+                    <div class="osh-fields">
+                        <label>منبع<select name="source"><option value="phone">تلفنی</option><option value="in_person">حضوری</option><option value="other">سایر</option></select></label>
+                        <label>نام مشتری<input type="text" name="customer" maxlength="120"></label>
+                        <label>تلفن<input type="tel" name="phone" maxlength="30" dir="ltr"></label>
+                        <label>محصول<select name="product_id"><?php foreach ($manualProducts as $manualProduct) : ?><option value="<?php echo esc_attr($manualProduct->get_id()); ?>"><?php echo esc_html($manualProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                        <label>Variation ID (اختیاری)<input type="number" name="variation_id" min="0" value="0"></label>
+                        <label>تعداد<input type="number" name="qty" min="1" value="1" required></label>
+                        <label>وضعیت<select name="status"><option value="pending">در انتظار پرداخت</option><option value="processing">در حال انجام (کاهش موجودی)</option><option value="completed">تکمیل‌شده</option></select></label>
+                        <label>یادداشت<input type="text" name="note" maxlength="190"></label>
+                    </div>
+                    <button class="button button-primary">ثبت سفارش دستی</button>
+                </form>
+            </section>
+
             <section class="osh-panel">
                 <table class="osh-table">
-                    <thead><tr><th>شماره</th><th>تاریخ</th><th>مشتری</th><th>وضعیت</th><th>مبلغ</th><th>اقلام</th><th>موجودی</th><th></th></tr></thead>
+                    <thead><tr><th>شماره</th><th>تاریخ</th><th>مشتری</th><th>منبع</th><th>وضعیت</th><th>مبلغ</th><th>اقلام</th><th>موجودی</th><th></th></tr></thead>
                     <tbody>
-                    <?php if (!$result->orders) : ?><tr><td colspan="8" class="muted">سفارشی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
-                    <?php foreach ($result->orders as $order) : $stockReduced = (bool) $order->get_data_store()->get_stock_reduced($order->get_id()); $held = $holdMap[$order->get_id()] ?? 0; ?>
+                    <?php if (!$result->orders) : ?><tr><td colspan="9" class="muted">سفارشی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
+                    <?php foreach ($result->orders as $order) : $stockReduced = (bool) $order->get_data_store()->get_stock_reduced($order->get_id()); $held = $holdMap[$order->get_id()] ?? 0; $orderSource = OSH_Orders::source($order); ?>
                         <tr>
                             <td>#<?php echo esc_html($order->get_order_number()); ?></td>
                             <td><?php echo esc_html(wc_format_datetime($order->get_date_created())); ?></td>
                             <td><?php echo esc_html(trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()) ?: 'مهمان'); ?></td>
+                            <td><?php echo $orderSource ? '<span class="osh-pill muted">' . esc_html(OSH_Orders::SOURCES[$orderSource]) . '</span>' : '—'; ?></td>
                             <td><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?></td>
                             <td><?php echo wp_kses_post($order->get_formatted_order_total()); ?><?php if ((float) $order->get_total_refunded() > 0) : ?><small class="muted"> بازپرداخت: <?php echo wp_kses_post(wc_price((float) $order->get_total_refunded())); ?></small><?php endif; ?></td>
                             <td><?php echo esc_html($order->get_item_count()); ?></td>
@@ -1541,6 +1593,28 @@ final class OSH_Plugin
                         </form>
                     </div>
                 <?php endif; ?>
+            </section>
+            <?php $stateSummary = OSH_Channel_State::summary(); $stateRows = OSH_Channel_State::recent(25); $stateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'failed' => 'ناموفق', 'unknown' => 'نامشخص']; ?>
+            <section class="osh-panel">
+                <h2>وضعیت محصول در کانال‌ها</h2>
+                <p class="osh-help">«تغییر پس از انتشار» یعنی قیمت یا موجودی محصول پس از آخرین انتشار موفق عوض شده و پیام کانال قدیمی است؛ به معنی ارسال خودکار نیست.</p>
+                <div class="osh-inline">
+                    <?php if (!$stateSummary) : ?><span class="muted">هنوز وضعیتی ثبت نشده است.</span><?php endif; ?>
+                    <?php foreach ($stateSummary as $stateRow) : ?><span class="osh-pill muted"><?php echo esc_html($stateRow->channel_key . ': ' . ($stateLabels[$stateRow->state] ?? $stateRow->state) . ' ' . $stateRow->n); ?></span><?php endforeach; ?>
+                </div>
+                <table class="osh-table"><thead><tr><th>محصول</th><th>کانال</th><th>وضعیت</th><th>شناسه پیام</th><th>آخرین تأیید</th><th>تغییر پس از انتشار</th></tr></thead><tbody>
+                <?php if (!$stateRows) : ?><tr><td colspan="6" class="muted">هنوز محصولی در کانال ثبت نشده است.</td></tr><?php endif; ?>
+                <?php foreach ($stateRows as $stateRow) : $drifted = $stateRow->state === 'published' && OSH_Channel_State::drifted($stateRow); ?>
+                    <tr>
+                        <td><?php echo esc_html(get_the_title((int) ($stateRow->variation_id ?: $stateRow->product_id)) ?: '#' . $stateRow->product_id); ?><?php echo $stateRow->variation_id ? ' <small class="muted">/ ' . esc_html($stateRow->variation_id) . '</small>' : ''; ?></td>
+                        <td><?php echo esc_html($stateRow->channel_key); ?></td>
+                        <td><span class="osh-pill <?php echo $stateRow->state === 'published' ? 'ok' : ($stateRow->state === 'failed' ? 'danger' : 'muted'); ?>"><?php echo esc_html($stateLabels[$stateRow->state] ?? $stateRow->state); ?></span></td>
+                        <td><?php echo $stateRow->remote_id ? '<code>' . esc_html($stateRow->remote_id) . '</code>' : '—'; ?></td>
+                        <td><?php echo esc_html($stateRow->last_confirmed_at ? OSH_Utils::jdate($stateRow->last_confirmed_at) : '—'); ?></td>
+                        <td><?php echo $drifted ? '<span class="osh-pill muted">قیمت/موجودی تغییر کرده</span>' : '—'; ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
             </section>
             <section class="osh-panel"><h2>کانال‌های برنامه‌ریزی‌شده</h2><table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت نسخه ۱</th></tr></thead><tbody>
                 <tr><td>بله</td><td><span class="osh-pill muted">BLOCKED — نیازمند API و توکن</span></td></tr>
@@ -1717,6 +1791,7 @@ final class OSH_Plugin
             }
         }
         $retry = false;
+        $productId = (int) ($payload['product_id'] ?? 0);
         if (!empty($result['ok'])) {
             $wpdb->update($table, [
                 'status' => 'done',
@@ -1738,6 +1813,19 @@ final class OSH_Plugin
             ], ['id' => $id]);
             if ($retry) {
                 self::scheduleJob($id, $delay);
+            }
+        }
+        $stateProduct = $productId ? wc_get_product($productId) : null;
+        if ($stateProduct && $connector && in_array('push_product', $connector->capabilities(), true)) {
+            $fingerprint = OSH_Channel_State::fingerprint($stateProduct);
+            if (!empty($result['ok'])) {
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['remote_id' => (string) ($result['external_id'] ?? ''), 'fingerprint' => $fingerprint, 'error' => null]);
+            } elseif ($retry) {
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['fingerprint' => $fingerprint, 'error' => (string) ($result['error'] ?? '')]);
+            } elseif (preg_match('/timed out|timeout|cURL error 28/i', (string) ($result['error'] ?? ''))) {
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['fingerprint' => $fingerprint, 'error' => (string) ($result['error'] ?? '')]);
+            } else {
+                OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['fingerprint' => $fingerprint, 'error' => (string) ($result['error'] ?? '')]);
             }
         }
         self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => !empty($result['ok']), 'retry' => $retry, 'external_id' => $result['external_id'] ?? '']);
@@ -2219,6 +2307,7 @@ final class OSH_Plugin
             self::redirect('osh-channels', 'انتشار انجام نشد: ' . $check['reason'], 'error');
         }
         $jobId = self::enqueue('telegram', 'publish_product', ['product_id' => $product->get_id()]);
+        OSH_Channel_State::record($product->get_id(), 0, 'telegram', 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product)]);
         self::audit('telegram_publish_queued', 'product', $product->get_id(), ['job' => $jobId]);
         self::redirect('osh-channels', 'انتشار محصول در صف قرار گرفت (شناسه ' . $jobId . ').');
     }
@@ -3421,6 +3510,30 @@ public static function applyPricing(): void
     {
         $result = OSH_Inventory::release($orderId);
         self::audit('order_released', 'order', $orderId, $result);
+    }
+
+    /** WooCommerce restored stock (pending/cancel/failed): release remaining holds. */
+    public static function releaseOrderStock($order): void
+    {
+        $order = is_numeric($order) ? wc_get_order($order) : $order;
+        if (!$order instanceof WC_Order) {
+            return;
+        }
+        $result = OSH_Inventory::release($order->get_id());
+        if (empty($result['ok']) || !empty($result['released'])) {
+            self::audit('order_stock_restored', 'order', $order->get_id(), $result);
+        }
+    }
+
+    public static function createManualOrderHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_create_manual_order');
+        $result = OSH_Orders::createManual($_POST);
+        if (empty($result['ok'])) {
+            self::redirect('osh-orders', $result['error'] ?? 'ثبت سفارش ناموفق بود.', 'error');
+        }
+        self::audit('manual_order_created', 'order', (int) $result['order_id'], ['total' => $result['total'], 'source' => OSH_Orders::source((int) $result['order_id'])]);
+        self::redirect('osh-orders', sprintf('سفارش دستی #%d ثبت شد.', $result['order_id']));
     }
 
     /** After a full or partial refund, free only the refunded holds and re-read Woo stock. */

@@ -1,0 +1,101 @@
+<?php
+/**
+ * Canonical WooCommerce orders with a normalized source.
+ *
+ * @package OmniSellerHub
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class OSH_Orders
+{
+    public const SOURCES = [
+        'website' => 'وب‌سایت',
+        'phone' => 'تلفنی',
+        'in_person' => 'حضوری',
+        'telegram' => 'تلگرام',
+        'bale' => 'بله',
+        'other' => 'سایر',
+    ];
+
+    public static function source($order): string
+    {
+        $order = is_numeric($order) ? wc_get_order($order) : $order;
+        if (!$order instanceof WC_Order) {
+            return '';
+        }
+        $source = (string) $order->get_meta('_osh_order_source');
+        return array_key_exists($source, self::SOURCES) ? $source : '';
+    }
+
+    public static function setSource($order, string $source): bool
+    {
+        if (!$order instanceof WC_Order || !array_key_exists($source, self::SOURCES)) {
+            return false;
+        }
+        $order->update_meta_data('_osh_order_source', $source);
+        return true;
+    }
+
+    /** Native checkout orders are website sales unless a source is already set. */
+    public static function tagCheckout($order): void
+    {
+        if ($order instanceof WC_Order && self::source($order) === '') {
+            self::setSource($order, 'website');
+        }
+    }
+
+    /**
+     * Creates a canonical WooCommerce order for a phone/in-person sale.
+     * Stock goes through WooCommerce's normal lifecycle, never a parallel deduction.
+     *
+     * @return array{ok: bool, order_id?: int, total?: float, error?: string}
+     */
+    public static function createManual(array $data): array
+    {
+        if (!function_exists('wc_create_order')) {
+            return ['ok' => false, 'error' => 'ووکامرس فعال نیست.'];
+        }
+        $productId = (int) ($data['product_id'] ?? 0);
+        $variationId = (int) ($data['variation_id'] ?? 0);
+        $product = wc_get_product($variationId ?: $productId);
+        if (!$product || ($variationId && (int) $product->get_parent_id() !== $productId)) {
+            return ['ok' => false, 'error' => 'محصول یا Variation معتبر نیست.'];
+        }
+        $qty = max(1, (int) ($data['qty'] ?? 1));
+        $source = array_key_exists((string) ($data['source'] ?? ''), self::SOURCES) ? (string) $data['source'] : 'phone';
+        $status = in_array($data['status'] ?? 'pending', ['pending', 'on-hold', 'processing', 'completed'], true) ? (string) $data['status'] : 'pending';
+        $customer = sanitize_text_field(wp_unslash((string) ($data['customer'] ?? '')));
+        $phone = sanitize_text_field(wp_unslash((string) ($data['phone'] ?? '')));
+        $note = sanitize_text_field(wp_unslash((string) ($data['note'] ?? '')));
+
+        $order = wc_create_order(['status' => 'pending']);
+        if (is_wp_error($order)) {
+            return ['ok' => false, 'error' => $order->get_error_message()];
+        }
+        try {
+            $order->add_product($product, $qty);
+            $order->set_billing_first_name($customer !== '' ? $customer : 'مشتری دستی');
+            $order->set_billing_phone($phone);
+            $order->set_created_via('omniseller-hub');
+            self::setSource($order, $source);
+            if ($note !== '') {
+                $order->add_order_note($note);
+            }
+            $order->calculate_totals();
+            $order->save();
+            // Setting a status uses WooCommerce's own stock reduction/restoration.
+            if ($status !== 'pending') {
+                $order->update_status($status, 'سفارش دستی از OmniSeller Hub');
+            }
+            return ['ok' => true, 'order_id' => $order->get_id(), 'total' => (float) $order->get_total()];
+        } catch (Throwable $error) {
+            if ($order->get_id()) {
+                $order->delete(true);
+            }
+            return ['ok' => false, 'error' => 'ثبت سفارش ناموفق بود: ' . $error->getMessage()];
+        }
+    }
+}

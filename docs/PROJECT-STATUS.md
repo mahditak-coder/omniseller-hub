@@ -4,12 +4,12 @@
 
 | مورد | مقدار |
 |---|---|
-| فاز جاری | **Phase 1 — ایمنی مالی و زمان‌بندی** |
-| وضعیت | **PARTIALLY COMPLETE — اقلام مالی/زمان‌بندی تست‌شده؛ قفل موازی Batch به Phase 3 واگذار شد** |
-| نسخه | 1.3.32 |
-| شاخه | `phase-1-financial-safety` (مبنا: `phase-0-audit`) |
+| فاز جاری | **Phase 2 — موجودی مرکزی و سفارش Canonical** |
+| وضعیت | **COMPLETE برای Scope درخواستی؛ PARTIAL نسبت به Master (حذف تخصیص/چند انبار باز است) — منتظر تأیید Phase 3** |
+| نسخه | 1.4.0 |
+| شاخه | `phase-2-inventory-orders` (مبنا: `phase-1-financial-safety`) |
 | آخرین نسخه ثبت‌شده | Commit مستندات Phase 0 روی همین شاخه |
-| آخرین تست موفق | واحد ۷۰/۷۰ · یکپارچه ۱۱۴/۱۱۴ · مرورگر ۲۴/۲۴ |
+| آخرین تست موفق | واحد ۷۰/۷۰ · یکپارچه ۱۳۳/۱۳۳ · مرورگر ۲۴/۲۴ |
 | سند مرجع | `docs/MASTER-ARCHITECTURE-IMPLEMENTATION-PLAN.md` |
 
 ## وضعیت فازها
@@ -17,8 +17,9 @@
 | فاز | وضعیت | توضیح |
 |---|---|---|
 | Phase 0 | COMPLETE | ممیزی انجام شد؛ بدون تغییر Production |
-| Phase 1 | IN_PROGRESS | تأییدشده و اجرا شد؛ یک مورد (Batch موازی) به Phase 3 منتقل شد |
-| Phase 2–7 | NOT_STARTED | پس از Phase 1 |
+| Phase 1 | PARTIALLY COMPLETE (تأییدشده) | قفل موازی Batch به Phase 3 منتقل شد |
+| Phase 2 | IN_PROGRESS | Scope درخواستی کامل؛ حذف تخصیص/چند انبار نیازمند تصمیم است |
+| Phase 3–7 | NOT_STARTED | پس از پذیرش Phase 2 |
 | Phase 8 | NOT_STARTED | نیازمند تصمیم محصول جداگانه |
 
 ## موانع (Blockers)

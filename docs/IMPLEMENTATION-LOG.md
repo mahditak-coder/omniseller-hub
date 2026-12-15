@@ -27,3 +27,13 @@
 - **نتیجه:** PARTIALLY COMPLETE؛ پردازش موازی آیتم‌های Batch به Phase 3 منتقل شد.
 - **گزارش:** `docs/PHASE-1-REPORT.md`.
 - **Commit:** روی شاخه `phase-1-financial-safety` (برای SHA: `git log --oneline -1`).
+
+## Phase 2 — Central inventory and canonical orders (۱۵ دسامبر ۲۰۲۶)
+
+- **تغییرات Production:** کلاس‌های جدید `OSH_Orders` و `OSH_Channel_State`، هوک‌ها و UI؛ Migration نسخه `1.4.0` برای جدول `channel_product_state`.
+- **فایل‌ها:** `omniseller-hub.php`، `includes/class-osh-orders.php`، `includes/class-osh-channel-state.php`، `includes/class-osh-upgrades.php`، `uninstall.php`، `readme.txt`، `tests/integration/test-phase2.php`، `tests/run-integration.sh`.
+- **علت:** انتساب منبع سفارش، سفارش دستی Canonical، وضعیت محصول در کانال و بررسی semantics موجودی بدون کسر دوباره.
+- **تست‌ها:** lint، واحد ۷۰/۷۰، یکپارچه ۱۳۳/۱۳۳، مرورگر ۲۴/۲۴.
+- **نتیجه:** Scope درخواستی COMPLETE؛ حذف تخصیص/چند انبار باز و نیازمند تصمیم است.
+- **گزارش:** `docs/PHASE-2-REPORT.md`.
+- **Commit:** روی شاخه `phase-2-inventory-orders` (برای SHA: `git log --oneline -1`).
