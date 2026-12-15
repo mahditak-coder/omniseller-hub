@@ -1,0 +1,12 @@
+# OmniSeller Hub — Engineering Decisions
+
+Record durable decisions with context, options considered, rationale, consequences, and status. Correct mistakes via new entries (do not silently rewrite history).
+
+| ID | Date | Decision | Rationale | Consequences | Status |
+|---|---|---|---|---|---|
+| D-001 | 2026-12-16 | Work on dedicated branch `completion/production-readiness-2026-12-16` from verified remediation branch `329b702`; never rewrite history or touch production. | Preserve all prior work/evidence while allowing isolated completion commits. | All completion commits/CI live on this branch; merging to `main` requires explicit owner authorization. | Adopted |
+| D-002 | 2026-12-16 | Maintain persistent control documents at repository root: status, backlog, test matrix, decisions, changelog. | Mission must survive context loss and keep truthful evidence ledger. | Update after every meaningful work session; no completion without verification. | Adopted |
+| D-003 | 2026-12-16 | Keep plugin version/schema at `1.9.0` unless a confirmed defect requires a migration; favor compatible fixes and preserve existing data. | Avoid unnecessary upgrade risk and respect prior no-schema constraints. | Any schema change requires explicit migration, upgrade tests, and documentation. | Adopted |
+| D-004 | 2026-12-16 | Deprecate/gate legacy Torob endpoint per ADR-010 while preserving data; do not expand excluded features (Torob, multiwarehouse/allocation, Bale production, channel order ingestion, profit/valuation, ADR-009 Option B, Phase 8). | Approved v1 scope excludes these; owner data must be preserved. | Torob remains opt-in legacy only; scope changes require explicit authorization. | Adopted |
+| D-005 | 2026-12-16 | Treat external/blocked validations (live Telegram/SMTP/payment, third-party pentest, real-host cron, real legacy packages, production uninstall) as explicitly NOT TESTED/BLOCKED unless genuinely executed; never fabricate PASS. | Completion criteria require honest disclosure. | Final deliverable states what is locally verified vs externally unverified. | Adopted |
+| D-006 | 2026-12-16 | No merge to main/default branch, tag, release, production deployment, destructive production operation, or real message/payment sends without explicit owner authorization. | Mission git discipline and safety constraints. | Push only dedicated branch and provide installable artifact for owner acceptance. | Adopted |
