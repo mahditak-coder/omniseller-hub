@@ -144,7 +144,7 @@ final class OSH_Campaigns
             }
         }
         $productIds = array_values(array_unique(array_merge(array_keys($parents), array_keys($specific))));
-        $args = ['limit' => -1, 'return' => 'ids', 'status' => 'publish'];
+        $args = ['limit' => 100, 'page' => 1, 'return' => 'ids', 'status' => 'publish', 'paginate' => true];
         if ((int) $campaign->category_id) {
             $term = get_term((int) $campaign->category_id, 'product_cat');
             if (!$term || is_wp_error($term)) {
@@ -158,22 +158,31 @@ final class OSH_Campaigns
             return self::$targetCache[$cacheKey] = [];
         }
         $keys = [];
-        foreach (wc_get_products($args) as $productId) {
-            $productId = (int) $productId;
-            if (!empty($specific[$productId])) {
-                foreach ($specific[$productId] as $variationId) {
-                    $keys[$productId . ':' . $variationId] = [$productId, $variationId];
+        $maxPages = max(1, (int) apply_filters('osh_campaign_max_target_pages', 100));
+        $page = 1;
+        do {
+            $args['page'] = $page;
+            $result = wc_get_products($args);
+            $productPage = is_object($result) && isset($result->products) ? (array) $result->products : (is_array($result) ? $result : []);
+            $totalPages = is_object($result) && isset($result->max_num_pages) ? max(1, (int) $result->max_num_pages) : 1;
+            foreach ($productPage as $productId) {
+                $productId = (int) $productId;
+                if (!empty($specific[$productId])) {
+                    foreach ($specific[$productId] as $variationId) {
+                        $keys[$productId . ':' . $variationId] = [$productId, $variationId];
+                    }
+                    continue;
                 }
-                continue;
-            }
-            $keys[$productId . ':0'] = [$productId, 0];
-            $product = wc_get_product($productId);
-            if ($product && $product->is_type('variable')) {
-                foreach ($product->get_children() as $variationId) {
-                    $keys[$productId . ':' . (int) $variationId] = [$productId, (int) $variationId];
+                $keys[$productId . ':0'] = [$productId, 0];
+                $product = wc_get_product($productId);
+                if ($product && $product->is_type('variable')) {
+                    foreach ($product->get_children() as $variationId) {
+                        $keys[$productId . ':' . (int) $variationId] = [$productId, (int) $variationId];
+                    }
                 }
             }
-        }
+            $page++;
+        } while ($page <= $totalPages && $page <= $maxPages && count($productPage) === 100);
         return self::$targetCache[$cacheKey] = $keys;
     }
 

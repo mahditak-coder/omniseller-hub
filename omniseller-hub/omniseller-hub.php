@@ -653,9 +653,19 @@ final class OSH_Plugin
             $outOfStock = 0;
             if (self::wooActive()) {
                 $lookup = $wpdb->prefix . 'wc_product_meta_lookup';
-                $outOfStock = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookup)) === $lookup
-                    ? (int) $wpdb->get_var("SELECT COUNT(*) FROM {$lookup} WHERE stock_status = 'outofstock'")
-                    : count(wc_get_products(['limit' => -1, 'return' => 'ids', 'stock_status' => 'outofstock']));
+                if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookup)) === $lookup) {
+                    $outOfStock = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$lookup} WHERE stock_status = 'outofstock'");
+                } else {
+                    $oosPage = 1;
+                    $oosMaxPages = max(1, (int) apply_filters('osh_dashboard_count_max_pages', 100));
+                    do {
+                        $oosResult = wc_get_products(['limit' => 100, 'page' => $oosPage, 'return' => 'ids', 'stock_status' => 'outofstock', 'paginate' => true]);
+                        $oosIds = is_object($oosResult) && isset($oosResult->products) ? (array) $oosResult->products : (is_array($oosResult) ? $oosResult : []);
+                        $outOfStock += count($oosIds);
+                        $oosTotal = is_object($oosResult) && isset($oosResult->max_num_pages) ? max(1, (int) $oosResult->max_num_pages) : 1;
+                        $oosPage++;
+                    } while ($oosPage <= $oosTotal && $oosPage <= $oosMaxPages && count($oosIds) === 100);
+                }
             }
             $audit = $wpdb->get_results('SELECT * FROM ' . self::table('audit') . ' ORDER BY id DESC LIMIT 8');
             $daily = $wpdb->get_results('SELECT DATE(created_at) d, COUNT(*) n FROM ' . self::table('audit') . ' WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) GROUP BY DATE(created_at) ORDER BY d');
@@ -2971,7 +2981,7 @@ public static function applyPricing(): void
         if (!$category && !$productIds) {
             return [];
         }
-        $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
+        $args = ['limit' => 100, 'page' => 1, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
         if ($category) {
             $term = get_term($category, 'product_cat');
             if ($term && !is_wp_error($term)) {
@@ -2982,18 +2992,30 @@ public static function applyPricing(): void
             $args['include'] = array_map('intval', $productIds);
         }
         $targets = [];
-        foreach (wc_get_products($args) as $product) {
-            if ($product->is_type('variable')) {
-                foreach ($product->get_children() as $variationId) {
-                    $variation = wc_get_product($variationId);
-                    if ($variation) {
-                        $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
-                    }
+        $maxPages = max(1, (int) apply_filters('osh_pricing_max_target_pages', 100));
+        $page = 1;
+        do {
+            $args['page'] = $page;
+            $result = wc_get_products($args);
+            $products = is_object($result) && isset($result->products) ? (array) $result->products : (is_array($result) ? $result : []);
+            $totalPages = is_object($result) && isset($result->max_num_pages) ? max(1, (int) $result->max_num_pages) : 1;
+            foreach ($products as $product) {
+                if (!$product instanceof WC_Product) {
+                    continue;
                 }
-            } else {
-                $targets[] = [$product, $product->get_id(), 0, $product->get_name()];
+                if ($product->is_type('variable')) {
+                    foreach ($product->get_children() as $variationId) {
+                        $variation = wc_get_product($variationId);
+                        if ($variation) {
+                            $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
+                        }
+                    }
+                } else {
+                    $targets[] = [$product, $product->get_id(), 0, $product->get_name()];
+                }
             }
-        }
+            $page++;
+        } while ($page <= $totalPages && $page <= $maxPages && count($products) === 100);
         return $targets;
     }
 
@@ -3261,9 +3283,11 @@ public static function applyPricing(): void
             $editingVariations = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT variation_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d AND variation_id > 0', $editing->id))) : [];
             if ($editingProducts) {
                 $loadedIds = array_map(static fn ($loaded) => $loaded->get_id(), $products);
-                foreach (wc_get_products(['include' => $editingProducts, 'limit' => -1, 'return' => 'objects']) as $extraProduct) {
-                    if (!in_array($extraProduct->get_id(), $loadedIds, true)) {
-                        $products[] = $extraProduct;
+                foreach (array_chunk(array_map('intval', $editingProducts), 100) as $productChunk) {
+                    foreach (wc_get_products(['include' => $productChunk, 'limit' => count($productChunk), 'return' => 'objects']) as $extraProduct) {
+                        if (!in_array($extraProduct->get_id(), $loadedIds, true)) {
+                            $products[] = $extraProduct;
+                        }
                     }
                 }
             }

@@ -433,10 +433,18 @@ final class OSH_Inventory
         if (!function_exists('wc_get_product')) {
             return $report;
         }
-        $ids = $wpdb->get_col("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_stock' ORDER BY post_id");
-        foreach (array_chunk($ids, 200) as $chunk) {
-            foreach ($chunk as $id) {
-                $product = wc_get_product((int) $id);
+        $pageSize = (int) apply_filters('osh_reconcile_page_size', 200);
+        $pageSize = max(1, min(1000, $pageSize));
+        $lastId = 0;
+        do {
+            $ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_stock' AND post_id > %d ORDER BY post_id LIMIT %d",
+                $lastId,
+                $pageSize
+            ));
+            foreach ($ids as $id) {
+                $lastId = (int) $id;
+                $product = wc_get_product($lastId);
                 if (!self::ownsStock($product)) {
                     continue;
                 }
@@ -448,46 +456,56 @@ final class OSH_Inventory
                     $report['qty_fixed']++;
                 }
             }
-        }
+        } while (count($ids) === $pageSize);
 
         $inventory = OSH_Plugin::table('inventory');
         $reservations = OSH_Plugin::table('reservations');
-        $candidates = $wpdb->get_results(
-            "SELECT i.product_id, i.variation_id, i.warehouse
-             FROM {$inventory} i
-             LEFT JOIN (SELECT product_id, variation_id, warehouse, SUM(qty) qty FROM {$reservations} WHERE status = 'reserved' GROUP BY product_id, variation_id, warehouse) r
-               ON r.product_id = i.product_id AND r.variation_id = i.variation_id AND r.warehouse = i.warehouse
-             WHERE i.reserved <> COALESCE(r.qty, 0)"
-        );
-        $fixed = self::transaction(static function () use ($wpdb, $inventory, $reservations, $candidates) {
-            $fixed = 0;
-            foreach ($candidates as $candidate) {
-                // Same lock order as reserve(): holds first, then the stock row.
-                $holds = $wpdb->get_results($wpdb->prepare(
-                    "SELECT qty FROM {$reservations} WHERE product_id = %d AND variation_id = %d AND warehouse = %s AND status = 'reserved' FOR UPDATE",
-                    $candidate->product_id, $candidate->variation_id, $candidate->warehouse
-                ));
-                if ($wpdb->last_error) {
-                    throw new RuntimeException('خواندن رزروها ناموفق بود.');
-                }
-                $actual = array_sum(array_map('intval', wp_list_pluck($holds, 'qty')));
-                $stock = self::lockedRow((int) $candidate->product_id, (int) $candidate->variation_id, (string) $candidate->warehouse);
-                if (!$stock || (int) $stock->reserved === $actual) {
-                    continue;
-                }
-                if ($wpdb->update($inventory, ['reserved' => $actual, 'updated_at' => current_time('mysql')], ['id' => (int) $stock->id], ['%d', '%s'], ['%d']) !== 1) {
-                    throw new RuntimeException('اصلاح شمارنده رزرو ناموفق بود.');
-                }
-                self::ledger((int) $stock->product_id, (int) $stock->variation_id, (string) $stock->warehouse, 'repair', (int) $stock->qty, (int) $stock->qty, (int) $stock->reserved, $actual);
-                $fixed++;
+        $lastCandidate = 0;
+        do {
+            $candidates = $wpdb->get_results($wpdb->prepare(
+                "SELECT i.id, i.product_id, i.variation_id, i.warehouse
+                 FROM {$inventory} i
+                 LEFT JOIN (SELECT product_id, variation_id, warehouse, SUM(qty) qty FROM {$reservations} WHERE status = 'reserved' GROUP BY product_id, variation_id, warehouse) r
+                   ON r.product_id = i.product_id AND r.variation_id = i.variation_id AND r.warehouse = i.warehouse
+                 WHERE i.id > %d AND i.reserved <> COALESCE(r.qty, 0)
+                 ORDER BY i.id LIMIT %d",
+                $lastCandidate,
+                $pageSize
+            )) ?: [];
+            if (!$candidates) {
+                break;
             }
-            return ['fixed' => $fixed];
-        });
-        if (empty($fixed['ok'])) {
-            $report['errors']++;
-        } else {
-            $report['reserved_fixed'] = $fixed['fixed'];
-        }
+            $lastCandidate = (int) end($candidates)->id;
+            $fixed = self::transaction(static function () use ($wpdb, $inventory, $reservations, $candidates) {
+                $fixed = 0;
+                foreach ($candidates as $candidate) {
+                    // Same lock order as reserve(): holds first, then the stock row.
+                    $holds = $wpdb->get_results($wpdb->prepare(
+                        "SELECT qty FROM {$reservations} WHERE product_id = %d AND variation_id = %d AND warehouse = %s AND status = 'reserved' FOR UPDATE",
+                        $candidate->product_id, $candidate->variation_id, $candidate->warehouse
+                    ));
+                    if ($wpdb->last_error) {
+                        throw new RuntimeException('خواندن رزروها ناموفق بود.');
+                    }
+                    $actual = array_sum(array_map('intval', wp_list_pluck($holds, 'qty')));
+                    $stock = self::lockedRow((int) $candidate->product_id, (int) $candidate->variation_id, (string) $candidate->warehouse);
+                    if (!$stock || (int) $stock->reserved === $actual) {
+                        continue;
+                    }
+                    if ($wpdb->update($inventory, ['reserved' => $actual, 'updated_at' => current_time('mysql')], ['id' => (int) $stock->id], ['%d', '%s'], ['%d']) !== 1) {
+                        throw new RuntimeException('اصلاح شمارنده رزرو ناموفق بود.');
+                    }
+                    self::ledger((int) $stock->product_id, (int) $stock->variation_id, (string) $stock->warehouse, 'repair', (int) $stock->qty, (int) $stock->qty, (int) $stock->reserved, $actual);
+                    $fixed++;
+                }
+                return ['fixed' => $fixed];
+            });
+            if (empty($fixed['ok'])) {
+                $report['errors']++;
+            } else {
+                $report['reserved_fixed'] += $fixed['fixed'];
+            }
+        } while (count($candidates) === $pageSize);
         return $report;
     }
 }
