@@ -158,22 +158,30 @@ final class OSH_Campaigns
         $rows = [];
         $channels = self::channels($campaign);
         foreach (self::targets($campaign) as [$item, $productId, $variationId, $label]) {
-            $base = (float) $item->get_regular_price();
-            if ($base <= 0) {
+            $regular = (float) $item->get_regular_price();
+            if ($regular <= 0) {
                 continue;
             }
-            $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
             foreach ($channels as $channel) {
                 $skip = '';
                 $oldSale = '';
                 if ($channel === 'woocommerce') {
+                    $base = $regular;
                     $oldSale = (string) $item->get_sale_price();
                     if ($oldSale !== '' && !$item->get_meta('_osh_campaign_id')) {
                         $skip = 'محصول از قبل قیمت حراج دارد';
                     }
                 } else {
                     $existing = self::channelPrice($productId, $channel, $variationId);
-                    $oldSale = $existing === null ? '' : (string) $existing;
+                    if ($existing === null || $existing <= 0) {
+                        continue; // never fall back to the WooCommerce price for a channel
+                    }
+                    $base = $existing;
+                    $oldSale = (string) $existing;
+                }
+                $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
+                if ($new <= 0) {
+                    continue;
                 }
                 $rows[] = ['label' => $label, 'variation' => $variationId, 'channel' => $channel, 'base' => $base, 'new' => $new, 'old_sale' => $oldSale, 'skip' => $skip];
                 if (count($rows) >= $limit) {
@@ -278,17 +286,22 @@ final class OSH_Campaigns
         $skipped = 0;
         $parentsDone = [];
         foreach (self::targets($campaign) as [$item, $productId, $variationId, $label]) {
-            $base = (float) $item->get_regular_price();
-            if ($base <= 0) {
-                continue;
-            }
-            $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
-            if ($new <= 0) {
+            $regular = (float) $item->get_regular_price();
+            if ($regular <= 0) {
                 continue;
             }
             foreach ($channels as $channel) {
                 $old = 0.0;
                 $oldSale = '';
+                $base = $channel === 'woocommerce' ? $regular : (self::channelPrice($productId, $channel, $variationId) ?? 0.0);
+                if ($base <= 0) {
+                    $skipped++;
+                    continue; // a channel without an explicit price is not discounted from the Woo price
+                }
+                $new = self::price($base, $campaign->type, (float) $campaign->amount, (int) $campaign->round_to);
+                if ($new <= 0) {
+                    continue;
+                }
                 if ($channel === 'woocommerce') {
                     $oldSale = (string) $item->get_sale_price();
                     if ($oldSale !== '' && !$item->get_meta('_osh_campaign_id')) {

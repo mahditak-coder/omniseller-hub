@@ -103,6 +103,7 @@ OSH_TEST_SUITE="orders security" bash omniseller-hub/tests/run-integration.sh
 | فاز ۲ | `test-phase2.php` | سفارش دستی Canonical، منبع سفارش، وضعیت کانال، موجودی و HPOS |
 | فاز ۳ | `test-phase3.php` | Operation Center، Correlation/Actor، Unknown و تطبیق دستی |
 | فاز ۴ | `test-phase4.php` | Capabilityها، Sync/Edit تلگرام، Dedupe، Idempotency و Unknown |
+| فاز ۵ | `test-phase5.php` | کاتالوگ، انتخاب گروهی، Variation، قیمت مستقیم کانال و اولویت کمپین |
 | حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی) |
 
 ترتیب پیش‌فرض در `run-integration.sh` همین است. `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند.

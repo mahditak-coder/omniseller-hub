@@ -57,3 +57,13 @@
 - **نتیجه:** Scope درخواستی COMPLETE؛ کانال زنده و بله BLOCKED/امکان‌سنجی.
 - **گزارش:** `docs/PHASE-4-REPORT.md`.
 - **Commit:** روی شاخه `phase-4-channel-sync` (برای SHA: `git log --oneline -1`).
+
+## Phase 5 — Catalog, bulk operations and channel pricing (۱۵ دسامبر ۲۰۲۶)
+
+- **تغییرات Production:** کاتالوگ فیلترشدنی و انتخاب گروهی، ورودی `productIds` در Batch قیمت، حالت قیمت مستقیم کانال، Resolver اولویت قیمت و اصلاح مبنای کمپین کانال.
+- **فایل‌ها:** `omniseller-hub.php`، `includes/class-osh-pricing.php`، `includes/class-osh-campaigns.php`، `assets/admin.js`، `readme.txt`، `tests/test-pricing.php`، `tests/integration/test-phase5.php`، `tests/run-integration.sh`.
+- **علت:** عملیات گروهی انتخاب‌محور و ایمن، قیمت کانال اختیاری و جلوگیری از انباشت/تداخل قیمت.
+- **تست‌ها:** lint، واحد ۷۵/۷۵، یکپارچه ۱۸۷/۱۸۷، مرورگر ۲۴/۲۴.
+- **نتیجه:** Scope درخواستی COMPLETE؛ ثبت آیتم‌به‌آیتم اعمال قوانین کانال در Operation Center نیازمند Schema است.
+- **گزارش:** `docs/PHASE-5-REPORT.md`.
+- **Commit:** روی شاخه `phase-5-catalog-pricing` (برای SHA: `git log --oneline -1`).

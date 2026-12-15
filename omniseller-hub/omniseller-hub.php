@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.6.0
+ * Version:     1.7.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.6.0');
+define('OSH_VERSION', '1.7.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -786,10 +786,17 @@ final class OSH_Plugin
             <?php
             $catalogQ = sanitize_text_field(wp_unslash($_GET['catalog_q'] ?? ''));
             $catalogCat = (int) ($_GET['catalog_cat'] ?? 0);
+            $catalogStock = sanitize_key(wp_unslash($_GET['catalog_stock'] ?? ''));
+            $catalogType = sanitize_key(wp_unslash($_GET['catalog_type'] ?? ''));
             $catalogPage = max(1, (int) ($_GET['catalog_page'] ?? 1));
             $catalogArgs = ['limit' => 20, 'page' => $catalogPage, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
             if ($catalogQ !== '') {
                 $catalogArgs['s'] = $catalogQ;
+                $skuMatches = wc_get_products(['limit' => 10, 'return' => 'ids', 'sku' => $catalogQ]);
+                if ($skuMatches) {
+                    unset($catalogArgs['s']);
+                    $catalogArgs['include'] = $skuMatches;
+                }
             }
             if ($catalogCat) {
                 $catalogTerm = get_term($catalogCat, 'product_cat');
@@ -797,30 +804,62 @@ final class OSH_Plugin
                     $catalogArgs['category'] = [$catalogTerm->slug];
                 }
             }
+            if (in_array($catalogStock, ['instock', 'outofstock', 'onbackorder'], true)) {
+                $catalogArgs['stock_status'] = $catalogStock;
+            }
+            if (in_array($catalogType, ['simple', 'variable'], true)) {
+                $catalogArgs['type'] = $catalogType;
+            }
             $catalog = wc_get_products($catalogArgs);
-            $catalogBase = add_query_arg(array_filter(['page' => 'osh-pricing', 'catalog_q' => $catalogQ, 'catalog_cat' => $catalogCat ?: null]), admin_url('admin.php'));
+            $catalogChannelCounts = [];
+            if ($catalog->products) {
+                $catalogIds = array_map(static fn ($catalogItem) => (int) $catalogItem->get_id(), $catalog->products);
+                foreach ($wpdb->get_results('SELECT product_id, COUNT(*) n FROM ' . self::table('channel_prices') . ' WHERE product_id IN (' . implode(',', $catalogIds) . ') GROUP BY product_id') as $priceCountRow) {
+                    $catalogChannelCounts[(int) $priceCountRow->product_id] = (int) $priceCountRow->n;
+                }
+            }
+            $catalogBase = add_query_arg(array_filter(['page' => 'osh-pricing', 'catalog_q' => $catalogQ, 'catalog_cat' => $catalogCat ?: null, 'catalog_stock' => $catalogStock, 'catalog_type' => $catalogType]), admin_url('admin.php'));
             ?>
+            <form id="osh-bulk-price" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form osh-panel">
+                <?php wp_nonce_field('osh_apply_pricing', 'osh_nonce'); ?>
+                <input type="hidden" name="action" value="osh_apply_pricing">
+                <input type="hidden" name="scope" value="catalog">
+                <h2>قیمت‌گذاری گروهی انتخاب‌شده‌ها</h2>
+                <div class="osh-fields">
+                    <label>نوع تغییر<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option><option value="set">تعیین مستقیم قیمت</option></select></label>
+                    <label>مقدار<input type="number" name="amount" step="0.01" value="10" required></label>
+                    <label>گردکردن به<input type="number" name="round" step="1" min="1" value="1000"></label>
+                </div>
+                <div class="osh-inline">
+                    <button class="button button-secondary" name="phase" value="preview">پیش‌نمایش انتخاب‌شده‌ها</button>
+                    <button class="button button-primary" name="phase" value="apply" onclick="return confirm('تغییر قیمت انتخاب‌شده‌ها اعمال شود؟');">اعمال انتخاب‌شده‌ها</button>
+                    <span class="osh-help">چک‌باکس‌های جدول به این فرم وصل‌اند؛ بدون انتخاب، عملیاتی اجرا نمی‌شود.</span>
+                </div>
+            </form>
             <section class="osh-panel">
                 <h2>کاتالوگ محصولات</h2>
-                <p class="osh-help">برای تغییر گروهی، از فرم قیمت‌گذاری بالای صفحه استفاده کنید. این جدول فقط برای مرور، جستجو و ورود به ویرایش محصول است.</p>
                 <form method="get" class="osh-filters">
                     <input type="hidden" name="page" value="osh-pricing">
-                    <label>جستجوی نام<input type="search" name="catalog_q" value="<?php echo esc_attr($catalogQ); ?>" placeholder="بخشی از نام محصول"></label>
+                    <label>جستجوی نام یا SKU<input type="search" name="catalog_q" value="<?php echo esc_attr($catalogQ); ?>" placeholder="نام محصول یا SKU دقیق"></label>
                     <label>دسته‌بندی<select name="catalog_cat"><option value="0">همه دسته‌ها</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>" <?php selected($catalogCat, (int) $cat->term_id); ?>><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                    <label>موجودی<select name="catalog_stock"><option value="">همه</option><option value="instock" <?php selected($catalogStock, 'instock'); ?>>موجود</option><option value="outofstock" <?php selected($catalogStock, 'outofstock'); ?>>ناموجود</option><option value="onbackorder" <?php selected($catalogStock, 'onbackorder'); ?>>پیش‌سفارش</option></select></label>
+                    <label>نوع<select name="catalog_type"><option value="">همه</option><option value="simple" <?php selected($catalogType, 'simple'); ?>>ساده</option><option value="variable" <?php selected($catalogType, 'variable'); ?>>متغیر</option></select></label>
                     <button class="button">اعمال</button>
-                    <?php if ($catalogQ !== '' || $catalogCat) : ?><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-pricing')); ?>">پاک کردن</a><?php endif; ?>
+                    <?php if ($catalogQ !== '' || $catalogCat || $catalogStock !== '' || $catalogType !== '') : ?><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-pricing')); ?>">پاک کردن</a><?php endif; ?>
                 </form>
                 <table class="osh-table">
-                    <thead><tr><th>محصول</th><th>SKU</th><th>دسته‌ها</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th>اقدام</th></tr></thead>
+                    <thead><tr><th><input type="checkbox" data-osh-select-all="osh-bulk-price" aria-label="انتخاب همه"></th><th>محصول</th><th>SKU</th><th>دسته‌ها</th><th>قیمت</th><th>موجودی</th><th>کانال‌ها</th><th>وضعیت</th><th>اقدام</th></tr></thead>
                     <tbody>
-                    <?php if (!$catalog->products) : ?><tr><td colspan="7" class="muted">محصولی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
+                    <?php if (!$catalog->products) : ?><tr><td colspan="9" class="muted">محصولی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
                     <?php foreach ($catalog->products as $catalogProduct) : $catalogCats = wp_get_post_terms($catalogProduct->get_id(), 'product_cat', ['fields' => 'names']); ?>
                         <tr>
-                            <td><a href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html($catalogProduct->get_name()); ?></a><small class="muted">#<?php echo esc_html($catalogProduct->get_id()); ?></small></td>
+                            <td><input type="checkbox" name="products[]" value="<?php echo esc_attr($catalogProduct->get_id()); ?>" form="osh-bulk-price" aria-label="<?php echo esc_attr('انتخاب ' . $catalogProduct->get_name()); ?>"></td>
+                            <td><a href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html($catalogProduct->get_name()); ?></a><small class="muted">#<?php echo esc_html($catalogProduct->get_id()); ?><?php echo $catalogProduct->is_type('variable') ? ' · ' . esc_html(count($catalogProduct->get_children())) . ' Variation' : ''; ?></small></td>
                             <td><?php echo esc_html($catalogProduct->get_sku() ?: '—'); ?></td>
                             <td><?php echo esc_html($catalogCats ? implode('، ', array_slice($catalogCats, 0, 3)) : '—'); ?></td>
                             <td><?php echo wp_kses_post($catalogProduct->get_price_html()); ?></td>
                             <td><?php echo esc_html($catalogProduct->managing_stock() ? ($catalogProduct->get_stock_quantity() ?? '—') : (['instock' => 'موجود', 'outofstock' => 'ناموجود', 'onbackorder' => 'پیش‌سفارش'][$catalogProduct->get_stock_status()] ?? $catalogProduct->get_stock_status())); ?></td>
+                            <td><?php echo esc_html($catalogChannelCounts[$catalogProduct->get_id()] ?? 0); ?></td>
                             <td><span class="osh-pill <?php echo $catalogProduct->get_status() === 'publish' ? 'ok' : 'muted'; ?>"><?php echo esc_html(['publish' => 'منتشرشده', 'draft' => 'پیش‌نویس', 'pending' => 'در انتظار', 'private' => 'خصوصی'][$catalogProduct->get_status()] ?? $catalogProduct->get_status()); ?></span></td>
                             <td><a class="button" href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>">ویرایش</a></td>
                         </tr>
@@ -846,7 +885,7 @@ final class OSH_Plugin
                     <div class="osh-fields">
                         <label>کانال<select name="channel"><option value="telegram">تلگرام</option><option value="torob">ترب</option><option value="woocommerce">ووکامرس</option></select></label>
                         <label>دسته‌بندی<select name="category"><option value="0">همه محصولات</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
-                        <label>نوع<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option></select></label>
+                        <label>نوع<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option><option value="set">تعیین قیمت مستقیم</option></select></label>
                         <label>مقدار<input type="number" name="amount" step="0.01" value="5" required></label>
                         <label>گردکردن به<input type="number" name="round" step="1" min="1" value="1000"></label>
                         <label>محصول خاص (اختیاری)<input type="number" name="product" min="0" value="0"></label>
@@ -857,7 +896,7 @@ final class OSH_Plugin
                 <table class="osh-table"><thead><tr><th>کانال</th><th>دسته</th><th>اولویت</th><th>نوع</th><th>مقدار</th><th>گرد</th><th></th></tr></thead><tbody>
                 <?php if (!$rules) : ?><tr><td colspan="7" class="muted">قاعده‌ای ثبت نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($rules as $rule) : $ruleCat = (int) $rule->category_id ? get_term((int) $rule->category_id, 'product_cat') : null; ?>
-                    <tr><td><?php echo esc_html($rule->channel_key); ?></td><td><?php echo esc_html($ruleCat && !is_wp_error($ruleCat) ? $ruleCat->name : 'همه'); ?></td><td><?php echo esc_html($rule->priority); ?></td><td><?php echo esc_html($rule->mode === 'percent' ? 'درصدی' : 'ثابت'); ?></td><td><?php echo esc_html($rule->amount); ?></td><td><?php echo esc_html($rule->round_to); ?></td>
+                    <tr><td><?php echo esc_html($rule->channel_key); ?></td><td><?php echo esc_html($ruleCat && !is_wp_error($ruleCat) ? $ruleCat->name : 'همه'); ?></td><td><?php echo esc_html($rule->priority); ?></td><td><?php echo esc_html(['percent' => 'درصدی', 'fixed' => 'ثابت', 'set' => 'مستقیم'][$rule->mode] ?? $rule->mode); ?></td><td><?php echo esc_html($rule->amount); ?></td><td><?php echo esc_html($rule->round_to); ?></td>
                     <td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_channel_rule', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_channel_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button">حذف</button></form></td></tr>
                 <?php endforeach; ?>
                 </tbody></table>
@@ -2049,13 +2088,11 @@ final class OSH_Plugin
             return ['ok' => true, 'reason' => sprintf('%d Variation قیمت معتبر دارند', count($prices))];
         }
         $price = self::channelPrice($productId, $channel);
-        if ($price === null) {
-            return ['ok' => false, 'reason' => 'قیمت کانال تنظیم نشده است'];
+        $resolved = OSH_Pricing::resolvePrice((float) $product->get_regular_price(), $price, null, true);
+        if (!$resolved['publishable']) {
+            return ['ok' => false, 'reason' => $price === null ? 'قیمت کانال تنظیم نشده است' : 'قیمت کانال نامعتبر است'];
         }
-        if ($price <= 0) {
-            return ['ok' => false, 'reason' => 'قیمت کانال نامعتبر است'];
-        }
-        return ['ok' => true, 'reason' => 'آماده انتشار'];
+        return ['ok' => true, 'reason' => 'آماده انتشار', 'source' => $resolved['source']];
     }
 
     /**
@@ -2486,7 +2523,7 @@ public static function applyPricing(): void
         if (!self::wooActive()) {
             self::redirect('osh-pricing', 'ووکامرس فعال نیست.', 'error');
         }
-        $mode = ($_POST['mode'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
+        $mode = ($_POST['mode'] ?? 'percent') === 'fixed' ? 'fixed' : (($_POST['mode'] ?? '') === 'set' ? 'set' : 'percent');
         $amount = (float) ($_POST['amount'] ?? 0);
         if (!is_finite($amount)) {
             $amount = 0.0;
@@ -2494,18 +2531,23 @@ public static function applyPricing(): void
         $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
         $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
         $category = (int) ($_POST['category'] ?? 0);
+        $selected = array_values(array_unique(array_map('intval', (array) ($_POST['products'] ?? []))));
+        if (($_POST['scope'] ?? '') === 'catalog' && !$selected) {
+            self::redirect('osh-pricing', 'حداقل یک محصول از کاتالوگ انتخاب کنید.', 'error');
+        }
         $phase = ($_POST['phase'] ?? 'preview') === 'apply' ? 'apply' : 'preview';
+        $options = ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'productIds' => $selected];
 
         if ($phase === 'preview') {
-            $result = self::applyPriceBatch(['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'dryRun' => true]);
+            $result = self::applyPriceBatch($options + ['dryRun' => true]);
             set_transient('osh_price_preview_' . get_current_user_id(), [
-                'params' => ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'at' => current_time('mysql')],
+                'params' => ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'selected' => count($selected), 'at' => current_time('mysql')],
                 'rows' => $result['rows']
             ], 10 * MINUTE_IN_SECONDS);
             self::redirect('osh-pricing', sprintf('پیش‌نمایش %d مورد آماده است.', count($result['rows'])));
         }
 
-        $result = self::applyPriceBatch(['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'dryRun' => false]);
+        $result = self::applyPriceBatch($options + ['dryRun' => false]);
         if (empty($result['batchId'])) {
             self::redirect('osh-pricing', $result['error'] ?? 'موردی برای اعمال نبود.', 'error');
         }
@@ -2535,6 +2577,7 @@ public static function applyPricing(): void
         $round = max(1, (int) ($options['round'] ?? 1000));
         $category = (int) ($options['category'] ?? 0);
         $productId = (int) ($options['productId'] ?? 0);
+        $productIds = array_values(array_filter(array_map('intval', (array) ($options['productIds'] ?? []))));
         $min = max(0, (float) ($options['min'] ?? 0));
         $max = isset($options['max']) ? (float) $options['max'] : null;
         $dryRun = !empty($options['dryRun']);
@@ -2546,7 +2589,9 @@ public static function applyPricing(): void
                 $args['category'] = [$term->slug];
             }
         }
-        if ($productId) {
+        if ($productIds) {
+            $args['include'] = $productIds;
+        } elseif ($productId) {
             $args['include'] = [$productId];
         }
 
@@ -3611,7 +3656,7 @@ public static function applyPricing(): void
         if (!in_array($channel, ['telegram', 'torob', 'woocommerce'], true)) {
             self::redirect('osh-pricing', 'کانال نامعتبر است.', 'error');
         }
-        $mode = ($_POST['mode'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
+        $mode = in_array($_POST['mode'] ?? '', ['percent', 'fixed', 'set'], true) ? $_POST['mode'] : 'percent';
         $amount = (float) ($_POST['amount'] ?? 0);
         $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
         $wpdb->insert(self::table('price_rules'), [

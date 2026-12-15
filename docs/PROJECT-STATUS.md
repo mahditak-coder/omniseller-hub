@@ -4,12 +4,12 @@
 
 | مورد | مقدار |
 |---|---|
-| فاز جاری | **Phase 4 — Channel Synchronization** |
-| وضعیت | **COMPLETE برای Scope درخواستی؛ کانال‌های زنده BLOCKED — منتظر تأیید Phase 5** |
-| نسخه | 1.6.0 |
-| شاخه | `phase-4-channel-sync` (مبنا: `phase-3-operation-center`) |
+| فاز جاری | **Phase 5 — Catalog, Bulk Operations and Channel Pricing** |
+| وضعیت | **COMPLETE برای Scope درخواستی؛ یک مورد Operation Center باز — منتظر تأیید Phase 6** |
+| نسخه | 1.7.0 |
+| شاخه | `phase-5-catalog-pricing` (مبنا: `phase-4-channel-sync`) |
 | آخرین نسخه ثبت‌شده | Commit مستندات Phase 0 روی همین شاخه |
-| آخرین تست موفق | واحد ۷۰/۷۰ · یکپارچه ۱۷۱/۱۷۱ · مرورگر ۲۴/۲۴ |
+| آخرین تست موفق | واحد ۷۵/۷۵ · یکپارچه ۱۸۷/۱۸۷ · مرورگر ۲۴/۲۴ |
 | سند مرجع | `docs/MASTER-ARCHITECTURE-IMPLEMENTATION-PLAN.md` |
 
 ## وضعیت فازها
@@ -20,8 +20,9 @@
 | Phase 1 | PARTIALLY COMPLETE (تأییدشده) | قفل موازی Batch به Phase 3 منتقل شد |
 | Phase 2 | COMPLETE (Scope درخواستی) | حذف تخصیص/چند انبار باز است |
 | Phase 3 | COMPLETE (Scope درخواستی) | ادغام فیزیکی صف و Batch موازی واگذار شد |
-| Phase 4 | IN_PROGRESS | Telegram sync کامل با HTTP جعلی؛ Bale فقط امکان‌سنجی؛ LIVE BLOCKED |
-| Phase 5–7 | NOT_STARTED | پس از پذیرش Phase 4 |
+| Phase 4 | COMPLETE (Scope درخواستی) | Telegram sync با HTTP جعلی؛ Bale فقط امکان‌سنجی؛ LIVE BLOCKED |
+| Phase 5 | IN_PROGRESS | کاتالوگ، انتخاب گروهی، قیمت مستقیم کانال؛ یک مورد Schema باز |
+| Phase 6–7 | NOT_STARTED | پس از پذیرش Phase 5 |
 | Phase 8 | NOT_STARTED | نیازمند تصمیم محصول جداگانه |
 
 ## موانع (Blockers)

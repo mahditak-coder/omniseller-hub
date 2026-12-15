@@ -1,4 +1,12 @@
 (function () {
+  document.querySelectorAll('[data-osh-select-all]').forEach(function (master) {
+    master.addEventListener('change', function () {
+      document.querySelectorAll('input[name="products[]"][form="' + master.dataset.oshSelectAll + '"]').forEach(function (box) {
+        box.checked = master.checked;
+      });
+    });
+  });
+
   var cfg = window.OSH_AJAX;
   if (!cfg) return;
   var row = document.querySelector('tr[data-batch]');

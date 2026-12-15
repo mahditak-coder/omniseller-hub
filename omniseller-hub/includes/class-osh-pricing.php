@@ -134,6 +134,27 @@ final class OSH_Pricing
         return round($value / $round) * $round;
     }
 
+    /**
+     * Layered price resolution: campaign > channel > base.
+     * With $requireChannel, the base price is never used as a publishable
+     * channel price (a missing channel price must not silently fall back).
+     *
+     * @return array{effective: float, source: string, publishable: bool}
+     */
+    public static function resolvePrice(float $base, ?float $channel, ?float $campaign = null, bool $requireChannel = false): array
+    {
+        if ($campaign !== null && $campaign > 0) {
+            return ['effective' => $campaign, 'source' => 'campaign', 'publishable' => true];
+        }
+        if ($channel !== null && $channel > 0) {
+            return ['effective' => $channel, 'source' => 'channel', 'publishable' => true];
+        }
+        if (!$requireChannel && $base > 0) {
+            return ['effective' => $base, 'source' => 'base', 'publishable' => true];
+        }
+        return ['effective' => 0.0, 'source' => 'missing', 'publishable' => false];
+    }
+
     /** Product rules beat category rules, which beat general rules. */
     public static function ruleSpecificity(int $productId, int $categoryId): int
     {

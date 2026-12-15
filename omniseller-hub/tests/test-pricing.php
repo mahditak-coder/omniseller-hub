@@ -67,6 +67,12 @@ check('target respects max', OSH_Pricing::target(900_000, 1000, 0, 500_000), 500
 check('target zero', OSH_Pricing::target(0, 1000), 0.0);
 check('delta percent zero base', OSH_Pricing::deltaPercent(0, 100), 0.0);
 
+check('precedence: campaign wins', OSH_Pricing::resolvePrice(100, 120, 90), ['effective' => 90.0, 'source' => 'campaign', 'publishable' => true]);
+check('precedence: channel over base', OSH_Pricing::resolvePrice(100, 120), ['effective' => 120.0, 'source' => 'channel', 'publishable' => true]);
+check('precedence: base when allowed', OSH_Pricing::resolvePrice(100, null), ['effective' => 100.0, 'source' => 'base', 'publishable' => true]);
+check('precedence: no base fallback for channels', OSH_Pricing::resolvePrice(100, null, null, true), ['effective' => 0.0, 'source' => 'missing', 'publishable' => false]);
+check('precedence: zero channel is ignored', OSH_Pricing::resolvePrice(100, 0), ['effective' => 100.0, 'source' => 'base', 'publishable' => true]);
+
 $rules = [
     ['id' => 1, 'product_id' => 0, 'category_id' => 0, 'priority' => 1000],
     ['id' => 2, 'product_id' => 0, 'category_id' => 7, 'priority' => 0],
