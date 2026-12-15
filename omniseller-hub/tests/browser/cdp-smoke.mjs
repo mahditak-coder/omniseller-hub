@@ -252,6 +252,18 @@ async function main() {
   const campaigns = await evaluate('document.body.innerText');
   check('صفحه کمپین‌ها باز می‌شود', campaigns.includes('کمپین‌های تخفیف'));
 
+  // automation notification UI states real email action, history and transport disclaimer
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-automation`);
+  const automation = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه اتوماسیون اقدام ایمیل واقعی و تاریخچه را نشان می‌دهد', automation.text.includes('ایمیل هشدار') && automation.text.includes('آخرین اعلان‌های ایمیل') && automation.text.includes('تضمین رسیدن به صندوق ورودی نیست') && !/Fatal error|Warning:/.test(automation.text), automation.text.slice(0, 120));
+  check('بدون اسکرول افقی در اتوماسیون', automation.w <= automation.vw + 2, `${automation.w}/${automation.vw}`);
+
+  // channels page explains channel access test without claiming a test message was sent
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-channels`);
+  const channels = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه کانال‌ها آزمایش اتصال و دسترسی کانال را شفاف توضیح می‌دهد', channels.text.includes('آزمایش اتصال و دسترسی کانال') && channels.text.includes('به معنی ارسال پیام آزمایشی نیست') && !/Fatal error|Warning:/.test(channels.text), channels.text.slice(0, 120));
+  check('بدون اسکرول افقی در کانال‌ها', channels.w <= channels.vw + 2, `${channels.w}/${channels.vw}`);
+
   // mobile layout
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await navigate(`${BASE}/wp-admin/admin.php?page=omniseller-hub`);

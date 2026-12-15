@@ -128,7 +128,7 @@ try {
     $productIds[] = $campProduct->get_id();
     $campId = $insertCampaign(['status' => 'running', 'channels' => 'telegram', 'name' => 'OSH Owner ' . wp_generate_password(6, false)]);
     $wpdb->insert($CP, ['campaign_id' => $campId, 'product_id' => $campProduct->get_id(), 'variation_id' => 0]);
-    $wpdb->replace($CPR, ['product_id' => $campProduct->get_id(), 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => $campId, 'updated_at' => current_time('mysql')]);
+    $wpdb->replace($CPR, ['product_id' => $campProduct->get_id(), 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => $campId, 'owner_type' => 'campaign', 'owner_id' => $campId, 'updated_at' => current_time('mysql')]);
     $wpdb->insert($H, ['batch_id' => 'cmp_test_' . wp_generate_password(5, false), 'created_at' => current_time('mysql'), 'user_id' => 1, 'channel_key' => 'telegram', 'rule_id' => $campId, 'product_id' => $campProduct->get_id(), 'variation_id' => 0, 'old_price' => 100000, 'new_price' => 90000, 'status' => 'applied']);
     $wpdb->insert($R, ['channel_key' => 'telegram', 'category_id' => 0, 'product_id' => $campProduct->get_id(), 'priority' => 10, 'mode' => 'percent', 'amount' => 20, 'round_to' => 1000, 'active' => 1, 'created_at' => current_time('mysql')]);
     $ruleId = (int) $wpdb->insert_id;

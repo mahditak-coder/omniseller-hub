@@ -39,6 +39,8 @@ final class OSH_Automation
         }
         $rules = $wpdb->get_results('SELECT * FROM ' . OSH_Plugin::table('rules') . ' WHERE active = 1');
         $actions = 0;
+        $notificationsSent = 0;
+        $notificationsFailed = 0;
         $details = [];
         foreach ($rules as $rule) {
             $args = ['limit' => -1, 'return' => 'objects', 'status' => 'publish'];
@@ -68,8 +70,52 @@ final class OSH_Automation
                     }
                 } else {
                     $actions++;
-                    $details[] = ['rule' => (int) $rule->id, 'product' => $product->get_id(), 'stock' => $stock];
-                    OSH_Plugin::audit('automation_notify', 'product', $product->get_id(), ['rule' => (int) $rule->id, 'stock' => $stock]);
+                    $recipient = sanitize_email((string) apply_filters('osh_notification_email', get_option('admin_email'), $rule, $product));
+                    $sent = false;
+                    $error = '';
+                    if ($recipient === '') {
+                        $error = 'گیرنده ایمیل معتبر تنظیم نشده است';
+                    } else {
+                        $subject = sprintf('[%s] هشدار موجودی: %s', wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES), $product->get_name());
+                        $message = sprintf(
+                            "قاعده: %s\nمحصول: %s (#%d)\nکانال: %s\nموجودی فعلی: %s\nشرط: %s %d\n",
+                            $rule->name,
+                            $product->get_name(),
+                            $product->get_id(),
+                            $rule->channel_key,
+                            $stock === null ? '—' : (string) $stock,
+                            $rule->operator === 'eq' ? '=' : '<=',
+                            (int) $rule->threshold
+                        );
+                        try {
+                            $mailResult = wp_mail($recipient, $subject, $message);
+                            $sent = $mailResult === true;
+                            if (is_wp_error($mailResult)) {
+                                $error = $mailResult->get_error_message();
+                            } elseif (!$sent) {
+                                $error = 'wp_mail ارسال را تأیید نکرد';
+                            }
+                        } catch (Throwable $e) {
+                            $sent = false;
+                            $error = $e->getMessage();
+                        }
+                    }
+                    if ($sent) {
+                        $notificationsSent++;
+                    } else {
+                        $notificationsFailed++;
+                    }
+                    $status = $sent ? 'sent' : 'failed';
+                    $details[] = ['rule' => (int) $rule->id, 'product' => $product->get_id(), 'stock' => $stock, 'channel' => $rule->channel_key, 'status' => $status, 'recipient' => $recipient, 'error' => $error];
+                    OSH_Plugin::audit('automation_notify', 'product', $product->get_id(), [
+                        'rule' => (int) $rule->id,
+                        'stock' => $stock,
+                        'channel' => $rule->channel_key,
+                        'recipient' => $recipient,
+                        'delivered' => $sent,
+                        'status' => $status,
+                        'error' => $error,
+                    ]);
                 }
             }
             $wpdb->update(
@@ -80,8 +126,19 @@ final class OSH_Automation
                 ['%d']
             );
         }
-        OSH_Plugin::audit('automation_run', 'rule', 0, ['rules' => count($rules), 'actions' => $actions]);
-        return ['rules' => count($rules), 'actions' => $actions, 'details' => $details];
+        OSH_Plugin::audit('automation_run', 'rule', 0, [
+            'rules' => count($rules),
+            'actions' => $actions,
+            'notifications_sent' => $notificationsSent,
+            'notifications_failed' => $notificationsFailed,
+        ]);
+        return [
+            'rules' => count($rules),
+            'actions' => $actions,
+            'notifications_sent' => $notificationsSent,
+            'notifications_failed' => $notificationsFailed,
+            'details' => $details,
+        ];
     }
 
     /** Available channels for a rule target. */

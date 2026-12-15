@@ -19,4 +19,10 @@ osh_check('the future marker is preserved', get_option('osh_db_version') === '99
 update_option('osh_db_version', $original, false);
 osh_check('ensure() succeeds after restoring the checkpoint', OSH_Upgrades::ensure() === true && get_option('osh_db_version') === OSH_VERSION);
 
+// Representative pre-1.9 checkpoint: managed steps preserve data and converge to the new version.
+update_option('osh_db_version', '1.6.0', false);
+$legacyUpgrade = OSH_Upgrades::ensure();
+osh_check('legacy 1.6.0 checkpoint upgrades to the current version', $legacyUpgrade === true && get_option('osh_db_version') === OSH_VERSION && !get_option('osh_upgrade_failure'), [get_option('osh_db_version'), get_option('osh_upgrade_failure')]);
+osh_check('legacy upgrade backfill completes', is_array(get_option('osh_last_channel_owner_backfill')) && !get_option('osh_upgrade_failure'));
+
 osh_summary();

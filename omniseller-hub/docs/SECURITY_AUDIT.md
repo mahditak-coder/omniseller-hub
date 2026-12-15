@@ -1,5 +1,7 @@
 # Security Audit (self-review, 1.3.31)
 
+> **سند تاریخی:** این خودارزیابی مربوط به نسخه ۱.۳.۳۱ است و جای بازبینی امنیتی مستقل را نمی‌گیرد. برای محدودیت‌ها و Release Gateهای فعلی `docs/PHASE-7A-REPORT.md` و `KNOWN_LIMITATIONS.md` را ببینید.
+
 | Control | Status |
 |---|---|
 | Capability checks (`manage_woocommerce`) on admin handlers | PASS |

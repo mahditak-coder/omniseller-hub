@@ -113,7 +113,9 @@ try {
     osh_check('repeated channel rule is idempotent', $historyAfterFirst === 1 && $historyAfterSecond === 1 && abs($channelPrice - 777000) < 0.01, [$historyAfterFirst, $historyAfterSecond, $channelPrice]);
 
     // 6. A channel campaign discounts the channel price, not the WooCommerce price.
-    $wpdb->replace($CP, ['product_id' => $aId, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 120000, 'rule_id' => 0, 'updated_at' => current_time('mysql')]);
+    // Deactivate the rule above so campaign end restores the manual base instead of recalculating the rule.
+    $wpdb->update($R, ['active' => 0], ['id' => $ruleId]);
+    $wpdb->replace($CP, ['product_id' => $aId, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 120000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     $campaignId = osh_helper_campaign($aId);
     $campaignIds[] = $campaignId;
     $appliedCampaign = OSH_Campaigns::apply($campaignId);

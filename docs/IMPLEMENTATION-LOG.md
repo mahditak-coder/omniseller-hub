@@ -68,6 +68,18 @@
 - **گزارش:** `docs/PHASE-5-REPORT.md`.
 - **Commit:** روی شاخه `phase-5-catalog-pricing` (برای SHA: `git log --oneline -1`).
 
+## Phase 7A — Safety & Readiness (۱۵ دسامبر ۲۰۲۶)
+
+- **تغییرات Production:** فقط کد افزونه در مخزن؛ هیچ تغییری روی فروشگاه واقعی، کلون QA قدیمی یا سرویس بیرونی انجام نشد.
+- **فایل‌ها:** `omniseller-hub.php`، `includes/class-osh-campaigns.php`، `includes/class-osh-connectors.php`، `includes/class-osh-automation.php`، `includes/class-osh-upgrades.php`، `readme.txt`، `tests/integration/test-phase7a.php` (جدید)، `tests/integration/test-phase1.php`، `test-phase5.php`، `test-phase6.php`، `test-upgrade.php`، `tests/run-integration.sh`، `tests/browser/cdp-smoke.mjs`، مستندات `docs/` و `omniseller-hub/docs/`، و ADRهای ۰۱۰ تا ۰۱۲.
+- **Schema/Migration:** نسخه `1.9.0` ستون‌های `owner_type varchar(20) NOT NULL DEFAULT ''` و `owner_id bigint unsigned NOT NULL DEFAULT 0` و ایندکس `owner (owner_type, owner_id)` را به `channel_prices` اضافه می‌کند. `installBase()` ستون‌ها را بررسی می‌کند، `OSH_Plugin::backfillChannelOwners()` فقط ردیف‌های دارای `owner_type` خالی را دسته‌بندی می‌کند (کمپین در حال اجرا با تاریخچه Applied و قیمت منطبق → campaign؛ قاعده واقعی همان کانال بدون تاریخچه کمپین → rule؛ بقیه از جمله ارجاع کمپین منقضی/قاعده حذف‌شده → manual با `rule_id=0`). Jobهای قدیمی با `attempts>0` و خطای `^HTTP 5[0-9][0-9]` به `unknown` با `next_attempt_at=NULL` تبدیل می‌شوند. هیچ داده‌ای حذف نمی‌شود و Backfill تکراری Idempotent است.
+- **رفتارهای کلیدی:** HTTP 5xx/Timeout در اولین تلاش `unknown` و بدون Retry خودکار؛ Enqueue تکراری تا تطبیق دستی مسدود؛ HTTP 429 همچنان Retry زمان‌بندی‌شده و HTTP 400 `failed` است. آزمایش اتصال تلگرام `getMe`، `getChat` و `getChatMember` را بررسی و دسترسی انتشار کانال/گروه (شامل Restricted با `can_send_messages`) را تأیید/رد می‌کند و هیچ پیام آزمایشی نمی‌فرستد؛ توکن از خطاها حذف می‌شود. اعمال کمپین/قاعده/Undo مالکیت صریح می‌نویسد یا محافظت می‌کند. پایان کمپین فقط ردیف‌های متعلق به همان کمپین را مدیریت می‌کند: قاعده فعال کانال را بازمحاسبه می‌کند، در غیر این صورت قیمت قبلی را دستی بازمی‌گرداند، در نبود تاریخچه/تغییر بیرونی مالکیت را آزاد و قیمت را حفظ می‌کند. اقدام اتوماسیون واقعاً `wp_mail` را صدا می‌زند و `sent`/`failed` + خطا را ثبت می‌کند؛ ردیف‌های قدیمی بدون وضعیت «نامشخص (ثبت قدیمی)» نمایش داده می‌شوند.
+- **تست‌ها:** PHP lint ۳۵ فایل PASS؛ JS syntax ۲ فایل PASS؛ واحد ۷۵/۷۵؛ یکپارچه ۲۵۹/۲۵۹ در ۱۵ مجموعه (شامل Phase 7A ۵۹/۵۹ و Upgrade ۱۱/۱۱) روی `osh_ci_repro`؛ مرورگر Chromium/CDP ۲۸/۲۸ PASS با ۱ گروه شرطی SKIP روی سرور موقت `127.0.0.1:8097`. همه تست‌ها روی نصب دورانداختنی اجرا شدند.
+- **تست‌های انجام‌نشده/مسدود:** ارسال زنده تلگرام BLOCKED؛ بله پیاده‌سازی نشده؛ پذیرش ترب NOT TESTED؛ HPOS غیرفعال، مقیاس ۱۰k، بازبینی امنیتی مستقل، PHPCS/WPCS، Action Scheduler روی میزبان واقعی، Fixture واقعی نسخه‌های قدیمی و تحویل واقعی ایمیل NOT TESTED.
+- **نتیجه:** Scope Phase 7A **IMPLEMENTED و آماده بازبینی انسانی**؛ Phase 7B آغاز نشد؛ Release Gateهای تجاری همچنان باز هستند.
+- **گزارش:** `docs/PHASE-7A-REPORT.md`.
+- **Commit:** روی شاخه `phase-7a-safety-readiness` (برای SHA دقیق: `git log --oneline -1`).
+
 ## Phase 6 — Product workspace and operational UX (۱۵ دسامبر ۲۰۲۶)
 
 - **تغییرات Production:** Workspace محصول، Partial SKU، ماندگاری انتخاب گروهی (sessionStorage)، اصلاح مبنای کمپین Variation، اسکرول جدول‌های عریض.

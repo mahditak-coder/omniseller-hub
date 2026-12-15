@@ -30,7 +30,7 @@ try {
     osh_check('partial SKU search finds the product', str_contains($catalogHtml, 'OSH Workspace ' . $suffix), $catalogHtml === '' ? 'catalog missing' : 'not found');
 
     // 2. The product workspace aggregates price, channel state, campaign and operations.
-    $wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 123000, 'rule_id' => 0, 'updated_at' => current_time('mysql')]);
+    $wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 123000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     OSH_Channel_State::record($pid, 0, 'telegram', 'published', ['remote_id' => '777', 'remote_kind' => 'text', 'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($pid))]);
     $campaignId = osh6_campaign($pid, 'telegram', 'percent', 10, 0, 'OSH6 Campaign ' . $suffix);
     $campaignIds[] = $campaignId;
@@ -50,7 +50,7 @@ try {
     $variations = array_map('intval', $variable->get_children());
     $channelBases = [150000, 180000];
     foreach ($variations as $index => $variationId) {
-        $wpdb->replace($CP, ['product_id' => $variable->get_id(), 'variation_id' => $variationId, 'channel_key' => 'telegram', 'price' => $channelBases[$index], 'rule_id' => 0, 'updated_at' => current_time('mysql')]);
+        $wpdb->replace($CP, ['product_id' => $variable->get_id(), 'variation_id' => $variationId, 'channel_key' => 'telegram', 'price' => $channelBases[$index], 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     }
     $varCampaign = osh6_campaign($variable->get_id(), 'telegram', 'percent', 10);
     $campaignIds[] = $varCampaign;

@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.8.0
+ * Version:     1.9.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.8.0');
+define('OSH_VERSION', '1.9.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -322,8 +322,10 @@ final class OSH_Plugin
             channel_key varchar(64) NOT NULL,
             price decimal(18,2) NOT NULL DEFAULT 0,
             rule_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            owner_type varchar(20) NOT NULL DEFAULT '',
+            owner_id bigint(20) unsigned NOT NULL DEFAULT 0,
             updated_at datetime NOT NULL,
-            PRIMARY KEY (id), UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key)
+            PRIMARY KEY (id), UNIQUE KEY product_variation_channel (product_id, variation_id, channel_key), KEY owner (owner_type, owner_id)
         ) $charset;
         CREATE TABLE {$p}rules (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -837,9 +839,10 @@ final class OSH_Plugin
                             </div>
                         </div>
                         <h3>قیمت کانال‌ها</h3>
-                        <table class="osh-table"><thead><tr><th>کانال</th><th>Variation</th><th>قیمت</th><th>شناسه قاعده/کمپین</th><th>آخرین به‌روزرسانی</th></tr></thead><tbody>
+                        <?php $workspaceOwnerLabels = ['campaign' => 'کمپین', 'rule' => 'قاعده', 'manual' => 'دستی']; ?>
+                        <table class="osh-table"><thead><tr><th>کانال</th><th>Variation</th><th>قیمت</th><th>مالکیت</th><th>آخرین به‌روزرسانی</th></tr></thead><tbody>
                         <?php if (!$workspacePrices) : ?><tr><td colspan="5" class="muted">قیمت کانالی ثبت نشده است.</td></tr><?php endif; ?>
-                        <?php foreach ($workspacePrices as $workspacePrice) : ?><tr><td><?php echo esc_html($workspacePrice->channel_key); ?></td><td><?php echo esc_html($workspacePrice->variation_id ?: '—'); ?></td><td><?php echo wp_kses_post(wc_price((float) $workspacePrice->price)); ?></td><td><?php echo esc_html($workspacePrice->rule_id ?: '—'); ?></td><td><?php echo esc_html(OSH_Utils::jdate($workspacePrice->updated_at)); ?></td></tr><?php endforeach; ?>
+                        <?php foreach ($workspacePrices as $workspacePrice) : $workspaceOwnerRef = in_array($workspacePrice->owner_type, ['campaign', 'rule'], true) ? (int) ($workspacePrice->owner_id ?: $workspacePrice->rule_id) : 0; ?><tr><td><?php echo esc_html($workspacePrice->channel_key); ?></td><td><?php echo esc_html($workspacePrice->variation_id ?: '—'); ?></td><td><?php echo wp_kses_post(wc_price((float) $workspacePrice->price)); ?></td><td><?php echo esc_html(($workspaceOwnerLabels[$workspacePrice->owner_type] ?? ($workspacePrice->owner_type ?: 'نامشخص')) . ($workspaceOwnerRef ? ' #' . $workspaceOwnerRef : '')); ?></td><td><?php echo esc_html(OSH_Utils::jdate($workspacePrice->updated_at)); ?></td></tr><?php endforeach; ?>
                         </tbody></table>
                         <h3>عملیات این محصول</h3>
                         <table class="osh-table"><thead><tr><th>نوع</th><th>شناسه</th><th>وضعیت</th><th>تلاش</th><th>زمان</th><th>خطا</th></tr></thead><tbody>
@@ -1639,10 +1642,11 @@ final class OSH_Plugin
                         <label>دسته‌بندی<select name="category"><option value="0">همه محصولات</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
                         <label>شرط<select name="operator"><option value="lte">موجودی کمتر یا مساوی</option><option value="eq">موجودی دقیقاً</option></select></label>
                         <label>مقدار<input type="number" name="threshold" value="5" required></label>
-                        <label>اقدام<select name="rule_action"><option value="block_channel">توقف انتشار در کانال</option><option value="notify">ثبت هشدار</option></select></label>
+                        <label>اقدام<select name="rule_action"><option value="block_channel">توقف انتشار در کانال</option><option value="notify">ارسال ایمیل هشدار</option></select></label>
                     </div>
                     <button class="button button-primary">ذخیره قاعده</button>
                 </form>
+                <p class="osh-help">«ارسال ایمیل هشدار» برای هر محصول منطبق یک ایمیل به مدیر فروشگاه می‌فرستد. نتیجه فقط وقتی «ارسال شد» ثبت می‌شود که wp_mail موفق برگردد؛ در غیر این صورت خطا به‌عنوان ناموفق ثبت می‌شود.</p>
             </section>
             <section class="osh-panel">
                 <h2>قواعد</h2>
@@ -1653,7 +1657,7 @@ final class OSH_Plugin
                         <td><?php echo esc_html($rule->name); ?><?php if (!$rule->active) : ?> <span class="osh-pill muted">غیرفعال</span><?php endif; ?></td>
                         <td><?php echo esc_html($rule->channel_key); ?></td>
                         <td>موجودی <?php echo esc_html($rule->operator === 'eq' ? '=' : '≤'); ?> <?php echo esc_html($rule->threshold); ?></td>
-                        <td><?php echo esc_html($rule->action === 'block_channel' ? 'توقف انتشار' : 'هشدار'); ?></td>
+                        <td><?php echo esc_html($rule->action === 'block_channel' ? 'توقف انتشار' : 'ایمیل هشدار'); ?></td>
                         <td><?php echo esc_html($rule->last_run ?: '—'); ?></td>
                         <td><?php echo esc_html($rule->last_actions); ?></td>
                         <td class="osh-row-actions">
@@ -1669,6 +1673,25 @@ final class OSH_Plugin
                     <button class="button button-primary">اجرای همه قواعد</button>
                 </form>
             </section>
+            <section class="osh-panel">
+                <h2>آخرین اعلان‌های ایمیل</h2>
+                <p class="osh-help">وضعیت «ارسال شد» فقط وقتی ثبت می‌شود که wp_mail نتیجه موفق برگرداند؛ موفقیت wp_mail به معنی تضمین رسیدن به صندوق ورودی نیست.</p>
+                <?php $notificationRows = $wpdb->get_results("SELECT * FROM " . self::table('audit') . " WHERE action = 'automation_notify' ORDER BY id DESC LIMIT 15"); ?>
+                <table class="osh-table"><thead><tr><th>زمان</th><th>محصول</th><th>قاعده</th><th>گیرنده</th><th>وضعیت</th><th>خطا</th></tr></thead><tbody>
+                <?php if (!$notificationRows) : ?><tr><td colspan="6" class="muted">هنوز اعلانی تلاش نشده است.</td></tr><?php endif; ?>
+                <?php foreach ($notificationRows as $notificationRow) : $nd = json_decode((string) $notificationRow->details, true) ?: []; ?>
+                    <tr>
+                        <td><?php echo esc_html(OSH_Utils::jdate($notificationRow->created_at)); ?></td>
+                        <td>#<?php echo esc_html($notificationRow->object_id); ?></td>
+                        <td>#<?php echo esc_html($nd['rule'] ?? '—'); ?></td>
+                        <td><?php echo esc_html($nd['recipient'] ?? '—'); ?></td>
+                        <?php $notificationStatus = (string) ($nd['status'] ?? ''); ?>
+                        <td><span class="osh-pill <?php echo esc_attr($notificationStatus === 'sent' ? 'ok' : ($notificationStatus === 'failed' ? 'danger' : 'muted')); ?>"><?php echo esc_html($notificationStatus === 'sent' ? 'ارسال شد' : ($notificationStatus === 'failed' ? 'ناموفق' : 'نامشخص (ثبت قدیمی)')); ?></span></td>
+                        <td><?php echo esc_html($notificationStatus === 'failed' ? ($nd['error'] ?? '') : ''); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+            </section>
             <?php
         });
     }
@@ -1683,6 +1706,7 @@ final class OSH_Plugin
             <section class="osh-panel">
                 <h2>اتصال تلگرام</h2>
                 <p class="osh-help">توکن ربات خودت را از <strong>@BotFather</strong> بگیر و وارد کن. توکن رمزنگاری‌شده و فقط برای مدیر فروشگاه قابل مشاهده است. <span class="osh-pill <?php echo esc_attr($token ? 'ok' : 'muted'); ?>"><?php echo esc_html($token ? 'توکن ذخیره شده' : 'بدون توکن'); ?></span></p>
+                <p class="osh-help">«آزمایش اتصال و دسترسی کانال» اعتبار توکن را بررسی می‌کند و سپس با API تلگرام تأیید می‌کند که همین ربات به کانال/گروه مقصد دسترسی انتشار دارد. موفقیت این آزمایش به معنی ارسال پیام آزمایشی نیست.</p>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
                     <?php wp_nonce_field('osh_save_telegram', 'osh_nonce'); ?>
                     <input type="hidden" name="action" value="osh_save_telegram">
@@ -1693,7 +1717,7 @@ final class OSH_Plugin
                     <button class="button button-primary">ذخیره اتصال</button>
                 </form>
                 <div class="osh-inline">
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_test_telegram', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_test_telegram"><button class="button button-secondary" <?php disabled(!$token); ?>>آزمایش اتصال</button></form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_test_telegram', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_test_telegram"><button class="button button-secondary" <?php disabled(!$token); ?>>آزمایش اتصال و دسترسی کانال</button></form>
                 </div>
                 <?php $telegramProducts = wc_get_products(['limit' => 20, 'return' => 'objects', 'status' => 'publish']); ?>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
@@ -1802,7 +1826,7 @@ final class OSH_Plugin
             ['شروع سریع', 'پس از نصب، از منوی OmniSeller Hub وارد داشبورد شوید. برای مدیریت محصولات، ووکامرس باید فعال باشد.', ['نصب', 'فروشگاه']],
             ['قیمت‌گذاری گروهی', 'در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود.', ['قیمت', 'تخفیف']],
             ['موجودی', 'با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است.', ['انبار', 'موجودی']],
-            ['اتصال تلگرام', 'توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال» را بزنید. توکن رمزنگاری ذخیره می‌شود.', ['تلگرام', 'کانال']],
+            ['اتصال تلگرام', 'توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود.', ['تلگرام', 'کانال']],
             ['اتصال ترب', 'آدرس فید اختصاصی را کپی کنید و در پنل ترب ثبت کنید. پذیرش فروشگاه در ترب خارج از کنترل این افزونه است.', ['ترب', 'فید']],
             ['رفع خطاهای رایج', 'اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید.', ['خطا', 'پشتیبانی']]
         ];
@@ -1853,7 +1877,7 @@ final class OSH_Plugin
         }
         if ($dedupeKey !== '') {
             $existing = (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT id FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status IN ('pending','running') AND id <> %d ORDER BY id DESC LIMIT 1",
+                "SELECT id FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status IN ('pending','running','unknown') AND id <> %d ORDER BY id DESC LIMIT 1",
                 $dedupeKey,
                 $excludeJobId
             ));
@@ -1955,10 +1979,12 @@ final class OSH_Plugin
             ], ['id' => $id]);
         } else {
             $max = max(1, (int) apply_filters('osh_job_max_attempts', 3));
-            $retry = !empty($result['retryable']) && (int) $job->attempts < $max;
+            $ambiguous = !empty($result['ambiguous'])
+                || (int) ($result['http_status'] ?? 0) >= 500
+                || (bool) preg_match('/timed out|timeout|cURL error 28|cURL error 52|cURL error 56|empty reply|connection reset/i', (string) ($result['error'] ?? ''));
+            $retry = !$ambiguous && !empty($result['retryable']) && (int) $job->attempts < $max;
             $backoff = array_values((array) apply_filters('osh_job_backoff', [60, 300, 900]));
             $delay = max(0, (int) ($result['retry_after'] ?? ($backoff[min(max(0, (int) $job->attempts - 1), count($backoff) - 1)] ?? 60)));
-            $ambiguous = (bool) preg_match('/timed out|timeout|cURL error 28/i', (string) ($result['error'] ?? '')) || (int) ($result['http_status'] ?? 0) >= 500;
             $finalStatus = $retry ? 'pending' : ($ambiguous ? 'unknown' : 'failed');
             $wpdb->update($table, [
                 'status' => $finalStatus,
@@ -2088,14 +2114,111 @@ final class OSH_Plugin
 
     public static function channelPrice(int $productId, string $channel, int $variationId = 0): ?float
     {
+        $row = self::channelPriceRow($productId, $channel, $variationId);
+        return $row === null ? null : (float) $row->price;
+    }
+
+    /** Full channel price row, including explicit ownership state. */
+    public static function channelPriceRow(int $productId, string $channel, int $variationId = 0): ?object
+    {
         global $wpdb;
-        $row = $wpdb->get_var($wpdb->prepare(
-            'SELECT price FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND variation_id = %d AND channel_key = %s',
+        return $wpdb->get_row($wpdb->prepare(
+            'SELECT * FROM ' . self::table('channel_prices') . ' WHERE product_id = %d AND variation_id = %d AND channel_key = %s',
             $productId,
             $variationId,
             $channel
+        )) ?: null;
+    }
+
+    /**
+     * One-time legacy backfill for channel price ownership.
+     * Explicit ownership wins; only blank legacy rows are classified.
+     * Running campaign rows are matched from applied campaign history once,
+     * remaining rule_id rows become rule-owned, and the rest manual.
+     *
+     * @return array{campaign:int,rule:int,manual:int}
+     */
+    public static function backfillChannelOwners(): array
+    {
+        global $wpdb;
+        $prices = self::table('channel_prices');
+        $history = self::table('price_history');
+        $campaigns = self::table('campaigns');
+        $cmpLike = $wpdb->esc_like('cmp_') . '%';
+        $campaign = (int) $wpdb->query($wpdb->prepare(
+            "UPDATE {$prices} cp
+             INNER JOIN (
+                SELECT h.product_id, h.variation_id, h.channel_key, h.rule_id, MAX(h.id) AS max_id
+                FROM {$history} h
+                INNER JOIN {$campaigns} c ON c.id = h.rule_id
+                WHERE h.status = 'applied' AND h.batch_id LIKE %s AND c.status = 'running'
+                GROUP BY h.product_id, h.variation_id, h.channel_key, h.rule_id
+             ) latest ON latest.product_id = cp.product_id AND latest.variation_id = cp.variation_id AND latest.channel_key = cp.channel_key
+             INNER JOIN {$history} h2 ON h2.id = latest.max_id
+             SET cp.owner_type = 'campaign', cp.owner_id = cp.rule_id
+             WHERE cp.owner_type = '' AND cp.rule_id > 0 AND cp.rule_id = latest.rule_id
+               AND ABS(cp.price - h2.new_price) < 0.009",
+            $cmpLike
         ));
-        return $row === null ? null : (float) $row;
+        $rules = self::table('price_rules');
+        $rule = (int) $wpdb->query($wpdb->prepare(
+            "UPDATE {$prices} cp SET cp.owner_type = 'rule', cp.owner_id = cp.rule_id
+             WHERE cp.owner_type = '' AND cp.rule_id > 0
+               AND EXISTS (SELECT 1 FROM {$rules} r WHERE r.id = cp.rule_id AND r.channel_key = cp.channel_key)
+               AND NOT EXISTS (
+                   SELECT 1 FROM {$history} h
+                   WHERE h.rule_id = cp.rule_id AND h.product_id = cp.product_id
+                     AND h.variation_id = cp.variation_id AND h.channel_key = cp.channel_key
+                     AND h.batch_id LIKE %s
+               )",
+            $cmpLike
+        ));
+        // Remaining rows have no explicit owner: stale campaign references and
+        // deleted rules become manual so they are never mistaken for rule state.
+        $manual = (int) $wpdb->query(
+            "UPDATE {$prices} SET owner_type = 'manual', owner_id = 0, rule_id = 0 WHERE owner_type = ''"
+        );
+        return ['campaign' => $campaign, 'rule' => $rule, 'manual' => $manual];
+    }
+
+    /**
+     * Current active channel rule price for a product/variation, used when a
+     * campaign releases ownership and the price must be recalculated, not
+     * restored to a possibly stale pre-campaign number.
+     *
+     * @return array{price:float,rule_id:int}|null
+     */
+    public static function channelRulePrice(int $productId, int $variationId, string $channel): ?array
+    {
+        global $wpdb;
+        $rules = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1 AND channel_key = %s ORDER BY priority DESC, id DESC',
+            $channel
+        ));
+        if (!$rules) {
+            return null;
+        }
+        $item = wc_get_product($variationId ?: $productId);
+        if (!$item) {
+            return null;
+        }
+        $base = (float) $item->get_regular_price();
+        if ($base <= 0) {
+            return null;
+        }
+        $categoryIds = wp_get_post_terms($productId, 'product_cat', ['fields' => 'ids']);
+        if (is_wp_error($categoryIds)) {
+            $categoryIds = [];
+        }
+        $winner = self::winningRule($rules, $channel, $productId, $categoryIds);
+        if (!$winner) {
+            return null;
+        }
+        $price = OSH_Pricing::compute($base, $winner->mode, (float) $winner->amount, (int) $winner->round_to);
+        if ($price <= 0) {
+            return null;
+        }
+        return ['price' => $price, 'rule_id' => (int) $winner->id];
     }
 
     /** Is a product really publishable to a channel (price exists and is valid)? */
@@ -2187,10 +2310,9 @@ final class OSH_Plugin
         $skipped = 0;
         $campaignOwned = [];
         foreach ($wpdb->get_results(
-            'SELECT h.product_id, h.variation_id, h.channel_key FROM ' . self::table('price_history') . ' h
-             INNER JOIN ' . self::table('campaigns') . " c ON c.id = h.rule_id
-             WHERE h.status = 'applied' AND h.batch_id LIKE 'cmp\\_%' AND c.status = 'running'
-             GROUP BY h.product_id, h.variation_id, h.channel_key"
+            'SELECT cp.product_id, cp.variation_id, cp.channel_key FROM ' . self::table('channel_prices') . ' cp
+             INNER JOIN ' . self::table('campaigns') . " c ON c.id = cp.owner_id
+             WHERE cp.owner_type = 'campaign' AND c.status = 'running'"
         ) as $ownedRow) {
             $campaignOwned[(int) $ownedRow->product_id . ':' . (int) $ownedRow->variation_id . ':' . $ownedRow->channel_key] = true;
         }
@@ -2243,6 +2365,15 @@ final class OSH_Plugin
                     if (!$dryRun) {
                         $existingPrice = self::channelPrice($product->get_id(), $channel, $variationId);
                         if ($existingPrice !== null && abs($existingPrice - $price) < 0.009) {
+                            $existingRow = self::channelPriceRow($product->get_id(), $channel, $variationId);
+                            if (!$existingRow || $existingRow->owner_type !== 'rule' || (int) $existingRow->owner_id !== (int) $winner->id) {
+                                // Keep idempotency (no duplicate history) while clearing legacy or stale ownership.
+                                $wpdb->update(
+                                    self::table('channel_prices'),
+                                    ['owner_type' => 'rule', 'owner_id' => (int) $winner->id, 'rule_id' => (int) $winner->id, 'updated_at' => current_time('mysql')],
+                                    ['product_id' => $product->get_id(), 'variation_id' => $variationId, 'channel_key' => $channel]
+                                );
+                            }
                             continue;
                         }
                         $wpdb->replace(self::table('channel_prices'), [
@@ -2251,6 +2382,8 @@ final class OSH_Plugin
                             'channel_key' => $channel,
                             'price' => $price,
                             'rule_id' => (int) $winner->id,
+                            'owner_type' => 'rule',
+                            'owner_id' => (int) $winner->id,
                             'updated_at' => current_time('mysql')
                         ]);
                         $wpdb->insert(self::table('price_history'), [
@@ -2398,8 +2531,9 @@ final class OSH_Plugin
         $restored = 0;
         $skipped = 0;
         foreach ($rows as $row) {
-            $current = self::channelPrice((int) $row->product_id, $row->channel_key, (int) $row->variation_id);
-            if ($current === null || abs($current - (float) $row->new_price) > 0.009) {
+            $currentRow = self::channelPriceRow((int) $row->product_id, $row->channel_key, (int) $row->variation_id);
+            $current = $currentRow === null ? null : (float) $currentRow->price;
+            if ($current === null || abs($current - (float) $row->new_price) > 0.009 || ($currentRow && $currentRow->owner_type === 'campaign')) {
                 $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
                 $skipped++;
                 continue;
@@ -2411,6 +2545,8 @@ final class OSH_Plugin
                     'channel_key' => $row->channel_key,
                     'price' => (float) $row->old_price,
                     'rule_id' => 0,
+                    'owner_type' => 'manual',
+                    'owner_id' => 0,
                     'updated_at' => current_time('mysql')
                 ]);
             } else {
@@ -2499,7 +2635,7 @@ final class OSH_Plugin
         $connector = OSH_Connector_Registry::get('telegram');
         $result = $connector ? $connector->test() : ['ok' => false, 'error' => 'کانکتور تلگرام ثبت نشده است.'];
         $ok = !empty($result['ok']);
-        self::audit('telegram_test', 'channel', 0, ['ok' => $ok]);
+        self::audit('telegram_test', 'channel', 0, ['ok' => $ok, 'detail' => $ok ? ($result['detail'] ?? '') : ($result['error'] ?? '')]);
         self::redirect('osh-channels', $ok ? ($result['detail'] ?? 'اتصال تلگرام تأیید شد.') : 'اتصال تلگرام ناموفق: ' . ($result['error'] ?? 'خطای نامشخص'), $ok ? 'success' : 'error');
     }
 
@@ -3981,7 +4117,15 @@ public static function applyPricing(): void
     {
         self::guard('osh_nonce', 'osh_run_rules');
         $result = OSH_Automation::run();
-        self::redirect('osh-automation', sprintf('%d قاعده اجرا شد؛ %d اقدام انجام شد.', $result['rules'], $result['actions']));
+        $message = sprintf('%d قاعده اجرا شد؛ %d اقدام انجام شد.', (int) ($result['rules'] ?? 0), (int) ($result['actions'] ?? 0));
+        if (!empty($result['notifications_sent']) || !empty($result['notifications_failed'])) {
+            $message .= sprintf(
+                ' %d ایمیل ارسال شد؛ %d ایمیل ناموفق بود.',
+                (int) ($result['notifications_sent'] ?? 0),
+                (int) ($result['notifications_failed'] ?? 0)
+            );
+        }
+        self::redirect('osh-automation', $message, !empty($result['notifications_failed']) ? 'error' : 'success');
     }
 
 public static function undoPricing(): void

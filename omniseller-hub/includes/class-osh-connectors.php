@@ -124,20 +124,93 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
         ];
     }
 
+    /**
+     * Verifies the token, the destination chat and that this bot actually has
+     * posting rights there. Token validity alone is not a successful test.
+     */
     public function test(): array
     {
         $token = OSH_Plugin::telegramToken();
         if ($token === '') {
             return ['ok' => false, 'error' => 'توکن تلگرام موجود نیست.'];
         }
-        $response = wp_remote_get('https://api.telegram.org/bot' . $token . '/getMe', ['timeout' => 15]);
+        $bot = $this->apiGet($token, 'getMe');
+        if (empty($bot['ok'])) {
+            return ['ok' => false, 'error' => 'توکن تلگرام معتبر نیست: ' . $bot['error']];
+        }
+        $botId = (int) ($bot['result']['id'] ?? 0);
+        $botUsername = (string) ($bot['result']['username'] ?? '');
+        if ($botId <= 0) {
+            return ['ok' => false, 'error' => 'پاسخ getMe شناسه ربات معتبر نداشت.'];
+        }
+        $chat = trim((string) ($this->settings()['chat_id'] ?? ''));
+        if ($chat === '') {
+            return ['ok' => false, 'error' => 'توکن معتبر است، اما شناسه کانال/گروه مقصد تنظیم نشده است؛ دسترسی کانال تأیید نشد.'];
+        }
+        $chatInfo = $this->apiGet($token, 'getChat', ['chat_id' => $chat]);
+        if (empty($chatInfo['ok'])) {
+            return ['ok' => false, 'error' => 'دسترسی به کانال/گروه مقصد تأیید نشد: ' . $chatInfo['error']];
+        }
+        $chatType = (string) ($chatInfo['result']['type'] ?? '');
+        $chatTitle = (string) ($chatInfo['result']['title'] ?? $chatInfo['result']['username'] ?? 'کانال/گروه مقصد');
+        if (!in_array($chatType, ['channel', 'supergroup', 'group'], true)) {
+            return ['ok' => false, 'error' => 'مقصد انتخاب‌شده کانال یا گروه نیست (نوع: ' . ($chatType ?: 'نامشخص') . ').'];
+        }
+        $memberInfo = $this->apiGet($token, 'getChatMember', ['chat_id' => $chat, 'user_id' => $botId]);
+        if (empty($memberInfo['ok'])) {
+            return ['ok' => false, 'error' => 'دسترسی ربات به کانال/گروه «' . $chatTitle . '» تأیید نشد: ' . $memberInfo['error']];
+        }
+        $member = $memberInfo['result'];
+        $status = (string) ($member['status'] ?? '');
+        $canPost = !array_key_exists('can_post_messages', $member) || !empty($member['can_post_messages']);
+        $canSend = !array_key_exists('can_send_messages', $member) || !empty($member['can_send_messages']);
+        if ($chatType === 'channel') {
+            $allowed = in_array($status, ['creator', 'administrator'], true) && $canPost;
+        } else {
+            $allowed = in_array($status, ['creator', 'administrator', 'member'], true)
+                || ($status === 'restricted' && $canSend);
+        }
+        if (!$allowed) {
+            $reason = $status === '' ? 'وضعیت ربات نامشخص است' : 'وضعیت ربات: ' . $status;
+            if ($chatType === 'channel' && in_array($status, ['creator', 'administrator'], true) && !$canPost) {
+                $reason .= '؛ can_post_messages=false';
+            } elseif ($chatType === 'channel') {
+                $reason .= '؛ ربات باید مدیر کانال با اجازه ارسال باشد';
+            } elseif ($status === 'restricted' && !$canSend) {
+                $reason .= '؛ ارسال پیام برای ربات محدود شده است';
+            }
+            return ['ok' => false, 'error' => 'ربات به انتشار در «' . $chatTitle . '» دسترسی ندارد (' . $reason . ').'];
+        }
+        return [
+            'ok' => true,
+            'detail' => sprintf(
+                'اتصال تلگرام تأیید شد: توکن ربات%s معتبر است و ربات دسترسی انتشار در «%s» را دارد.',
+                $botUsername !== '' ? ' @' . $botUsername : '',
+                $chatTitle
+            ),
+        ];
+    }
+
+    /** Small Telegram GET helper returning decoded result or a safe error. */
+    private function apiGet(string $token, string $method, array $query = []): array
+    {
+        $url = 'https://api.telegram.org/bot' . $token . '/' . $method;
+        if ($query) {
+            $url = add_query_arg($query, $url);
+        }
+        $response = wp_remote_get($url, ['timeout' => 15]);
+        $redact = static fn (string $text): string => $token === '' ? $text : str_replace($token, '[REDACTED]', $text);
         if (is_wp_error($response)) {
-            return ['ok' => false, 'error' => $response->get_error_message()];
+            return ['ok' => false, 'error' => $redact($response->get_error_message())];
         }
         $code = (int) wp_remote_retrieve_response_code($response);
-        return $code === 200
-            ? ['ok' => true, 'detail' => 'توکن معتبر است؛ دسترسی به کانال هنوز تأیید نشده.']
-            : ['ok' => false, 'error' => 'HTTP ' . $code . ' ' . substr((string) wp_remote_retrieve_body($response), 0, 160)];
+        $body = (string) wp_remote_retrieve_body($response);
+        $decoded = json_decode($body, true);
+        if ($code !== 200 || !is_array($decoded) || empty($decoded['ok'])) {
+            $description = is_array($decoded) ? (string) ($decoded['description'] ?? '') : '';
+            return ['ok' => false, 'error' => $redact('HTTP ' . $code . ' ' . mb_substr($description !== '' ? $description : $body, 0, 160))];
+        }
+        return ['ok' => true, 'result' => is_array($decoded['result'] ?? null) ? $decoded['result'] : []];
     }
 
     public function deliver(string $action, array $payload): array
@@ -208,8 +281,8 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
     {
         if (is_wp_error($response)) {
             $message = $response->get_error_message();
-            $ambiguous = (bool) preg_match('/timed out|timeout|cURL error 28/i', $message);
-            return ['ok' => false, 'error' => $message, 'retryable' => !$ambiguous];
+            $ambiguous = (bool) preg_match('/timed out|timeout|cURL error 28|cURL error 52|cURL error 56|empty reply|connection reset/i', $message);
+            return ['ok' => false, 'error' => $message, 'retryable' => !$ambiguous, 'ambiguous' => $ambiguous];
         }
         $code = (int) wp_remote_retrieve_response_code($response);
         $body = (string) wp_remote_retrieve_body($response);
@@ -229,7 +302,8 @@ final class OSH_Telegram_Connector extends OSH_Connector_Base
             'ok' => false,
             'error' => 'HTTP ' . $code . ' ' . substr($body, 0, 200),
             'http_status' => $code,
-            'retryable' => $code === 429 || $code >= 500,
+            'retryable' => $code === 429,
+            'ambiguous' => $code >= 500,
             'retry_after' => (int) ($decoded['parameters']['retry_after'] ?? 0),
         ];
     }

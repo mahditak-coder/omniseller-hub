@@ -23,30 +23,30 @@
 
 ```bash
 find omniseller-hub -name '*.php' -print0 | xargs -0 -n1 php -l
+node --check omniseller-hub/assets/admin.js
+node --check omniseller-hub/tests/browser/cdp-smoke.mjs
 ```
 
 ## ۴. تست‌های واحد
 
 ```bash
-php omniseller-hub/tests/test-release.php
-php omniseller-hub/tests/test-pricing.php
-php omniseller-hub/tests/test-automation.php
-php omniseller-hub/tests/test-utils.php
+for f in omniseller-hub/tests/test-*.php; do php "$f" || exit 1; done
 ```
 
-این تست‌ها به WordPress نیاز ندارند. هر فایل در پایان می‌نویسد `N checks, M failures` و با کد خروج غیرصفر در صورت شکست خارج می‌شود.
+چهار فایل `test-release.php`، `test-pricing.php`، `test-automation.php` و `test-utils.php` در مجموع ۷۵ بررسی دارند. این تست‌ها به WordPress نیاز ندارند. هر فایل در پایان می‌نویسد `N checks, M failures` و با کد خروج غیرصفر در صورت شکست خارج می‌شود.
 
 ## ۵. تست مرورگر
 
 ```bash
 ADMIN_USER=admin ADMIN_PASS=your-password \
 CHROME_BIN=chromium-browser \
-node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8099
+node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8097
 ```
 
 - بدون `ADMIN_PASS` اجرا نمی‌شود.
-- روی یک سایت وردپرس در حال اجرا با افزونه فعال اجرا شود.
-- بررسی‌ها: ورود، ۱۲ صفحه، RTL، سرریز افقی دسکتاپ/موبایل، فونت محلی، نشت CSS، AJAX وضعیت عملیات و خطاهای JavaScript/شبکه.
+- روی یک سایت وردپرس دورانداختنی در حال اجرا با افزونه فعال اجرا شود؛ هرگز روی فروشگاه واقعی اجرا نشود.
+- بررسی‌ها: ورود، صفحات کلیدی از جمله مرکز عملیات، کمپین‌ها، اتوماسیون و کانال‌ها، RTL، سرریز افقی دسکتاپ/موبایل، فونت محلی، نشت CSS، AJAX وضعیت عملیات، خطاهای PHP/JavaScript/شبکه، شفافیت آزمایش اتصال کانال و تاریخچه اعلان ایمیل.
+- یک گروه شرطی «ماندگاری انتخاب گروهی» ممکن است در نصب با کاتالوگ کمتر از دو صفحه SKIP شود؛ خروجی گزارش JSON این مورد را ثبت می‌کند.
 
 ## ۶. تست‌های یکپارچه
 
@@ -59,8 +59,8 @@ node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8099
 هرگز روی فروشگاه واقعی اجرا نکنید. یک نصب/کلون جدا بسازید و مطمئن شوید نام دیتابیس شامل `test`، `qa`، `sandbox` یا `ci` است.
 
 ```bash
-# مثال: کلون آزمایشی موجود
-cp -r omniseller-hub /path/to/wordpress/wp-content/plugins/omniseller-hub
+# مثال: کپی افزونه در نصب آزمایشی
+cp -a omniseller-hub /path/to/wordpress/wp-content/plugins/omniseller-hub
 wp plugin activate omniseller-hub --path=/path/to/wordpress
 ```
 
@@ -76,7 +76,7 @@ bash omniseller-hub/tests/run-integration.sh
 اجرای یک مجموعه مشخص:
 
 ```bash
-OSH_TEST_SUITE="orders security" bash omniseller-hub/tests/run-integration.sh
+OSH_TEST_SUITE="phase7a" bash omniseller-hub/tests/run-integration.sh
 ```
 
 ### محافظ‌های ایمنی
@@ -93,21 +93,27 @@ OSH_TEST_SUITE="orders security" bash omniseller-hub/tests/run-integration.sh
 | مجموعه | فایل | پوشش |
 |---|---|---|
 | فعال‌سازی | `test-activation.php` | ۱۶ جدول، InnoDB، نسخه، کانال‌ها، HPOS |
-| ارتقا | `test-upgrade.php` | checkpoint، idempotency، جلوگیری از نزول نسخه |
+| ارتقا | `test-upgrade.php` | checkpoint، Idempotency، جلوگیری از نزول نسخه، Upgrade از checkpoint ۱.۶.۰ |
 | رزرو | `test-reservations.php` | Hold، تکرارناپذیری، آزادسازی جزئی و کامل |
 | تخصیص | `test-allocations.php` | سقف مجموع، سهم صفر، بیش از موجودی، رندر |
-| صف | `test-queue.php` | Batch/Job، retry، dead letter، عدم ارسال تکراری |
-| سفارش | `test-orders.php` | کاهش یک‌باره، لغو، بازپرداخت جزئی، HPOS، هم‌ترازی |
-| امنیت | `test-security.php` | guard همه هندلرها، nonce، نقش‌ها، اعتبارسنجی، رمز، صفحه‌بندی |
+| صف | `test-queue.php` | Batch/Job، Retry، Dead Letter، عدم ارسال تکراری |
+| سفارش | `test-orders.php` | کاهش یک‌باره، لغو، بازپرداخت جزئی، HPOS فعال، هم‌ترازی |
+| امنیت | `test-security.php` | Guard همه هندلرها، Nonce، نقش‌ها، اعتبارسنجی، رمز، صفحه‌بندی |
 | فاز ۱ | `test-phase1.php` | زمان‌بندی کمپین، ویرایش/لغو، بازار و اولویت قیمت |
 | فاز ۲ | `test-phase2.php` | سفارش دستی Canonical، منبع سفارش، وضعیت کانال، موجودی و HPOS |
 | فاز ۳ | `test-phase3.php` | Operation Center، Correlation/Actor، Unknown و تطبیق دستی |
 | فاز ۴ | `test-phase4.php` | Capabilityها، Sync/Edit تلگرام، Dedupe، Idempotency و Unknown |
 | فاز ۵ | `test-phase5.php` | کاتالوگ، انتخاب گروهی، Variation، قیمت مستقیم کانال و اولویت کمپین |
 | فاز ۶ | `test-phase6.php` | Workspace، Partial SKU، کمپین Variation و عملیات محصول |
+| فاز ۷A | `test-phase7a.php` | خطای مبهم HTTP، آزمون دسترسی تلگرام با HTTP جعلی، مالکیت صریح قیمت و Backfill، پایان کمپین، اعلان واقعی ایمیل و UI آن |
 | حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی) |
 
-ترتیب پیش‌فرض در `run-integration.sh` همین است. `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند.
+ترتیب پیش‌فرض در `run-integration.sh` فازها را به صورت `activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a reservations allocations queue orders security uninstall` اجرا می‌کند. `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. مجموع فعلی ۱۵ مجموعه و ۲۵۹ بررسی است.
+
+### نکته درباره ایمیل و HTTP در تست‌ها
+
+- تست‌های `test-phase7a.php` مسیر `wp_mail` را با فیلتر `pre_wp_mail` و تلگرام را با `pre_http_request` Mock می‌کنند؛ هیچ پیام/ایمیل واقعی ارسال نمی‌شود و این Mock جایگزین تست زنده نیست.
+- در محیط Termux ممکن است خطای `sh: /usr/sbin/sendmail: inaccessible or not found` در مجموعه‌های قدیمی سفارش دیده شود؛ این خطای محیطی ازقبل‌موجود است.
 
 ## ۷. GitHub Actions
 
@@ -132,3 +138,4 @@ Secrets در مخزن قرار نمی‌گیرد؛ اتصال دیتابیس CI 
 - `OmniSeller Hub is not active`: افزونه را در همان نصب فعال کنید.
 - خطای اتصال دیتابیس: سرویس MariaDB/MySQL را اجرا کنید.
 - Chromium پیدا نشد: `CHROME_BIN` را تنظیم کنید.
+- خروجی تست مرورگر: اسکریپت `cdp-smoke.mjs` گزارش JSON را به stdout می‌نویسد و در صورت شکست با کد غیرصفر خارج می‌شود.

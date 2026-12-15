@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.8.0';
+    public const VERSION = '1.9.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -198,6 +198,26 @@ final class OSH_Upgrades
                 }
             }
         }
+    }
+
+    private static function channelPriceOwnership(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('channel_prices'), 0);
+        foreach (['owner_type', 'owner_id'] as $column) {
+            if (!in_array($column, $columns, true)) {
+                throw new RuntimeException('channel owner columns');
+            }
+        }
+        update_option('osh_last_channel_owner_backfill', OSH_Plugin::backfillChannelOwners(), false);
+        // Pending jobs waiting for a retry after a 5xx were ambiguous; never resend them blindly.
+        $jobs = OSH_Plugin::table('jobs');
+        $marked = $wpdb->query($wpdb->prepare(
+            "UPDATE {$jobs} SET status = 'unknown', next_attempt_at = NULL, updated_at = %s, error = CONCAT(COALESCE(error, ''), ' [به‌روزرسانی: نتیجه مبهم بود و نیازمند تطبیق دستی است]') WHERE status = 'pending' AND attempts > 0 AND error REGEXP '^HTTP 5[0-9][0-9]'",
+            current_time('mysql')
+        ));
+        update_option('osh_legacy_ambiguous_jobs_marked', (int) $marked, false);
     }
 
     private static function channelSync(): void
