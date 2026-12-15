@@ -54,7 +54,7 @@ osh_check('a job is claimed exactly once', (int) $job->attempts === 1, $job->att
 $wpdb->delete($jobs, ['id' => $jobId]);
 
 // No unbounded catalog load in the paths that process products.
-foreach (['applyChannelRules', 'applyPriceBatch', 'torobEndpoint'] as $method) {
+foreach (['applyChannelRules', 'applyPriceBatch', 'torobFeedXml'] as $method) {
     $body = osh_method_body($source, $method);
     osh_check("{$method} is paginated", $body !== null && str_contains($body, "'paginate' => true") && !preg_match("/'limit'\s*=>\s*-1/", $body));
 }

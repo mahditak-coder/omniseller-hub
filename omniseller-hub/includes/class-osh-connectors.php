@@ -323,22 +323,23 @@ final class OSH_Torob_Connector extends OSH_Connector_Base
 
     public function capabilities(): array
     {
-        return ['feed'];
+        return [];
     }
 
     public function status(): array
     {
-        $configured = (bool) get_option('osh_feed_key');
+        $enabled = get_option('osh_torob_feed_enabled') === 'yes';
+        $configured = $enabled && (bool) get_option('osh_feed_key');
         return [
             'configured' => $configured,
             'verified' => false,
-            'detail' => $configured ? 'فید محلی آماده؛ پذیرش ترب تأیید نشده' : 'کلید فید تنظیم نشده',
+            'detail' => 'خارج از محدوده نسخه ۱ (ADR-010)؛ فید قدیمی پیش‌فرض غیرفعال است و داده‌ها حفظ شده‌اند',
         ];
     }
 
     public function test(): array
     {
-        return ['ok' => false, 'error' => 'تأیید اتصال به بازارگاه ترب از این افزونه ممکن نیست.'];
+        return ['ok' => false, 'error' => 'تأیید اتصال به بازارگاه ترب خارج از محدوده نسخه ۱ و از این افزونه ممکن نیست.'];
     }
 }
 

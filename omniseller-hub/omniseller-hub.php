@@ -501,7 +501,7 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'تاریخچه قیمت', 'تاریخچه قیمت', self::CAP, 'osh-history', [self::class, 'pageHistory']);
         add_submenu_page('omniseller-hub', 'گزارش‌ها', 'گزارش‌ها', self::CAP, 'osh-reports', [self::class, 'pageReports']);
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
-        add_submenu_page('omniseller-hub', 'اتصال به ترب', 'اتصال به ترب', self::CAP, 'osh-torob', [self::class, 'pageTorob']);
+        add_submenu_page('omniseller-hub', 'ترب (منسوخ)', 'ترب (منسوخ)', self::CAP, 'osh-torob', [self::class, 'pageTorob']);
         add_submenu_page('omniseller-hub', 'راهنمای افزونه', 'راهنمای افزونه', self::CAP, 'osh-guide', [self::class, 'pageGuide']);
     }
 
@@ -552,7 +552,7 @@ final class OSH_Plugin
             'osh-campaigns' => ['کمپین‌ها', 'dashicons-megaphone'],
             'osh-history' => ['تاریخچه', 'dashicons-backup'],
             'osh-reports' => ['گزارش‌ها', 'dashicons-chart-area'],
-            'osh-torob' => ['اتصال به ترب', 'dashicons-cart'],
+            'osh-torob' => ['ترب (منسوخ)', 'dashicons-cart'],
             'osh-guide' => ['راهنما', 'dashicons-editor-help'],
         ];
         $current = sanitize_key(wp_unslash($_GET['page'] ?? 'omniseller-hub'));
@@ -1803,30 +1803,32 @@ final class OSH_Plugin
 
     public static function pageTorob(): void
     {
-        self::shell('اتصال به ترب', 'فید محصولات برای ترب', function (): void {
-            $key = get_option('osh_feed_key');
-            if (!$key) {
-                $key = wp_generate_password(24, false);
-                update_option('osh_feed_key', $key, false);
-            }
-            $url = add_query_arg(['osh_torob_feed' => '1', 'key' => $key], home_url('/'));
-            global $wpdb;
-            $last = get_option('osh_feed_last_build');
+        self::shell('فید ترب (منسوخ)', 'خارج از محدوده نسخه ۱ — داده‌ها حفظ شده‌اند', function (): void {
+            $enabled = self::torobFeedEnabled();
+            $last = get_transient('osh_torob_feed_last');
             $count = self::wooActive() ? (int) wp_count_posts('product')->publish : 0;
-            $invalid = self::wooActive() ? wc_get_products(['limit' => 5, 'return' => 'ids', 'stock_status' => 'outofstock']) : [];
+            $outCount = 0;
+            if (self::wooActive()) {
+                $outResult = wc_get_products(['limit' => 1, 'page' => 1, 'return' => 'ids', 'stock_status' => 'outofstock', 'paginate' => true]);
+                $outCount = (int) ($outResult->total ?? 0);
+            }
+            $storedKeyExists = (string) get_option('osh_feed_key') !== '';
+            $lastText = is_array($last) && !empty($last['built_at']) ? (string) $last['built_at'] : 'هنوز در این نشست ساخته نشده';
+            $lastItems = is_array($last) ? (int) ($last['items'] ?? 0) : 0;
+            $lastPages = is_array($last) ? (int) ($last['pages'] ?? 0) : 0;
             ?>
             <section class="osh-panel">
-                <h2>آدرس فید</h2>
-                <div class="osh-copy"><input type="text" readonly value="<?php echo esc_attr($url); ?>" onclick="this.select()"><button class="button" type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='کپی شد';">کپی</button></div>
+                <h2>وضعیت ترب در نسخه ۱</h2>
+                <p class="osh-help">طبق ADR-010، ترب خارج از محدوده نسخه ۱ است. این صفحه فقط برای شفافیت و حفظ داده‌های موجود نگه داشته شده و قابلیت جدیدی ارائه نمی‌کند. داده‌های ترب (قیمت‌های کانال، تخصیص‌ها و ردیف‌های وضعیت) حذف نشده‌اند.</p>
                 <ul class="osh-list">
-                    <li>تعداد محصولات منتشرشده: <strong><?php echo esc_html(number_format_i18n($count)); ?></strong></li>
-                    <li>آخرین به‌روزرسانی فید: <strong><?php echo esc_html($last ?: 'هنوز ساخته نشده'); ?></strong></li>
-                    <li>آخرین ساخت: <strong><?php echo esc_html((int) get_option('osh_feed_last_items', 0)); ?></strong> محصول در <strong><?php echo esc_html((int) get_option('osh_feed_last_pages', 0)); ?></strong> صفحه</li>
-                    <li>محصولات ناموجود (در فید با موجودی صفر): <strong><?php echo esc_html(count($invalid)); ?></strong></li>
-                    <li>ساختار فید: RSS/XML با عنوان، لینک، قیمت، موجودی و تصویر.</li>
+                    <li>وضعیت endpoint فید: <strong><?php echo $enabled ? 'فعال در حالت سازگاری قدیمی (opt-in)' : 'غیرفعال (پیش‌فرض؛ HTTP 410)'; ?></strong></li>
+                    <li>کلید قدیمی فید: <strong><?php echo $storedKeyExists ? 'حفظ شده؛ در URL یا صفحه نمایش داده نمی‌شود' : 'وجود ندارد'; ?></strong></li>
+                    <li>محصولات منتشرشده: <strong><?php echo esc_html(number_format_i18n($count)); ?></strong></li>
+                    <li>محصولات ناموجود: <strong><?php echo esc_html(number_format_i18n($outCount)); ?></strong> — این محصولات در فید قدیمی (در صورت فعال‌سازی صریح) حذف می‌شوند و با موجودی صفر منتشر نمی‌شوند.</li>
+                    <li>آخرین ساخت فید (فقط در حافظه موقت): <strong><?php echo esc_html($lastText); ?></strong> — <?php echo esc_html(number_format_i18n($lastItems)); ?> محصول در <?php echo esc_html(number_format_i18n($lastPages)); ?> صفحه</li>
+                    <li>ساختار فید قدیمی: RSS/XML؛ فقط محصولات منتشرشده، موجود، دارای تصویر و قیمت معتبر کانال (در صورت فعال‌سازی صریح).</li>
                 </ul>
-                <p class="osh-help">این فید را در پنل فروشنده ترب ثبت کن. اینکه ترب فروشگاه را بپذیرد به بررسی خود ترب بستگی دارد و در این افزونه به‌صورت <strong>NOT TESTED</strong> ثبت می‌شود.</p>
-                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline"><?php wp_nonce_field('osh_sync_inventory', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_sync_inventory"><button class="button button-secondary">بازسازی/به‌روزرسانی وضعیت فید</button></form>
+                <p class="osh-help">پذیرش فروشگاه در ترب <strong>NOT TESTED</strong> و خارج از محدوده نسخه ۱ است. در حالت سازگاری قدیمی، endpoint کلید را از هدر <code>X-OSH-Feed-Key</code> (یا پارامتر قدیمی) می‌پذیرد، محدودیت نرخ دارد، خروجی را موقتاً کش می‌کند و در هر درخواست GET هیچ Option را تغییر نمی‌دهد.</p>
             </section>
             <?php
         });
@@ -1839,7 +1841,7 @@ final class OSH_Plugin
             ['قیمت‌گذاری گروهی', 'در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود.', ['قیمت', 'تخفیف']],
             ['موجودی', 'با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است.', ['انبار', 'موجودی']],
             ['اتصال تلگرام', 'توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود.', ['تلگرام', 'کانال']],
-            ['اتصال ترب', 'آدرس فید اختصاصی را کپی کنید و در پنل ترب ثبت کنید. پذیرش فروشگاه در ترب خارج از کنترل این افزونه است.', ['ترب', 'فید']],
+            ['ترب (منسوخ)', 'ترب خارج از محدوده نسخه ۱ است و فید قدیمی به‌صورت پیش‌فرض غیرفعال است. داده‌های موجود حذف نمی‌شوند و پذیرش ترب NOT TESTED است.', ['ترب', 'فید', 'منسوخ']],
             ['رفع خطاهای رایج', 'اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید.', ['خطا', 'پشتیبانی']]
         ];
         self::shell('راهنمای افزونه', 'مرجع دائمی آموزش و رفع مشکل', function () use ($sections): void {
@@ -4477,31 +4479,47 @@ public static function undoPricing(): void
         self::redirect('osh-inventory', $message);
     }
 
-    /* ---------- Torob feed ---------- */
+    /* ---------- Torob feed (deprecated legacy, gated per ADR-010) ---------- */
 
-    public static function torobEndpoint(): void
+    /** Torob is out of v1 scope; the legacy feed requires explicit opt-in. */
+    public static function torobFeedEnabled(): bool
     {
-        if (empty($_GET['osh_torob_feed'])) {
-            return;
+        return get_option('osh_torob_feed_enabled') === 'yes';
+    }
+
+    /** Per-client sliding-window counter for the legacy feed endpoint. */
+    public static function torobRequestAllowed(string $clientId, string $storedKey): bool
+    {
+        $limit = max(1, min(120, (int) apply_filters('osh_torob_rate_limit', 10)));
+        $key = 'osh_tr_' . substr(hash('sha256', $clientId . '|' . $storedKey), 0, 24);
+        $count = (int) get_transient($key);
+        if ($count >= $limit) {
+            return false;
         }
-        $key = sanitize_text_field(wp_unslash($_GET['key'] ?? ''));
-        $stored = (string) get_option('osh_feed_key');
-        if ($stored === '' || !hash_equals($stored, $key)) {
-            status_header(403);
-            exit('forbidden');
-        }
-        if (!self::wooActive()) {
-            status_header(503);
-            exit('woocommerce is not active');
-        }
-        header('Content-Type: application/rss+xml; charset=utf-8');
-        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        echo '<rss version="2.0"><channel><title>' . esc_html(get_bloginfo('name')) . '</title><link>' . esc_url(home_url('/')) . '</link><description>فید محصولات برای ترب</description>';
+        set_transient($key, $count + 1, MINUTE_IN_SECONDS);
+        return true;
+    }
+
+    /**
+     * Builds the legacy Torob RSS body with bounded pagination. It never writes
+     * persistent options; only a short-lived transient records build metadata.
+     */
+    public static function torobFeedXml(): string
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= '<rss version="2.0"><channel><title>' . esc_html(get_bloginfo('name')) . '</title><link>' . esc_url(home_url('/')) . '</link><description>فید محصولات برای ترب</description>';
         $page = 1;
         $emitted = 0;
+        $pagesRead = 0;
+        $maxPages = max(1, min(1000, (int) apply_filters('osh_torob_max_pages', 1000)));
         do {
             $result = wc_get_products(['limit' => 100, 'page' => $page, 'status' => 'publish', 'return' => 'objects', 'paginate' => true]);
-            foreach ($result->products as $product) {
+            $pagesRead++;
+            $products = is_object($result) && isset($result->products) ? $result->products : (array) $result;
+            foreach ($products as $product) {
+                if (OSH_Automation::isBlocked((int) $product->get_id(), 'torob')) {
+                    continue;
+                }
                 $parentShare = OSH_Allocations::available($product->get_id(), 0, 'torob');
                 $parentSellable = OSH_Allocations::physical($product->get_id(), 0);
                 if ($parentShare !== null && ($parentShare <= 0 || $parentSellable === null || $parentShare > $parentSellable)) {
@@ -4541,26 +4559,87 @@ public static function undoPricing(): void
                     $price = (string) $channelPrice;
                 }
                 if ($price === '' || $product->get_image_id() === 0) {
-                    continue; // incomplete products are intentionally excluded and reported in the admin
+                    continue; // incomplete products are intentionally excluded
                 }
-                echo '<item>';
-                echo '<title>' . esc_html($product->get_name()) . '</title>';
-                echo '<link>' . esc_url(get_permalink($product->get_id())) . '</link>';
-                echo '<guid>' . esc_html($product->get_sku() ?: (string) $product->get_id()) . '</guid>';
-                echo '<description>' . esc_html(wp_strip_all_tags($product->get_short_description())) . '</description>';
-                echo '<g:price xmlns:g="http://base.google.com/ns/1.0">' . esc_html($price) . ' IRT</g:price>';
-                echo '<g:availability xmlns:g="http://base.google.com/ns/1.0">in stock</g:availability>';
-                echo '<g:image_link xmlns:g="http://base.google.com/ns/1.0">' . esc_url(wp_get_attachment_url($product->get_image_id())) . '</g:image_link>';
-                echo '</item>';
+                $xml .= '<item>';
+                $xml .= '<title>' . esc_html($product->get_name()) . '</title>';
+                $xml .= '<link>' . esc_url(get_permalink($product->get_id())) . '</link>';
+                $xml .= '<guid>' . esc_html($product->get_sku() ?: (string) $product->get_id()) . '</guid>';
+                $xml .= '<description>' . esc_html(wp_strip_all_tags($product->get_short_description())) . '</description>';
+                $xml .= '<g:price xmlns:g="http://base.google.com/ns/1.0">' . esc_html($price) . ' IRT</g:price>';
+                $xml .= '<g:availability xmlns:g="http://base.google.com/ns/1.0">in stock</g:availability>';
+                $xml .= '<g:image_link xmlns:g="http://base.google.com/ns/1.0">' . esc_url(wp_get_attachment_url($product->get_image_id())) . '</g:image_link>';
+                $xml .= '</item>';
                 $emitted++;
             }
-            $maxPages = (int) ($result->max_num_pages ?? 1);
+            $maxNumPages = is_object($result) && isset($result->max_num_pages) ? (int) $result->max_num_pages : 1;
             $page++;
-        } while ($page <= $maxPages && $page <= 1000);
-        echo '</channel></rss>';
-        update_option('osh_feed_last_build', current_time('mysql'), false);
-        update_option('osh_feed_last_pages', min(1000, $page - 1), false);
-        update_option('osh_feed_last_items', $emitted, false);
+        } while ($page <= $maxNumPages && $page <= $maxPages);
+        $xml .= '</channel></rss>';
+        set_transient('osh_torob_feed_last', [
+            'built_at' => current_time('mysql'),
+            'pages' => $pagesRead,
+            'items' => $emitted,
+        ], 15 * MINUTE_IN_SECONDS);
+        return $xml;
+    }
+
+    /**
+     * Pure response builder for the legacy endpoint (testable without exit()).
+     *
+     * @return array{status:int, headers:array<string,string>, body:string}
+     */
+    public static function torobFeedResponse(): array
+    {
+        $baseHeaders = [
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex, nofollow',
+            'Cache-Control' => 'no-store, max-age=0',
+        ];
+        if (!self::torobFeedEnabled()) {
+            return ['status' => 410, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8'], 'body' => 'Torob feed is deprecated and disabled (ADR-010). Existing data is preserved.'];
+        }
+        if (!self::wooActive()) {
+            return ['status' => 503, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8'], 'body' => 'woocommerce is not active'];
+        }
+        $stored = (string) get_option('osh_feed_key');
+        $headerKey = isset($_SERVER['HTTP_X_OSH_FEED_KEY']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_X_OSH_FEED_KEY'])) : '';
+        $queryKey = isset($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
+        $provided = $headerKey !== '' ? $headerKey : $queryKey;
+        if ($stored === '' || $provided === '' || !hash_equals($stored, $provided)) {
+            return ['status' => 403, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8'], 'body' => 'forbidden'];
+        }
+        $client = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
+        if (!self::torobRequestAllowed($client, $stored)) {
+            return ['status' => 429, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8', 'Retry-After' => '60'], 'body' => 'too many requests'];
+        }
+        $cacheKey = 'osh_tfc_' . substr(hash('sha256', home_url('/') . '|' . $stored), 0, 24);
+        $xml = get_transient($cacheKey);
+        if (!is_string($xml) || $xml === '') {
+            $xml = self::torobFeedXml();
+            set_transient($cacheKey, $xml, max(30, (int) apply_filters('osh_torob_cache_seconds', 10 * MINUTE_IN_SECONDS)));
+        }
+        return [
+            'status' => 200,
+            'headers' => $baseHeaders + [
+                'Content-Type' => 'application/rss+xml; charset=utf-8',
+                'Cache-Control' => 'private, max-age=600',
+            ],
+            'body' => $xml,
+        ];
+    }
+
+    public static function torobEndpoint(): void
+    {
+        if (empty($_GET['osh_torob_feed'])) {
+            return;
+        }
+        $response = self::torobFeedResponse();
+        status_header($response['status']);
+        foreach ($response['headers'] as $name => $value) {
+            header($name . ': ' . $value);
+        }
+        echo $response['body'];
         exit;
     }
 }
