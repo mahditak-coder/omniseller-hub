@@ -4042,6 +4042,16 @@ public static function applyPricing(): void
         return [$from, $to, $channel, $from . ' 00:00:00', $to . ' 23:59:59'];
     }
 
+    /** Neutralizes spreadsheet formula prefixes in exported CSV cells. */
+    public static function csvSafeCell($value): string
+    {
+        $text = (string) $value;
+        if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $text;
+        }
+        return $text;
+    }
+
     /** @return array{filename: string, rows: array, from: string, to: string, channel: string} */
     public static function priceHistoryExport(array $input): array
     {
@@ -4074,7 +4084,7 @@ public static function applyPricing(): void
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, ['id', 'created_at', 'channel_key', 'product_id', 'variation_id', 'old_price', 'new_price', 'status', 'batch_id'], ',', '"', '');
         foreach ($export['rows'] as $row) {
-            fputcsv($out, array_values($row), ',', '"', '');
+            fputcsv($out, array_map([self::class, 'csvSafeCell'], array_values($row)), ',', '"', '');
         }
         fclose($out);
         self::audit('price_history_exported', 'report', 0, ['from' => $export['from'], 'to' => $export['to'], 'channel' => $export['channel'], 'rows' => count($export['rows'])]);

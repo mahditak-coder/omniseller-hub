@@ -110,4 +110,25 @@ try {
     }
 }
 
+
+// CD-11: CSV export neutralizes spreadsheet formula prefixes.
+$csvCases = [
+    '=SUM(A1)' => "'=SUM(A1)",
+    '+1+2' => "'+1+2",
+    '-2+3' => "'-2+3",
+    '@cmd' => "'@cmd",
+    "\t=1" => "'\t=1",
+    '120000' => '120000',
+    'applied' => 'applied',
+];
+$csvOk = true;
+foreach ($csvCases as $raw => $expected) {
+    if (OSH_Plugin::csvSafeCell($raw) !== $expected) {
+        $csvOk = false;
+    }
+}
+osh_check('CSV cells neutralize spreadsheet formula prefixes without altering normal values', $csvOk, array_map([OSH_Plugin::class, 'csvSafeCell'], array_keys($csvCases)));
+$mainSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+osh_check('price history CSV export maps every cell through formula neutralization', str_contains($mainSource, "array_map([self::class, 'csvSafeCell'], array_values(\$row))"));
+
 osh_summary();
