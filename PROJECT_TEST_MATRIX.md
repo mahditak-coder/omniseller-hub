@@ -59,6 +59,7 @@ Last updated: 2026-12-16 (session 4 — publication templates + source attributi
 | 2026-12-16 | working tree 1.11.0 (pre-commit) | local Chromium/CDP | **PASS** | 38/38 executed, 1 conditional skip (catalog <2 pages), consoleErrors [], networkFailures [] (`osh-browser-3.log`). |
 | 2026-12-16 | working tree 1.11.0 (pre-commit) | local fresh install from `dist/omniseller-hub-1.11.0.zip` | **PASS** | Dropped-schema install: 19 tables, 4 templates, defaults 1/1, db 1.11.0; lifecycle suites 155/155 (`osh-zipinst-suite.log`). |
 | 2026-12-16 | working tree 1.11.0 (pre-commit) | local uninstall + DB restore | **PASS** | Opt-in uninstall removed 19 tables/options/transients/meta/455 AS actions; default policy kept data; restore recovered 19 tables/2439 audit rows. |
+| 2026-12-16 | `dad3c16` (feat/test/docs 1.11.0) | GitHub Actions run `49727386267` | **PASS** | All 3 jobs success: PHP 8.1 & 8.3 lint+unit; WordPress integration + Chromium browser. |
 
 ## Explicitly excluded / blocked validations
 

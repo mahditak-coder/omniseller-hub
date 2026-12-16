@@ -115,6 +115,7 @@ All notable changes made during the completion mission are recorded here with co
 - Chromium/CDP 1.11.0: 38/38 executed PASS, 1 conditional skip, no PHP/console/network errors.
 - Fresh install from `dist/omniseller-hub-1.11.0.zip` on a dropped-schema disposable site: 19 tables, 4 system templates, per-channel defaults 1/1, db 1.11.0; lifecycle suites 155/155.
 - Uninstall rehearsal: default policy kept data; opt-in deletion removed 19 tables, all plugin options/transients, `_osh_%` meta and 455 AS actions; mysqldump restore recovered the full site.
+- Pushed `feature/torob-removal-bale-support` (`dad3c16`); GitHub Actions run `49727386267` PASS on all 3 jobs.
 
 ### Documentation/control files
 - Updated `readme.txt`, `docs/ARCHITECTURE.md`, `docs/TEST_COVERAGE.md`, `docs/TESTING.md`, `docs/KNOWN_LIMITATIONS.md`, `PROJECT_COMPLETION_STATUS.md`, `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md` and this changelog.
