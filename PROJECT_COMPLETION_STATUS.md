@@ -40,7 +40,7 @@ Phase D — Owner-requested change implemented on a dedicated branch: the retire
 | Shipped package grep | No retired-channel mention in plugin docs/readme (only the purge function's legacy keys in code) |
 | Clean install from zip | PASS (active 1.10.0, 18 tables, channels `woocommerce,telegram,bale`, db 1.10.0) |
 | Upgrade/migration suite | PASS (11/11 including `1.10.0` cleanup) |
-| GitHub Actions | PENDING until branch push; see run recorded after push |
+| GitHub Actions | **PASS** — run `49693251765` on code commit `783bc40`; all 3 jobs success (PHP 8.1/8.3 lint+unit; WordPress integration+browser) |
 | Release/deploy | NOT PERFORMED (requires explicit owner authorization) |
 
 Full details and per-finding records: `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md`, `docs/DECISIONS/ADR-011-retire-legacy-channel-and-ship-bale.md`.

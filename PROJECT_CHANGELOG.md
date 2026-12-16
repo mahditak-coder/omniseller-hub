@@ -85,3 +85,7 @@ All notable changes made during the completion mission are recorded here with co
 
 ### Documentation/control files
 - Updated `PROJECT_COMPLETION_STATUS.md`, `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md`, this changelog, ADR-010/ADR-011.
+
+### Publish
+- Pushed branch `feature/torob-removal-bale-support`; code commit `783bc4058cb333c58f1565b2dc47c8b0d4ef1af4`.
+- GitHub Actions run `49693251765` PASS all 3 jobs (PHP 8.1/8.3 lint+unit; WordPress integration + Chromium browser).

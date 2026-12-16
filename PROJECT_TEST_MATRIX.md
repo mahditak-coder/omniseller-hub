@@ -53,6 +53,7 @@ Last updated: 2026-12-16 (session 3 — legacy channel removal + Bale, plugin 1.
 | 2026-12-16 | working tree 1.10.0 (pre-commit) | local `osh_ci_repro`, HPOS disabled legacy | **PASS** | 23 suites / 457 checks, 0 failures (`osh-legacy-suite.log`), `OSH_EXPECT_LEGACY_ORDERS=1`; HPOS restored afterwards. |
 | 2026-12-16 | working tree 1.10.0 (pre-commit) | local Chromium/CDP | **PASS** | 30/30 executed, 1 conditional skip (catalog <2 pages), consoleErrors [], networkFailures []. |
 | 2026-12-16 | working tree 1.10.0 (pre-commit) | local layout + clean zip install | **PASS** | PHP lint all; unit 107/107; JS syntax; `dist/omniseller-hub-1.10.0.zip` (38 files, `c6b2e12…`); reinstall from zip active 1.10.0, 18 tables, channels `woocommerce,telegram,bale`; activation/upgrade/bale/security/uninstall PASS. |
+| 2026-12-16 | `783bc40` (feat: remove retired channel and ship full Bale support) | GitHub Actions run `49693251765` | **PASS** | All 3 jobs success: PHP 8.1 & 8.3 lint+unit; WordPress integration + Chromium browser. |
 
 ## Explicitly excluded / blocked validations
 
