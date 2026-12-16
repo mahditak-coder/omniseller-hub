@@ -46,6 +46,7 @@ try {
     $settings['token'] = OSH_Plugin::encrypt('123456:TESTTOKEN');
     $settings['chat_id'] = '999';
     OSH_Plugin::updateChannel('telegram', $settings, 'active');
+    $wpdb->replace(OSH_Plugin::table('channel_prices'), ['product_id' => $a, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     $fake429 = fn () => ['response' => ['code' => 429, 'message' => 'Too Many Requests'], 'body' => wp_json_encode(['ok' => false, 'parameters' => ['retry_after' => 1]]), 'headers' => [], 'cookies' => []];
     add_filter('pre_http_request', $fake429, 10, 3);
     $jobId = OSH_Plugin::enqueue('telegram', 'publish_product', ['product_id' => $a]);
@@ -98,6 +99,7 @@ try {
         $wpdb->delete($jobs, ['id' => $jobId]);
     }
     OSH_Plugin::updateChannel('telegram', $oldSettings, $oldStatus);
+    $wpdb->delete(OSH_Plugin::table('channel_prices'), ['product_id' => $a]);
     $productA->delete(true);
     $productB->delete(true);
 }

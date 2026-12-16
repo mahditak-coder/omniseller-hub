@@ -80,6 +80,7 @@ try {
     $product = osh_make_product(['name' => 'OSHR TG ' . wp_generate_password(5, false), 'stock' => 3]);
     $pid = $product->get_id();
     $productIds[] = $pid;
+    $wpdb->replace(OSH_Plugin::table('channel_prices'), ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     $tgError = static fn ($pre, $args, $url) => new WP_Error('http_request_failed', 'cURL error 28: https://api.telegram.org/bot123456:TESTTOKEN/sendMessage timed out');
     add_filter('pre_http_request', $tgError, 10, 3);
     $deliverError = $connector->deliver('publish_product', ['product_id' => $pid]);
@@ -103,6 +104,7 @@ try {
         $wpdb->delete($jobsTable, ['id' => $jobId]);
     }
     foreach ($productIds as $productId) {
+        $wpdb->delete(OSH_Plugin::table('channel_prices'), ['product_id' => $productId]);
         $p = wc_get_product($productId);
         if ($p) {
             $p->delete(true);

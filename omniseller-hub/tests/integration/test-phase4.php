@@ -7,6 +7,8 @@ wp_set_current_user(1);
 global $wpdb;
 $product = osh_make_product(['stock' => 6]);
 $pid = $product->get_id();
+$CP = OSH_Plugin::table('channel_prices');
+$wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
 $J = OSH_Plugin::table('jobs');
 $CS = OSH_Plugin::table('channel_product_state');
 $jobIds = [];
@@ -115,6 +117,7 @@ try {
         $wpdb->delete($J, ['id' => $jobId]);
     }
     $wpdb->delete($CS, ['product_id' => $pid]);
+    $wpdb->delete($CP, ['product_id' => $pid]);
     $p = wc_get_product($pid);
     if ($p) {
         $p->delete(true);

@@ -35,6 +35,11 @@ $make = function (string $label, float $regular = 100000, int $stock = 5) use (&
     $productIds[] = $product->get_id();
     return $product->get_id();
 };
+$makePublishable = function (string $label) use ($make, $wpdb, $CP): int {
+    $productId = $make($label);
+    $wpdb->replace($CP, ['product_id' => $productId, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
+    return $productId;
+};
 $makeCampaign = function (int $productId, string $channel, string $type, float $amount, string $status = 'scheduled') use ($wpdb, $C, $CPD, &$campaignIds, $suffix): int {
     $now = current_time('mysql');
     $wpdb->insert($C, [
@@ -208,7 +213,7 @@ try {
     };
     add_filter('pre_http_request', $jobHttp, 10, 3);
 
-    $jobProduct = $make('Ambiguous');
+    $jobProduct = $makePublishable('Ambiguous');
     $jobId = OSH_Plugin::enqueue('telegram', 'publish_product', ['product_id' => $jobProduct], 'publish:telegram:' . $jobProduct);
     $jobIds[] = $jobId;
     OSH_Plugin::processJob($jobId);
@@ -225,7 +230,7 @@ try {
     $duplicateCount = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$J} WHERE dedupe_key = %s", 'publish:telegram:' . $jobProduct));
     osh_check('duplicate enqueue is blocked while an unknown send exists', $duplicateId === $jobId && $duplicateCount === 1, [$duplicateId, $jobId, $duplicateCount]);
 
-    $timeoutProduct = $make('Timeout');
+    $timeoutProduct = $makePublishable('Timeout');
     $jobHttpMode = 'timeout';
     $sendCalls = 0;
     $timeoutId = OSH_Plugin::enqueue('telegram', 'publish_product', ['product_id' => $timeoutProduct], 'publish:telegram:' . $timeoutProduct);
@@ -234,7 +239,7 @@ try {
     $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$J} WHERE id = %d", $timeoutId));
     osh_check('transport timeout becomes unknown without retry', $job && $job->status === 'unknown' && $job->next_attempt_at === null && $sendCalls === 1, [$job, $sendCalls]);
 
-    $retryProduct = $make('Retry429');
+    $retryProduct = $makePublishable('Retry429');
     $jobHttpMode = '429';
     $sendCalls = 0;
     $retryId = OSH_Plugin::enqueue('telegram', 'publish_product', ['product_id' => $retryProduct], 'publish:telegram:' . $retryProduct);
@@ -250,7 +255,7 @@ try {
     $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$J} WHERE id = %d", $retryId));
     osh_check('HTTP 429 retry succeeds once and records remote id', $job && $job->status === 'done' && (int) $job->attempts === 2 && $job->external_id === '555' && $sendCalls === 2, [$job, $sendCalls]);
 
-    $failProduct = $make('Fail400');
+    $failProduct = $makePublishable('Fail400');
     $jobHttpMode = '400';
     $sendCalls = 0;
     $failId = OSH_Plugin::enqueue('telegram', 'publish_product', ['product_id' => $failProduct], 'publish:telegram:' . $failProduct);

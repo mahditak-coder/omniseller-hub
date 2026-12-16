@@ -60,7 +60,7 @@ try {
     osh_check('bale connector is registered', $connector !== null);
     osh_check('bale is labelled in Persian', $connector && $connector->label() === 'بله', $connector ? $connector->label() : null);
     osh_check('torob connector is removed from the registry', OSH_Connector_Registry::get('torob') === null);
-    osh_check('bale declares publish, sync and test capabilities', $connector && $connector->capabilities() === ['push_product', 'sync_product', 'test'], $connector ? $connector->capabilities() : null);
+    osh_check('bale declares publish, sync, remove and test capabilities', $connector && $connector->capabilities() === ['push_product', 'sync_product', 'unpublish_product', 'test'], $connector ? $connector->capabilities() : null);
 
     // 2. Saving through the real admin-post handler encrypts the token.
     $save = osh_post([OSH_Plugin::class, 'saveBale'], [
@@ -110,6 +110,16 @@ try {
     $productIds[] = $pid;
     $wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 999000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     $telegramPriceText = html_entity_decode(wp_strip_all_tags(wc_price(999000)), ENT_QUOTES, 'UTF-8');
+    // Without a Bale price the readiness gate refuses to publish and invents nothing.
+    $blockedJob = OSH_Plugin::enqueue('bale', 'publish_product', ['product_id' => $pid], 'publish:bale:' . $pid);
+    $jobIds[] = $blockedJob;
+    OSH_Plugin::processJob($blockedJob);
+    $blockedState = OSH_Channel_State::get($pid, 0, 'bale');
+    $blockedError = (string) $wpdb->get_var($wpdb->prepare("SELECT error FROM {$J} WHERE id = %d", $blockedJob));
+    osh_check('Bale publish without a Bale price is refused', !$blockedState || $blockedState->state !== 'published', $blockedState);
+    osh_check('refusal explains the missing channel price', str_contains($blockedError, 'قیمت کانال'), $blockedError);
+    $wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'bale', 'price' => 123000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
+    $balePriceText = html_entity_decode(wp_strip_all_tags(wc_price(123000)), ENT_QUOTES, 'UTF-8');
     $captured = [];
     $publishFilter = $baleHttp([
         'sendMessage' => function ($args, $url) use (&$captured) {
@@ -126,10 +136,7 @@ try {
     $telegramState = OSH_Channel_State::get($pid, 0, 'telegram');
     osh_check('Bale publish calls the Bale endpoint', $captured && str_starts_with((string) $captured[0]['url'], 'https://tapi.bale.ai/bot998877:BALETOKEN/sendMessage'), $captured);
     osh_check('Bale publish stores Bale channel state only', $state && $state->remote_id === '4401' && !$telegramState, [$state, $telegramState]);
-    osh_check('Bale caption never falls back to the Telegram channel price', !str_contains((string) ($captured[0]['body']['text'] ?? ''), $telegramPriceText) && str_contains((string) ($captured[0]['body']['text'] ?? ''), 'قیمت کانال تنظیم نشده'), $captured[0]['body']['text'] ?? null);
-    $wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'bale', 'price' => 123000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
-    $balePriceText = html_entity_decode(wp_strip_all_tags(wc_price(123000)), ENT_QUOTES, 'UTF-8');
-    osh_check('Bale caption uses the Bale channel price', str_contains(OSH_Plugin::channelCaption(wc_get_product($pid), 'bale'), $balePriceText), OSH_Plugin::channelCaption(wc_get_product($pid), 'bale'));
+    osh_check('Bale caption uses the Bale channel price, never the Telegram one', str_contains((string) ($captured[0]['body']['text'] ?? ''), $balePriceText) && !str_contains((string) ($captured[0]['body']['text'] ?? ''), $telegramPriceText), $captured[0]['body']['text'] ?? null);
 
     // 7. Editing a published Bale post uses editMessageText and keeps the id.
     $syncJob = OSH_Plugin::enqueue('bale', 'sync_product', ['product_id' => $pid], 'sync:bale:' . $pid);

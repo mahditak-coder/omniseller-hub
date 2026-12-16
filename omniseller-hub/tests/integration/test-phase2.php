@@ -6,6 +6,8 @@ osh_require_woocommerce();
 global $wpdb;
 $product = osh_make_product(['stock' => 10]);
 $pid = $product->get_id();
+$CP = OSH_Plugin::table('channel_prices');
+$wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
 $orders = [];
 $jobIds = [];
 $telegram = OSH_Plugin::channel('telegram');
@@ -35,10 +37,10 @@ try {
     $order->update_status('pending');
     osh_check('pending restores Woo stock', (int) wc_get_product($pid)->get_stock_quantity() === 10, wc_get_product($pid)->get_stock_quantity());
 
-    // 2. Native checkout orders are attributed to the website.
+    // 2. Native checkout orders without a first-party marker stay unknown.
     $checkout = wc_create_order(['status' => 'pending']);
     OSH_Orders::tagCheckout($checkout);
-    osh_check('checkout is attributed to the website', OSH_Orders::source($checkout) === 'website', OSH_Orders::source($checkout));
+    osh_check('checkout without a channel stays unknown rather than being guessed', OSH_Orders::source($checkout) === '', OSH_Orders::source($checkout));
     $checkout->delete(true);
 
     // 3. Restoring stock releases remaining holds (including a secondary warehouse).
@@ -116,6 +118,7 @@ try {
         $wpdb->delete(OSH_Plugin::table('jobs'), ['id' => $jobId]);
     }
     $wpdb->delete(OSH_Plugin::table('channel_product_state'), ['product_id' => $pid]);
+    $wpdb->delete($CP, ['product_id' => $pid]);
     foreach ($orders as $savedOrder) {
         osh_delete_order($savedOrder);
     }

@@ -248,6 +248,23 @@ async function main() {
   check('صفحه گزارش‌ها فیلتر را نگه می‌دارد', reports.from === '2026-01-01' && reports.text.includes('خروجی CSV') && !/Fatal error|Warning:/.test(reports.text), reports.from);
   check('گزارش فروش، چرخه کمپین و خلاصه اعلان‌ها نمایش داده می‌شود', reports.text.includes('گزارش فروش ووکامرس') && reports.text.includes('چرخه کمپین‌ها') && reports.text.includes('خلاصه وضعیت اعلان‌ها') && reports.text.includes('منبع رسمی'), reports.text.slice(0, 160));
   check('بدون اسکرول افقی در گزارش‌ها', reports.w <= reports.vw + 2, `${reports.w}/${reports.vw}`);
+  check('گزارش فروش به تفکیک منبع ورود نمایش داده می‌شود', reports.text.includes('فروش به تفکیک منبع ورود') && reports.text.includes('نامشخص') && reports.text.includes('نه تعداد کلیک'), reports.text.slice(0, 200));
+
+  // publication templates: list, variables, preview controls and no PHP error
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-templates`);
+  const templates = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه قالب‌های انتشار باز می‌شود', templates.text.includes('قالب‌های موجود') && templates.text.includes('ساخت قالب جدید') && !/Fatal error|Warning:/.test(templates.text), templates.text.slice(0, 160));
+  check('قالب‌های پیش‌فرض و متغیرهای واقعی فهرست می‌شوند', ['معرفی استاندارد محصول', 'معرفی محصول جدید', 'معرفی محصول تخفیف‌دار یا کمپینی', 'معرفی کوتاه و تبلیغاتی'].every((name) => templates.text.includes(name)) && templates.text.includes('{price}') && templates.text.includes('{link}'), '');
+  check('پیش‌نمایش و محدودیت طول در فرم قالب هست', templates.text.includes('پیش‌نمایش با محصول انتخاب‌شده') && templates.text.includes('بازیابی قالب‌های پیش‌فرض'), '');
+  check('بدون اسکرول افقی در قالب‌ها', templates.w <= templates.vw + 2, `${templates.w}/${templates.vw}`);
+
+  // first-party source capture from a landing URL (no fake click metric)
+  await navigate(`${BASE}/?osh_channel=telegram&osh_campaign=7`);
+  const cookies = await cdp.send('Network.getAllCookies');
+  const sourceCookie = (cookies.cookies || []).find((cookie) => cookie.name === 'osh_channel');
+  const campaignCookie = (cookies.cookies || []).find((cookie) => cookie.name === 'osh_campaign');
+  check('لینک ورودی تلگرام منبع را در کوکی همین سایت ثبت می‌کند', sourceCookie && sourceCookie.value === 'telegram' && sourceCookie.httpOnly === true, JSON.stringify(sourceCookie || null));
+  check('شناسه کمپین ورودی جدا و اختیاری ثبت می‌شود', campaignCookie && campaignCookie.value === '7', JSON.stringify(campaignCookie || null));
 
   // campaigns page
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-campaigns`);
@@ -265,6 +282,7 @@ async function main() {
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-channels`);
   const channels = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
   check('صفحه کانال‌ها آزمایش اتصال و دسترسی کانال را شفاف توضیح می‌دهد', channels.text.includes('آزمایش اتصال و دسترسی کانال') && channels.text.includes('به معنی ارسال پیام آزمایشی نیست') && !/Fatal error|Warning:/.test(channels.text), channels.text.slice(0, 120));
+  check('کانال‌ها انتخاب قالب، رفتار ناموجود و مسیر مدیریت قالب را نشان می‌دهد', channels.text.includes('قالب این پیام') && channels.text.includes('رفتار محصول ناموجود') && channels.text.includes('مدیریت قالب‌های انتشار') && channels.text.includes('پیش‌نمایش و بررسی آمادگی'), channels.text.slice(0, 160));
   check('بدون اسکرول افقی در کانال‌ها', channels.w <= channels.vw + 2, `${channels.w}/${channels.vw}`);
 
   // mobile layout
