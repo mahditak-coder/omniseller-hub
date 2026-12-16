@@ -2,8 +2,8 @@
 /**
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
- * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و فید ترب.
- * Version:     1.9.0
+ * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال کامل تلگرام و بله.
+ * Version:     1.10.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.9.0');
+define('OSH_VERSION', '1.10.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -52,6 +52,8 @@ final class OSH_Plugin
         add_action('admin_enqueue_scripts', [self::class, 'assets']);
         add_action('admin_post_osh_save_telegram', [self::class, 'saveTelegram']);
         add_action('admin_post_osh_test_telegram', [self::class, 'testTelegram']);
+        add_action('admin_post_osh_save_bale', [self::class, 'saveBale']);
+        add_action('admin_post_osh_test_bale', [self::class, 'testBale']);
         add_action('admin_post_osh_apply_pricing', [self::class, 'applyPricing']);
         add_action('admin_post_osh_undo_pricing', [self::class, 'undoPricing']);
         add_action('admin_post_osh_preview_telegram', [self::class, 'previewTelegram']);
@@ -112,8 +114,9 @@ final class OSH_Plugin
         add_action('admin_post_osh_sync_retry_jobs', [self::class, 'syncRetryJobsHandler']);
         add_action('admin_post_osh_sync_recover', [self::class, 'syncRecoverHandler']);
         add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
+        add_action('admin_post_osh_preview_bale', [self::class, 'previewBale']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
-        add_action('wp_loaded', [self::class, 'torobEndpoint']);
+        add_action('admin_post_osh_publish_bale', [self::class, 'publishBale']);
         add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
         add_action('init', [self::class, 'ensureCatchupSchedule']);
         add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
@@ -152,7 +155,7 @@ final class OSH_Plugin
     public static function clearPluginTransients(): void
     {
         global $wpdb;
-        foreach (['osh_batch_recover', 'osh_job_recover', 'osh_campaign_admin_catchup', 'osh_blocked_campaign_retry', 'osh_torob_feed_last'] as $transient) {
+        foreach (['osh_batch_recover', 'osh_job_recover', 'osh_campaign_admin_catchup', 'osh_blocked_campaign_retry'] as $transient) {
             delete_transient($transient);
         }
         $prefixes = ['_transient_timeout_osh_', '_transient_osh_', '_site_transient_timeout_osh_', '_site_transient_osh_'];
@@ -403,12 +406,7 @@ final class OSH_Plugin
         OSH_Upgrades::applySchema(str_replace([', UNIQUE KEY ', ', KEY '], [",\n UNIQUE KEY ", ",\n KEY "], $schema));
         OSH_Upgrades::verifyKeys();
         self::seedChannels();
-        if (!get_option('osh_feed_key')) {
-            update_option('osh_feed_key', wp_generate_password(24, false), false);
-        }
-        if (!get_option('osh_feed_key')) {
-            throw new RuntimeException('feed');
-        }
+        self::purgeRetiredChannelData();
     }
 
     private static function seedChannels(): void
@@ -416,7 +414,7 @@ final class OSH_Plugin
         global $wpdb;
         $table = $wpdb->prefix . 'osh_channels';
         $now = current_time('mysql');
-        foreach (['woocommerce' => 'ووکامرس (بومی)', 'telegram' => 'تلگرام', 'torob' => 'فید ترب'] as $key => $label) {
+        foreach (['woocommerce' => 'ووکامرس (بومی)', 'telegram' => 'تلگرام', 'bale' => 'بله'] as $key => $label) {
             $exists = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE channel_key = %s", $key));
             if ($exists) {
                 continue;
@@ -424,6 +422,42 @@ final class OSH_Plugin
             if (!$wpdb->insert($table, ['channel_key' => $key, 'label' => $label, 'status' => $key === 'woocommerce' ? 'active' : 'inactive', 'created_at' => $now, 'updated_at' => $now], ['%s', '%s', '%s', '%s', '%s'])) {
                 throw new RuntimeException('channels');
             }
+        }
+    }
+
+    /**
+     * Removes retired channel configuration and target-picker entries.
+     * Historical price/allocation/state/audit rows are kept.
+     */
+    public static function purgeRetiredChannelData(): void
+    {
+        global $wpdb;
+        $wpdb->delete(self::table('channels'), ['channel_key' => 'torob']);
+        $wpdb->delete(self::table('price_rules'), ['channel_key' => 'torob']);
+        $wpdb->delete(self::table('rules'), ['channel_key' => 'torob']);
+        foreach ($wpdb->get_results('SELECT id, channels FROM ' . self::table('campaigns')) as $campaign) {
+            $channels = array_values(array_filter(array_map('trim', explode(',', (string) $campaign->channels))));
+            if (in_array('torob', $channels, true)) {
+                $channels = array_values(array_diff($channels, ['torob']));
+                $wpdb->update(
+                    self::table('campaigns'),
+                    ['channels' => $channels ? implode(',', $channels) : 'woocommerce', 'updated_at' => current_time('mysql')],
+                    ['id' => (int) $campaign->id],
+                    ['%s', '%s'],
+                    ['%d']
+                );
+            }
+        }
+        foreach (['osh_torob_feed_enabled', 'osh_feed_key', 'osh_feed_last_build', 'osh_feed_last_pages', 'osh_feed_last_items'] as $option) {
+            delete_option($option);
+        }
+        delete_transient('osh_torob_feed_last');
+        foreach (['osh_tfc_', 'osh_tr_'] as $prefix) {
+            $wpdb->query($wpdb->prepare(
+                "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                '_transient_' . $wpdb->esc_like($prefix) . '%',
+                '_transient_timeout_' . $wpdb->esc_like($prefix) . '%'
+            ));
         }
     }
 
@@ -481,11 +515,16 @@ final class OSH_Plugin
         return $plain === false ? '' : $plain;
     }
 
-    public static function telegramToken(): string
+    public static function channelToken(string $key): string
     {
-        $channel = self::channel('telegram');
+        $channel = self::channel($key);
         $settings = $channel ? json_decode((string) $channel->settings, true) : [];
         return self::decrypt((string) ($settings['token'] ?? ''));
+    }
+
+    public static function telegramToken(): string
+    {
+        return self::channelToken('telegram');
     }
 
     public static function channel(string $key): ?object
@@ -556,7 +595,6 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'تاریخچه قیمت', 'تاریخچه قیمت', self::CAP, 'osh-history', [self::class, 'pageHistory']);
         add_submenu_page('omniseller-hub', 'گزارش‌ها', 'گزارش‌ها', self::CAP, 'osh-reports', [self::class, 'pageReports']);
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
-        add_submenu_page('omniseller-hub', 'ترب (منسوخ)', 'ترب (منسوخ)', self::CAP, 'osh-torob', [self::class, 'pageTorob']);
         add_submenu_page('omniseller-hub', 'راهنمای افزونه', 'راهنمای افزونه', self::CAP, 'osh-guide', [self::class, 'pageGuide']);
     }
 
@@ -607,7 +645,6 @@ final class OSH_Plugin
             'osh-campaigns' => ['کمپین‌ها', 'dashicons-megaphone'],
             'osh-history' => ['تاریخچه', 'dashicons-backup'],
             'osh-reports' => ['گزارش‌ها', 'dashicons-chart-area'],
-            'osh-torob' => ['ترب (منسوخ)', 'dashicons-cart'],
             'osh-guide' => ['راهنما', 'dashicons-editor-help'],
         ];
         $current = sanitize_key(wp_unslash($_GET['page'] ?? 'omniseller-hub'));
@@ -683,10 +720,11 @@ final class OSH_Plugin
             }
             $max = max(1, ...array_column($days, 'value'));
             $telegramProof = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('jobs') . " WHERE channel_key = 'telegram' AND status = 'done'");
+            $baleProof = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('jobs') . " WHERE channel_key = 'bale' AND status = 'done'");
             $healthChecks = [
                 'ووکامرس' => self::wooActive(),
                 'ارسال موفق تلگرام' => $telegramProof > 0,
-                'کلید فید ترب' => (bool) get_option('osh_feed_key'),
+                'ارسال موفق بله' => $baleProof > 0,
                 'Action Scheduler' => function_exists('as_enqueue_async_action'),
                 'زمان‌بندی اتوماسیون' => get_option('osh_automation_interval', 'off') !== 'off'
             ];
@@ -1045,7 +1083,7 @@ final class OSH_Plugin
                     <?php wp_nonce_field('osh_save_channel_rule', 'osh_nonce'); ?>
                     <input type="hidden" name="action" value="osh_save_channel_rule">
                     <div class="osh-fields">
-                        <label>کانال<select name="channel"><option value="telegram">تلگرام</option><option value="torob">ترب</option><option value="woocommerce">ووکامرس</option></select></label>
+                        <label>کانال<select name="channel"><option value="telegram">تلگرام</option><option value="bale">بله</option><option value="woocommerce">ووکامرس</option></select></label>
                         <label>دسته‌بندی<select name="category"><option value="0">همه محصولات</option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
                         <label>نوع<select name="mode"><option value="percent">درصدی (+/-)</option><option value="fixed">مبلغ ثابت (+/-)</option><option value="set">تعیین قیمت مستقیم</option></select></label>
                         <label>مقدار<input type="number" name="amount" step="0.01" value="5" required></label>
@@ -1790,51 +1828,10 @@ final class OSH_Plugin
 
     public static function pageChannels(): void
     {
-        self::shell('کانال‌ها', 'اتصال تلگرام و وضعیت کانال‌های فروش', function (): void {
-            $token = self::telegramToken();
-            $telegram = self::channel('telegram');
-            $settings = $telegram ? json_decode((string) $telegram->settings, true) : [];
-            ?>
-            <section class="osh-panel">
-                <h2>اتصال تلگرام</h2>
-                <p class="osh-help">توکن ربات خودت را از <strong>@BotFather</strong> بگیر و وارد کن. توکن رمزنگاری‌شده و فقط برای مدیر فروشگاه قابل مشاهده است. <span class="osh-pill <?php echo esc_attr($token ? 'ok' : 'muted'); ?>"><?php echo esc_html($token ? 'توکن ذخیره شده' : 'بدون توکن'); ?></span></p>
-                <p class="osh-help">«آزمایش اتصال و دسترسی کانال» اعتبار توکن را بررسی می‌کند و سپس با API تلگرام تأیید می‌کند که همین ربات به کانال/گروه مقصد دسترسی انتشار دارد. موفقیت این آزمایش به معنی ارسال پیام آزمایشی نیست.</p>
-                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_save_telegram', 'osh_nonce'); ?>
-                    <input type="hidden" name="action" value="osh_save_telegram">
-                    <div class="osh-fields">
-                        <label>توکن ربات<input type="password" name="token" value="" placeholder="<?php echo esc_attr($token ? 'ذخیره شده؛ برای تغییر وارد کن' : '123456:ABC...'); ?>" autocomplete="off"></label>
-                        <label>کانال یا گروه مقصد<input type="text" name="chat_id" value="<?php echo esc_attr($settings['chat_id'] ?? ''); ?>" placeholder="@mychannel یا -100..."></label>
-                    </div>
-                    <button class="button button-primary">ذخیره اتصال</button>
-                </form>
-                <div class="osh-inline">
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_test_telegram', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_test_telegram"><button class="button button-secondary" <?php disabled(!$token); ?>>آزمایش اتصال و دسترسی کانال</button></form>
-                </div>
-                <?php $telegramProducts = wc_get_products(['limit' => 20, 'return' => 'objects', 'status' => 'publish']); ?>
-                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_preview_telegram', 'osh_nonce'); ?>
-                    <input type="hidden" name="action" value="osh_preview_telegram">
-                    <div class="osh-fields">
-                        <label>محصول برای انتشار<select name="product_id"><?php foreach ($telegramProducts as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?></option><?php endforeach; ?></select></label>
-                    </div>
-                    <button class="button button-secondary">پیش‌نمایش پیام</button>
-                </form>
-                <?php $tgPreview = get_transient('osh_tg_preview_' . get_current_user_id()); ?>
-                <?php if ($tgPreview) : ?>
-                    <div class="osh-preview">
-                        <?php if (!empty($tgPreview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($tgPreview['image']); ?>" alt=""><?php endif; ?>
-                        <pre class="osh-caption"><?php echo esc_html($tgPreview['caption']); ?></pre>
-                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                            <?php wp_nonce_field('osh_publish_telegram', 'osh_nonce'); ?>
-                            <input type="hidden" name="action" value="osh_publish_telegram">
-                            <input type="hidden" name="product_id" value="<?php echo esc_attr($tgPreview['id']); ?>">
-                            <button class="button button-primary" <?php disabled(!$token); ?>>ارسال این پیام به تلگرام</button>
-                        </form>
-                    </div>
-                <?php endif; ?>
-            </section>
-            <?php $capabilityLabels = ['catalog' => 'کاتالوگ', 'push_product' => 'انتشار محصول', 'sync_product' => 'به‌روزرسانی پیام', 'push_price' => 'ارسال قیمت', 'push_stock' => 'ارسال موجودی', 'pull_orders' => 'دریافت سفارش', 'feed' => 'فید', 'test' => 'تست اتصال']; $registry = OSH_Connector_Registry::all(); ?>
+        self::shell('کانال‌ها', 'اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش', function (): void {
+            self::messagingPanel('telegram');
+            self::messagingPanel('bale');
+            $capabilityLabels = ['catalog' => 'کاتالوگ', 'push_product' => 'انتشار محصول', 'sync_product' => 'به‌روزرسانی پیام', 'push_price' => 'ارسال قیمت', 'push_stock' => 'ارسال موجودی', 'pull_orders' => 'دریافت سفارش', 'test' => 'تست اتصال']; $registry = OSH_Connector_Registry::all(); ?>
             <section class="osh-panel">
                 <h2>قابلیت‌های واقعی کانال‌ها</h2>
                 <p class="osh-help">«دارد» یعنی مسیر کد وجود دارد و در تست محلی پوشش داده شده؛ به معنی آزمون زنده با API واقعی نیست. کانال بدون «دریافت سفارش» نباید سفارش‌گیر معرفی شود.</p>
@@ -1849,20 +1846,20 @@ final class OSH_Plugin
                 <?php endforeach; ?>
                 </tbody></table>
             </section>
-            <?php $stateSummary = OSH_Channel_State::summary(); $stateRows = OSH_Channel_State::recent(25); $stateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'blocked' => 'مسدود (قاعده خودکار)', 'failed' => 'ناموفق', 'unknown' => 'نامشخص']; ?>
+            <?php $activeChannelKeys = ['woocommerce', 'telegram', 'bale']; $stateSummary = array_values(array_filter(OSH_Channel_State::summary(), static fn ($row) => in_array($row->channel_key, $activeChannelKeys, true))); $stateRows = array_values(array_filter(OSH_Channel_State::recent(25), static fn ($row) => in_array($row->channel_key, $activeChannelKeys, true))); $stateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'blocked' => 'مسدود (قاعده خودکار)', 'failed' => 'ناموفق', 'unknown' => 'نامشخص']; $channelLabels = ['woocommerce' => 'ووکامرس', 'telegram' => 'تلگرام', 'bale' => 'بله']; ?>
             <section class="osh-panel">
                 <h2>وضعیت محصول در کانال‌ها</h2>
                 <p class="osh-help">«تغییر پس از انتشار» یعنی قیمت یا موجودی محصول پس از آخرین انتشار موفق عوض شده و پیام کانال قدیمی است؛ به معنی ارسال خودکار نیست.</p>
                 <div class="osh-inline">
                     <?php if (!$stateSummary) : ?><span class="muted">هنوز وضعیتی ثبت نشده است.</span><?php endif; ?>
-                    <?php foreach ($stateSummary as $stateRow) : ?><span class="osh-pill muted"><?php echo esc_html($stateRow->channel_key . ': ' . ($stateLabels[$stateRow->state] ?? $stateRow->state) . ' ' . $stateRow->n); ?></span><?php endforeach; ?>
+                    <?php foreach ($stateSummary as $stateRow) : ?><span class="osh-pill muted"><?php echo esc_html(($channelLabels[$stateRow->channel_key] ?? $stateRow->channel_key) . ': ' . ($stateLabels[$stateRow->state] ?? $stateRow->state) . ' ' . $stateRow->n); ?></span><?php endforeach; ?>
                 </div>
                 <table class="osh-table"><thead><tr><th>محصول</th><th>کانال</th><th>وضعیت</th><th>شناسه پیام</th><th>آخرین تأیید</th><th>تغییر پس از انتشار</th></tr></thead><tbody>
                 <?php if (!$stateRows) : ?><tr><td colspan="6" class="muted">هنوز محصولی در کانال ثبت نشده است.</td></tr><?php endif; ?>
                 <?php foreach ($stateRows as $stateRow) : $drifted = $stateRow->state === 'published' && OSH_Channel_State::drifted($stateRow); ?>
                     <tr>
                         <td><?php echo esc_html(get_the_title((int) ($stateRow->variation_id ?: $stateRow->product_id)) ?: '#' . $stateRow->product_id); ?><?php echo $stateRow->variation_id ? ' <small class="muted">/ ' . esc_html($stateRow->variation_id) . '</small>' : ''; ?></td>
-                        <td><?php echo esc_html($stateRow->channel_key); ?></td>
+                        <td><?php echo esc_html($channelLabels[$stateRow->channel_key] ?? $stateRow->channel_key); ?></td>
                         <td><span class="osh-pill <?php echo $stateRow->state === 'published' ? 'ok' : ($stateRow->state === 'failed' ? 'danger' : 'muted'); ?>"><?php echo esc_html($stateLabels[$stateRow->state] ?? $stateRow->state); ?></span></td>
                         <td><?php echo $stateRow->remote_id ? '<code>' . esc_html($stateRow->remote_id) . '</code>' : '—'; ?></td>
                         <td><?php echo esc_html($stateRow->last_confirmed_at ? OSH_Utils::jdate($stateRow->last_confirmed_at) : '—'); ?></td>
@@ -1872,7 +1869,6 @@ final class OSH_Plugin
                 </tbody></table>
             </section>
             <section class="osh-panel"><h2>کانال‌های برنامه‌ریزی‌شده</h2><table class="osh-table"><thead><tr><th>کانال</th><th>وضعیت نسخه ۱</th></tr></thead><tbody>
-                <tr><td>بله</td><td><span class="osh-pill muted">امکان‌سنجی مستند انجام شد؛ اجرای زنده BLOCKED (توکن/دسترسی)</span></td></tr>
                 <tr><td>روبیکا</td><td><span class="osh-pill muted">BLOCKED — دسترسی رسمی محدود</span></td></tr>
                 <tr><td>دیجی‌کالا</td><td><span class="osh-pill muted">BLOCKED — نیازمند مجوز فروشنده</span></td></tr>
                 <tr><td>اسنپ</td><td><span class="osh-pill muted">BLOCKED — نیازمند قرارداد فروشنده</span></td></tr>
@@ -1881,37 +1877,67 @@ final class OSH_Plugin
         });
     }
 
-    public static function pageTorob(): void
+    /**
+     * One shared connection panel for every Telegram-compatible messenger so
+     * Telegram and Bale cannot drift apart in fields or safety checks.
+     */
+    private static function messagingPanel(string $key): void
     {
-        self::shell('فید ترب (منسوخ)', 'خارج از محدوده نسخه ۱ — داده‌ها حفظ شده‌اند', function (): void {
-            $enabled = self::torobFeedEnabled();
-            $last = get_transient('osh_torob_feed_last');
-            $count = self::wooActive() ? (int) wp_count_posts('product')->publish : 0;
-            $outCount = 0;
-            if (self::wooActive()) {
-                $outResult = wc_get_products(['limit' => 1, 'page' => 1, 'return' => 'ids', 'stock_status' => 'outofstock', 'paginate' => true]);
-                $outCount = (int) ($outResult->total ?? 0);
-            }
-            $storedKeyExists = (string) get_option('osh_feed_key') !== '';
-            $lastText = is_array($last) && !empty($last['built_at']) ? (string) $last['built_at'] : 'هنوز در این نشست ساخته نشده';
-            $lastItems = is_array($last) ? (int) ($last['items'] ?? 0) : 0;
-            $lastPages = is_array($last) ? (int) ($last['pages'] ?? 0) : 0;
-            ?>
-            <section class="osh-panel">
-                <h2>وضعیت ترب در نسخه ۱</h2>
-                <p class="osh-help">طبق ADR-010، ترب خارج از محدوده نسخه ۱ است. این صفحه فقط برای شفافیت و حفظ داده‌های موجود نگه داشته شده و قابلیت جدیدی ارائه نمی‌کند. داده‌های ترب (قیمت‌های کانال، تخصیص‌ها و ردیف‌های وضعیت) حذف نشده‌اند.</p>
-                <ul class="osh-list">
-                    <li>وضعیت endpoint فید: <strong><?php echo $enabled ? 'فعال در حالت سازگاری قدیمی (opt-in)' : 'غیرفعال (پیش‌فرض؛ HTTP 410)'; ?></strong></li>
-                    <li>کلید قدیمی فید: <strong><?php echo $storedKeyExists ? 'حفظ شده؛ در URL یا صفحه نمایش داده نمی‌شود' : 'وجود ندارد'; ?></strong></li>
-                    <li>محصولات منتشرشده: <strong><?php echo esc_html(number_format_i18n($count)); ?></strong></li>
-                    <li>محصولات ناموجود: <strong><?php echo esc_html(number_format_i18n($outCount)); ?></strong> — این محصولات در فید قدیمی (در صورت فعال‌سازی صریح) حذف می‌شوند و با موجودی صفر منتشر نمی‌شوند.</li>
-                    <li>آخرین ساخت فید (فقط در حافظه موقت): <strong><?php echo esc_html($lastText); ?></strong> — <?php echo esc_html(number_format_i18n($lastItems)); ?> محصول در <?php echo esc_html(number_format_i18n($lastPages)); ?> صفحه</li>
-                    <li>ساختار فید قدیمی: RSS/XML؛ فقط محصولات منتشرشده، موجود، دارای تصویر و قیمت معتبر کانال (در صورت فعال‌سازی صریح).</li>
-                </ul>
-                <p class="osh-help">پذیرش فروشگاه در ترب <strong>NOT TESTED</strong> و خارج از محدوده نسخه ۱ است. در حالت سازگاری قدیمی، endpoint کلید را از هدر <code>X-OSH-Feed-Key</code> (یا پارامتر قدیمی) می‌پذیرد، محدودیت نرخ دارد، خروجی را موقتاً کش می‌کند و در هر درخواست GET هیچ Option را تغییر نمی‌دهد.</p>
-            </section>
-            <?php
-        });
+        $connector = OSH_Connector_Registry::get($key);
+        if (!$connector) {
+            return;
+        }
+        $label = $connector->label();
+        $token = self::channelToken($key);
+        $channel = self::channel($key);
+        $settings = $channel ? (json_decode((string) $channel->settings, true) ?: []) : [];
+        $status = $connector->status();
+        $products = self::wooActive() ? wc_get_products(['limit' => 20, 'return' => 'objects', 'status' => 'publish']) : [];
+        $preview = get_transient('osh_' . $key . '_preview_' . get_current_user_id());
+        $botHint = $key === 'telegram'
+            ? 'توکن ربات را از <strong>@BotFather</strong> در تلگرام بگیر'
+            : 'توکن بازوی بله را از <strong>@botfather</strong> در بله بگیر';
+        ?>
+        <section class="osh-panel">
+            <h2>اتصال <?php echo esc_html($label); ?></h2>
+            <p class="osh-help"><?php echo $botHint; ?> و وارد کن. توکن رمزنگاری‌شده و فقط برای مدیر فروشگاه قابل مشاهده است. <span class="osh-pill <?php echo esc_attr($token ? 'ok' : 'muted'); ?>"><?php echo esc_html($token ? 'توکن ذخیره شده' : 'بدون توکن'); ?></span> <span class="osh-pill <?php echo esc_attr($status['verified'] ? 'ok' : 'muted'); ?>"><?php echo esc_html($status['detail']); ?></span></p>
+            <p class="osh-help">«آزمایش اتصال و دسترسی کانال» اعتبار توکن را بررسی می‌کند و سپس تأیید می‌کند که همین ربات به کانال/گروه مقصد دسترسی انتشار دارد. موفقیت این آزمایش به معنی ارسال پیام آزمایشی نیست.</p>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                <?php wp_nonce_field('osh_save_' . $key, 'osh_nonce'); ?>
+                <input type="hidden" name="action" value="osh_save_<?php echo esc_attr($key); ?>">
+                <div class="osh-fields">
+                    <label>توکن ربات<input type="password" name="token" value="" placeholder="<?php echo esc_attr($token ? 'ذخیره شده؛ برای تغییر وارد کن' : '123456:ABC...'); ?>" autocomplete="off"></label>
+                    <label>کانال یا گروه مقصد<input type="text" name="chat_id" value="<?php echo esc_attr($settings['chat_id'] ?? ''); ?>" placeholder="@mychannel یا -100..."></label>
+                </div>
+                <button class="button button-primary">ذخیره اتصال</button>
+            </form>
+            <div class="osh-inline">
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_test_' . $key, 'osh_nonce'); ?><input type="hidden" name="action" value="osh_test_<?php echo esc_attr($key); ?>"><button class="button button-secondary" <?php disabled(!$token); ?>>آزمایش اتصال و دسترسی کانال</button></form>
+            </div>
+            <?php if ($products) : ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_preview_' . $key, 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_preview_<?php echo esc_attr($key); ?>">
+                    <div class="osh-fields">
+                        <label>محصول برای انتشار<select name="product_id"><?php foreach ($products as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?></option><?php endforeach; ?></select></label>
+                    </div>
+                    <button class="button button-secondary">پیش‌نمایش پیام</button>
+                </form>
+            <?php endif; ?>
+            <?php if ($preview) : ?>
+                <div class="osh-preview">
+                    <?php if (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
+                    <pre class="osh-caption"><?php echo esc_html($preview['caption']); ?></pre>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <?php wp_nonce_field('osh_publish_' . $key, 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_publish_<?php echo esc_attr($key); ?>">
+                        <input type="hidden" name="product_id" value="<?php echo esc_attr($preview['id']); ?>">
+                        <button class="button button-primary" <?php disabled(!$token); ?>>ارسال این پیام به <?php echo esc_html($label); ?></button>
+                    </form>
+                </div>
+            <?php endif; ?>
+        </section>
+        <?php
     }
 
     public static function pageGuide(): void
@@ -1921,7 +1947,7 @@ final class OSH_Plugin
             ['قیمت‌گذاری گروهی', 'در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود.', ['قیمت', 'تخفیف']],
             ['موجودی', 'با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است.', ['انبار', 'موجودی']],
             ['اتصال تلگرام', 'توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود.', ['تلگرام', 'کانال']],
-            ['ترب (منسوخ)', 'ترب خارج از محدوده نسخه ۱ است و فید قدیمی به‌صورت پیش‌فرض غیرفعال است. داده‌های موجود حذف نمی‌شوند و پذیرش ترب NOT TESTED است.', ['ترب', 'فید', 'منسوخ']],
+            ['اتصال بله', 'توکن بازو را از @botfather در بله بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. بله از همان قرارداد تلگرام استفاده می‌کند؛ انتشار و ویرایش پیام پشتیبانی می‌شود و توکن رمزنگاری ذخیره می‌شود.', ['بله', 'کانال', 'انتشار']],
             ['رفع خطاهای رایج', 'اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید.', ['خطا', 'پشتیبانی']]
         ];
         self::shell('راهنمای افزونه', 'مرجع دائمی آموزش و رفع مشکل', function () use ($sections): void {
@@ -2536,8 +2562,8 @@ final class OSH_Plugin
         return $winner === null ? null : $matched[$winner];
     }
 
-    /** SEO-friendly Persian caption: title, trimmed summary, price, link and category hashtags. */
-    public static function telegramCaption($product): string
+    /** SEO-friendly Persian caption: title, trimmed summary, channel price, link and hashtags. */
+    public static function channelCaption($product, string $channel): string
     {
         $title = trim($product->get_name());
         $short = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $product->get_short_description())));
@@ -2547,7 +2573,7 @@ final class OSH_Plugin
         if (mb_strlen($short) > 180) {
             $short = mb_substr($short, 0, 177) . '…';
         }
-        $price = self::channelPriceText($product, 'telegram');
+        $price = self::channelPriceText($product, $channel);
         $terms = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'names']);
         $tags = implode(' ', array_map(static fn ($name) => '#' . preg_replace('/\s+/u', '_', trim($name)), array_slice((array) $terms, 0, 3)));
         $lines = [$title, '', $short, '', '💰 ' . trim($price), $product->is_in_stock() ? '📦 موجود' : '⛔ ناموجود', '🔗 ' . get_permalink($product->get_id())];
@@ -2556,6 +2582,12 @@ final class OSH_Plugin
             $lines[] = $tags;
         }
         return trim(implode("\n", $lines));
+    }
+
+    /** Backward-compatible Telegram caption. */
+    public static function telegramCaption($product): string
+    {
+        return self::channelCaption($product, 'telegram');
     }
 
     public const MARKET_INDICATORS = [
@@ -2696,15 +2728,25 @@ final class OSH_Plugin
 
     public static function previewTelegram(): void
     {
-        self::guard('osh_nonce', 'osh_preview_telegram');
+        self::previewMessaging('telegram');
+    }
+
+    public static function previewBale(): void
+    {
+        self::previewMessaging('bale');
+    }
+
+    private static function previewMessaging(string $key): void
+    {
+        self::guard('osh_nonce', 'osh_preview_' . $key);
         $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
         if (!$product) {
             self::redirect('osh-channels', 'محصول انتخاب‌شده پیدا نشد.', 'error');
         }
-        set_transient('osh_tg_preview_' . get_current_user_id(), [
+        set_transient('osh_' . $key . '_preview_' . get_current_user_id(), [
             'id' => $product->get_id(),
             'name' => $product->get_name(),
-            'caption' => self::telegramCaption($product),
+            'caption' => self::channelCaption($product, $key),
             'image' => wp_get_attachment_image_url($product->get_image_id(), 'large')
         ], 10 * MINUTE_IN_SECONDS);
         self::redirect('osh-channels', 'پیش‌نمایش پیام آماده است.');
@@ -2714,27 +2756,51 @@ final class OSH_Plugin
 
     public static function saveTelegram(): void
     {
-        self::guard('osh_nonce', 'osh_save_telegram');
-        $existing = self::channel('telegram');
-        $settings = $existing ? json_decode((string) $existing->settings, true) : [];
+        self::saveMessagingChannel('telegram');
+    }
+
+    public static function saveBale(): void
+    {
+        self::saveMessagingChannel('bale');
+    }
+
+    private static function saveMessagingChannel(string $key): void
+    {
+        $connector = OSH_Connector_Registry::get($key);
+        self::guard('osh_nonce', 'osh_save_' . $key);
+        $existing = self::channel($key);
+        $settings = $existing ? (json_decode((string) $existing->settings, true) ?: []) : [];
         $token = sanitize_text_field(wp_unslash($_POST['token'] ?? ''));
         if ($token !== '') {
             $settings['token'] = self::encrypt($token);
         }
         $settings['chat_id'] = sanitize_text_field(wp_unslash($_POST['chat_id'] ?? ''));
-        self::updateChannel('telegram', $settings, !empty($settings['token']) ? 'active' : 'inactive');
-        self::audit('telegram_saved', 'channel', 0, ['has_token' => !empty($settings['token']), 'chat_id' => $settings['chat_id']]);
-        self::redirect('osh-channels', 'تنظیمات تلگرام ذخیره شد.');
+        // A changed token or destination invalidates earlier verification proof.
+        delete_option('osh_' . $key . '_verification');
+        self::updateChannel($key, $settings, !empty($settings['token']) ? 'active' : 'inactive');
+        self::audit($key . '_saved', 'channel', 0, ['has_token' => !empty($settings['token']), 'chat_id' => $settings['chat_id']]);
+        self::redirect('osh-channels', 'تنظیمات ' . ($connector ? $connector->label() : $key) . ' ذخیره شد.');
     }
 
     public static function testTelegram(): void
     {
-        self::guard('osh_nonce', 'osh_test_telegram');
-        $connector = OSH_Connector_Registry::get('telegram');
-        $result = $connector ? $connector->test() : ['ok' => false, 'error' => 'کانکتور تلگرام ثبت نشده است.'];
+        self::testMessagingChannel('telegram');
+    }
+
+    public static function testBale(): void
+    {
+        self::testMessagingChannel('bale');
+    }
+
+    private static function testMessagingChannel(string $key): void
+    {
+        self::guard('osh_nonce', 'osh_test_' . $key);
+        $connector = OSH_Connector_Registry::get($key);
+        $label = $connector ? $connector->label() : $key;
+        $result = $connector ? $connector->test() : ['ok' => false, 'error' => 'کانکتور ' . $label . ' ثبت نشده است.'];
         $ok = !empty($result['ok']);
-        self::audit('telegram_test', 'channel', 0, ['ok' => $ok, 'detail' => $ok ? ($result['detail'] ?? '') : ($result['error'] ?? '')]);
-        self::redirect('osh-channels', $ok ? ($result['detail'] ?? 'اتصال تلگرام تأیید شد.') : 'اتصال تلگرام ناموفق: ' . ($result['error'] ?? 'خطای نامشخص'), $ok ? 'success' : 'error');
+        self::audit($key . '_test', 'channel', 0, ['ok' => $ok, 'detail' => $ok ? ($result['detail'] ?? '') : ($result['error'] ?? '')]);
+        self::redirect('osh-channels', $ok ? ($result['detail'] ?? 'اتصال ' . $label . ' تأیید شد.') : 'اتصال ' . $label . ' ناموفق: ' . ($result['error'] ?? 'خطای نامشخص'), $ok ? 'success' : 'error');
     }
 
     /** Cancels a queued job; an in-flight request is never claimed as stopped. */
@@ -2770,16 +2836,24 @@ final class OSH_Plugin
             return;
         }
         $wpdb->delete(self::table('channel_product_state'), ['product_id' => $parentId]);
-        foreach (['sync:telegram:' . $parentId, 'publish:telegram:' . $parentId] as $dedupeKey) {
-            foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status = 'pending'", $dedupeKey)) as $jobId) {
-                self::cancelJob((int) $jobId);
+        foreach (self::messagingChannelKeys() as $channelKey) {
+            foreach (['sync:' . $channelKey . ':' . $parentId, 'publish:' . $channelKey . ':' . $parentId] as $dedupeKey) {
+                foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status = 'pending'", $dedupeKey)) as $jobId) {
+                    self::cancelJob((int) $jobId);
+                }
             }
         }
     }
 
+    /** @return string[] */
+    private static function messagingChannelKeys(): array
+    {
+        return ['telegram', 'bale'];
+    }
+
     /**
-     * A saved product that already has a published Telegram post gets one
-     * deduplicated sync job. Pending publishes win over syncs.
+     * A saved product that already has a published messenger post gets one
+     * deduplicated sync job per messenger. Pending publishes win over syncs.
      */
     public static function queueChannelSync(int $productId): void
     {
@@ -2788,41 +2862,54 @@ final class OSH_Plugin
             return;
         }
         $parentId = $product->is_type('variation') ? (int) $product->get_parent_id() : (int) $product->get_id();
-        $state = OSH_Channel_State::get($parentId, 0, 'telegram');
-        if (!$state || $state->state !== 'published') {
-            return;
-        }
         global $wpdb;
-        $publishing = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status IN ('pending','running')",
-            'publish:telegram:' . $parentId
-        ));
-        if ($publishing) {
-            return;
+        foreach (self::messagingChannelKeys() as $channelKey) {
+            $state = OSH_Channel_State::get($parentId, 0, $channelKey);
+            if (!$state || $state->state !== 'published') {
+                continue;
+            }
+            $publishing = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status IN ('pending','running')",
+                'publish:' . $channelKey . ':' . $parentId
+            ));
+            if ($publishing) {
+                continue;
+            }
+            self::enqueue($channelKey, 'sync_product', ['product_id' => $parentId], 'sync:' . $channelKey . ':' . $parentId);
         }
-        self::enqueue('telegram', 'sync_product', ['product_id' => $parentId], 'sync:telegram:' . $parentId);
     }
 
     public static function publishTelegram(): void
     {
-        self::guard('osh_nonce', 'osh_publish_telegram');
-        $connector = OSH_Connector_Registry::get('telegram');
+        self::publishMessagingChannel('telegram');
+    }
+
+    public static function publishBale(): void
+    {
+        self::publishMessagingChannel('bale');
+    }
+
+    private static function publishMessagingChannel(string $key): void
+    {
+        self::guard('osh_nonce', 'osh_publish_' . $key);
+        $connector = OSH_Connector_Registry::get($key);
+        $label = $connector ? $connector->label() : $key;
         $status = $connector ? $connector->status() : ['configured' => false];
         $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
         if (empty($status['configured'])) {
-            self::redirect('osh-channels', 'توکن یا کانال مقصد تنظیم نشده است (BLOCKED).', 'error');
+            self::redirect('osh-channels', 'توکن یا کانال مقصد ' . $label . ' تنظیم نشده است (BLOCKED).', 'error');
         }
         if (!$product) {
             self::redirect('osh-channels', 'محصولی برای انتشار پیدا نشد.', 'error');
         }
-        $check = self::canPublish($product->get_id(), 'telegram');
+        $check = self::canPublish($product->get_id(), $key);
         if (!$check['ok']) {
             self::redirect('osh-channels', 'انتشار انجام نشد: ' . $check['reason'], 'error');
         }
-        $jobId = self::enqueue('telegram', 'publish_product', ['product_id' => $product->get_id()], 'publish:telegram:' . $product->get_id());
-        OSH_Channel_State::record($product->get_id(), 0, 'telegram', 'queued');
-        self::audit('telegram_publish_queued', 'product', $product->get_id(), ['job' => $jobId]);
-        self::redirect('osh-channels', 'انتشار محصول در صف قرار گرفت (شناسه ' . $jobId . ').');
+        $jobId = self::enqueue($key, 'publish_product', ['product_id' => $product->get_id()], 'publish:' . $key . ':' . $product->get_id());
+        OSH_Channel_State::record($product->get_id(), 0, $key, 'queued');
+        self::audit($key . '_publish_queued', 'product', $product->get_id(), ['job' => $jobId]);
+        self::redirect('osh-channels', 'انتشار محصول در ' . $label . ' در صف قرار گرفت (شناسه ' . $jobId . ').');
     }
 
     public static function applyPricing(): void
@@ -3585,7 +3672,7 @@ final class OSH_Plugin
             'type' => sanitize_key(wp_unslash($_POST['type'] ?? 'percent')),
             'amount' => $amountValue,
             'round_to' => max(1, min(1_000_000, (int) ($_POST['round_to'] ?? 1000))),
-            'channels' => implode(',', array_values(array_intersect(['woocommerce', 'telegram', 'torob'], array_map('sanitize_key', (array) ($_POST['channels'] ?? []))))),
+            'channels' => implode(',', array_values(array_intersect(['woocommerce', 'telegram', 'bale'], array_map('sanitize_key', (array) ($_POST['channels'] ?? []))))),
             'category_id' => (int) ($_POST['category'] ?? 0),
             'show_label' => isset($_POST['show_label']) ? 1 : 0,
             'show_strikethrough' => isset($_POST['show_strikethrough']) ? 1 : 0
@@ -4016,7 +4103,7 @@ final class OSH_Plugin
                     <input type="hidden" name="page" value="osh-history">
                     <select name="channel">
                         <option value="">همه کانال‌ها</option>
-                        <?php foreach (['woocommerce' => 'ووکامرس', 'telegram' => 'تلگرام', 'torob' => 'ترب', 'market' => 'بازار'] as $key => $label) : ?>
+                        <?php foreach (['woocommerce' => 'ووکامرس', 'telegram' => 'تلگرام', 'bale' => 'بله', 'market' => 'بازار'] as $key => $label) : ?>
                             <option value="<?php echo esc_attr($key); ?>" <?php selected($channel, $key); ?>><?php echo esc_html($label); ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -4359,7 +4446,7 @@ final class OSH_Plugin
         self::guard('osh_nonce', 'osh_save_channel_rule');
         global $wpdb;
         $channel = sanitize_key(wp_unslash($_POST['channel'] ?? ''));
-        if (!in_array($channel, ['telegram', 'torob', 'woocommerce'], true)) {
+        if (!in_array($channel, ['telegram', 'bale', 'woocommerce'], true)) {
             self::redirect('osh-pricing', 'کانال نامعتبر است.', 'error');
         }
         $mode = in_array($_POST['mode'] ?? '', ['percent', 'fixed', 'set'], true) ? $_POST['mode'] : 'percent';
@@ -4809,168 +4896,6 @@ final class OSH_Plugin
         self::redirect('osh-inventory', $message);
     }
 
-    /* ---------- Torob feed (deprecated legacy, gated per ADR-010) ---------- */
-
-    /** Torob is out of v1 scope; the legacy feed requires explicit opt-in. */
-    public static function torobFeedEnabled(): bool
-    {
-        return get_option('osh_torob_feed_enabled') === 'yes';
-    }
-
-    /** Per-client sliding-window counter for the legacy feed endpoint. */
-    public static function torobRequestAllowed(string $clientId, string $storedKey): bool
-    {
-        $limit = max(1, min(120, (int) apply_filters('osh_torob_rate_limit', 10)));
-        $key = 'osh_tr_' . substr(hash('sha256', $clientId . '|' . $storedKey), 0, 24);
-        $count = (int) get_transient($key);
-        if ($count >= $limit) {
-            return false;
-        }
-        set_transient($key, $count + 1, MINUTE_IN_SECONDS);
-        return true;
-    }
-
-    /**
-     * Builds the legacy Torob RSS body with bounded pagination. It never writes
-     * persistent options; only a short-lived transient records build metadata.
-     */
-    public static function torobFeedXml(): string
-    {
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        $xml .= '<rss version="2.0"><channel><title>' . esc_html(get_bloginfo('name')) . '</title><link>' . esc_url(home_url('/')) . '</link><description>فید محصولات برای ترب</description>';
-        $page = 1;
-        $emitted = 0;
-        $pagesRead = 0;
-        $maxPages = max(1, min(1000, (int) apply_filters('osh_torob_max_pages', 1000)));
-        do {
-            $result = wc_get_products(['limit' => 100, 'page' => $page, 'status' => 'publish', 'return' => 'objects', 'paginate' => true]);
-            $pagesRead++;
-            $products = is_object($result) && isset($result->products) ? $result->products : (array) $result;
-            foreach ($products as $product) {
-                if (OSH_Automation::isBlocked((int) $product->get_id(), 'torob')) {
-                    continue;
-                }
-                $parentShare = OSH_Allocations::available($product->get_id(), 0, 'torob');
-                $parentSellable = OSH_Allocations::physical($product->get_id(), 0);
-                if ($parentShare !== null && ($parentShare <= 0 || $parentSellable === null || $parentShare > $parentSellable)) {
-                    continue; // the channel share is zero, unverified or over stock
-                }
-                $price = '';
-                if ($product->is_type('variable')) {
-                    $variationPrices = [];
-                    foreach ($product->get_children() as $variationId) {
-                        $variation = wc_get_product($variationId);
-                        if (!$variation || !$variation->is_in_stock()) {
-                            continue;
-                        }
-                        $variationShare = OSH_Allocations::available($product->get_id(), (int) $variationId, 'torob');
-                        $effective = $variationShare ?? $parentShare;
-                        $sellable = OSH_Allocations::physical($product->get_id(), (int) $variationId);
-                        if ($effective !== null && ($effective <= 0 || $sellable === null || $effective > $sellable)) {
-                            continue;
-                        }
-                        $variationPrice = self::channelPrice($product->get_id(), 'torob', (int) $variationId);
-                        if ($variationPrice !== null && $variationPrice > 0) {
-                            $variationPrices[] = $variationPrice;
-                        }
-                    }
-                    if (!$variationPrices) {
-                        continue;
-                    }
-                    $price = (string) min($variationPrices);
-                } else {
-                    if (!$product->is_in_stock()) {
-                        continue;
-                    }
-                    $channelPrice = self::channelPrice($product->get_id(), 'torob');
-                    if ($channelPrice === null || $channelPrice <= 0) {
-                        continue;
-                    }
-                    $price = (string) $channelPrice;
-                }
-                if ($price === '' || $product->get_image_id() === 0) {
-                    continue; // incomplete products are intentionally excluded
-                }
-                $xml .= '<item>';
-                $xml .= '<title>' . esc_html($product->get_name()) . '</title>';
-                $xml .= '<link>' . esc_url(get_permalink($product->get_id())) . '</link>';
-                $xml .= '<guid>' . esc_html($product->get_sku() ?: (string) $product->get_id()) . '</guid>';
-                $xml .= '<description>' . esc_html(wp_strip_all_tags($product->get_short_description())) . '</description>';
-                $xml .= '<g:price xmlns:g="http://base.google.com/ns/1.0">' . esc_html($price) . ' IRT</g:price>';
-                $xml .= '<g:availability xmlns:g="http://base.google.com/ns/1.0">in stock</g:availability>';
-                $xml .= '<g:image_link xmlns:g="http://base.google.com/ns/1.0">' . esc_url(wp_get_attachment_url($product->get_image_id())) . '</g:image_link>';
-                $xml .= '</item>';
-                $emitted++;
-            }
-            $maxNumPages = is_object($result) && isset($result->max_num_pages) ? (int) $result->max_num_pages : 1;
-            $page++;
-        } while ($page <= $maxNumPages && $page <= $maxPages);
-        $xml .= '</channel></rss>';
-        set_transient('osh_torob_feed_last', [
-            'built_at' => current_time('mysql'),
-            'pages' => $pagesRead,
-            'items' => $emitted,
-        ], 15 * MINUTE_IN_SECONDS);
-        return $xml;
-    }
-
-    /**
-     * Pure response builder for the legacy endpoint (testable without exit()).
-     *
-     * @return array{status:int, headers:array<string,string>, body:string}
-     */
-    public static function torobFeedResponse(): array
-    {
-        $baseHeaders = [
-            'X-Content-Type-Options' => 'nosniff',
-            'X-Robots-Tag' => 'noindex, nofollow',
-            'Cache-Control' => 'no-store, max-age=0',
-        ];
-        if (!self::torobFeedEnabled()) {
-            return ['status' => 410, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8'], 'body' => 'Torob feed is deprecated and disabled (ADR-010). Existing data is preserved.'];
-        }
-        if (!self::wooActive()) {
-            return ['status' => 503, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8'], 'body' => 'woocommerce is not active'];
-        }
-        $stored = (string) get_option('osh_feed_key');
-        $headerKey = isset($_SERVER['HTTP_X_OSH_FEED_KEY']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_X_OSH_FEED_KEY'])) : '';
-        $queryKey = isset($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
-        $provided = $headerKey !== '' ? $headerKey : $queryKey;
-        if ($stored === '' || $provided === '' || !hash_equals($stored, $provided)) {
-            return ['status' => 403, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8'], 'body' => 'forbidden'];
-        }
-        $client = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
-        if (!self::torobRequestAllowed($client, $stored)) {
-            return ['status' => 429, 'headers' => $baseHeaders + ['Content-Type' => 'text/plain; charset=utf-8', 'Retry-After' => '60'], 'body' => 'too many requests'];
-        }
-        $cacheKey = 'osh_tfc_' . substr(hash('sha256', home_url('/') . '|' . $stored), 0, 24);
-        $xml = get_transient($cacheKey);
-        if (!is_string($xml) || $xml === '') {
-            $xml = self::torobFeedXml();
-            set_transient($cacheKey, $xml, max(30, (int) apply_filters('osh_torob_cache_seconds', 10 * MINUTE_IN_SECONDS)));
-        }
-        return [
-            'status' => 200,
-            'headers' => $baseHeaders + [
-                'Content-Type' => 'application/rss+xml; charset=utf-8',
-            ],
-            'body' => $xml,
-        ];
-    }
-
-    public static function torobEndpoint(): void
-    {
-        if (empty($_GET['osh_torob_feed'])) {
-            return;
-        }
-        $response = self::torobFeedResponse();
-        status_header($response['status']);
-        foreach ($response['headers'] as $name => $value) {
-            header($name . ': ' . $value);
-        }
-        echo $response['body'];
-        exit;
-    }
 }
 
 register_activation_hook(OSH_FILE, [OSH_Plugin::class, 'activate']);

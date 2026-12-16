@@ -24,13 +24,13 @@
 | Channel health never infers a connection from a stored token | PASS |
 | Connector registry only accepts server-side code, never a user-supplied class | PASS (registration is a PHP API) |
 | CSV export requires nonce+capability and uses validated dates/sanitized channel in the filename | PASS |
-| Rate limiting on the feed | FAIL |
+| Live channel rate limiting | NOT TESTED (queue retries 429; no live messenger token) |
 | Independent penetration test | NOT TESTED |
 | WordPress security plugin compatibility | NOT TESTED |
 
 ## Known risks
 - The encryption key is derived from `wp-config.php`; if that file leaks, stored tokens can be decrypted.
-- The Torob feed key travels in the URL and may appear in proxy or browser logs.
+- Messenger tokens are redacted from transport errors, but third-party API logs and CDN/proxy layers are outside this review.
 - Third-party channel APIs are outside this review.
 
 ## Verdict

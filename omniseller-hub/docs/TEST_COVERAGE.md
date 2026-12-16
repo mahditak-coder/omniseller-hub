@@ -69,14 +69,14 @@
 | رزرو و آزادسازی موجودی | `test-reservations.php` | PASS (۵/۵) |
 | تخصیص موجودی کانال | `test-allocations.php` | PASS (۱۱/۱۱) |
 | سفارش ووکامرس، لغو، بازپرداخت جزئی و Marhooi | `test-orders.php` | PASS (۱۱/۱۱) |
-| HPOS | `test-orders.php`, `test-phase2.php`, `test-phase7b.php` + همه مجموعه‌ها | **HPOS فعال: PASS · HPOS غیرفعال/Legacy: PASS (هر دو ۲۳ مجموعه / ۴۴۰ بررسی؛ مهاجرت بین حالت‌ها NOT TESTED)** |
+| HPOS | `test-orders.php`, `test-phase2.php`, `test-phase7b.php` + همه مجموعه‌ها | **HPOS فعال: PASS · HPOS غیرفعال/Legacy: PASS (هر دو ۲۳ مجموعه / ۴۵۷ بررسی؛ مهاجرت بین حالت‌ها NOT TESTED)** |
 | Uninstall و حفظ داده | `test-uninstall.php` + اجرای دورانداختنی مستند | PASS (۱۴/۱۴ + اجرای واقعی حذف با Opt-in روی DB دورانداختنی و بازگردانی کامل پشتیبان) |
-| کنترل Nonce و دسترسی، Guard، رمزنگاری، صفحه‌بندی | `test-security.php` | PASS (۱۶/۱۶) |
+| کنترل Nonce و دسترسی، Guard، رمزنگاری، صفحه‌بندی | `test-security.php` | PASS (۱۵/۱۵) |
+| بله: ثبت Connector، ذخیره رمزنگاری‌شده، آزمایش اتصال، انتشار/ویرایش، قیمت مستقل و پاک‌سازی کانال منسوخ | `test-bale.php` | PASS (۲۹/۲۹ با HTTP جعلی) |
 | رابط کاربری، RTL، موبایل، فونت، نشت CSS، اتوماسیون/کانال‌ها/گزارش‌ها | `tests/browser/cdp-smoke.mjs` | PASS (۳۳/۳۳ در اجرای تکمیل با ۲۵ محصول؛ گروه شرطی در کاتالوگ کوچک SKIP می‌شود) |
 | اعتبارسنجی قیمت/کمپین/CSV/تنظیمات Uninstall و هندلرهای واقعی | `test-completion.php` | PASS (۵۷/۵۷) |
 | ارسال زنده تلگرام | — | **BLOCKED (توکن/دسترسی)** |
-| اتصال بله | — | **NOT IMPLEMENTED (فقط Feasibility)** |
-| پذیرش ترب | — | **NOT TESTED (خارج از Scope v1)** |
+| تحویل زنده بله | — | **BLOCKED (توکن/دسترسی)** |
 | مقیاس ۱۰ هزار محصول / ۱۰٬۰۰۰ سفارش گزارش | — | **NOT TESTED (کران منطقی تست شده؛ بنچمارک بار واقعی انجام نشده)** |
 | بازبینی امنیتی مستقل | — | **NOT TESTED** |
 | Standards وردپرس (PHPCS/WPCS) | — | **NOT TESTED (ابزار نصب نشده)** |

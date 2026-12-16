@@ -1,7 +1,7 @@
 # Architecture
 
 ## Layers
-- `omniseller-hub.php` bootstrap: constants, schema, admin menu, handlers, Torob endpoint.
+- `omniseller-hub.php` bootstrap: constants, schema, admin menu, handlers and channel admin pages.
 - `includes/class-osh-upgrades.php` versioned, restartable schema migrations and integrity checks.
 - `includes/class-osh-pricing.php` pure pricing domain (unit tested, no WordPress dependency in tests).
 - `includes/class-osh-inventory.php` stock mirror, reservations, warehouse ledger.
@@ -10,7 +10,7 @@
 - `assets/admin.css` design system for the admin UI.
 
 ## Tables (prefix `wp_osh_`)
-- `channels` per-channel settings (Telegram token encrypted, chat id) and status.
+- `channels` per-channel settings (messenger token encrypted, chat id) and status.
 - `audit` every privileged operation with user id and JSON details.
 - `jobs` outbound channel operations with status/attempts/error.
 - `inventory` stock per product/variation/warehouse with reservations.
@@ -66,15 +66,14 @@
 ## Flows
 1. Admin action -> `guard()` (capability + nonce) -> domain work -> `audit()` -> redirect with a real notice.
 2. Pricing: WooCommerce CRUD (`wc_get_products`, `$product->save()`), pure math in `OSH_Pricing`.
-3. Telegram: token decrypted at use time, `wp_remote_post`, result stored in `jobs`.
-4. Torob: signed-key RSS endpoint reading published products with price and image.
+3. Messengers (Telegram and Bale): token decrypted at use time, `wp_remote_post` to the messenger host, result stored in `jobs` and `channel_product_state`.
 
 ## Channel allocations
 - `channel_allocations` stores an explicit stock share per product/variation/channel. Writes run in a transaction that locks the primary stock row, so concurrent requests cannot oversubscribe; the sum across channels cannot exceed sellable stock.
 - No row for an item means unrestricted (legacy). An explicit zero blocks `canPublish()` for that channel.
 - Stock can drop after allocation, so `OSH_Allocations::conflicts()` reports over-allocation in the sync center instead of silently trusting the old share.
 - `canPublish()` blocks an explicit zero, a positive share above stock, and variation shares that leave no eligible variation. Allocation rows override or inherit the parent share.
-- The Torob feed reads the catalog 100 products at a time, skips out-of-stock items and items whose channel share is zero/over stock, and records item/page counts. Allocations are advisory caps; they do not push stock to external channels.
+- Allocations are advisory caps; they do not push stock to external channels. `canPublish()` still enforces an explicit zero and over-allocation per channel.
 
 ## Reports
 - `reportFilters()` is the single validator for the page and the CSV export: dates must be `Y-m-d`, reversed ranges are swapped, invalid input falls back to the last 30 days, and a range is capped at 366 days.
@@ -91,7 +90,8 @@
 
 ## Connector contract
 - `includes/class-osh-connectors.php` defines `OSH_Connector_Contract` with `key()`, `label()`, `capabilities()`, `status()`, `test()` and `deliver()`.
-- `OSH_Connector_Registry` holds the built-ins (WooCommerce, Telegram, Torob) and exposes `register()` so an add-on can add a channel from server-side PHP on `init`.
+- `OSH_Messaging_Connector` owns the Telegram-compatible transport (send, edit, verification) and each messenger supplies only its API host, label and storage key.
+- `OSH_Connector_Registry` holds the built-ins (WooCommerce, Telegram, Bale) and exposes `register()` so an add-on can add a channel from server-side PHP on `init`.
 - `status()` returns `configured` separately from `verified`. Verified requires real evidence (a successful job or a working native integration), never the presence of a secret.
 - Jobs dispatch through `deliver()`; unsupported actions fail explicitly instead of succeeding by default.
 

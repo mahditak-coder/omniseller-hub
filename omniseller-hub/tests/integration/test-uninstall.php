@@ -31,7 +31,7 @@ preg_match_all('/CREATE TABLE \{\$p\}([a-z_]+)/', $main, $matches);
 $declared = array_values(array_unique($matches[1]));
 $missing = array_values(array_filter($declared, fn ($table) => !str_contains($uninstall, "'{$table}'")));
 osh_check('every declared table is in the uninstall list', $missing === [], $missing);
-foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_delete_data_on_uninstall', 'osh_campaign_ownership_policies', 'osh_telegram_verification', 'osh_torob_feed_enabled'] as $option) {
+foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_delete_data_on_uninstall', 'osh_campaign_ownership_policies', 'osh_telegram_verification', 'osh_bale_verification'] as $option) {
     osh_check("uninstall handles {$option}", str_contains($uninstall, "'{$option}'"));
 }
 osh_check('uninstall cleans Action Scheduler hooks for the plugin group', str_contains($uninstall, "as_unschedule_all_actions") && str_contains($uninstall, "osh_campaign_catchup") && str_contains($uninstall, "osh_process_job"));

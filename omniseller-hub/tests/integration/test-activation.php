@@ -12,8 +12,10 @@ $engine = $wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.T
 osh_check('inventory uses InnoDB', strtolower((string) $engine) === 'innodb', $engine);
 osh_check('database version is checkpointed', get_option('osh_db_version') === OSH_VERSION, [get_option('osh_db_version'), OSH_VERSION]);
 osh_check('no upgrade failure is recorded', !get_option('osh_upgrade_failure'));
-$seeded = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('channels') . " WHERE channel_key IN ('woocommerce','telegram')");
-osh_check('core channels are seeded', $seeded === 2, $seeded);
+$seeded = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('channels') . " WHERE channel_key IN ('woocommerce','telegram','bale')");
+osh_check('core channels are seeded', $seeded === 3, $seeded);
+osh_check('retired channel is not seeded', OSH_Plugin::channel('torob') === null);
+osh_check('Bale channel is seeded and registered', OSH_Plugin::channel('bale') !== null && OSH_Connector_Registry::get('bale') !== null);
 osh_check('plugin is active', function_exists('is_plugin_active') && is_plugin_active('omniseller-hub/omniseller-hub.php'));
 
 if (class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')) {

@@ -20,7 +20,10 @@ try {
     osh_check('telegram declares publish and sync', in_array('push_product', $caps, true) && in_array('sync_product', $caps, true), $caps);
     osh_check('telegram does not claim order intake', !in_array('pull_orders', $caps, true), $caps);
     osh_check('woocommerce declares catalog', in_array('catalog', OSH_Connector_Registry::get('woocommerce')->capabilities(), true));
-    osh_check('bale is not registered', OSH_Connector_Registry::get('bale') === null);
+    $baleConnector = OSH_Connector_Registry::get('bale');
+    osh_check('bale is registered', $baleConnector !== null);
+    osh_check('bale declares the same publish/sync capabilities as telegram', $baleConnector && $baleConnector->capabilities() === $telegramConnector->capabilities(), $baleConnector ? $baleConnector->capabilities() : null);
+    osh_check('retired channel is no longer registered', OSH_Connector_Registry::get('torob') === null);
     osh_check('caption shows availability', str_contains(OSH_Plugin::telegramCaption($product), 'موجود'), OSH_Plugin::telegramCaption($product));
 
     // 2. Publish records the remote id and message kind.

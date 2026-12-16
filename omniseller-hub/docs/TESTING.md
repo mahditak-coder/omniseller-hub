@@ -122,15 +122,16 @@ bash omniseller-hub/tests/run-integration.sh
 | فاز ۶ | `test-phase6.php` | Workspace، Partial SKU، کمپین Variation و عملیات محصول |
 | فاز ۷A | `test-phase7a.php` | خطای مبهم HTTP، آزمون دسترسی تلگرام با HTTP جعلی، مالکیت صریح قیمت و Backfill، پایان کمپین، اعلان واقعی ایمیل و UI آن |
 | فاز ۷B | `test-phase7b.php` | گزارش فروش Canonical، چرخه کمپین، خلاصه اعلان‌ها و صداقت UI |
-| اصلاح RC | `test-remediation*.php` | قفل/ژورنال کمپین، مالکیت، Soft-block اتوماسیون، Cooldown، jdate، Telegram Redaction، Torob Gate/Rate Limit، صفحه‌بندی Queryها |
+| اصلاح RC | `test-remediation*.php` | قفل/ژورنال کمپین، مالکیت، Soft-block اتوماسیون، Cooldown، jdate، Telegram Redaction، صفحه‌بندی Queryها |
+| بله | `test-bale.php` | ثبت کانال، رمزنگاری توکن، اثبات اتصال، انتشار/ویرایش روی Host بله، قیمت مستقل، پاک‌سازی پیکربندی کانال منسوخ و رندر صفحه |
 | تکمیل | `test-completion.php` | اعتبارسنجی دسته/ارز/کمپین، CSV، تنظیمات Uninstall، هندلرهای واقعی قواعد و قیمت |
 | حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی در مجموعه خودکار) |
 
-ترتیب پیش‌فرض در `run-integration.sh` همه ۲۳ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries remediation-torob completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. مجموع فعلی ۲۳ مجموعه و ۴۴۰ بررسی است.
+ترتیب پیش‌فرض در `run-integration.sh` همه ۲۳ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries bale completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. مجموع فعلی ۲۳ مجموعه و ۴۵۷ بررسی است.
 
 ### نکته درباره ایمیل و HTTP در تست‌ها
 
-- تست‌های `test-phase7a.php` مسیر `wp_mail` را با فیلتر `pre_wp_mail` و تلگرام را با `pre_http_request` Mock می‌کنند؛ هیچ پیام/ایمیل واقعی ارسال نمی‌شود و این Mock جایگزین تست زنده نیست.
+- تست‌های `test-phase7a.php` مسیر `wp_mail` را با فیلتر `pre_wp_mail` و تلگرام را با `pre_http_request` Mock می‌کنند؛ `test-bale.php` همین کار را برای `https://tapi.bale.ai` انجام می‌دهد. هیچ پیام/ایمیل واقعی ارسال نمی‌شود و این Mock جایگزین تست زنده نیست.
 - در محیط Termux ممکن است خطای `sh: /usr/sbin/sendmail: inaccessible or not found` در مجموعه‌های قدیمی سفارش دیده شود؛ این خطای محیطی ازقبل‌موجود است.
 
 ## ۷. GitHub Actions

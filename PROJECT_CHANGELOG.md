@@ -49,3 +49,39 @@ All notable changes made during the completion mission are recorded here with co
 - Updated plugin docs: `omniseller-hub/docs/KNOWN_LIMITATIONS.md`, `TESTING.md`, `TEST_COVERAGE.md`; added `docs/COMPLETION-REPORT-2026-12-16.md`.
 - Pushed completion branch `completion/production-readiness-2026-12-16` to `origin`; code/package commit `b58e87f79bb14874b45627cdc3e7c623671a8341`. GitHub Actions run `49676777655` PASS all 3 jobs (PHP 8.1/8.3 lint+unit; WordPress integration + Chromium browser).
 - Final HEAD `461257ead70f7263628eb783f44c32f2895c8df5` pushed; GitHub Actions run `49677417537` PASS all 3 jobs. Direct raw download link published in owner summary.
+
+## 2026-12-16 — Session 3: retired channel fully removed + Bale complete
+
+### Branch and scope
+- Created dedicated branch `feature/torob-removal-bale-support` from `0418209c0d6a69eb3d81c7835ce2845af6d05495` (history preserved; no rewrite/force push).
+- Owner instruction supersedes ADR-010 gating: remove the retired marketplace channel completely and make Telegram + Bale the only supported messaging channels.
+- Added ADR-011; marked ADR-010 superseded in part; added decisions D-016/D-017/D-018.
+
+### Plugin changes
+- `includes/class-osh-connectors.php`: removed the retired connector; added shared `OSH_Messaging_Connector` (publish, edit, verification, redaction, HTTP classification) and `OSH_Bale_Connector` (`https://tapi.bale.ai`, own token storage/verification option); registry now WooCommerce/Telegram/Bale.
+- `omniseller-hub.php`:
+  - Removed endpoint hook, legacy feed methods, admin page, submenu, menu icon, dashboard readiness row, feed-key generation, feed transients and all retired channel options from selects/allowlists/labels.
+  - Added Bale save/test/preview/publish admin-post actions and a shared `messagingPanel()` rendering identical Telegram/Bale connection, test and preview forms.
+  - Added `channelToken()`, `channelCaption($product,$channel)`, channel-parameterized save/test/preview/publish helpers, per-messenger sync queueing and cancellation.
+  - Added `purgeRetiredChannelData()`: deletes retired channel row, price/automation rules and feed options/transients, sanitizes campaign channel lists; preserves channel prices, allocations, states, jobs and audit.
+- `includes/class-osh-upgrades.php`: `VERSION = 1.10.0`; added `1.10.0 => removeRetiredChannel` migration that re-runs install/seed and verifies retired channel is absent while Bale exists.
+- `uninstall.php`: removed retired feed options; added `osh_bale_verification`.
+- Plugin header/`OSH_VERSION`/readme stable tag = `1.10.0`; description/features now state complete Telegram + Bale support.
+
+### Tests and tooling
+- Deleted `test-remediation-torob.php`; added `test-bale.php` (29 checks: registry/label, encrypted settings, `getMe`/`getChat`/`getChatMember` proof, honest unsupported-member fallback, fingerprint invalidation, publish to Bale host, Bale-only state, independent Bale price, edit/sync, dedupe, config purge, channels page render/no retired label).
+- Updated `test-activation.php` (3 seeded channels, retired absent, Bale registered), `test-phase4.php` (Bale registered with identical capabilities; retired unregistered), `test-phase7a.php` (Bale fixture; version assertion uses `OSH_VERSION`), `test-allocations.php`, `test-uninstall.php`, `test-security.php` (follow delegated guard).
+- `run-integration.sh`: replaced `remediation-torob` with `bale`; 23 suites / 457 checks.
+- Updated `docs/ARCHITECTURE.md`, `KNOWN_LIMITATIONS.md`, `TEST_COVERAGE.md`, `TESTING.md`, `QA_REPORT.md`, `SECURITY_AUDIT.md`, `BALE-FEASIBILITY.md`, `readme.txt`; shipped docs contain no retired-channel mentions.
+
+### Verification executed (local disposable `runtime/ci-repro`)
+- PHP lint all files PASS; JS/Node syntax PASS; unit 107/107 PASS.
+- Integration HPOS enabled: 23 suites / 457 checks PASS, 0 failures.
+- Integration HPOS disabled/Legacy (`OSH_EXPECT_LEGACY_ORDERS=1`): 23 suites / 457 checks PASS, 0 failures; HPOS restored afterwards.
+- Chromium/CDP 1.10.0: 30/30 executed checks PASS, 1 conditional skip (catalog <2 pages on 6-product demo), 0 console/network errors.
+- Clean install from `dist/omniseller-hub-1.10.0.zip` (38 files): active 1.10.0, 18 tables, channels `woocommerce,telegram,bale`, db 1.10.0; activation/upgrade/bale/security/uninstall suites PASS.
+- Admin menu introspection: 11 OmniSeller items, no retired channel entry.
+- Artifact: `dist/omniseller-hub-1.10.0.zip`, 365,420 bytes, SHA-256 `c6b2e120be5c7df85d51acff568f8a91d388c37b242db3cb1c08b50b8f999a33`.
+
+### Documentation/control files
+- Updated `PROJECT_COMPLETION_STATUS.md`, `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md`, this changelog, ADR-010/ADR-011.

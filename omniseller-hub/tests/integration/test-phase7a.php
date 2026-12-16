@@ -268,7 +268,7 @@ try {
     $migStaleCampaignProduct = $make('MigStaleCampaign');
     $migCampaign = $makeCampaign($migCampaignProduct, 'telegram', 'percent', 10, 'running');
     $migStaleCampaign = $makeCampaign($migStaleCampaignProduct, 'telegram', 'percent', 10, 'ended');
-    $migRule = $makeRule($migRuleProduct, 'torob', 'percent', 10);
+    $migRule = $makeRule($migRuleProduct, 'bale', 'percent', 10);
     $wpdb->replace($CP, ['product_id' => $migCampaignProduct, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 90000, 'rule_id' => $migCampaign, 'updated_at' => current_time('mysql')]);
     $wpdb->insert($H, [
         'batch_id' => 'cmp_backfill_' . $suffix,
@@ -297,7 +297,7 @@ try {
         'status' => 'skipped',
     ]);
     $historyIds[] = (int) $wpdb->insert_id;
-    $wpdb->replace($CP, ['product_id' => $migRuleProduct, 'variation_id' => 0, 'channel_key' => 'torob', 'price' => 50000, 'rule_id' => $migRule, 'updated_at' => current_time('mysql')]);
+    $wpdb->replace($CP, ['product_id' => $migRuleProduct, 'variation_id' => 0, 'channel_key' => 'bale', 'price' => 50000, 'rule_id' => $migRule, 'updated_at' => current_time('mysql')]);
     $wpdb->replace($CP, ['product_id' => $migManualProduct, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 70000, 'rule_id' => 0, 'updated_at' => current_time('mysql')]);
 
     $legacy500 = (int) $wpdb->get_var("SELECT COALESCE(MAX(id), 0) FROM {$J}") + 1;
@@ -334,13 +334,13 @@ try {
     osh_check('legacy schema simulation removed ownership columns', !$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$CP} LIKE 'owner_type'")));
     update_option('osh_db_version', '1.8.0', false);
     $upgraded = OSH_Upgrades::ensure();
-    osh_check('1.9.0 migration completes on legacy schema', $upgraded === true && get_option('osh_db_version') === '1.9.0' && !get_option('osh_upgrade_failure'), [get_option('osh_db_version'), get_option('osh_upgrade_failure')]);
+    osh_check('migration completes on legacy schema', $upgraded === true && get_option('osh_db_version') === OSH_VERSION && !get_option('osh_upgrade_failure'), [get_option('osh_db_version'), get_option('osh_upgrade_failure')]);
     $columns = $wpdb->get_col("SHOW COLUMNS FROM {$CP}", 0);
     osh_check('migration adds owner_type and owner_id columns', in_array('owner_type', $columns, true) && in_array('owner_id', $columns, true), $columns);
 
     $row = OSH_Plugin::channelPriceRow($migCampaignProduct, 'telegram');
     osh_check('legacy running campaign row is backfilled as campaign-owned', $row && $row->owner_type === 'campaign' && (int) $row->owner_id === $migCampaign, $row);
-    $row = OSH_Plugin::channelPriceRow($migRuleProduct, 'torob');
+    $row = OSH_Plugin::channelPriceRow($migRuleProduct, 'bale');
     osh_check('legacy rule row is backfilled as rule-owned', $row && $row->owner_type === 'rule' && (int) $row->owner_id === $migRule, $row);
     $row = OSH_Plugin::channelPriceRow($migManualProduct, 'telegram');
     osh_check('legacy manual row is backfilled as manual', $row && $row->owner_type === 'manual' && (int) $row->owner_id === 0, $row);
@@ -357,7 +357,7 @@ try {
     OSH_Plugin::backfillChannelOwners();
     $row = OSH_Plugin::channelPriceRow($migExplicitProduct, 'telegram');
     osh_check('explicit ownership survives repeated backfill', $row && $row->owner_type === 'manual' && (int) $row->owner_id === 0, $row);
-    update_option('osh_db_version', '1.9.0', false);
+    update_option('osh_db_version', OSH_VERSION, false);
 
     // 4. Explicit ownership drives rule apply, campaign end recalculation and restoration.
     $lifeProduct = $make('Lifecycle');

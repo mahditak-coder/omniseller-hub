@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.9.0';
+    public const VERSION = '1.10.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -228,6 +228,15 @@ final class OSH_Upgrades
         $state = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('channel_product_state'), 0);
         if (!in_array('dedupe_key', $jobs, true) || !in_array('remote_kind', $state, true)) {
             throw new RuntimeException('channel sync columns');
+        }
+    }
+
+    /** v1.10.0: removes retired channel configuration and seeds the Bale channel. */
+    private static function removeRetiredChannel(): void
+    {
+        OSH_Plugin::installBase();
+        if (OSH_Plugin::channel('torob') !== null || OSH_Plugin::channel('bale') === null) {
+            throw new RuntimeException('torob removal');
         }
     }
 

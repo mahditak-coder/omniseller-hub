@@ -23,13 +23,13 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | Channel rule precedence: product > category > general, priority only inside a level (unit + live dry run) | PASS (7 unit, 6 integration) |
 | Order/refund inventory: paid deduction, Woo mirror, partial refund releases only refunded units, full release, refund audit, order reconcile retires consumed main holds | PASS (8/8) |
 | Durable price batch: paginated preview, queue-before-apply, worker apply, history linkage, undo, sale-price guard | PASS (11/11) |
-| Connector contract: registry, declared capabilities, proof-based status, Torob never verified, registration extension point | PASS (7/7) |
+| Connector contract: registry, declared capabilities, proof-based status, Bale registered, registration extension point | PASS (7/7) |
 | Sync center: inventory repair, reservation repair, failed-job requeue, stale-job surfacing, stale-batch recovery, page render, no false connection claim | PASS (8/8) |
 | Campaign conflicts: category expansion, category vs product, channel/date separation, variation vs parent, conflict map, apply blocking, blocked-start retry | PASS (14/14) |
 | Channel allocations: shared stock, sum cap, negative/unknown/wrong variation, explicit zero blocks publishing, over-allocation detection, page render | PASS (13/13) |
 | Allocation publish guards: positive share over stock, variation over-allocation, all-zero variation shares | PASS (5/5) |
 | Two concurrent allocation writers | PASS (exactly one, sum = sellable stock) |
-| Torob feed: paginated (2 pages), allocation-zero product excluded, only in-stock items, counts match | PASS (73 priced products, 72 emitted) |
+| Bale: registration, encrypted settings, connection proof, publish/edit on Bale host, independent channel price, purge of retired configuration | PASS (29/29, mocked HTTP) |
 | Channel rules pagination | PASS (limit 1 row vs 140 full) |
 | Reports: date/channel filters, 366-day cap, safe fallback, CSV rows match the DB, safe filename, page render | PASS (11/11) |
 | Admin shell and dashboard: desktop sidebar layout, mobile nav without page overflow, all key pages, RTL, no JS/network errors | PASS (24/24 browser checks) |
@@ -38,7 +38,7 @@ Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2,
 | All 12 admin pages render without PHP notices | PASS |
 | Browser smoke (Chromium/CDP on the clone): login, pricing, AJAX batch status, currency round-trip, campaigns, RTL, desktop and mobile overflow, JavaScript and network errors | PASS (11/11) |
 | Telegram live delivery | BLOCKED (no verified bot token in the environment) |
-| Torob marketplace acceptance | NOT TESTED (feed works locally; marketplace approval is external) |
+| Bale live delivery | BLOCKED (no owner token) |
 | Full checkout/payment/refund E2E | NOT TESTED (order status transitions tested without a payment gateway) |
 | HPOS order CRUD suite | NOT TESTED |
 | Performance with 10k products | NOT TESTED |

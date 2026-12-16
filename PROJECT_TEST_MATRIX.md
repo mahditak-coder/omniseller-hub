@@ -1,6 +1,6 @@
 # OmniSeller Hub — Test Matrix
 
-Last updated: 2026-12-16 (completion session)
+Last updated: 2026-12-16 (session 3 — legacy channel removal + Bale, plugin 1.10.0)
 
 ## Environments
 
@@ -24,18 +24,18 @@ Last updated: 2026-12-16 (completion session)
 |---|---|---|---|
 | 1. Syntax/static analysis | `php -l`, `node --check`, source scans | **PASS** | All plugin/test PHP files lint clean; `admin.js`/`cdp-smoke.mjs` syntax clean; extended security/source assertions pass. |
 | 2. Unit tests | `tests/test-*.php` | **PASS** | 5 files / 107 checks: automation 7, pricing 51, release 5, reports 29, utils 15. |
-| 3. Integration tests | WP-CLI `run-integration.sh` | **PASS** | 23 suites / 440 checks, 0 failures on disposable DB (HPOS enabled). Includes new `completion` 57 checks and remediation suites. |
-| 4. Security tests | `test-security.php` + handler/completion tests + source review | **PASS (self-review)** | Guard/nonce/capability checks 16/16; real handler validation tests in completion; static scans. Independent pentest NOT TESTED. |
-| 5. Regression tests | `test-completion.php`, extended `test-remediation-torob.php`, `test-remediation-misc.php` | **PASS** | Every CM issue has automated regression assertions; CM-11 verified via browser suite; CM-10 via lint. |
-| 6. DB/migration tests | `test-activation.php`, `test-upgrade.php`, clean zip install | **PASS (simulated/clean)** | Activation 22/22, upgrade 11/11 incl. checkpoint 1.6.0 simulation; clean zip install recreated 18 tables/3 channels/db 1.9.0. Real legacy fixtures NOT TESTED. |
+| 3. Integration tests | WP-CLI `run-integration.sh` | **PASS** | 23 suites / 457 checks, 0 failures on disposable DB (HPOS enabled). Includes `bale` 29 checks, `completion` 57 checks and remediation suites; retired-channel suite removed. |
+| 4. Security tests | `test-security.php` + handler/completion tests + source review | **PASS (self-review)** | Guard/nonce/capability checks 15/15 (delegated channel helpers followed one hop); real handler validation tests in completion; static scans. Independent pentest NOT TESTED. |
+| 5. Regression tests | `test-bale.php`, `test-completion.php`, `test-remediation-misc.php` | **PASS** | Bale publish/edit/verification/purge and every CM issue have automated regression assertions; CM-11 verified via browser suite; CM-10 via lint. |
+| 6. DB/migration tests | `test-activation.php`, `test-upgrade.php`, clean zip install | **PASS (simulated/clean)** | Activation 24/24, upgrade 11/11 incl. checkpoint 1.6.0 simulation and 1.10.0 retired-channel cleanup; clean zip install recreated 18 tables/3 channels (`woocommerce,telegram,bale`) at db 1.10.0. Real legacy fixtures NOT TESTED. |
 | 7. Failure recovery | `test-remediation.php`, `test-queue.php`, flash/retry tests | **PASS** | Campaign apply/end fault resume, queue 429 retry/dead-letter/no duplicate. |
 | 8. Concurrency/idempotency | disposable integration suites | **PASS (covered cases)** | Advisory lock/journal, atomic batch/job claims, idempotency tests pass; real multi-process/host benchmark NOT TESTED. |
-| 9. Browser/admin workflow | `tests/browser/cdp-smoke.mjs` (Chromium/CDP) | **PASS (local)** | 33/33 checks, 0 skipped, 0 console/network errors against `ci-repro` (admin pages, RTL, mobile, fonts, AJAX, currency round-trip, selection persistence, truthful wording, no CSS leak). Login wait race fixed (CM-11). |
+| 9. Browser/admin workflow | `tests/browser/cdp-smoke.mjs` (Chromium/CDP) | **PASS (local)** | 30/30 executed checks PASS, 1 conditional skip (catalog <2 pages; demo has 6 products), 0 console/network errors against `ci-repro` 1.10.0 (admin pages, RTL, mobile, fonts, AJAX, currency round-trip, truthful wording, no CSS leak). Login wait race fixed (CM-11). |
 | 10. Accessibility/usability | browser/static review | **PARTIAL** | Chromium desktop 1280×900 + mobile 390×844 overflow/RTL/labels checked; screen-reader/keyboard and non-Chromium browsers NOT TESTED. |
-| 11. Compatibility matrix | HPOS on/off; PHP/WP/WC versions | **PASS (HPOS both modes) / NOT TESTED (lower bounds)** | HPOS enabled: 23/440 PASS. HPOS disabled/Legacy (`OSH_EXPECT_LEGACY_ORDERS=1`): 23/440 PASS (including orders/phase2/phase7b sales report). Min WP 6.0/WC 8.0/PHP 8.0 NOT TESTED. |
+| 11. Compatibility matrix | HPOS on/off; PHP/WP/WC versions | **PASS (HPOS both modes) / NOT TESTED (lower bounds)** | HPOS enabled: 23/457 PASS. HPOS disabled/Legacy (`OSH_EXPECT_LEGACY_ORDERS=1`): 23/457 PASS (including orders/phase2/phase7b sales report). Min WP 6.0/WC 8.0/PHP 8.0 NOT TESTED. |
 | 12. Performance/load | benchmark | **NOT TESTED** | Query bounds/pagination verified; 10k products/orders, refund/audit cost and Audit composite-index benchmark not run. |
 | 12b. Adversarial diff/self-review | Manual source review + regression tests | **PASS (internal)** | Reviewed full completion diff and admin handlers; found/fixed CM-13 (campaign product existence/dedupe, direct batch finite guard), CM-14 (market/campaign write-result guards) and CM-15 (deterministic catalog pagination); tests extended to 57 checks. Independent pentest remains NOT TESTED. |
-| 13. Packaging/install | zip build + clean install | **PASS** | `dist/omniseller-hub-1.9.0.zip` (38 files, excludes tests); removed plugin dir, installed from zip via WP-CLI, active 1.9.0, 18 tables, 3 channels; activation/upgrade/completion suites PASS. |
+| 13. Packaging/install | zip build + clean install | **PASS** | `dist/omniseller-hub-1.10.0.zip` (38 files, excludes tests); removed plugin dir, installed from zip via WP-CLI, active 1.10.0, 18 tables, 3 channels (`woocommerce,telegram,bale`), db 1.10.0; activation/upgrade/bale/security/uninstall suites PASS. No retired-channel docs/UI in package. |
 | 14. Upgrade/rollback/backup/restore | disposable DB export/import + uninstall rehearsal | **PASS (disposable)** | Opt-in destructive uninstall on `osh_ci_repro`: 18→0 plugin tables, 8→0 plugin options/transients, 0 plugin AS actions, plugin inactive; fresh zip install recreated schema; restore recovered 18 tables/8 options/1487 audit rows and active plugin. Production uninstall not performed. |
 
 ## Completion test run log
@@ -49,6 +49,10 @@ Last updated: 2026-12-16 (completion session)
 | 2026-12-16 | working tree (pre-commit) | local packaging/uninstall/backup-restore | **PASS** | Clean zip install, destructive uninstall opt-in, DB restore verified on disposable. |
 | 2026-12-16 | `b58e87f` (code/package completion commit) | GitHub Actions run `49676777655` | **PASS** | All 3 jobs success: PHP 8.1 & 8.3 lint+unit; WordPress integration + Chromium browser (completed in ~2 min). |
 | 2026-12-16 | `461257e` (final HEAD: docs/package metadata) | GitHub Actions run `49677417537` | **PASS** | All 3 jobs success on final HEAD; runtime ZIP unchanged (`21b1466…`, 38 files). |
+| 2026-12-16 | working tree 1.10.0 (pre-commit) | local `osh_ci_repro`, HPOS enabled | **PASS** | 23 suites / 457 checks, 0 failures (`osh-full-suite.log`). |
+| 2026-12-16 | working tree 1.10.0 (pre-commit) | local `osh_ci_repro`, HPOS disabled legacy | **PASS** | 23 suites / 457 checks, 0 failures (`osh-legacy-suite.log`), `OSH_EXPECT_LEGACY_ORDERS=1`; HPOS restored afterwards. |
+| 2026-12-16 | working tree 1.10.0 (pre-commit) | local Chromium/CDP | **PASS** | 30/30 executed, 1 conditional skip (catalog <2 pages), consoleErrors [], networkFailures []. |
+| 2026-12-16 | working tree 1.10.0 (pre-commit) | local layout + clean zip install | **PASS** | PHP lint all; unit 107/107; JS syntax; `dist/omniseller-hub-1.10.0.zip` (38 files, `c6b2e12…`); reinstall from zip active 1.10.0, 18 tables, channels `woocommerce,telegram,bale`; activation/upgrade/bale/security/uninstall PASS. |
 
 ## Explicitly excluded / blocked validations
 
@@ -64,5 +68,6 @@ Last updated: 2026-12-16 (completion session)
 - Production destructive uninstall (not performed; disposable rehearsal only).
 - HPOS ↔ legacy data migration (NOT TESTED).
 - Non-Chromium browsers/full accessibility (NOT TESTED).
-- Torob marketplace acceptance/live rate limit (out of v1 scope / NOT TESTED).
+- Bale live delivery/verification against `tapi.bale.ai` (BLOCKED: no owner token; mocked HTTP only).
+- Bale real media upload and live rate-limit behavior (NOT TESTED).
 - Sales report product/accounting definitions (pending human sign-off).
