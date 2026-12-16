@@ -38,19 +38,6 @@ final class OSH_Pricing
         return round(max($min, $value) / $round) * $round;
     }
 
-    /** Toman value of one unit for each supported currency (IRR is 1/10 Toman). */
-    public const DEFAULT_RATES = ['IRT' => 1.0, 'IRR' => 0.1, 'USD' => 60000.0, 'EUR' => 65000.0, 'AED' => 16000.0];
-
-    public static function convert(float $amount, string $from, string $to, array $rates = self::DEFAULT_RATES): float
-    {
-        $from = strtoupper($from);
-        $to = strtoupper($to);
-        if (!isset($rates[$from], $rates[$to]) || $rates[$from] <= 0 || $rates[$to] <= 0) {
-            throw new InvalidArgumentException('ارز یا نرخ تبدیل نامعتبر است');
-        }
-        return round(($amount * $rates[$from]) / $rates[$to], 2);
-    }
-
     /**
      * Regular/sale price validation. Returns [ok, error].
      *
@@ -99,25 +86,6 @@ final class OSH_Pricing
             return 0.0;
         }
         return round((($new - $old) / $old) * 100, 2);
-    }
-
-    /** ((new - old) / old) * 100, rounded to 2 decimals. */
-    public static function marketChange(float $old, float $new): float
-    {
-        if ($old <= 0) {
-            return 0.0;
-        }
-        return round((($new - $old) / $old) * 100, 2);
-    }
-
-    /** Suggested product price from market change and dependency share (0..100). */
-    public static function suggestPrice(float $base, float $marketChangePercent, float $dependencyPercent = 100): float
-    {
-        if ($base <= 0) {
-            return 0.0;
-        }
-        $share = max(0.0, min(100.0, $dependencyPercent));
-        return round(max(0.0, $base * (1 + ($marketChangePercent * $share / 100) / 100)), 2);
     }
 
     /** Direct target price with rounding and optional bounds. */

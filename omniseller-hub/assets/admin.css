@@ -259,3 +259,28 @@
 /* operation center */
 .osh-wrap .osh-op-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
 .osh-wrap .osh-op-actions select, .osh-wrap .osh-op-actions input[type="text"] { min-height: 32px; font-size: .74rem; }
+
+/* ---------- simplified navigation, tabs and progressive disclosure ---------- */
+.osh-wrap .osh-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.osh-wrap .osh-subtab { padding: 6px 12px; border: 1px solid var(--osh-line); border-radius: 999px; background: #fff; color: var(--osh-muted); font-size: .78rem; font-weight: 600; text-decoration: none; }
+.osh-wrap .osh-subtab:hover { border-color: var(--osh-primary); color: var(--osh-primary); }
+.osh-wrap .osh-subtab.is-active { background: var(--osh-primary); border-color: var(--osh-primary); color: #fff; }
+.osh-wrap .osh-advanced { margin: 0 0 16px; border: 1px solid var(--osh-line); border-radius: var(--osh-radius-lg); background: #fff; }
+.osh-wrap .osh-advanced > summary { padding: 10px 14px; cursor: pointer; color: var(--osh-primary); font-size: .8rem; font-weight: 700; }
+.osh-wrap .osh-advanced[open] > summary { border-bottom: 1px solid var(--osh-line); }
+.osh-wrap .osh-advanced > .osh-panel { margin: 0; border: 0; border-radius: 0; }
+.osh-wrap .osh-advanced > .osh-form { padding: 14px; }
+.osh-wrap .osh-tabs-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--osh-line); }
+.osh-wrap .osh-tabbtn { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--osh-muted); font-family: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.osh-wrap .osh-tabbtn:hover { color: var(--osh-primary); }
+.osh-wrap .osh-tabbtn.is-active { color: var(--osh-primary); border-bottom-color: var(--osh-accent); }
+.osh-main.osh-tabs-ready .osh-tabpanel { display: none; }
+.osh-main.osh-tabs-ready .osh-tabpanel.is-active { display: block; }
+.osh-wrap .osh-wizard-steps { display: flex; gap: 6px; margin-bottom: 12px; }
+.osh-wrap .osh-step { flex: 1; padding: 7px 8px; border: 1px solid var(--osh-line); border-radius: 6px; background: #fff; color: var(--osh-muted); font-family: inherit; font-size: .74rem; font-weight: 600; cursor: pointer; }
+.osh-wrap .osh-step.is-active { background: var(--osh-primary); border-color: var(--osh-primary); color: #fff; }
+.osh-wrap .osh-wizard-step { min-width: 0; margin: 0; padding: 0; border: 0; }
+.osh-wrap .osh-wizard-step legend { margin-bottom: 10px; color: var(--osh-ink); font-size: .85rem; font-weight: 700; }
+.osh-wrap .osh-wizard.is-ready .osh-wizard-step { display: none; }
+.osh-wrap .osh-wizard.is-ready .osh-wizard-step.is-active { display: block; }
+.osh-wrap .button-small { min-height: 28px; padding: 0 9px; font-size: .72rem; }

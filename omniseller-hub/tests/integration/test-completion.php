@@ -1,5 +1,5 @@
 <?php
-/** Completion hardening: category safety, finite currency/campaign input, CSV neutralization, settings UI. */
+/** Completion hardening: category safety, finite pricing/campaign input, CSV neutralization, settings UI. */
 require_once __DIR__ . '/bootstrap.php';
 osh_require_woocommerce();
 wp_set_current_user(1);
@@ -58,41 +58,11 @@ try {
     $invalidSelected = OSH_Plugin::applyPriceBatch(['mode' => 'percent', 'amount' => 10, 'round' => 1, 'category' => 99999999, 'productIds' => [$aId], 'dryRun' => true]);
     osh_check('invalid price category is rejected even when products are explicitly listed', empty($invalidSelected['rows']) && !empty($invalidSelected['error']), $invalidSelected);
 
-    $collectMethod = new ReflectionMethod(OSH_Plugin::class, 'collectPriceTargets');
-    $collectMethod->setAccessible(true);
-    $invalidTargets = $collectMethod->invoke(null, 99999999, []);
-    $invalidSelectedTargets = $collectMethod->invoke(null, 99999999, [$aId]);
-    osh_check('collectPriceTargets never falls back to all products for an invalid category', $invalidTargets === [] && $invalidSelectedTargets === [], [$invalidTargets, $invalidSelectedTargets]);
-    $validTargets = $collectMethod->invoke(null, $termId, []);
-    $validTargetIds = array_values(array_unique(array_map(static fn ($target) => (int) $target[1], $validTargets)));
-    osh_check('collectPriceTargets returns only the valid category products', $validTargetIds === [$aId], $validTargetIds);
-
     $applyPricingBody = osh_method_body($source, 'applyPricing') ?? '';
-    $groupCurrencyBody = osh_method_body($source, 'groupCurrency') ?? '';
-    $convertBody = osh_method_body($source, 'convertCurrency') ?? '';
-    osh_check('currency handlers validate rates before storing options', str_contains($applyPricingBody, 'validatePriceCategory') && strpos($groupCurrencyBody, 'parseCurrencyRates') !== false && strpos($convertBody, 'parseCurrencyRates') !== false && strpos($convertBody, 'update_option') > strpos($convertBody, 'parseCurrencyRates') && strpos($groupCurrencyBody, 'update_option') > strpos($groupCurrencyBody, 'parseCurrencyRates'), '');
+    $pricingMethodBody = osh_method_body($source, 'pagePricing') ?? '';
+    osh_check('bulk pricing requires a matching fresh preview before applying', str_contains($applyPricingBody, 'signature') && str_contains($applyPricingBody, 'پیش‌نمایش'), '');
+    osh_check('market pricing and currency conversion are gone from the product page', !str_contains($pricingMethodBody, 'gold-old') && !str_contains($pricingMethodBody, 'osh_currency') && !str_contains($pricingMethodBody, 'Workspace'), '');
 
-    // 2. Currency rates and margin must be finite numeric values.
-    $defaults = OSH_Plugin::parseCurrencyRates([]);
-    osh_check('missing currency rates use finite defaults', !empty($defaults['ok']) && $defaults['rates']['USD'] === 60000.0 && $defaults['rates']['EUR'] === 65000.0 && $defaults['rates']['AED'] === 16000.0 && $defaults['rates']['IRT'] === 1.0 && $defaults['rates']['IRR'] === 0.1, $defaults);
-    $validRates = OSH_Plugin::parseCurrencyRates(['rate_usd' => '70000.5', 'rate_eur' => '80000', 'rate_aed' => '20000']);
-    osh_check('valid currency rates parse as finite floats', !empty($validRates['ok']) && $validRates['rates']['USD'] === 70000.5 && $validRates['rates']['EUR'] === 80000.0 && $validRates['rates']['AED'] === 20000.0, $validRates);
-    $badRateInputs = [
-        'non numeric' => ['rate_usd' => 'abc'],
-        'overflow INF' => ['rate_usd' => '1e400'],
-        'zero' => ['rate_eur' => '0'],
-        'negative' => ['rate_aed' => '-5'],
-        'empty' => ['rate_usd' => ''],
-        'INF token' => ['rate_eur' => 'INF'],
-        'too large' => ['rate_usd' => '1e13'],
-        'array' => ['rate_usd' => ['1']],
-    ];
-    $badRateResults = [];
-    foreach ($badRateInputs as $label => $input) {
-        $parsed = OSH_Plugin::parseCurrencyRates($input);
-        $badRateResults[$label] = !empty($parsed['ok']);
-    }
-    osh_check('non-finite, non-numeric, non-positive and oversized currency rates are rejected', !in_array(true, $badRateResults, true), $badRateResults);
     $finiteChecks = [
         'spaces' => OSH_Plugin::parseFiniteNumber(' 12.5 ') === 12.5,
         'zero' => OSH_Plugin::parseFiniteNumber('0') === 0.0,
@@ -104,7 +74,6 @@ try {
         'array' => OSH_Plugin::parseFiniteNumber(['1']) === null,
     ];
     osh_check('finite number parser rejects overflow, non-finite, non-numeric and non-scalar inputs', !in_array(false, $finiteChecks, true), $finiteChecks);
-    osh_check('handlers reject non-finite margin via the finite number parser before applying a currency group preview', str_contains($groupCurrencyBody, "parseFiniteNumber(\$_POST['margin']") && str_contains($groupCurrencyBody, 'marginValue === null'), $groupCurrencyBody);
 
     // 3. CSV formula neutralization handles leading whitespace/control bypasses.
     $csvCases = [
@@ -184,24 +153,20 @@ try {
     $saveCampaignBody = osh_method_body($source, 'saveCampaign') ?? '';
     osh_check('campaign save verifies existing edited row, category validity and database writes', str_contains($saveCampaignBody, 'if (!$existing)') && str_contains($saveCampaignBody, 'validatePriceCategory') && str_contains($saveCampaignBody, '=== false') && str_contains($saveCampaignBody, 'parseCampaignVariations'), '');
 
-    // 5. Uninstall opt-in settings are reachable from the dashboard UI.
+    // 5. Uninstall opt-in settings live on the settings page.
     update_option('osh_delete_data_on_uninstall', 'no', false);
     ob_start();
-    OSH_Plugin::pageDashboard();
+    OSH_Plugin::pageSettings();
     $dashboardNo = (string) ob_get_clean();
-    osh_check('dashboard renders the general settings uninstall opt-in form', str_contains($dashboardNo, 'value="osh_save_general"') && str_contains($dashboardNo, 'name="osh_nonce"') && preg_match('/<input[^>]*name="delete_data"[^>]*>/', $dashboardNo, $deleteInputNo) === 1, mb_substr($dashboardNo, 0, 200));
+    osh_check('settings page renders the general settings uninstall opt-in form', str_contains($dashboardNo, 'value="osh_save_general"') && str_contains($dashboardNo, 'name="osh_nonce"') && preg_match('/<input[^>]*name="delete_data"[^>]*>/', $dashboardNo, $deleteInputNo) === 1, mb_substr($dashboardNo, 0, 200));
     osh_check('uninstall opt-in checkbox is unchecked by default', !str_contains($deleteInputNo[0] ?? '', 'checked'));
     update_option('osh_delete_data_on_uninstall', 'yes', false);
     ob_start();
-    OSH_Plugin::pageDashboard();
+    OSH_Plugin::pageSettings();
     $dashboardYes = (string) ob_get_clean();
     preg_match('/<input[^>]*name="delete_data"[^>]*>/', $dashboardYes, $deleteInputYes);
     osh_check('uninstall opt-in checkbox reflects stored yes option', str_contains($deleteInputYes[0] ?? '', 'checked'));
-    osh_check('dashboard settings panel renders without PHP warnings', !str_contains($dashboardNo, 'Warning:') && !str_contains($dashboardNo, 'Fatal error') && !str_contains($dashboardYes, 'Warning:') && !str_contains($dashboardYes, 'Fatal error'));
-    $dashboardMethodBody = osh_method_body($source, 'pageDashboard') ?? '';
-    osh_check('dashboard 7-day audit cutoff uses WP timezone timestamps instead of DB NOW()', str_contains($dashboardMethodBody, 'wp_date(\'Y-m-d H:i:s\', $nowTimestamp - 7 * DAY_IN_SECONDS)') && !str_contains($dashboardMethodBody, 'DATE_SUB(NOW()'), '');
-    $pricingMethodBody = osh_method_body($source, 'pagePricing') ?? '';
-    osh_check('group-currency category select no longer references undefined editing row', $pricingMethodBody !== '' && !str_contains($pricingMethodBody, '$editing'));
+    osh_check('settings panel renders without PHP warnings', !str_contains($dashboardNo, 'Warning:') && !str_contains($dashboardNo, 'Fatal error') && !str_contains($dashboardYes, 'Warning:') && !str_contains($dashboardYes, 'Fatal error'));
     osh_check('catalog pagination uses deterministic ID ordering across pages', str_contains($pricingMethodBody, "'orderby' => 'ID'") && str_contains($pricingMethodBody, "'order' => 'DESC'"));
 
     // 6. Real handler behavior with nonce-guarded POST payloads and captured redirects.
@@ -209,14 +174,13 @@ try {
     $campaignProductsTable = OSH_Plugin::table('campaign_products');
     $priceRulesTable = OSH_Plugin::table('price_rules');
     $rulesTable = OSH_Plugin::table('rules');
-    $oldCurrencyRates = get_option('osh_currency_rates', null);
     $oldOwnershipPolicies = get_option('osh_campaign_ownership_policies', null);
     $createdCampaignIds = [];
     $createdPriceRuleIds = [];
     $createdRuleIds = [];
     $oldPostForTest = $_POST;
     $oldRequestForTest = $_REQUEST;
-    $previewTransientKeys = ['osh_price_preview_' . get_current_user_id(), 'osh_currency_preview_' . get_current_user_id(), 'osh_currency_group_preview_' . get_current_user_id(), 'osh_currency_batch_' . get_current_user_id()];
+    $previewTransientKeys = ['osh_price_preview_' . get_current_user_id()];
     foreach ($previewTransientKeys as $key) {
         delete_transient($key);
     }
@@ -285,10 +249,8 @@ try {
         $dupRows = $dupCampaign ? $wpdb->get_results($wpdb->prepare("SELECT product_id, variation_id FROM {$campaignProductsTable} WHERE campaign_id = %d ORDER BY variation_id", (int) $dupCampaign->id)) : [];
         osh_check('duplicate variation pair input is deduplicated and saves without partial failure', ($dupVariationCampaign['type'] ?? '') === 'success' && $dupCampaign && count($dupRows) === 2 && (int) $dupRows[1]->variation_id === $variationId, [$dupVariationCampaign, $dupRows]);
 
-        $marketRateBody = osh_method_body($source, 'saveMarketRate') ?? '';
-        $productMarketBody = osh_method_body($source, 'saveProductMarket') ?? '';
         $deleteCampaignBody = osh_method_body($source, 'deleteCampaignHandler') ?? '';
-        osh_check('remaining admin write handlers verify database writes before reporting success', str_contains($marketRateBody, 'if (!$inserted') && str_contains($productMarketBody, "=== false") && str_contains($deleteCampaignBody, "!== 1"), '');
+        osh_check('remaining admin write handlers verify database writes before reporting success', str_contains($deleteCampaignBody, "!== 1") && str_contains($saveCampaignBody, '=== false'), '');
 
         if ($savedCampaign) {
             $campaignId = (int) $savedCampaign->id;
@@ -371,48 +333,12 @@ try {
             osh_check('valid automation rule delete removes the row', ($validAutoDelete['type'] ?? '') === 'success' && $stillAuto === 0, $validAutoDelete);
         }
 
-        // Currency conversion and group preview handler validation.
-        $sentinelRates = ['IRT' => 1.0, 'IRR' => 0.1, 'USD' => 12345.0, 'EUR' => 23456.0, 'AED' => 34567.0];
-        update_option('osh_currency_rates', $sentinelRates, false);
-        $badConvert = osh_post([OSH_Plugin::class, 'convertCurrency'], [
-            'from' => 'USD', 'to' => 'IRT', 'amount' => '100', 'round' => '1000',
-            'rate_usd' => '1e400', 'rate_eur' => '65000', 'rate_aed' => '16000',
-            'osh_nonce' => wp_create_nonce('osh_convert_currency'),
+        // Applying without a matching preview is refused before any batch is created.
+        $applyWithoutPreview = osh_post([OSH_Plugin::class, 'applyPricing'], [
+            'mode' => 'percent', 'amount' => '10', 'round' => '1000', 'category' => '0',
+            'products' => [], 'phase' => 'apply', 'osh_nonce' => wp_create_nonce('osh_apply_pricing'),
         ]);
-        osh_check('convertCurrency rejects non-finite rates without storing them', ($badConvert['type'] ?? '') === 'error' && get_option('osh_currency_rates') === $sentinelRates && get_transient('osh_currency_preview_' . get_current_user_id()) === false, $badConvert);
-
-        $badGroupMargin = osh_post([OSH_Plugin::class, 'groupCurrency'], [
-            'from' => 'USD', 'to' => 'IRT', 'round' => '1000',
-            'rate_usd' => '70000', 'rate_eur' => '80000', 'rate_aed' => '20000',
-            'margin' => '1e400', 'category' => '0', 'products' => [],
-            'osh_nonce' => wp_create_nonce('osh_group_currency'),
-        ]);
-        $badGroupCategory = osh_post([OSH_Plugin::class, 'groupCurrency'], [
-            'from' => 'USD', 'to' => 'IRT', 'round' => '1000',
-            'rate_usd' => '70000', 'rate_eur' => '80000', 'rate_aed' => '20000',
-            'margin' => '0', 'category' => '99999999', 'products' => [],
-            'osh_nonce' => wp_create_nonce('osh_group_currency'),
-        ]);
-        osh_check('groupCurrency rejects non-finite margin and invalid category without storing options or preview', ($badGroupMargin['type'] ?? '') === 'error' && ($badGroupCategory['type'] ?? '') === 'error' && get_option('osh_currency_rates') === $sentinelRates && get_transient('osh_currency_group_preview_' . get_current_user_id()) === false, [$badGroupMargin, $badGroupCategory]);
-
-        $goodConvert = osh_post([OSH_Plugin::class, 'convertCurrency'], [
-            'from' => 'USD', 'to' => 'IRT', 'amount' => '100', 'round' => '1000',
-            'rate_usd' => '70000', 'rate_eur' => '80000', 'rate_aed' => '20000',
-            'osh_nonce' => wp_create_nonce('osh_convert_currency'),
-        ]);
-        $storedRates = get_option('osh_currency_rates', []);
-        $convertPreview = get_transient('osh_currency_preview_' . get_current_user_id());
-        osh_check('valid convertCurrency stores finite rates and previews the conversion', ($goodConvert['type'] ?? '') === 'success' && abs((float) ($storedRates['USD'] ?? 0) - 70000.0) < 0.01 && is_array($convertPreview) && (float) ($convertPreview['rounded'] ?? 0) === 7000000.0, [$goodConvert, $storedRates, $convertPreview]);
-
-        $goodGroup = osh_post([OSH_Plugin::class, 'groupCurrency'], [
-            'from' => 'USD', 'to' => 'IRT', 'round' => '1000',
-            'rate_usd' => '70000', 'rate_eur' => '80000', 'rate_aed' => '20000',
-            'margin' => '10', 'category' => (string) $termId, 'products' => [],
-            'osh_nonce' => wp_create_nonce('osh_group_currency'),
-        ]);
-        $groupPreview = get_transient('osh_currency_group_preview_' . get_current_user_id());
-        $groupIdLabels = is_array($groupPreview) ? array_map(static fn ($row) => (int) $row['product_id'], $groupPreview['rows'] ?? []) : [];
-        osh_check('valid groupCurrency previews only the valid category selection', ($goodGroup['type'] ?? '') === 'success' && $groupPreview && array_values(array_unique($groupIdLabels)) === [$aId], [$goodGroup, $groupIdLabels]);
+        osh_check('applyPricing apply refuses without a fresh matching preview', ($applyWithoutPreview['type'] ?? '') === 'error' && get_transient('osh_price_preview_' . get_current_user_id()) === false, $applyWithoutPreview);
 
         // Pricing preview handler rejects invalid category/non-finite amount.
         $badPriceCategory = osh_post([OSH_Plugin::class, 'applyPricing'], [
@@ -429,11 +355,6 @@ try {
         $_REQUEST = $oldRequestForTest;
         foreach ($previewTransientKeys as $key) {
             delete_transient($key);
-        }
-        if ($oldCurrencyRates === null || $oldCurrencyRates === false) {
-            delete_option('osh_currency_rates');
-        } else {
-            update_option('osh_currency_rates', $oldCurrencyRates, false);
         }
         if ($oldOwnershipPolicies === null || $oldOwnershipPolicies === false) {
             delete_option('osh_campaign_ownership_policies');

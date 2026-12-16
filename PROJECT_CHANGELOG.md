@@ -120,3 +120,33 @@ All notable changes made during the completion mission are recorded here with co
 
 ### Documentation/control files
 - Updated `readme.txt`, `docs/ARCHITECTURE.md`, `docs/TEST_COVERAGE.md`, `docs/TESTING.md`, `docs/KNOWN_LIMITATIONS.md`, `PROJECT_COMPLETION_STATUS.md`, `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md` and this changelog.
+
+## 2026-12-16 — Session 5: owner-requested UX simplification
+
+### Navigation and layout
+- Visible admin menu reduced to six sections: خانه، محصولات، سفارش‌ها، کانال‌ها، گزارش‌ها، تنظیمات. Related legacy pages stay routable and render as sub-tabs (`navGroups()`, `osh-subtabs`).
+- Home rebuilt: four key stats, alerts only when count > 0 (max 3), setup checklist, three quick actions. Removed health ring, 7-day chart, recent-audit list, duplicate links and capability matrix / BLOCKED channel rows.
+- Added `pageSettings()` hosting store status, links to automation/sync/guide and the uninstall data opt-in form (`osh_save_general` redirects back to settings).
+
+### Removed market pricing and currency conversion
+- Removed market/currency UI, `admin_post` registrations and handlers/methods (`latestRate`, `previousRate`, `marketChangeFor`, `marketSuggestions`, `parseCurrencyRates`, `convertCurrency`, `collectPriceTargets`, `groupCurrency`, `applyCurrencyBatch`, `saveMarketRate`, `saveProductMarket`, `applyMarketPriceHandler`, `applyMarketSuggestion`).
+- Removed now-unused `OSH_Pricing::convert`, `marketChange`, `suggestPrice`, `DEFAULT_RATES` and their unit checks. Legacy `market_rates` / `product_market` tables remain for upgrade safety and are still removed by uninstall cleanup.
+
+### Simplification and bug fixes
+- Single bulk pricing form; selected products override the category. `applyPricing()` apply phase now requires a fresh matching preview signature (10-minute transient per user).
+- Product pickers list the full catalog (`limit => -1`) with `data-osh-filter-select` search boxes; catalog table remains paginated (20/page).
+- Campaign form converted to a three-step wizard (name/discount, products/channels, dates/options/preview via fieldsets, `admin.js`).
+- Advanced tools collapsed in `<details class="osh-advanced">` on inventory, pricing channel rules, orders manual form, templates tokens, automation help, sync diagnostics and channel setup steps; step-by-step Telegram/Bale connection guide added.
+- Reports split into three tabs (sales/source, campaigns/notifications, price/CSV). History channel filter limited to woocommerce/telegram/bale.
+- Inventory mismatch queries only compare `wp_osh_inventory` rows with existing `_stock` postmeta (both dashboard and sync).
+- Persianized audit actions, job statuses, batch statuses and channel labels via `channelLabel()`, `auditLabel()`, `jobStatusLabel()`, `batchStatusLabel()`, `jobActionLabel()`, `batchTypeLabel()`; removed visible `Workspace`, `Variation`, `Correlation`, `Batch`, `Job`, `BLOCKED`, `Action Scheduler`, `message id`, `wp_mail` and raw channel keys.
+- Added CSS for sub-tabs, tabs, `<details>`, wizard steps and small buttons.
+
+### Tests and verification (local working tree, uncommitted)
+- Unit: 5 files / 95 checks PASS.
+- Integration HPOS enabled: 25 suites / 506 checks PASS, 0 failures (disposable `runtime/ci-repro`).
+- Integration HPOS disabled/Legacy (`OSH_EXPECT_LEGACY_ORDERS=1`): 25 suites / 506 checks PASS, 0 failures.
+- Browser Chromium/CDP on QA clone «فروشگاه جنگل» (`runtime/osh-1319`, `http://127.0.0.1:8098`): 47/47 PASS, 0 skipped, consoleErrors `[]`, networkFailures `[]`.
+- Rendered all 13 admin slugs with admin cookies: all HTTP 200, no PHP warnings/notices, no remaining English UI jargon in visible main content.
+- Updated suites: `test-completion.php`, `test-phase1.php`, `test-phase6.php`, `test-remediation-queries.php`, `test-pricing.php`, `tests/browser/cdp-smoke.mjs`.
+- Packaging rebuilt with owner authorization: `dist/omniseller-hub-1.11.0.zip` (380,223 bytes, 40 files, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`); `unzip -t` clean, 40 files, tests excluded; copy saved at `~/storage/downloads/omniseller-hub-1.11.0.zip`. Commit/push to GitHub performed with this session.

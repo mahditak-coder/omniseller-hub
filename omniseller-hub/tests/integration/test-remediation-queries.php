@@ -9,9 +9,9 @@ $mainSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
 $campaignSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-campaigns.php');
 $inventorySource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-inventory.php');
 
-osh_check('no admin catalog query uses an unbounded limit=-1', !preg_match("/'limit'\\s*=>\\s*-1/", $mainSource) && !preg_match("/'limit'\\s*=>\\s*-1/", $campaignSource), 'unbounded limit remains');
-$collect = osh_method_body($mainSource, 'collectPriceTargets') ?? '';
-osh_check('currency/group pricing target collection is paginated', str_contains($collect, "'paginate' => true") && str_contains($collect, 'LIMIT') === false && !preg_match("/'limit'\\s*=>\\s*-1/", $collect) && str_contains($collect, 'osh_pricing_max_target_pages'));
+// Admin pickers may show the whole catalog (owner requirement), but the catalog table itself stays paginated.
+osh_check('product pickers offer the full catalog for searchable admin forms', substr_count($mainSource, "'limit' => -1") >= 4 && str_contains($mainSource, 'data-osh-filter-select'), substr_count($mainSource, "'limit' => -1"));
+osh_check('pricing catalog table stays paginated instead of unbounded', str_contains($mainSource, "'paginate' => true") && str_contains($mainSource, 'catalog_page'), 'catalog pagination missing');
 $targets = osh_method_body($campaignSource, 'targetKeys') ?? '';
 osh_check('campaign target expansion is paginated with a page cap filter', str_contains($targets, "'paginate' => true") && str_contains($targets, 'osh_campaign_max_target_pages') && !preg_match("/'limit'\\s*=>\\s*-1/", $targets));
 $reconcile = osh_method_body($inventorySource, 'reconcile') ?? '';

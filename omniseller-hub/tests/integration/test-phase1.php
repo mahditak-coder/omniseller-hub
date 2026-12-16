@@ -1,5 +1,5 @@
 <?php
-/** Phase 1: timezone-aware campaign scheduling, edit safety, market idempotency and price precedence. */
+/** Phase 1: timezone-aware campaign scheduling, edit safety and price precedence. */
 require_once __DIR__ . '/bootstrap.php';
 osh_require_woocommerce();
 
@@ -9,12 +9,9 @@ $CP = OSH_Plugin::table('campaign_products');
 $H = OSH_Plugin::table('price_history');
 $R = OSH_Plugin::table('price_rules');
 $CPR = OSH_Plugin::table('channel_prices');
-$M = OSH_Plugin::table('market_rates');
-$PM = OSH_Plugin::table('product_market');
 $campaignIds = [];
 $ruleIds = [];
 $productIds = [];
-$marketRateIds = [];
 $categoryIds = [];
 $insertCampaign = function (array $over = []) use ($wpdb, $C, &$campaignIds) {
     $now = current_time('mysql');
@@ -102,27 +99,6 @@ try {
         osh_check('edit form preselects the campaign category', false, 'no product category');
     }
 
-    // 3. The same market snapshot is not compounded.
-    $product = osh_make_product(['regular_price' => 100000, 'stock' => 5]);
-    $productIds[] = $product->get_id();
-    $maxRateId = (int) $wpdb->get_var("SELECT COALESCE(MAX(id), 0) FROM {$M}");
-    foreach ([100000, 110000] as $rate) {
-        $wpdb->insert($M, ['indicator' => 'usd', 'rate' => $rate, 'unit' => 'toman', 'source' => 'manual', 'fetched_at' => current_time('mysql'), 'entered_by' => 1, 'note' => 'phase1 test']);
-        $marketRateIds[] = (int) $wpdb->insert_id;
-    }
-    $wpdb->replace($PM, ['product_id' => $product->get_id(), 'indicator' => 'usd', 'dependency_percent' => 100, 'updated_at' => current_time('mysql')]);
-    $first = OSH_Plugin::applyMarketSuggestion($product->get_id());
-    $priceAfterFirst = (float) wc_get_product($product->get_id())->get_regular_price();
-    $second = OSH_Plugin::applyMarketSuggestion($product->get_id());
-    $priceAfterSecond = (float) wc_get_product($product->get_id())->get_regular_price();
-    osh_check('market suggestion applies once', empty($first['noop']) && $priceAfterFirst > 100000, [$first, $priceAfterFirst]);
-    osh_check('repeated market suggestion does not compound', !empty($second['noop']) && $priceAfterSecond === $priceAfterFirst, [$second, $priceAfterFirst, $priceAfterSecond]);
-    $manual = wc_get_product($product->get_id());
-    $manual->set_regular_price('120000');
-    $manual->save();
-    $third = OSH_Plugin::applyMarketSuggestion($product->get_id());
-    osh_check('a manual price change allows a fresh application', empty($third['noop']) && (float) wc_get_product($product->get_id())->get_regular_price() > 120000, $third);
-
     // 4. A running campaign owns its channel price; the rule must not overwrite it.
     $campProduct = osh_make_product(['regular_price' => 100000, 'stock' => 5]);
     $productIds[] = $campProduct->get_id();
@@ -164,15 +140,10 @@ try {
     foreach ($ruleIds as $rid) {
         $wpdb->delete($R, ['id' => $rid]);
     }
-    foreach ($marketRateIds as $rateId) {
-        $wpdb->delete($M, ['id' => $rateId]);
-    }
     foreach ($categoryIds as $categoryId) {
         wp_delete_term($categoryId, 'product_cat');
     }
     foreach ($productIds as $productId) {
-        $wpdb->delete($H, ['product_id' => $productId, 'channel_key' => 'market']);
-        $wpdb->delete($PM, ['product_id' => $productId]);
         $wpdb->delete($CPR, ['product_id' => $productId]);
         $p = wc_get_product($productId);
         if ($p) {

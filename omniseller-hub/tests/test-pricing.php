@@ -42,11 +42,6 @@ check('preview computes new price', $preview[0]['new'], 1_200_000.0);
 
 check('min clamps low', OSH_Pricing::compute(100_000, 'fixed', -500_000, 1000, 50_000), 50_000.0);
 check('max clamps high', OSH_Pricing::compute(1_000_000, 'percent', 100, 1000, 0, 1_500_000), 1_500_000.0);
-check('convert toman to rial', OSH_Pricing::convert(1, 'IRT', 'IRR'), 10.0);
-check('convert rial to toman', OSH_Pricing::convert(10_000, 'IRR', 'IRT'), 1_000.0);
-check('convert usd to toman', OSH_Pricing::convert(2, 'USD', 'IRT'), 120_000.0);
-check('convert eur to usd', OSH_Pricing::convert(1, 'EUR', 'USD'), 1.08);
-check('invalid currency throws', (function () { try { OSH_Pricing::convert(1, 'XXX', 'IRT'); return false; } catch (InvalidArgumentException $e) { return true; } })(), true);
 check('valid regular price', OSH_Pricing::validatePrices(100_000, null)['ok'], true);
 check('sale above regular is invalid', OSH_Pricing::validatePrices(100_000, 120_000)['ok'], false);
 check('negative sale is invalid', OSH_Pricing::validatePrices(100_000, -1)['ok'], false);
@@ -54,13 +49,6 @@ check('zero regular is invalid', OSH_Pricing::validatePrices(0, null)['ok'], fal
 check('effective price prefers sale', OSH_Pricing::effectivePrice(100_000, 80_000), 80_000.0);
 check('effective price falls back to regular', OSH_Pricing::effectivePrice(100_000, null), 100_000.0);
 check('delta percent', OSH_Pricing::deltaPercent(1_000_000, 1_100_000), 10.0);
-check('market change up', OSH_Pricing::marketChange(60_000, 66_000), 10.0);
-check('market change down', OSH_Pricing::marketChange(60_000, 54_000), -10.0);
-check('market change zero base', OSH_Pricing::marketChange(0, 100), 0.0);
-check('suggest full dependency', OSH_Pricing::suggestPrice(100_000, 10, 100), 110_000.0);
-check('suggest half dependency', OSH_Pricing::suggestPrice(100_000, 10, 50), 105_000.0);
-check('suggest negative market', OSH_Pricing::suggestPrice(100_000, -10, 100), 90_000.0);
-check('suggest clamps share', OSH_Pricing::suggestPrice(100_000, 10, 500), 110_000.0);
 check('target rounds', OSH_Pricing::target(123_456, 1000), 123_000.0);
 check('target respects min', OSH_Pricing::target(10_000, 1000, 50_000), 50_000.0);
 check('target respects max', OSH_Pricing::target(900_000, 1000, 0, 500_000), 500_000.0);

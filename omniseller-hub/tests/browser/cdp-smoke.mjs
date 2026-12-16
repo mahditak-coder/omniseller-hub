@@ -190,22 +190,10 @@ async function main() {
   })()`);
   check('AJAX وضعیت عملیات در مرورگر', ajax.ok, JSON.stringify(ajax));
 
-  // currency form -> real engine round-trip
-  const loaded = cdp.waitFor('Page.loadEventFired');
-  await evaluate(`(() => {
-    const form = document.querySelector('form[action*="admin-post.php"] input[name="action"][value="osh_convert_currency"]')?.closest('form');
-    if (!form) return false;
-    form.querySelector('input[name="amount"]').value = '100';
-    form.querySelector('select[name="from"]').value = 'USD';
-    form.querySelector('select[name="to"]').value = 'IRT';
-    form.querySelector('input[name="rate_usd"]').value = '60000';
-    form.submit();
-    return true;
-  })()`);
-  await loaded;
-  await sleep(400);
-  const afterConvert = await evaluate('document.body.innerText');
-  check('فرم تبدیل ارز نتیجه واقعی می‌دهد', /نتیجه گردشده|نرخ مؤثر/.test(afterConvert) && !/Fatal error/.test(afterConvert), afterConvert.slice(0, 160));
+  // market pricing and currency conversion are gone; the six-section menu is simple
+  check('فرم قیمت بازار و تبدیل ارز از صفحه محصولات حذف شده', !pricing.text.includes('قیمت قدیم طلا') && !pricing.text.includes('تبدیل ارز') && !pricing.text.includes('نرخ ارز'), pricing.text.slice(0, 160));
+  const nav = await evaluate("Array.from(document.querySelectorAll('.osh-sidebar .osh-tab')).map((a) => a.textContent.trim())");
+  check('منوی اصلی فقط شش بخش ساده دارد', JSON.stringify(nav) === JSON.stringify(['خانه', 'محصولات', 'سفارش‌ها', 'کانال‌ها', 'گزارش‌ها', 'تنظیمات']), JSON.stringify(nav));
 
   // Bulk selection persists across catalog pages when the catalog has more than one page.
   const selectionReady = await evaluate("!!document.getElementById('osh-bulk-price') && document.querySelectorAll('input[name=\"products[]\"]').length > 0 && !!document.querySelector('.osh-pagination')");
@@ -232,6 +220,9 @@ async function main() {
 
   // inventory allocations
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-inventory`);
+  const invCollapsed = await evaluate("(() => { const d = Array.from(document.querySelectorAll('details.osh-advanced')); return { count: d.length, closed: d.every((x) => !x.open) }; })()");
+  check('ابزارهای پیشرفته موجودی به‌صورت پیش‌فرض بسته‌اند', invCollapsed.count >= 1 && invCollapsed.closed, JSON.stringify(invCollapsed));
+  await evaluate("document.querySelectorAll('details.osh-advanced').forEach((d) => { d.open = true; })");
   const inv = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
   check('صفحه موجودی بخش تخصیص را نشان می‌دهد', inv.text.includes('سهم موجودی کانال‌ها') && !/Fatal error|Warning:/.test(inv.text), inv.text.slice(0, 120));
   check('بدون اسکرول افقی در موجودی', inv.w <= inv.vw + 2, `${inv.w}/${inv.vw}`);
@@ -245,13 +236,19 @@ async function main() {
   // reports keep the requested filters and show canonical sales, campaign lifecycle and notification summaries
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-reports&from=2026-01-01&to=2026-12-31&channel=woocommerce`);
   const reports = await evaluate("({ text: document.body.innerText, from: document.querySelector('input[name=from]')?.value, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
-  check('صفحه گزارش‌ها فیلتر را نگه می‌دارد', reports.from === '2026-01-01' && reports.text.includes('خروجی CSV') && !/Fatal error|Warning:/.test(reports.text), reports.from);
-  check('گزارش فروش، چرخه کمپین و خلاصه اعلان‌ها نمایش داده می‌شود', reports.text.includes('گزارش فروش ووکامرس') && reports.text.includes('چرخه کمپین‌ها') && reports.text.includes('خلاصه وضعیت اعلان‌ها') && reports.text.includes('منبع رسمی'), reports.text.slice(0, 160));
+  check('صفحه گزارش‌ها فیلتر را نگه می‌دارد', reports.from === '2026-01-01' && !/Fatal error|Warning:/.test(reports.text), reports.from);
+  check('تب فروش و منبع گزارش رسمی را نشان می‌دهد', reports.text.includes('گزارش فروش ووکامرس') && reports.text.includes('منبع رسمی') && reports.text.includes('فروش به تفکیک منبع ورود'), reports.text.slice(0, 160));
   check('بدون اسکرول افقی در گزارش‌ها', reports.w <= reports.vw + 2, `${reports.w}/${reports.vw}`);
-  check('گزارش فروش به تفکیک منبع ورود نمایش داده می‌شود', reports.text.includes('فروش به تفکیک منبع ورود') && reports.text.includes('نامشخص') && reports.text.includes('نه تعداد کلیک'), reports.text.slice(0, 200));
+  await evaluate("document.querySelector('[data-osh-tab=\"campaigns\"]').click()");
+  const reportCampaigns = await evaluate('document.body.innerText');
+  check('تب کمپین چرخه و اعلان‌ها را جدا نشان می‌دهد', reportCampaigns.includes('چرخه کمپین‌ها') && reportCampaigns.includes('خلاصه وضعیت اعلان‌ها'), reportCampaigns.slice(0, 160));
+  await evaluate("document.querySelector('[data-osh-tab=\"prices\"]').click()");
+  const reportPrices = await evaluate('document.body.innerText');
+  check('تب قیمت خروجی CSV و تاریخچه را نشان می‌دهد', reportPrices.includes('خروجی CSV') && reportPrices.includes('تغییرات قیمت در بازه'), reportPrices.slice(0, 160));
 
   // publication templates: list, variables, preview controls and no PHP error
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-templates`);
+  await evaluate("document.querySelectorAll('details.osh-advanced').forEach((d) => { d.open = true; })");
   const templates = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
   check('صفحه قالب‌های انتشار باز می‌شود', templates.text.includes('قالب‌های موجود') && templates.text.includes('ساخت قالب جدید') && !/Fatal error|Warning:/.test(templates.text), templates.text.slice(0, 160));
   check('قالب‌های پیش‌فرض و متغیرهای واقعی فهرست می‌شوند', ['معرفی استاندارد محصول', 'معرفی محصول جدید', 'معرفی محصول تخفیف‌دار یا کمپینی', 'معرفی کوتاه و تبلیغاتی'].every((name) => templates.text.includes(name)) && templates.text.includes('{price}') && templates.text.includes('{link}'), '');
@@ -270,9 +267,14 @@ async function main() {
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-campaigns`);
   const campaigns = await evaluate('document.body.innerText');
   check('صفحه کمپین‌ها باز می‌شود', campaigns.includes('کمپین‌های تخفیف'));
+  const wizard = await evaluate("(() => { const f = document.querySelector('form.osh-wizard'); return { steps: f ? f.querySelectorAll('.osh-wizard-step').length : 0, indicators: document.querySelectorAll('[data-osh-step]').length, firstActive: !!document.querySelector('.osh-wizard-step.is-active') }; })()");
+  check('ساخت کمپین سه مرحله‌ای است', wizard.steps === 3 && wizard.indicators === 3 && wizard.firstActive, JSON.stringify(wizard));
 
   // automation notification UI states real email action, history and transport disclaimer
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-automation`);
+  const autoCollapsed = await evaluate("Array.from(document.querySelectorAll('details.osh-advanced')).every((d) => !d.open)");
+  check('توضیح‌های طولانی اتوماسیون پیش‌فرض بسته است', autoCollapsed === true);
+  await evaluate("document.querySelectorAll('details.osh-advanced').forEach((d) => { d.open = true; })");
   const automation = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
   check('صفحه اتوماسیون اقدام ایمیل واقعی و تاریخچه را نشان می‌دهد', automation.text.includes('ایمیل هشدار') && automation.text.includes('آخرین اعلان‌های ایمیل') && automation.text.includes('تضمین رسیدن به صندوق ورودی نیست') && automation.text.includes('پذیرفته‌شده توسط انتقال‌دهنده ایمیل') && !/Fatal error|Warning:/.test(automation.text), automation.text.slice(0, 120));
   check('وضعیت تحویل تأییدشده بدون شاهد تحویل ادعا نمی‌شود', automation.text.includes('تحویل تأییدشده') && automation.text.includes('صف پایدار اعلان ایمیل ندارد') && !automation.text.includes('ارسال موفق'), automation.text.slice(0, 160));
@@ -284,6 +286,7 @@ async function main() {
   check('صفحه کانال‌ها آزمایش اتصال و دسترسی کانال را شفاف توضیح می‌دهد', channels.text.includes('آزمایش اتصال و دسترسی کانال') && channels.text.includes('به معنی ارسال پیام آزمایشی نیست') && !/Fatal error|Warning:/.test(channels.text), channels.text.slice(0, 120));
   check('کانال‌ها انتخاب قالب، رفتار ناموجود و مسیر مدیریت قالب را نشان می‌دهد', channels.text.includes('قالب این پیام') && channels.text.includes('رفتار محصول ناموجود') && channels.text.includes('مدیریت قالب‌های انتشار') && channels.text.includes('پیش‌نمایش و بررسی آمادگی'), channels.text.slice(0, 160));
   check('بدون اسکرول افقی در کانال‌ها', channels.w <= channels.vw + 2, `${channels.w}/${channels.vw}`);
+  check('ماتریس قابلیت و کانال‌های مسدود از صفحه کانال‌ها حذف شده', !channels.text.includes('قابلیت‌های واقعی کانال‌ها') && !channels.text.includes('کانال‌های برنامه‌ریزی‌شده') && !channels.text.includes('BLOCKED'), channels.text.slice(0, 160));
 
   // mobile layout
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

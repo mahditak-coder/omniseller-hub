@@ -80,3 +80,16 @@ Last updated: 2026-12-16 (session 4 — publication templates + source attributi
 - Bale live delivery/verification against `tapi.bale.ai` (BLOCKED: no owner token; mocked HTTP only).
 - Bale real media upload and live rate-limit behavior (NOT TESTED).
 - Sales report product/accounting definitions (pending human sign-off).
+
+## UX simplification run (2026-12-16, uncommitted working tree)
+
+| Check | Environment | Result | Evidence |
+|---|---|---|---|
+| PHP/JS lint | all plugin PHP + admin.js + cdp-smoke.mjs | **PASS** | `php -l`, `node --check`. |
+| Unit tests | local CLI | **PASS** | 5 files / 95 checks, 0 failures. |
+| Integration HPOS enabled | local disposable `runtime/ci-repro` | **PASS** | 25 suites / 506 checks, 0 failures. |
+| Integration HPOS disabled/Legacy | same, `OSH_EXPECT_LEGACY_ORDERS=1` | **PASS** | 25 suites / 506 checks, 0 failures; HPOS re-enabled afterwards. |
+| Browser Chromium/CDP | QA clone `runtime/osh-1319` (150 products) | **PASS** | 47/47 checks, skipped [], consoleErrors [], networkFailures []. |
+| Page render smoke | all 13 admin slugs with admin cookie | **PASS** | HTTP 200, no PHP Warning/Fatal/Notice, no leftover English UI jargon in visible main content. |
+| Packaging | `dist/omniseller-hub-1.11.0.zip` | **PASS** | Rebuilt after owner authorization: 380,223 bytes, 40 files, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`; `unzip -t` clean, 40 files (tests excluded), copied to `~/storage/downloads/`. |
+| GitHub push / CI | `feature/torob-removal-bale-support` | **PUSHED** | Commit pushed after session; GitHub Actions result recorded in `PROJECT_COMPLETION_STATUS.md`. |

@@ -73,11 +73,12 @@ Full details and per-finding records: `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX
 - Sales-report product/accounting definition sign-off — pending human decision.
 - Real checkout/payment attribution and live template delivery/edit/unpublish — BLOCKED/NOT TESTED (tokens/gateway absent; HTTP/order mocks only).
 - Measured click analytics — intentionally not implemented; reported numbers are attributed orders, never clicks.
-- Merge to main, tag/release/deploy, Phase 8 — BLOCKED pending explicit owner authorization.
+- UX simplification (2026-12-16) verified locally: unit 95/95, integration 25 suites/506 checks both HPOS modes, browser 47/47, 13 pages HTTP 200 with no warnings. Changes committed/pushed to GitHub with rebuilt dist ZIP (2026-12-16).
+- Merge to main, tag/release/deploy/package rebuild, Phase 8 — BLOCKED pending explicit owner authorization.
 
 ## Artifact
 
-`dist/omniseller-hub-1.11.0.zip` — 40 files, 386,996 bytes, SHA-256 `a70cc630ae8af670730468e4c96e307f70e2a09ac1ebdfe782141eeebaf0217d`; installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
+`dist/omniseller-hub-1.11.0.zip` — 40 files, 380,223 bytes, 40 files, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`; rebuilt after the 2026-12-16 UX simplification and copied to `~/storage/downloads/omniseller-hub-1.11.0.zip`. Installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
 
 ## Next action
 

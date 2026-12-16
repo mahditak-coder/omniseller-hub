@@ -61,6 +61,67 @@
   };
   if (form) form.addEventListener('submit', window.oshPrepareBulkSelection);
 
+  // Searchable product pickers: keep every option, filter by typed text.
+  document.querySelectorAll('[data-osh-filter-select]').forEach(function (input) {
+    var select = document.getElementById(input.getAttribute('data-osh-filter-select'));
+    if (!select) return;
+    var options = Array.from(select.options).map(function (option) {
+      return { option: option, text: (option.textContent || '').toLowerCase() };
+    });
+    input.addEventListener('input', function () {
+      var query = input.value.trim().toLowerCase();
+      var firstVisible = null;
+      options.forEach(function (entry) {
+        entry.option.hidden = query !== '' && entry.text.indexOf(query) === -1;
+        if (!entry.option.hidden && firstVisible === null) firstVisible = entry.option;
+      });
+      if (select.selectedOptions.length === 0 && firstVisible) firstVisible.selected = true;
+    });
+  });
+
+  // Compact report tabs; without JavaScript every panel stays visible.
+  var tabButtons = Array.from(document.querySelectorAll('[data-osh-tabs] [data-osh-tab]'));
+  if (tabButtons.length) {
+    var main = document.querySelector('.osh-main');
+    if (main) main.classList.add('osh-tabs-ready');
+    tabButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        tabButtons.forEach(function (other) { other.classList.toggle('is-active', other === button); });
+        document.querySelectorAll('[data-osh-panel]').forEach(function (panel) {
+          panel.classList.toggle('is-active', panel.getAttribute('data-osh-panel') === button.getAttribute('data-osh-tab'));
+        });
+      });
+    });
+  }
+
+  // Three-step campaign form; fieldset navigation keeps the form intact.
+  document.querySelectorAll('form.osh-wizard').forEach(function (wizard) {
+    var steps = Array.from(wizard.querySelectorAll('.osh-wizard-step'));
+    var indicators = Array.from(wizard.querySelectorAll('[data-osh-step]'));
+    if (steps.length < 2) return;
+    wizard.classList.add('is-ready');
+    function show(index) {
+      index = Math.max(0, Math.min(steps.length - 1, index));
+      steps.forEach(function (step, position) { step.classList.toggle('is-active', position === index); });
+      indicators.forEach(function (indicator, position) { indicator.classList.toggle('is-active', position === index); });
+      steps.forEach(function (step, position) {
+        step.querySelectorAll('[data-osh-req]').forEach(function (field) { field.required = position === index; });
+      });
+      var current = steps[index].querySelector('input, select, textarea');
+      if (current) current.focus({ preventScroll: true });
+    }
+    wizard.addEventListener('click', function (event) {
+      var next = event.target.closest('[data-osh-wizard-next]');
+      var back = event.target.closest('[data-osh-wizard-back]');
+      var jump = event.target.closest('[data-osh-step]');
+      var current = steps.findIndex(function (step) { return step.classList.contains('is-active'); });
+      if (next) show(current + 1);
+      if (back) show(current - 1);
+      if (jump) show(parseInt(jump.getAttribute('data-osh-step'), 10) - 1);
+    });
+    show(0);
+  });
+
   var cfg = window.OSH_AJAX;
   if (!cfg) return;
   var row = document.querySelector('tr[data-batch]');
