@@ -49,7 +49,7 @@ Phase E — Owner-requested storefront capabilities implemented on the same dedi
 | Clean install from zip | PASS on a dropped-schema site: active 1.11.0, 19 tables, 4 system templates, per-channel defaults 1/1, channels `woocommerce,telegram,bale`, db 1.11.0, no upgrade failure; lifecycle suites 155/155. |
 | Upgrade/migration suite | PASS (11/11 including `1.10.0` cleanup and `1.11.0` templates/defaults) |
 | Uninstall rehearsal | PASS on disposable DB: default policy keeps all data; explicit `osh_delete_data_on_uninstall=yes` removed 19 tables, all plugin options/transients, `_osh_%` product/HPOS order meta and 455 plugin AS actions; DB restore recovered 19 tables and 2439 audit rows. |
-| GitHub Actions | **PASS** — run `49727386267` on `dad3c16`; all 3 jobs success (PHP 8.1/8.3 lint+unit; WordPress integration + Chromium browser) |
+| GitHub Actions | **PASS** — code commit `dad3c16` run `49727386267` and docs commit `52dc837` run `49727782655`; all 3 jobs success each (PHP 8.1/8.3 lint+unit; WordPress integration + Chromium browser) |
 | Release/deploy | NOT PERFORMED (requires explicit owner authorization) |
 
 Full details and per-finding records: `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md`, `docs/DECISIONS/ADR-011-retire-legacy-channel-and-ship-bale.md`.
