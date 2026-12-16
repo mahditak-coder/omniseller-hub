@@ -50,7 +50,7 @@ Phase D — Completion candidate prepared, locally verified, packaged, and ready
 | Clean install from zip | PASS (active 1.9.0, 18 tables, 3 channels, db_version 1.9.0; activation 22 + upgrade 11 + completion 57) |
 | Destructive uninstall opt-in on disposable | PASS (0 tables/options/transients/AS actions remain) |
 | Backup/restore rehearsal on disposable | PASS (restored 18 tables/8 options/1487 audit rows, plugin active) |
-| GitHub Actions final run | PASS — run `49676777655` on code/package commit `b58e87f`: all 3 jobs success (PHP 8.1/8.3 lint+unit; WordPress integration+browser) |
+| GitHub Actions final run | PASS — final HEAD `461257e` run `49677417537`; code/package commit `b58e87f` run `49676777655`; all 3 jobs success in both runs (PHP 8.1/8.3 lint+unit; WordPress integration+browser) |
 
 Full details and per-finding records: `PROJECT_BACKLOG.md`, `docs/COMPLETION-REPORT-2026-12-16.md`, `PROJECT_TEST_MATRIX.md`.
 
@@ -78,4 +78,4 @@ Full details and per-finding records: `PROJECT_BACKLOG.md`, `docs/COMPLETION-REP
 
 ## Next action
 
-Completion branch pushed to `origin`; GitHub Actions verified green (run `49676777655`). Deliver concise owner acceptance summary; do not merge/release/deploy/start Phase 8 without explicit owner authorization.
+Completion branch pushed to `origin`; final HEAD `461257e` and GitHub Actions verified green (run `49677417537`). Direct download link is recorded in the owner summary; do not merge/release/deploy/start Phase 8 without explicit owner authorization.

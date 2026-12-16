@@ -61,7 +61,7 @@ All confirmed critical/high/medium defects found in the prior audit and this com
 | Clean install from ZIP | **PASS** | Fresh install after removing plugin dir: active 1.9.0, 18 tables, 3 channels, db_version 1.9.0; activation 22 + upgrade 11 + completion 57 checks PASS |
 | Destructive uninstall with explicit opt-in | **PASS (disposable)** | Before: 18 tables, 8 plugin options/transients, audit rows 1487. After: 0 plugin tables, 0 plugin options/transients, 0 plugin AS actions; plugin inactive. |
 | Backup/restore rehearsal | **PASS (disposable)** | DB export 4,274,929 bytes; restore returned active plugin, 18 tables, 8 options/transients, 1487 audit rows. Backup deleted after restore. |
-| GitHub Actions | **PASS** | Run `49676777655` on code/package commit `b58e87f`: all 3 jobs success — PHP 8.1 & 8.3 lint+unit, WordPress integration + Chromium browser. |
+| GitHub Actions | **PASS** | Final HEAD `461257e` run `49677417537`; code/package commit `b58e87f` run `49676777655`: all 3 jobs success in both runs — PHP 8.1 & 8.3 lint+unit, WordPress integration + Chromium browser. |
 
 ## 5. Remaining gates / explicitly NOT TESTED or BLOCKED
 
