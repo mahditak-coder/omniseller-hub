@@ -1,13 +1,13 @@
 # OmniSeller Hub — Completion Status
 
-Last updated: 2026-12-16 (session 3 — retired channel removal + Bale)
+Last updated: 2026-12-16 (session 4 — publication templates + source attribution)
 Branch: `feature/torob-removal-bale-support`
 Baseline: `0418209c0d6a69eb3d81c7835ce2845af6d05495`
-Plugin version: `1.10.0` (migration `1.10.0 => removeRetiredChannel`)
+Plugin version: `1.11.0` (migrations `1.10.0 => removeRetiredChannel`, `1.11.0 => publishTemplates`)
 
 ## Mission phase
 
-Phase D — Owner-requested change implemented on a dedicated branch: the retired marketplace channel is fully removed from product UI/code/docs, and Telegram + Bale are the only messaging channels with a shared connector, queue and channel page. Locally verified and packaged. **Not merged, tagged, released, deployed, or claimed fully production-certified.**
+Phase E — Owner-requested storefront capabilities implemented on the same dedicated branch: the retired marketplace channel remains fully removed; Telegram + Bale are the only messengers; editable publication templates with real-data preview, exact product links with first-party source attribution, honest order-source reporting and published-message sync are in place. Locally verified and packaged as 1.11.0. **Not merged, tagged, released, deployed, or claimed fully production-certified.**
 
 ## Verified baseline
 
@@ -23,7 +23,15 @@ Phase D — Owner-requested change implemented on a dedicated branch: the retire
 - B-03 Medium: `1.10.0` migration `purgeRetiredChannelData()` deletes only retired config/rules/feed options and sanitizes campaign channel lists; channel prices, allocations, states, jobs and audit history are preserved.
 - B-04 Low: security suite now follows one level of channel-handler delegation to the guarded shared helper.
 - Bale verification is proof-based: `getMe` + `getChat`, plus `getChatMember` when supported. If the deployment lacks `getChatMember`, token/destination are verified and posting permission is explicitly marked unverified.
-- Replaced the retired test suite with `test-bale.php` (29 checks). Suite total is now 23 suites / 457 checks.
+
+### Session 4 additions (1.11.0)
+
+- `includes/class-osh-templates.php`: four editable system templates, channel-scoped/custom templates, safe variable rendering, empty-line removal, unknown-token blocking, 1024/4096 length fitting, per-channel defaults and per-product template/caption overrides.
+- `includes/class-osh-tracking.php`: exact product link with UTM + source markers, session/HttpOnly-cookie capture, HPOS/classic order meta, no overwrite, no IP/user-agent storage; report separates Telegram/Bale/website/unknown attributed orders and explicitly does not measure clicks.
+- Preview now uses the real product, image, link, price/stock and length; publish readiness blocks draft/private/deleted products, missing channel price, out-of-stock, invalid links and invalid templates.
+- Published messages are edited on real title/description/image/price/campaign/stock changes; unpublish requires a saved remote id after a real publish; product deletion enqueues remote removal; unknown sends are not blindly retried. Automatic sync re-renders the template so a saved manual caption cannot freeze an old price.
+- Out-of-stock default updates the message to “ناموجود”; removing the post is an explicit manager choice.
+- Tests: `templates` 36 and `tracking` 25 added; suite total is now 25 suites / 519 checks.
 
 ## Verification evidence (local disposable)
 
@@ -32,15 +40,16 @@ Phase D — Owner-requested change implemented on a dedicated branch: the retire
 | PHP lint all files | PASS |
 | JS/Node syntax | PASS |
 | Unit tests (5 files) | 107/107 PASS |
-| Integration HPOS enabled | 23 suites / 457 checks PASS, 0 failures (`osh-full-suite.log`) |
-| Integration HPOS disabled (legacy) | 23 suites / 457 checks PASS, 0 failures (`osh-legacy-suite.log`, `OSH_EXPECT_LEGACY_ORDERS=1`; HPOS restored) |
-| Bale connector suite (mocked HTTP) | 29/29 PASS |
-| Browser Chromium/CDP | 30/30 executed PASS, 1 conditional skip (catalog <2 pages), 0 console/network errors |
+| Integration HPOS enabled | 25 suites / 519 checks PASS, 0 failures (`osh-integration-7.log`) |
+| Integration HPOS disabled (legacy) | 25 suites / 519 checks PASS, 0 failures (`osh-legacy-2.log`, `OSH_EXPECT_LEGACY_ORDERS=1`; HPOS restored) |
+| Bale connector suite (mocked HTTP) | 30/30 PASS |
+| Browser Chromium/CDP | 38/38 executed PASS, 1 conditional skip (catalog <2 pages), 0 console/network errors |
 | Admin menu introspection | 11 OmniSeller items, no retired channel entry |
 | Shipped package grep | No retired-channel mention in plugin docs/readme (only the purge function's legacy keys in code) |
-| Clean install from zip | PASS (active 1.10.0, 18 tables, channels `woocommerce,telegram,bale`, db 1.10.0) |
-| Upgrade/migration suite | PASS (11/11 including `1.10.0` cleanup) |
-| GitHub Actions | **PASS** — run `49693251765` on code commit `783bc40`; all 3 jobs success (PHP 8.1/8.3 lint+unit; WordPress integration+browser) |
+| Clean install from zip | PASS on a dropped-schema site: active 1.11.0, 19 tables, 4 system templates, per-channel defaults 1/1, channels `woocommerce,telegram,bale`, db 1.11.0, no upgrade failure; lifecycle suites 155/155. |
+| Upgrade/migration suite | PASS (11/11 including `1.10.0` cleanup and `1.11.0` templates/defaults) |
+| Uninstall rehearsal | PASS on disposable DB: default policy keeps all data; explicit `osh_delete_data_on_uninstall=yes` removed 19 tables, all plugin options/transients, `_osh_%` product/HPOS order meta and 455 plugin AS actions; DB restore recovered 19 tables and 2439 audit rows. |
+| GitHub Actions | Pending push of the 1.11.0 commit; prior 1.10.0 run `49693251765` PASS |
 | Release/deploy | NOT PERFORMED (requires explicit owner authorization) |
 
 Full details and per-finding records: `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md`, `docs/DECISIONS/ADR-011-retire-legacy-channel-and-ship-bale.md`.
@@ -61,11 +70,13 @@ Full details and per-finding records: `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX
 - HPOS ↔ legacy data migration — NOT TESTED.
 - Non-Chromium browsers/full accessibility audit — NOT TESTED.
 - Sales-report product/accounting definition sign-off — pending human decision.
+- Real checkout/payment attribution and live template delivery/edit/unpublish — BLOCKED/NOT TESTED (tokens/gateway absent; HTTP/order mocks only).
+- Measured click analytics — intentionally not implemented; reported numbers are attributed orders, never clicks.
 - Merge to main, tag/release/deploy, Phase 8 — BLOCKED pending explicit owner authorization.
 
 ## Artifact
 
-`dist/omniseller-hub-1.10.0.zip` — 38 files, 365,420 bytes, SHA-256 `c6b2e120be5c7df85d51acff568f8a91d388c37b242db3cb1c08b50b8f999a33`; installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
+`dist/omniseller-hub-1.11.0.zip` — 40 files, 386,996 bytes, SHA-256 `a70cc630ae8af670730468e4c96e307f70e2a09ac1ebdfe782141eeebaf0217d`; installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
 
 ## Next action
 

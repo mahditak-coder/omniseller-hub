@@ -89,3 +89,32 @@ All notable changes made during the completion mission are recorded here with co
 ### Publish
 - Pushed branch `feature/torob-removal-bale-support`; code commit `783bc4058cb333c58f1565b2dc47c8b0d4ef1af4`.
 - GitHub Actions run `49693251765` PASS all 3 jobs (PHP 8.1/8.3 lint+unit; WordPress integration + Chromium browser).
+
+## 2026-12-16 — Session 4: publication templates, source attribution and 1.11.0
+
+### Code
+- Added `includes/class-osh-templates.php`: `osh_templates` schema, four system templates (standard/new/sale/short), allowlisted product-variable renderer, empty-line removal, unknown-token blocking, caption (1024) vs text (4096) fitting with explicit errors, CRUD/copy/activate/default/restore/delete guards, per-channel defaults and per-product template/caption overrides.
+- Added `includes/class-osh-tracking.php`: exact product link with UTM + `osh_channel`/`osh_product`/optional `osh_campaign`, first-party session/30-day HttpOnly cookie capture, order meta `_osh_order_source`/`_osh_campaign_id`, no overwrite and no IP/user-agent storage.
+- Wired classic checkout and Store API attribution (`woocommerce_checkout_order_processed`, `woocommerce_store_api_checkout_update_order_meta`, `woocommerce_store_api_checkout_order_processed`), including a `save_meta_data()` persistence step.
+- Added admin templates page and guarded save/delete/duplicate/default/restore/CTA handlers; channels panel now offers per-send/per-product template choice, editable final text, readiness checklist, image/length preview and out-of-stock policy.
+- Added publish readiness (`canPublish`): published/visible product, valid direct link, channel price, stock, deletion/private/draft and rendered template; connector publish/sync fail explicitly instead of sending.
+- Added `unpublish_product` capability/queue path, product-deletion remote removal and unknown-state handling; campaign apply/end now queue channel sync.
+- Channel-state fingerprint includes channel, channel price, template and caption; automatic sync re-renders the template (explicit `useStoredCaption=false`) so a frozen manual caption cannot keep a stale price/stock.
+- `salesReport()` aggregates attributed orders by source/currency; reports UI adds Telegram/Bale/website/unknown rows and states that clicks are not measured.
+- `1.11.0` migration `publishTemplates()` verifies the templates table, columns, system defaults and per-channel defaults; uninstall removes templates table, template options, `_osh_%` product meta and HPOS order meta.
+
+### Tests
+- Added `test-templates.php` (36 checks) and `test-tracking.php` (25 checks); updated `test-bale.php` (30), `test-phase2/3/4/7a/7b`, `test-queue.php`, `test-remediation-misc.php` and the integration runner (25 suites).
+- Browser smoke adds templates page, channel readiness/template controls, source-report row and first-party cookie capture checks.
+- Verification found and fixed two defects before release: (T-06) the landing `capture` hook and the campaign catch-up schedule were registered from `OSH_Plugin::init()` (init priority 20), so an `init` priority 5/10 callback could never fire and source cookies were never set; both are now registered at plugin load and `test-tracking.php` asserts the file-scope registration. (T-07) the per-source sales section was hidden when the range had no eligible orders; it now always renders with an explicit empty state.
+- Published-message tests now set a real channel price before enqueue/publish, matching the new readiness gate.
+
+### Verification executed (local disposable `runtime/ci-repro`)
+- PHP lint all files PASS; JS/Node syntax PASS; unit 107/107 PASS.
+- Integration HPOS enabled and HPOS disabled/Legacy: 25 suites / 519 checks PASS, 0 failures.
+- Chromium/CDP 1.11.0: 38/38 executed PASS, 1 conditional skip, no PHP/console/network errors.
+- Fresh install from `dist/omniseller-hub-1.11.0.zip` on a dropped-schema disposable site: 19 tables, 4 system templates, per-channel defaults 1/1, db 1.11.0; lifecycle suites 155/155.
+- Uninstall rehearsal: default policy kept data; opt-in deletion removed 19 tables, all plugin options/transients, `_osh_%` meta and 455 AS actions; mysqldump restore recovered the full site.
+
+### Documentation/control files
+- Updated `readme.txt`, `docs/ARCHITECTURE.md`, `docs/TEST_COVERAGE.md`, `docs/TESTING.md`, `docs/KNOWN_LIMITATIONS.md`, `PROJECT_COMPLETION_STATUS.md`, `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_DECISIONS.md` and this changelog.

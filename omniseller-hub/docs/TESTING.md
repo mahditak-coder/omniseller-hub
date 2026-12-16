@@ -107,7 +107,7 @@ bash omniseller-hub/tests/run-integration.sh
 
 | مجموعه | فایل | پوشش |
 |---|---|---|
-| فعال‌سازی | `test-activation.php` | ۱۶ جدول، InnoDB، نسخه، کانال‌ها، HPOS |
+| فعال‌سازی | `test-activation.php` | ۱۹ جدول، InnoDB، نسخه، کانال‌ها، HPOS |
 | ارتقا | `test-upgrade.php` | checkpoint، Idempotency، جلوگیری از نزول نسخه، Upgrade از checkpoint ۱.۶.۰ |
 | رزرو | `test-reservations.php` | Hold، تکرارناپذیری، آزادسازی جزئی و کامل |
 | تخصیص | `test-allocations.php` | سقف مجموع، سهم صفر، بیش از موجودی، رندر |
@@ -124,10 +124,12 @@ bash omniseller-hub/tests/run-integration.sh
 | فاز ۷B | `test-phase7b.php` | گزارش فروش Canonical، چرخه کمپین، خلاصه اعلان‌ها و صداقت UI |
 | اصلاح RC | `test-remediation*.php` | قفل/ژورنال کمپین، مالکیت، Soft-block اتوماسیون، Cooldown، jdate، Telegram Redaction، صفحه‌بندی Queryها |
 | بله | `test-bale.php` | ثبت کانال، رمزنگاری توکن، اثبات اتصال، انتشار/ویرایش روی Host بله، قیمت مستقل، پاک‌سازی پیکربندی کانال منسوخ و رندر صفحه |
+| قالب‌ها | `test-templates.php` | چهار قالب پیشنهادی، پیش‌فرض مستقل هر کانال، رندر داده واقعی، حذف خط خالی، متغیر ناشناخته، محدودیت کپشن/متن، انتخاب قالب و متن یک محصول و بازگردانی |
+| ردیابی منبع | `test-tracking.php` | لینک دقیق محصول با UTM، پذیرش فقط تلگرام/بله، Session/Cookie، انتساب سفارش HPOS/Legacy، عدم بازنویسی منبع و گزارش تفکیک‌شده |
 | تکمیل | `test-completion.php` | اعتبارسنجی دسته/ارز/کمپین، CSV، تنظیمات Uninstall، هندلرهای واقعی قواعد و قیمت |
 | حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی در مجموعه خودکار) |
 
-ترتیب پیش‌فرض در `run-integration.sh` همه ۲۳ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries bale completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. مجموع فعلی ۲۳ مجموعه و ۴۵۷ بررسی است.
+ترتیب پیش‌فرض در `run-integration.sh` همه ۲۵ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries bale templates tracking completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند.
 
 ### نکته درباره ایمیل و HTTP در تست‌ها
 

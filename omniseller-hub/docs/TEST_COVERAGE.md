@@ -1,6 +1,6 @@
 # پوشش تست OmniSeller Hub
 
-## به‌روزرسانی تکمیل — ۱۶ دسامبر ۲۰۲۶ (نسخه 1.9.0)
+## به‌روزرسانی تکمیل — ۱۶ دسامبر ۲۰۲۶ (نسخه 1.11.0)
 
 اجرای محلی روی `runtime/ci-repro` (PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB):
 
@@ -8,11 +8,11 @@
 |---|---|
 | Lint PHP همه فایل‌ها | PASS |
 | Unit tests | ۵ فایل / ۱۰۷ بررسی PASS |
-| Integration (HPOS فعال) | ۲۳ مجموعه / ۴۴۰ بررسی PASS |
-| Integration (HPOS غیرفعال/Legacy با `OSH_EXPECT_LEGACY_ORDERS=1`) | ۲۳ مجموعه / ۴۴۰ بررسی PASS |
-| Browser Chromium/CDP | ۳۳/۳۳ PASS بدون خطای PHP/JS/شبکه |
-| Uninstall مخرب + بازگردانی پشتیبان روی نصب دورانداختنی | PASS (۰ جدول/گزینه/Transient/Action باقی‌مانده؛ بازگردانی کامل) |
-| نصب تمیز از ZIP بسته‌بندی (`dist/omniseller-hub-1.9.0.zip`) | PASS (فعال‌سازی + ۱۸ جدول + ۳ کانال + مجموعه‌های activation/upgrade/completion) |
+| Integration (HPOS فعال) | ۲۵ مجموعه / ۵۱۹ بررسی PASS |
+| Integration (HPOS غیرفعال/Legacy با `OSH_EXPECT_LEGACY_ORDERS=1`) | ۲۵ مجموعه / ۵۱۹ بررسی PASS |
+| Browser Chromium/CDP | ۳۸/۳۸ بررسی PASS بدون خطای PHP/JS/شبکه |
+| Uninstall مخرب + بازگردانی پشتیبان روی نصب دورانداختنی | PASS (۱۹ جدول و همه گزینه/Transient/Meta/Action پاک شد؛ بازگردانی کامل دامپ) |
+| نصب تمیز از ZIP روی سایت با اسکیمای حذف‌شده | PASS (فعال 1.11.0 + ۱۹ جدول + ۴ قالب سیستمی + پیش‌فرض ۱/۱ + ۳ کانال؛ ۱۵۵/۱۵۵ بررسی چرخه عمر) |
 | CI (GitHub Actions) | روی هر Push اجرا می‌شود: PHP 8.1/8.3 lint+unit و WordPress integration + Chromium browser؛ نتایج در صفحه Actions و `PROJECT_TEST_MATRIX.md` ثبت می‌شود |
 
 بخش زیر سابقه Phase 7B است (اعداد جدول «شمارش» مربوط به آن تاریخ است)؛ ردیف‌های ماتریس پوشش که با اجرای تکمیل تغییر کرده‌اند به‌روزرسانی شده‌اند.
@@ -42,7 +42,7 @@
 
 | حوزه | تست | وضعیت |
 |---|---|---|
-| فعال‌سازی و ساخت ۱۸ جدول | `test-activation.php` | PASS (۲۲/۲۲) |
+| فعال‌سازی و ساخت ۱۹ جدول | `test-activation.php` | PASS (۲۴/۲۴) |
 | موتور InnoDB برای موجودی | `test-activation.php` | PASS |
 | نسخه و checkpoint دیتابیس | `test-activation.php`, `test-upgrade.php` | PASS |
 | ارتقای Idempotent، جلوگیری از نزول و Upgrade از checkpoint نسخه ۱.۶.۰ | `test-upgrade.php` | PASS (۱۱/۱۱) |
@@ -69,11 +69,13 @@
 | رزرو و آزادسازی موجودی | `test-reservations.php` | PASS (۵/۵) |
 | تخصیص موجودی کانال | `test-allocations.php` | PASS (۱۱/۱۱) |
 | سفارش ووکامرس، لغو، بازپرداخت جزئی و Marhooi | `test-orders.php` | PASS (۱۱/۱۱) |
-| HPOS | `test-orders.php`, `test-phase2.php`, `test-phase7b.php` + همه مجموعه‌ها | **HPOS فعال: PASS · HPOS غیرفعال/Legacy: PASS (هر دو ۲۳ مجموعه / ۴۵۷ بررسی؛ مهاجرت بین حالت‌ها NOT TESTED)** |
+| HPOS | `test-orders.php`, `test-phase2.php`, `test-phase7b.php` + همه مجموعه‌ها | **HPOS فعال: PASS · HPOS غیرفعال/Legacy: PASS (هر دو ۲۵ مجموعه / ۵۱۹ بررسی؛ مهاجرت بین حالت‌ها NOT TESTED)** |
 | Uninstall و حفظ داده | `test-uninstall.php` + اجرای دورانداختنی مستند | PASS (۱۴/۱۴ + اجرای واقعی حذف با Opt-in روی DB دورانداختنی و بازگردانی کامل پشتیبان) |
 | کنترل Nonce و دسترسی، Guard، رمزنگاری، صفحه‌بندی | `test-security.php` | PASS (۱۵/۱۵) |
-| بله: ثبت Connector، ذخیره رمزنگاری‌شده، آزمایش اتصال، انتشار/ویرایش، قیمت مستقل و پاک‌سازی کانال منسوخ | `test-bale.php` | PASS (۲۹/۲۹ با HTTP جعلی) |
-| رابط کاربری، RTL، موبایل، فونت، نشت CSS، اتوماسیون/کانال‌ها/گزارش‌ها | `tests/browser/cdp-smoke.mjs` | PASS (۳۳/۳۳ در اجرای تکمیل با ۲۵ محصول؛ گروه شرطی در کاتالوگ کوچک SKIP می‌شود) |
+| بله: ثبت Connector، ذخیره رمزنگاری‌شده، آزمایش اتصال، انتشار/ویرایش، قیمت مستقل و پاک‌سازی کانال منسوخ | `test-bale.php` | PASS (۳۰/۳۰ با HTTP جعلی) |
+| قالب‌های انتشار: چهار قالب پیشنهادی، پیش‌فرض مستقل، رندر داده واقعی، حذف خط خالی، متغیر ناشناخته، محدودیت ۱۰۲۴/۴۰۹۶، انتخاب قالب و متن یک محصول، بازگردانی | `test-templates.php` | PASS (۳۶/۳۶) |
+| انتساب منبع: لینک دقیق محصول با UTM، پذیرش فقط تلگرام/بله، Session/Cookie، سفارش HPOS/کلاسیک، عدم بازنویسی، ثبت زودهنگام هوک و گزارش تفکیک‌شده | `test-tracking.php` | PASS (۲۵/۲۵) |
+| رابط کاربری، RTL، موبایل، فونت، نشت CSS، اتوماسیون/کانال‌ها/قالب‌ها/گزارش‌ها و کوکی منبع | `tests/browser/cdp-smoke.mjs` | PASS (۳۸/۳۸ در اجرای تکمیل؛ گروه شرطی در کاتالوگ کوچک SKIP می‌شود) |
 | اعتبارسنجی قیمت/کمپین/CSV/تنظیمات Uninstall و هندلرهای واقعی | `test-completion.php` | PASS (۵۷/۵۷) |
 | ارسال زنده تلگرام | — | **BLOCKED (توکن/دسترسی)** |
 | تحویل زنده بله | — | **BLOCKED (توکن/دسترسی)** |
@@ -96,7 +98,8 @@
 - هم‌زمانی واقعی چند پردازش/میزبان در مجموعه داخلی.
 - درگاه پرداخت واقعی و چرخه کامل Checkout.
 - داده واقعی نسخه‌های منتشرشده قبلی برای ارتقا.
-- گزارش‌های سود/ارزش انبار و فروش کانال بدون Attribution قابل اتکا (قابلیت وجود ندارد).
+- گزارش‌های سود/ارزش انبار (قابلیت وجود ندارد) و شمارش کلیک/بازدید؛ فقط سفارش‌های منتسب‌شده به منبع ثبت‌شده گزارش می‌شوند.
+- صحت انتساب در Checkout و پرداخت واقعی (فقط سفارش‌سازی واقعی WooCommerce با کوکی Session تست شده است).
 - مرورگرهای غیر Chromium.
 
 جزئیات بیشتر در `KNOWN_LIMITATIONS.md`، `docs/PHASE-7B-REPORT.md` و `docs/PHASE-7A-REPORT.md`.

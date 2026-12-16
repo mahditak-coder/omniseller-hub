@@ -7,6 +7,8 @@
 - `includes/class-osh-inventory.php` stock mirror, reservations, warehouse ledger.
 - `includes/class-osh-batches.php` durable batch processor.
 - `includes/class-osh-campaigns.php` campaign targeting, application and restoration.
+- `includes/class-osh-templates.php` editable publication templates and safe product-variable rendering.
+- `includes/class-osh-tracking.php` first-party channel attribution (UTM link, session/cookie, order meta).
 - `assets/admin.css` design system for the admin UI.
 
 ## Tables (prefix `wp_osh_`)
@@ -19,6 +21,8 @@
 - `price_history`, `batches`, `batch_items` pricing history and durable jobs.
 - `campaigns`, `campaign_products` scheduled discounts and their targets.
 - `market_rates`, `product_market`, `price_rules`, `channel_prices`, `rules` pricing and automation data.
+- `templates` editable publication texts (`is_system` rows can be restored, custom rows deleted) with optional per-channel scope.
+- `channel_product_state` last confirmed remote message id/kind and fingerprint per product/channel.
 
 ## Inventory source of truth
 1. WooCommerce owns physical stock for the `main` warehouse. Direct admin changes go through `wc_update_product_stock()`; `woocommerce_product_set_stock` / `woocommerce_variation_set_stock` mirror the value into `inventory`.
@@ -67,6 +71,21 @@
 1. Admin action -> `guard()` (capability + nonce) -> domain work -> `audit()` -> redirect with a real notice.
 2. Pricing: WooCommerce CRUD (`wc_get_products`, `$product->save()`), pure math in `OSH_Pricing`.
 3. Messengers (Telegram and Bale): token decrypted at use time, `wp_remote_post` to the messenger host, result stored in `jobs` and `channel_product_state`.
+
+## Publication templates
+- `OSH_Templates` stores plain text only. `sanitizeBody()` removes tags, shortcodes and control characters; there is no PHP, HTML, JavaScript or remote AI call.
+- `render()` resolves an allowlisted token set from the live `WC_Product`: title, descriptions, channel price, valid previous price/discount, stock, SKU, categories, attributes (all or `{attribute:slug}`), brand, link, shop name, CTA, hashtags and campaign data.
+- Unknown tokens fail the render. A line whose only value is empty is removed, so missing data never prints `NULL`, a placeholder or an invented price.
+- `renderFitted()` tries the real API limit: 1024 characters for a photo caption, 4096 for a text message. It removes optional sections in a documented order and returns an explicit error instead of silently cutting the text.
+- The template is resolved in this order: explicit request -> per-product meta -> per-channel default -> shared `standard`. Per-product caption meta overrides only that product.
+- `queueChannelSync` and campaign apply/end rely on the state fingerprint, which includes channel price, template and caption, so a published post becomes stale when its real inputs change.
+
+## Source attribution
+- Every rendered `{link}` is the exact product permalink plus `utm_source`, `utm_medium`, `osh_channel`, `osh_product` and an optional `osh_campaign`.
+- `OSH_Tracking::capture()` accepts only `telegram`/`bale` from `osh_channel` and stores it in the WooCommerce session and a first-party HttpOnly cookie; arbitrary UTM values are not trusted.
+- Checkout copies the source once to `_osh_order_source` (classic `woocommerce_checkout_create_order` and Store API meta hook). An existing source is never overwritten. No attribution stays `unknown` in reports.
+- `salesReport()` groups eligible orders by source and currency. It reports attributed orders, not clicks or visits; no click stream is recorded.
+- The reports page shows Telegram/Bale rows next to website/other/unknown, labelled as attributed orders.
 
 ## Channel allocations
 - `channel_allocations` stores an explicit stock share per product/variation/channel. Writes run in a transaction that locks the primary stock row, so concurrent requests cannot oversubscribe; the sum across channels cannot exceed sellable stock.
