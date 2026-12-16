@@ -83,3 +83,9 @@ Full details and per-finding records: `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX
 ## Next action
 
 Commit and push `feature/torob-removal-bale-support`, verify GitHub Actions, then report to the owner in Persian with the new download link. Do not merge/release/deploy/start Phase 8 without explicit owner authorization.
+
+
+## 2026-12-16 UX simplification publish
+
+- Commit `0241d81` pushed to `feature/torob-removal-bale-support`; GitHub Actions run `49771744436` PASS all 3 jobs.
+- Rebuilt `dist/omniseller-hub-1.11.0.zip` (40 files, 380,223 bytes, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`); copy saved to `~/storage/downloads/omniseller-hub-1.11.0.zip`. Production deploy not performed.

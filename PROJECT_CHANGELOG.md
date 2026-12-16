@@ -150,3 +150,5 @@ All notable changes made during the completion mission are recorded here with co
 - Rendered all 13 admin slugs with admin cookies: all HTTP 200, no PHP warnings/notices, no remaining English UI jargon in visible main content.
 - Updated suites: `test-completion.php`, `test-phase1.php`, `test-phase6.php`, `test-remediation-queries.php`, `test-pricing.php`, `tests/browser/cdp-smoke.mjs`.
 - Packaging rebuilt with owner authorization: `dist/omniseller-hub-1.11.0.zip` (380,223 bytes, 40 files, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`); `unzip -t` clean, 40 files, tests excluded; copy saved at `~/storage/downloads/omniseller-hub-1.11.0.zip`. Commit/push to GitHub performed with this session.
+
+- Pushed `feature/torob-removal-bale-support` commit `0241d81`; GitHub Actions run `49771744436` PASS all 3 jobs (PHP 8.1/8.3 lint+unit; WordPress integration and Chromium browser).
