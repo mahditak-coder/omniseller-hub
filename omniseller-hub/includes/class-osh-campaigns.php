@@ -710,6 +710,7 @@ final class OSH_Campaigns
             $details['ownership_skips'] = array_slice($ownershipSkips, 0, 50, true);
         }
         OSH_Plugin::audit('campaign_applied', 'campaign', $campaignId, $details);
+        OSH_Plugin::queueCampaignChannelSync($campaignId);
         return ['ok' => true, 'batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped];
     }
 
@@ -924,6 +925,7 @@ final class OSH_Campaigns
         }
         $wpdb->update(OSH_Plugin::table('campaigns'), ['status' => $status, 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
         OSH_Plugin::audit('campaign_ended', 'campaign', $campaignId, ['status' => $status, 'restored' => $restored, 'skipped' => $skipped, 'recalculated' => $recalculated]);
+        OSH_Plugin::queueCampaignChannelSync($campaignId);
         return ['ok' => true, 'restored' => $restored, 'skipped' => $skipped, 'recalculated' => $recalculated];
     }
 }

@@ -74,12 +74,15 @@ final class OSH_Channel_State
         return $wpdb->get_results('SELECT channel_key, state, COUNT(*) n FROM ' . OSH_Plugin::table(self::TABLE) . ' GROUP BY channel_key, state ORDER BY channel_key, state');
     }
 
-    /** Stable fingerprint of what a channel post represents. */
-    public static function fingerprint($product): string
+    /** Stable fingerprint of what a channel post represents, including its channel price. */
+    public static function fingerprint($product, string $channel = ''): string
     {
         if (!$product instanceof WC_Product) {
             return '';
         }
+        $channelPrice = $channel !== '' ? OSH_Plugin::channelPrice((int) $product->get_id(), $channel) : null;
+        $template = $channel !== '' ? (int) get_post_meta((int) $product->get_id(), '_osh_template_' . $channel, true) : 0;
+        $caption = $channel !== '' ? (string) get_post_meta((int) $product->get_id(), '_osh_caption_' . $channel, true) : '';
         return md5(implode('|', [
             $product->get_id(),
             $product->get_regular_price(),
@@ -87,6 +90,9 @@ final class OSH_Channel_State
             $product->get_stock_quantity(),
             $product->get_stock_status(),
             $product->get_date_modified() ? $product->get_date_modified()->getTimestamp() : 0,
+            $channelPrice === null ? '' : $channelPrice,
+            $template,
+            $caption,
         ]));
     }
 
@@ -97,6 +103,6 @@ final class OSH_Channel_State
         if (!$product) {
             return true;
         }
-        return (string) $row->fingerprint !== '' && (string) $row->fingerprint !== self::fingerprint($product);
+        return (string) $row->fingerprint !== '' && (string) $row->fingerprint !== self::fingerprint($product, (string) $row->channel_key);
     }
 }

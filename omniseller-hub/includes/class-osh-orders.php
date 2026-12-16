@@ -39,11 +39,14 @@ final class OSH_Orders
         return true;
     }
 
-    /** Native checkout orders are website sales unless a source is already set. */
+    /** Native checkout orders are attributed to the landing channel when known. */
     public static function tagCheckout($order): void
     {
-        if ($order instanceof WC_Order && self::source($order) === '') {
-            self::setSource($order, 'website');
+        if (!$order instanceof WC_Order) {
+            return;
+        }
+        if (class_exists('OSH_Tracking')) {
+            OSH_Tracking::tagOrder($order);
         }
     }
 

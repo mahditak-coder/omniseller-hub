@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.10.0';
+    public const VERSION = '1.11.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -98,6 +98,7 @@ final class OSH_Upgrades
             'batch_items' => ['batch_item', 'batch_id,product_id,variation_id', []],
             'channel_allocations' => ['product_variation_channel', 'product_id,variation_id,channel_key', []],
             'channel_product_state' => ['product_variation_channel', 'product_id,variation_id,channel_key', []],
+            'templates' => ['slug_channel', 'slug,channel_key', []],
         ];
         foreach ($keys as $name => [$key, $columns, $obsolete]) {
             $table = OSH_Plugin::table($name);
@@ -237,6 +238,30 @@ final class OSH_Upgrades
         OSH_Plugin::installBase();
         if (OSH_Plugin::channel('torob') !== null || OSH_Plugin::channel('bale') === null) {
             throw new RuntimeException('torob removal');
+        }
+    }
+
+    /** v1.11.0: editable publication templates and per-channel defaults. */
+    private static function publishTemplates(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $table = OSH_Plugin::table('templates');
+        $columns = $wpdb->get_col("SHOW COLUMNS FROM {$table}", 0);
+        foreach (['slug', 'name', 'channel_key', 'body', 'is_system', 'is_active'] as $column) {
+            if (!in_array($column, $columns, true)) {
+                throw new RuntimeException('template columns');
+            }
+        }
+        OSH_Templates::ensureDefaults();
+        $system = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE is_system = 1");
+        if ($system < count(OSH_Templates::defaults())) {
+            throw new RuntimeException('template defaults');
+        }
+        foreach (OSH_Templates::CHANNELS as $channel) {
+            if ((int) get_option('osh_template_default_' . $channel, 0) < 1) {
+                throw new RuntimeException('template default channel');
+            }
         }
     }
 

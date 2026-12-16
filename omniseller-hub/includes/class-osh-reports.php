@@ -141,6 +141,7 @@ final class OSH_Reports
             'orders' => 0,
             'status_counts' => [],
             'currencies' => [],
+            'sources' => [],
             'scanned_pages' => 0,
             'scanned_orders' => 0,
             'truncated' => false,
@@ -212,6 +213,23 @@ final class OSH_Reports
                     $report['currencies'][$currency]['refunds'] += $refunds;
                     $report['currencies'][$currency]['net'] += ($gross - $refunds);
                     $report['currencies'][$currency]['orders']++;
+                    // First-party landing attribution stored on the order; missing stays unknown.
+                    $source = class_exists('OSH_Orders') ? OSH_Orders::source($order) : '';
+                    $sourceKey = $source !== '' ? $source : 'unknown';
+                    if (!isset($report['sources'][$sourceKey])) {
+                        $report['sources'][$sourceKey] = ['orders' => 0, 'gross' => 0.0, 'refunds' => 0.0, 'net' => 0.0, 'currencies' => []];
+                    }
+                    if (!isset($report['sources'][$sourceKey]['currencies'][$currency])) {
+                        $report['sources'][$sourceKey]['currencies'][$currency] = ['gross' => 0.0, 'refunds' => 0.0, 'net' => 0.0, 'orders' => 0];
+                    }
+                    $report['sources'][$sourceKey]['orders']++;
+                    $report['sources'][$sourceKey]['gross'] += $gross;
+                    $report['sources'][$sourceKey]['refunds'] += $refunds;
+                    $report['sources'][$sourceKey]['net'] += ($gross - $refunds);
+                    $report['sources'][$sourceKey]['currencies'][$currency]['gross'] += $gross;
+                    $report['sources'][$sourceKey]['currencies'][$currency]['refunds'] += $refunds;
+                    $report['sources'][$sourceKey]['currencies'][$currency]['net'] += ($gross - $refunds);
+                    $report['sources'][$sourceKey]['currencies'][$currency]['orders']++;
                 }
 
                 if (isset($result->max_num_pages)) {
@@ -240,6 +258,7 @@ final class OSH_Reports
             }
             ksort($report['currencies']);
             ksort($report['status_counts']);
+            ksort($report['sources']);
             $report['ok'] = true;
         } catch (Throwable $error) {
             $message = function_exists('sanitize_text_field') ? sanitize_text_field($error->getMessage()) : strip_tags($error->getMessage());

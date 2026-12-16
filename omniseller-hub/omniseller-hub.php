@@ -3,10 +3,11 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال کامل تلگرام و بله.
- * Version:     1.10.0
+ * Version:     1.11.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
+ * WC tested up to: 11.3
  * Author:      AI Product Company
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.10.0');
+define('OSH_VERSION', '1.11.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -37,6 +38,8 @@ require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
 require_once OSH_DIR . 'includes/class-osh-utils.php';
 require_once OSH_DIR . 'includes/class-osh-reports.php';
+require_once OSH_DIR . 'includes/class-osh-tracking.php';
+require_once OSH_DIR . 'includes/class-osh-templates.php';
 
 final class OSH_Plugin
 {
@@ -100,6 +103,9 @@ final class OSH_Plugin
         add_action('woocommerce_order_status_failed', [self::class, 'releaseOrder']);
         add_action('woocommerce_restore_order_stock', [self::class, 'releaseOrderStock'], 20);
         add_action('woocommerce_checkout_create_order', [OSH_Orders::class, 'tagCheckout']);
+        add_action('woocommerce_checkout_order_processed', [self::class, 'attributeOrder'], 10, 1);
+        add_action('woocommerce_store_api_checkout_update_order_meta', [self::class, 'attributeOrder'], 10, 1);
+        add_action('woocommerce_store_api_checkout_order_processed', [self::class, 'attributeOrder'], 10, 1);
         add_action('admin_post_osh_create_manual_order', [self::class, 'createManualOrderHandler']);
         add_action('woocommerce_update_product', [self::class, 'queueChannelSync'], 30, 1);
         add_action('woocommerce_update_product_variation', [self::class, 'queueChannelSync'], 30, 1);
@@ -117,8 +123,14 @@ final class OSH_Plugin
         add_action('admin_post_osh_preview_bale', [self::class, 'previewBale']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('admin_post_osh_publish_bale', [self::class, 'publishBale']);
+        add_action('admin_post_osh_save_template', [self::class, 'saveTemplateHandler']);
+        add_action('admin_post_osh_delete_template', [self::class, 'deleteTemplateHandler']);
+        add_action('admin_post_osh_duplicate_template', [self::class, 'duplicateTemplateHandler']);
+        add_action('admin_post_osh_set_template_default', [self::class, 'setTemplateDefaultHandler']);
+        add_action('admin_post_osh_restore_templates', [self::class, 'restoreTemplatesHandler']);
+        add_action('admin_post_osh_preview_template', [self::class, 'previewTemplateHandler']);
+        add_action('admin_post_osh_save_template_settings', [self::class, 'saveTemplateSettings']);
         add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
-        add_action('init', [self::class, 'ensureCatchupSchedule']);
         add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
         add_action('admin_init', [OSH_Batches::class, 'recover']);
         add_action('admin_init', [self::class, 'recoverJobs']);
@@ -401,12 +413,28 @@ final class OSH_Plugin
             last_actions int(11) NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
             PRIMARY KEY (id)
+        ) $charset;
+        CREATE TABLE {$p}templates (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            slug varchar(64) NOT NULL,
+            name varchar(190) NOT NULL,
+            channel_key varchar(32) NOT NULL DEFAULT '',
+            body longtext NULL,
+            is_system tinyint(1) NOT NULL DEFAULT 0,
+            is_active tinyint(1) NOT NULL DEFAULT 1,
+            options longtext NULL,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY slug_channel (slug, channel_key), KEY active (is_active)
         ) $charset;";
         // dbDelta parses exactly one index per line.
         OSH_Upgrades::applySchema(str_replace([', UNIQUE KEY ', ', KEY '], [",\n UNIQUE KEY ", ",\n KEY "], $schema));
         OSH_Upgrades::verifyKeys();
         self::seedChannels();
         self::purgeRetiredChannelData();
+        if (class_exists('OSH_Templates')) {
+            OSH_Templates::ensureDefaults();
+        }
     }
 
     private static function seedChannels(): void
@@ -558,9 +586,10 @@ final class OSH_Plugin
         check_admin_referer($action, $nonce);
     }
 
-    public static function redirect(string $page, string $notice = '', string $type = 'success'): void
+    public static function redirect(string $page, string $notice = '', string $type = 'success', array $extra = []): void
     {
-        $url = add_query_arg(['page' => $page, 'osh_notice' => rawurlencode($notice), 'osh_type' => $type], admin_url('admin.php'));
+        $args = array_merge(['page' => $page, 'osh_notice' => rawurlencode($notice), 'osh_type' => $type], $extra);
+        $url = add_query_arg($args, admin_url('admin.php'));
         wp_safe_redirect($url);
         exit;
     }
@@ -595,6 +624,7 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'تاریخچه قیمت', 'تاریخچه قیمت', self::CAP, 'osh-history', [self::class, 'pageHistory']);
         add_submenu_page('omniseller-hub', 'گزارش‌ها', 'گزارش‌ها', self::CAP, 'osh-reports', [self::class, 'pageReports']);
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
+        add_submenu_page('omniseller-hub', 'قالب‌های انتشار', 'قالب‌های انتشار', self::CAP, 'osh-templates', [self::class, 'pageTemplates']);
         add_submenu_page('omniseller-hub', 'راهنمای افزونه', 'راهنمای افزونه', self::CAP, 'osh-guide', [self::class, 'pageGuide']);
     }
 
@@ -1831,7 +1861,7 @@ final class OSH_Plugin
         self::shell('کانال‌ها', 'اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش', function (): void {
             self::messagingPanel('telegram');
             self::messagingPanel('bale');
-            $capabilityLabels = ['catalog' => 'کاتالوگ', 'push_product' => 'انتشار محصول', 'sync_product' => 'به‌روزرسانی پیام', 'push_price' => 'ارسال قیمت', 'push_stock' => 'ارسال موجودی', 'pull_orders' => 'دریافت سفارش', 'test' => 'تست اتصال']; $registry = OSH_Connector_Registry::all(); ?>
+            $capabilityLabels = ['catalog' => 'کاتالوگ', 'push_product' => 'انتشار محصول', 'sync_product' => 'به‌روزرسانی پیام', 'unpublish_product' => 'برداشتن پیام', 'push_price' => 'ارسال قیمت', 'push_stock' => 'ارسال موجودی', 'pull_orders' => 'دریافت سفارش', 'test' => 'تست اتصال']; $registry = OSH_Connector_Registry::all(); ?>
             <section class="osh-panel">
                 <h2>قابلیت‌های واقعی کانال‌ها</h2>
                 <p class="osh-help">«دارد» یعنی مسیر کد وجود دارد و در تست محلی پوشش داده شده؛ به معنی آزمون زنده با API واقعی نیست. کانال بدون «دریافت سفارش» نباید سفارش‌گیر معرفی شود.</p>
@@ -1892,7 +1922,9 @@ final class OSH_Plugin
         $channel = self::channel($key);
         $settings = $channel ? (json_decode((string) $channel->settings, true) ?: []) : [];
         $status = $connector->status();
-        $products = self::wooActive() ? wc_get_products(['limit' => 20, 'return' => 'objects', 'status' => 'publish']) : [];
+        $products = self::wooActive() ? wc_get_products(['limit' => 50, 'return' => 'objects', 'status' => 'publish']) : [];
+        $templates = OSH_Templates::forChannel($key);
+        $defaultTemplate = OSH_Templates::defaultFor($key);
         $preview = get_transient('osh_' . $key . '_preview_' . get_current_user_id());
         $botHint = $key === 'telegram'
             ? 'توکن ربات را از <strong>@BotFather</strong> در تلگرام بگیر'
@@ -1908,11 +1940,13 @@ final class OSH_Plugin
                 <div class="osh-fields">
                     <label>توکن ربات<input type="password" name="token" value="" placeholder="<?php echo esc_attr($token ? 'ذخیره شده؛ برای تغییر وارد کن' : '123456:ABC...'); ?>" autocomplete="off"></label>
                     <label>کانال یا گروه مقصد<input type="text" name="chat_id" value="<?php echo esc_attr($settings['chat_id'] ?? ''); ?>" placeholder="@mychannel یا -100..."></label>
+                    <label>رفتار محصول ناموجود<select name="stock_action"><option value="update" <?php selected($settings['stock_action'] ?? 'update', 'update'); ?>>پیام به‌روزرسانی شود و «ناموجود» نشان دهد</option><option value="unpublish" <?php selected($settings['stock_action'] ?? 'update', 'unpublish'); ?>>پیام از کانال برداشته شود</option></select></label>
                 </div>
                 <button class="button button-primary">ذخیره اتصال</button>
             </form>
             <div class="osh-inline">
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_test_' . $key, 'osh_nonce'); ?><input type="hidden" name="action" value="osh_test_<?php echo esc_attr($key); ?>"><button class="button button-secondary" <?php disabled(!$token); ?>>آزمایش اتصال و دسترسی کانال</button></form>
+                <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-templates')); ?>">مدیریت قالب‌های انتشار</a>
             </div>
             <?php if ($products) : ?>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
@@ -1920,24 +1954,290 @@ final class OSH_Plugin
                     <input type="hidden" name="action" value="osh_preview_<?php echo esc_attr($key); ?>">
                     <div class="osh-fields">
                         <label>محصول برای انتشار<select name="product_id"><?php foreach ($products as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?></option><?php endforeach; ?></select></label>
+                        <label>قالب این پیام<select name="template_id"><option value="0">قالب پیش‌فرض کانال<?php echo $defaultTemplate ? ' (' . esc_html($defaultTemplate->name) . ')' : ''; ?></option><?php foreach ($templates as $template) : ?><option value="<?php echo esc_attr($template->id); ?>"><?php echo esc_html($template->name); ?></option><?php endforeach; ?></select></label>
                     </div>
-                    <button class="button button-secondary">پیش‌نمایش پیام</button>
+                    <button class="button button-secondary">پیش‌نمایش و بررسی آمادگی</button>
                 </form>
+            <?php else : ?>
+                <p class="muted">برای پیش‌نمایش، حداقل یک محصول منتشرشده لازم است.</p>
             <?php endif; ?>
             <?php if ($preview) : ?>
                 <div class="osh-preview">
+                    <div class="osh-inline">
+                        <span class="osh-pill <?php echo !empty($preview['ready']) ? 'ok' : 'danger'; ?>"><?php echo !empty($preview['ready']) ? 'آماده انتشار' : 'نیازمند اصلاح'; ?></span>
+                        <span class="osh-pill muted"><?php echo esc_html(($preview['mode'] ?? '') === 'photo' ? 'تصویر + کپشن' : 'فقط متن'); ?></span>
+                        <span class="osh-pill <?php echo (int) ($preview['length'] ?? 0) <= (int) ($preview['limit'] ?? 0) ? 'ok' : 'danger'; ?>"><?php echo esc_html(number_format_i18n((int) ($preview['length'] ?? 0)) . ' / ' . number_format_i18n((int) ($preview['limit'] ?? 1024)) . ' کاراکتر'); ?></span>
+                    </div>
                     <?php if (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
-                    <pre class="osh-caption"><?php echo esc_html($preview['caption']); ?></pre>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <?php if (!empty($preview['checks'])) : ?>
+                        <ul class="osh-checks">
+                            <?php foreach ((array) $preview['checks'] as $check) : ?>
+                                <li><span class="osh-pill <?php echo !empty($check['ok']) ? 'ok' : (!empty($check['warning']) ? 'muted' : 'danger'); ?>"><?php echo !empty($check['ok']) ? '✓' : (!empty($check['warning']) ? '!' : '×'); ?></span> <?php echo esc_html((string) ($check['label'] ?? '')); ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                    <?php if (!empty($preview['warnings'])) : ?><p class="osh-help"><span class="osh-pill danger">هشدار</span> <?php echo esc_html(implode(' ', (array) $preview['warnings'])); ?></p><?php endif; ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
                         <?php wp_nonce_field('osh_publish_' . $key, 'osh_nonce'); ?>
                         <input type="hidden" name="action" value="osh_publish_<?php echo esc_attr($key); ?>">
                         <input type="hidden" name="product_id" value="<?php echo esc_attr($preview['id']); ?>">
-                        <button class="button button-primary" <?php disabled(!$token); ?>>ارسال این پیام به <?php echo esc_html($label); ?></button>
+                        <input type="hidden" name="template_id" value="<?php echo esc_attr($preview['template_id'] ?? 0); ?>">
+                        <label>متن نهایی (قابل ویرایش برای همین ارسال)<textarea name="caption" rows="10" maxlength="<?php echo esc_attr(OSH_Templates::MAX_BODY); ?>"><?php echo esc_textarea((string) ($preview['caption'] ?? '')); ?></textarea></label>
+                        <label class="osh-check"><input type="checkbox" name="save_override" value="1"> این متن برای همین محصول ذخیره شود (قالب اصلی تغییر نمی‌کند)</label>
+                        <button class="button button-primary" <?php disabled(!$token || empty($preview['ready'])); ?>>ارسال این پیام به <?php echo esc_html($label); ?></button>
                     </form>
                 </div>
             <?php endif; ?>
         </section>
         <?php
+    }
+
+    /* ---------- publication templates ---------- */
+
+    public static function pageTemplates(): void
+    {
+        $editId = isset($_GET['edit']) ? absint($_GET['edit']) : 0;
+        $editing = $editId > 0 ? OSH_Templates::get($editId) : null;
+        $defaults = OSH_Templates::defaults();
+        $body = $editing ? (string) $editing->body : ($defaults['standard']['body'] ?? '');
+        $name = $editing ? (string) $editing->name : '';
+        $scope = $editing ? (string) $editing->channel_key : '';
+        $active = $editing ? (int) $editing->is_active === 1 : true;
+        $preview = get_transient('osh_template_preview_' . get_current_user_id());
+        $channelLabels = ['' => 'مشترک (تلگرام و بله)', 'telegram' => 'فقط تلگرام', 'bale' => 'فقط بله'];
+        $omitLabels = ['description' => 'توضیح کامل', 'attributes' => 'ویژگی‌ها', 'short_description' => 'توضیح کوتاه', 'hashtags' => 'هشتگ‌ها', 'campaign_name' => 'نام کمپین', 'campaign_end' => 'پایان کمپین'];
+        $products = self::wooActive() ? wc_get_products(['limit' => 100, 'return' => 'objects', 'status' => ['publish', 'draft', 'private'], 'orderby' => 'date', 'order' => 'DESC']) : [];
+        self::shell('قالب‌های انتشار', 'متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن', function () use ($editing, $editId, $body, $name, $scope, $active, $preview, $channelLabels, $omitLabels, $products): void {
+            ?>
+            <section class="osh-panel">
+                <h2>قالب‌های موجود</h2>
+                <p class="osh-help">قالب‌های پیش‌فرض سیستمی حذف نمی‌شوند و همیشه قابل بازیابی‌اند. قالب شخصی را می‌توانید بسازید، کپی کنید یا حذف کنید. حذف قالب، پیام‌های قبلاً منتشرشده و اطلاعات محصول را تغییر نمی‌دهد.</p>
+                <table class="osh-table"><thead><tr><th>نام</th><th>کانال</th><th>نوع</th><th>وضعیت</th><th>پیش‌فرض</th><th>عملیات</th></tr></thead><tbody>
+                <?php foreach (OSH_Templates::all() as $template) : ?>
+                    <?php
+                    $isDefaultTelegram = (int) get_option('osh_template_default_telegram', 0) === (int) $template->id;
+                    $isDefaultBale = (int) get_option('osh_template_default_bale', 0) === (int) $template->id;
+                    $compatibleTelegram = $template->channel_key === '' || $template->channel_key === 'telegram';
+                    $compatibleBale = $template->channel_key === '' || $template->channel_key === 'bale';
+                    ?>
+                    <tr>
+                        <td><strong><?php echo esc_html($template->name); ?></strong><small class="muted"><?php echo esc_html($template->slug); ?></small></td>
+                        <td><?php echo esc_html($channelLabels[$template->channel_key] ?? $template->channel_key); ?></td>
+                        <td><span class="osh-pill <?php echo (int) $template->is_system === 1 ? 'muted' : 'ok'; ?>"><?php echo (int) $template->is_system === 1 ? 'سیستمی' : 'شخصی'; ?></span></td>
+                        <td><span class="osh-pill <?php echo (int) $template->is_active === 1 ? 'ok' : 'muted'; ?>"><?php echo (int) $template->is_active === 1 ? 'فعال' : 'غیرفعال'; ?></span></td>
+                        <td>
+                            <div class="osh-inline">
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_set_template_default', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_set_template_default"><input type="hidden" name="id" value="<?php echo esc_attr($template->id); ?>"><input type="hidden" name="channel" value="telegram"><button class="button button-small" <?php disabled(!$compatibleTelegram || (int) $template->is_active !== 1); ?>><?php echo $isDefaultTelegram ? '✓ پیش‌فرض تلگرام' : 'پیش‌فرض تلگرام'; ?></button></form>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_set_template_default', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_set_template_default"><input type="hidden" name="id" value="<?php echo esc_attr($template->id); ?>"><input type="hidden" name="channel" value="bale"><button class="button button-small" <?php disabled(!$compatibleBale || (int) $template->is_active !== 1); ?>><?php echo $isDefaultBale ? '✓ پیش‌فرض بله' : 'پیش‌فرض بله'; ?></button></form>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="osh-inline">
+                                <a class="button button-small" href="<?php echo esc_url(admin_url('admin.php?page=osh-templates&edit=' . (int) $template->id)); ?>">ویرایش</a>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_duplicate_template', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_duplicate_template"><input type="hidden" name="id" value="<?php echo esc_attr($template->id); ?>"><button class="button button-small">کپی</button></form>
+                                <?php if ((int) $template->is_system !== 1) : ?>
+                                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('این قالب شخصی حذف شود؟ پیام‌های منتشرشده تغییری نمی‌کنند.');"><?php wp_nonce_field('osh_delete_template', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_template"><input type="hidden" name="id" value="<?php echo esc_attr($template->id); ?>"><button class="button button-small">حذف</button></form>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <div class="osh-inline">
+                    <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=osh-templates&edit=0')); ?>">قالب جدید</a>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('همه قالب‌های سیستمی به متن اولیه بازگردند؟ قالب‌های شخصی حذف نمی‌شوند.');"><?php wp_nonce_field('osh_restore_templates', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_restore_templates"><button class="button">بازیابی قالب‌های پیش‌فرض</button></form>
+                </div>
+            </section>
+
+            <section class="osh-panel">
+                <h2><?php echo $editing ? 'ویرایش قالب: ' . esc_html($editing->name) : 'ساخت قالب جدید'; ?></h2>
+                <p class="osh-help">فقط متن ساده پذیرفته می‌شود؛ HTML، جاوااسکریپت، شورت‌کد و PHP اجرا نمی‌شوند. متغیرها از اطلاعات واقعی همان محصول پر می‌شوند و خطی که مقدارش خالی است حذف می‌شود.</p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_save_template', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_save_template">
+                    <input type="hidden" name="id" value="<?php echo esc_attr($editing ? (int) $editing->id : 0); ?>">
+                    <div class="osh-fields">
+                        <label>نام قالب<input type="text" name="name" value="<?php echo esc_attr($name); ?>" required maxlength="190"></label>
+                        <label>محدوده کانال<select name="channel_key"><?php foreach ($channelLabels as $key => $label) : ?><option value="<?php echo esc_attr($key); ?>" <?php selected($scope, $key); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                        <label class="osh-check"><input type="checkbox" name="is_active" value="1" <?php checked($active); ?>> قالب فعال باشد</label>
+                    </div>
+                    <label>متن قالب<textarea name="body" rows="10" required maxlength="<?php echo esc_attr(OSH_Templates::MAX_BODY); ?>"><?php echo esc_textarea($body); ?></textarea></label>
+                    <div class="osh-fields">
+                        <label>محصول نمونه برای پیش‌نمایش<select name="product_id"><?php foreach ($products as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?><?php echo $tp->get_status() !== 'publish' ? ' (' . esc_html($tp->get_status()) . ')' : ''; ?></option><?php endforeach; ?></select></label>
+                        <label>کانال پیش‌نمایش<select name="preview_channel"><option value="telegram">تلگرام</option><option value="bale">بله</option></select></label>
+                    </div>
+                    <div class="osh-inline">
+                        <button class="button button-primary" name="phase" value="save">ذخیره قالب</button>
+                        <button class="button" name="phase" value="preview" <?php disabled(!$products); ?>>پیش‌نمایش با محصول انتخاب‌شده</button>
+                    </div>
+                </form>
+                <?php if ($preview) : ?>
+                    <div class="osh-preview">
+                        <p><span class="osh-pill <?php echo !empty($preview['ok']) ? 'ok' : 'danger'; ?>"><?php echo !empty($preview['ok']) ? 'پیش‌نمایش آماده' : 'نیازمند اصلاح'; ?></span> <span class="osh-pill muted"><?php echo esc_html(($preview['channel'] ?? '') === 'bale' ? 'بله' : 'تلگرام'); ?></span> <span class="osh-pill muted"><?php echo esc_html(($preview['mode'] ?? '') === 'photo' ? 'تصویر + کپشن' : 'فقط متن'); ?></span> <span class="osh-pill <?php echo (int) ($preview['length'] ?? 0) <= (int) ($preview['limit'] ?? 0) ? 'ok' : 'danger'; ?>"><?php echo esc_html(number_format_i18n((int) ($preview['length'] ?? 0)) . ' / ' . number_format_i18n((int) ($preview['limit'] ?? 0)) . ' کاراکتر'); ?></span></p>
+                        <?php if (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
+                        <pre class="osh-caption"><?php echo esc_html((string) ($preview['text'] ?? '')); ?></pre>
+                        <?php if (!empty($preview['warnings'])) : ?><p class="osh-help"><span class="osh-pill danger">هشدار</span> <?php echo esc_html(implode(' ', (array) $preview['warnings'])); ?></p><?php endif; ?>
+                        <?php if (!empty($preview['error'])) : ?><p class="osh-help"><span class="osh-pill danger">خطا</span> <?php echo esc_html((string) $preview['error']); ?></p><?php endif; ?>
+                        <?php if (!empty($preview['omitted'])) : ?><p class="osh-help">برای رعایت محدودیت طول، این بخش‌ها حذف شدند: <?php echo esc_html(implode('، ', array_map(static fn ($key) => $omitLabels[$key] ?? $key, (array) $preview['omitted']))); ?>.</p><?php endif; ?>
+                        <p class="osh-help">این پیش‌نمایش هیچ پیامی ارسال نمی‌کند. برای انتشار واقعی از صفحه <a href="<?php echo esc_url(admin_url('admin.php?page=osh-channels')); ?>">کانال‌ها</a> استفاده کنید.</p>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+            <section class="osh-panel">
+                <h2>متغیرهای قابل استفاده</h2>
+                <p class="osh-help">متغیر ناشناخته باعث توقف انتشار می‌شود تا پیام خراب ارسال نشود. برای ویژگی خاص از شکل <code>{attribute:pa_size}</code> استفاده کنید.</p>
+                <div class="osh-tags">
+                    <?php foreach (OSH_Templates::variables() as $token => $label) : ?><span title="<?php echo esc_attr($label); ?>">{<?php echo esc_html($token); ?>}</span><?php endforeach; ?>
+                </div>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                    <?php wp_nonce_field('osh_save_template_settings', 'osh_nonce'); ?>
+                    <input type="hidden" name="action" value="osh_save_template_settings">
+                    <label>متن دعوت به خرید (متغیر {cta})<input type="text" name="cta" value="<?php echo esc_attr((string) get_option('osh_template_cta', 'برای مشاهده جزئیات و ثبت سفارش، وارد سایت شوید:')); ?>" maxlength="190"></label>
+                    <button class="button">ذخیره متن دعوت</button>
+                </form>
+            </section>
+            <?php
+        });
+    }
+
+    public static function saveTemplateHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_save_template');
+        $id = absint($_POST['id'] ?? 0);
+        $name = sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? '')));
+        $body = OSH_Templates::sanitizeBody((string) ($_POST['body'] ?? ''));
+        $channel = sanitize_key((string) ($_POST['channel_key'] ?? ''));
+        if (!in_array($channel, ['', 'telegram', 'bale'], true)) {
+            self::redirect('osh-templates', 'محدوده کانال نامعتبر است.', 'error', $id ? ['edit' => $id] : []);
+        }
+        if (($_POST['phase'] ?? 'save') === 'preview') {
+            self::storeTemplatePreview($id, $name, $body, absint($_POST['product_id'] ?? 0), sanitize_key((string) ($_POST['preview_channel'] ?? 'telegram')));
+        }
+        $existing = $id > 0 ? OSH_Templates::get($id) : null;
+        $result = OSH_Templates::save([
+            'id' => $id,
+            'name' => $name,
+            'channel_key' => $existing && (int) $existing->is_system === 1 ? '' : $channel,
+            'body' => $body,
+            'is_active' => !empty($_POST['is_active']),
+        ]);
+        if (empty($result['ok'])) {
+            self::redirect('osh-templates', (string) ($result['error'] ?? 'ذخیره قالب ناموفق بود.'), 'error', $id ? ['edit' => $id] : []);
+        }
+        $savedId = (int) ($result['id'] ?? $id);
+        self::audit('template_saved', 'template', $savedId, ['name' => $name, 'channel' => $channel]);
+        self::redirect('osh-templates', 'قالب ذخیره شد.', 'success', $savedId ? ['edit' => $savedId] : []);
+    }
+
+    /** Dedicated preview endpoint kept for tests and external forms. */
+    public static function previewTemplateHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_preview_template');
+        self::storeTemplatePreview(
+            absint($_POST['id'] ?? 0),
+            sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? ''))),
+            OSH_Templates::sanitizeBody((string) ($_POST['body'] ?? '')),
+            absint($_POST['product_id'] ?? 0),
+            sanitize_key((string) ($_POST['preview_channel'] ?? 'telegram'))
+        );
+    }
+
+    private static function storeTemplatePreview(int $id, string $name, string $body, int $productId, string $channel): void
+    {
+        if (!in_array($channel, OSH_Templates::CHANNELS, true)) {
+            self::redirect('osh-templates', 'کانال پیش‌نمایش نامعتبر است.', 'error');
+        }
+        $product = wc_get_product($productId);
+        if (!$product) {
+            self::redirect('osh-templates', 'محصول نمونه پیدا نشد.', 'error', $id ? ['edit' => $id] : []);
+        }
+        $template = (object) ['id' => $id, 'name' => $name, 'body' => $body, 'channel_key' => ''];
+        $result = OSH_Templates::renderFitted($template, $product, $channel, ['has_image' => (bool) $product->get_image_id()]);
+        set_transient('osh_template_preview_' . get_current_user_id(), [
+            'id' => $id,
+            'name' => $name,
+            'channel' => $channel,
+            'product_id' => $productId,
+            'text' => $result['text'],
+            'warnings' => $result['warnings'],
+            'omitted' => $result['omitted'],
+            'length' => $result['length'],
+            'limit' => $result['limit'],
+            'mode' => $result['mode'],
+            'ok' => $result['ok'],
+            'error' => $result['error'] ?? '',
+            'image' => wp_get_attachment_image_url($product->get_image_id(), 'large'),
+        ], 10 * MINUTE_IN_SECONDS);
+        self::redirect('osh-templates', $result['ok'] ? 'پیش‌نمایش آماده است.' : 'پیش‌نمایش نیازمند اصلاح است.', $result['ok'] ? 'success' : 'error', $id ? ['edit' => $id, 'preview' => 1] : ['preview' => 1]);
+    }
+
+    public static function deleteTemplateHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_delete_template');
+        $id = absint($_POST['id'] ?? 0);
+        $result = OSH_Templates::delete($id);
+        if (empty($result['ok'])) {
+            self::redirect('osh-templates', (string) ($result['error'] ?? 'حذف قالب ناموفق بود.'), 'error');
+        }
+        self::audit('template_deleted', 'template', $id);
+        self::redirect('osh-templates', 'قالب شخصی حذف شد.');
+    }
+
+    public static function duplicateTemplateHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_duplicate_template');
+        $id = absint($_POST['id'] ?? 0);
+        $result = OSH_Templates::duplicate($id);
+        if (empty($result['ok'])) {
+            self::redirect('osh-templates', (string) ($result['error'] ?? 'کپی قالب ناموفق بود.'), 'error');
+        }
+        self::audit('template_duplicated', 'template', (int) ($result['id'] ?? 0), ['source' => $id]);
+        self::redirect('osh-templates', 'نسخه شخصی قالب ساخته شد.', 'success', ['edit' => (int) ($result['id'] ?? 0)]);
+    }
+
+    public static function setTemplateDefaultHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_set_template_default');
+        $id = absint($_POST['id'] ?? 0);
+        $channel = sanitize_key((string) ($_POST['channel'] ?? ''));
+        $result = OSH_Templates::setDefault($id, $channel);
+        if (empty($result['ok'])) {
+            self::redirect('osh-templates', (string) ($result['error'] ?? 'تعیین قالب پیش‌فرض ناموفق بود.'), 'error');
+        }
+        self::audit('template_default_set', 'template', $id, ['channel' => $channel]);
+        self::redirect('osh-templates', 'قالب پیش‌فرض ' . ($channel === 'bale' ? 'بله' : 'تلگرام') . ' به‌روزرسانی شد.');
+    }
+
+    public static function restoreTemplatesHandler(): void
+    {
+        self::guard('osh_nonce', 'osh_restore_templates');
+        $count = OSH_Templates::restoreDefaults();
+        self::audit('templates_restored', 'template', 0, ['count' => $count]);
+        self::redirect('osh-templates', 'قالب‌های سیستمی به متن اولیه بازگشتند.');
+    }
+
+    public static function saveTemplateSettings(): void
+    {
+        self::guard('osh_nonce', 'osh_save_template_settings');
+        $cta = sanitize_text_field(wp_unslash((string) ($_POST['cta'] ?? '')));
+        update_option('osh_template_cta', $cta !== '' ? $cta : 'برای مشاهده جزئیات و ثبت سفارش، وارد سایت شوید:', false);
+        self::audit('template_settings_saved', 'template', 0);
+        self::redirect('osh-templates', 'متن دعوت به خرید ذخیره شد.');
+    }
+
+    /** Marks a checkout order with its landing channel once (classic + Store API). */
+    public static function attributeOrder($order): void
+    {
+        if (!$order instanceof WC_Order) {
+            return;
+        }
+        $before = OSH_Orders::source($order);
+        OSH_Orders::tagCheckout($order);
+        // Store API processed hooks run after the order exists; persist the meta.
+        if ($order->get_id() > 0 && OSH_Orders::source($order) !== $before) {
+            $order->save_meta_data();
+        }
     }
 
     public static function pageGuide(): void
@@ -2117,19 +2417,29 @@ final class OSH_Plugin
             }
         }
         $stateProduct = $productId ? wc_get_product($productId) : null;
-        $stateCapability = $job->action === 'sync_product' ? 'sync_product' : 'push_product';
+        $stateCapability = in_array($job->action, ['sync_product', 'unpublish_product'], true) ? 'sync_product' : 'push_product';
         if ($stateProduct && $connector && in_array($stateCapability, $connector->capabilities(), true)) {
             if ($finalStatus === 'done') {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
-                    'remote_id' => (string) ($result['external_id'] ?? ''),
-                    'remote_kind' => (string) ($result['remote_kind'] ?? ''),
-                    'fingerprint' => (string) ($result['fingerprint'] ?? OSH_Channel_State::fingerprint($stateProduct)),
-                    'error' => null
-                ]);
-                // A product change during the request leaves drift: queue one follow-up.
-                $fresh = OSH_Channel_State::get($productId, 0, $job->channel_key);
-                if ($fresh && OSH_Channel_State::drifted($fresh)) {
-                    self::enqueue($job->channel_key, 'sync_product', ['product_id' => $productId], 'sync:' . $job->channel_key . ':' . $productId, $id);
+                $resultState = (string) ($result['state'] ?? 'published');
+                if ($resultState === 'unpublished') {
+                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'unpublished', [
+                        'remote_id' => '',
+                        'remote_kind' => '',
+                        'fingerprint' => OSH_Channel_State::fingerprint($stateProduct, $job->channel_key),
+                        'error' => null
+                    ]);
+                } else {
+                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
+                        'remote_id' => (string) ($result['external_id'] ?? ''),
+                        'remote_kind' => (string) ($result['remote_kind'] ?? ''),
+                        'fingerprint' => (string) ($result['fingerprint'] ?? OSH_Channel_State::fingerprint($stateProduct, $job->channel_key)),
+                        'error' => null
+                    ]);
+                    // A product change during the request leaves drift: queue one follow-up.
+                    $fresh = OSH_Channel_State::get($productId, 0, $job->channel_key);
+                    if ($fresh && OSH_Channel_State::drifted($fresh)) {
+                        self::enqueue($job->channel_key, 'sync_product', ['product_id' => $productId], 'sync:' . $job->channel_key . ':' . $productId, $id);
+                    }
                 }
             } elseif ($finalStatus === 'pending') {
                 OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['error' => (string) ($result['error'] ?? '')]);
@@ -2195,7 +2505,7 @@ final class OSH_Plugin
         if ($product) {
             OSH_Channel_State::record($productId, 0, $job->channel_key, $sent ? 'published' : 'failed', [
                 'remote_id' => $sent ? $remoteId : '',
-                'fingerprint' => OSH_Channel_State::fingerprint($product),
+                'fingerprint' => OSH_Channel_State::fingerprint($product, (string) $job->channel_key),
                 'error' => $sent ? null : 'تأیید دستی: ارسال نشد.'
             ]);
         }
@@ -2342,12 +2652,21 @@ final class OSH_Plugin
     }
 
     /** Is a product really publishable to a channel (price exists and is valid)? */
-    public static function canPublish(int $productId, string $channel): array
+    public static function canPublish(int $productId, string $channel, bool $checkTemplate = true): array
     {
         global $wpdb;
         $product = wc_get_product($productId);
         if (!$product) {
             return ['ok' => false, 'reason' => 'محصول وجود ندارد'];
+        }
+        if ($product->get_status() !== 'publish') {
+            return ['ok' => false, 'reason' => 'محصول در وضعیت «' . $product->get_status() . '» است و فقط محصول منتشرشده قابل انتشار است'];
+        }
+        if (!get_permalink($productId)) {
+            return ['ok' => false, 'reason' => 'لینک مستقیم محصول معتبر نیست'];
+        }
+        if (!$product->is_in_stock()) {
+            return ['ok' => false, 'reason' => 'محصول ناموجود است؛ ابتدا موجودی را ثبت کنید.'];
         }
         $channelState = OSH_Channel_State::get($productId, 0, $channel);
         if ($channelState && $channelState->state === 'blocked') {
@@ -2405,6 +2724,10 @@ final class OSH_Plugin
                     return ['ok' => false, 'reason' => 'سهم Variation ' . implode('، ', $over) . ' از موجودی قابل فروش بیشتر است'];
                 }
             }
+            $templateCheck = $checkTemplate ? self::templateCheck($product, $channel) : ['ok' => true];
+            if (!$templateCheck['ok']) {
+                return $templateCheck;
+            }
             return ['ok' => true, 'reason' => sprintf('%d Variation قیمت معتبر دارند', count($prices))];
         }
         $price = self::channelPrice($productId, $channel);
@@ -2412,7 +2735,56 @@ final class OSH_Plugin
         if (!$resolved['publishable']) {
             return ['ok' => false, 'reason' => $price === null ? 'قیمت کانال تنظیم نشده است' : 'قیمت کانال نامعتبر است'];
         }
+        $templateCheck = $checkTemplate ? self::templateCheck($product, $channel) : ['ok' => true];
+        if (!$templateCheck['ok']) {
+            return $templateCheck;
+        }
         return ['ok' => true, 'reason' => 'آماده انتشار', 'source' => $resolved['source']];
+    }
+
+    /** The rendered template must be valid and fit the real channel limit. */
+    private static function templateCheck($product, string $channel): array
+    {
+        $render = OSH_Templates::renderForProduct($product, $channel);
+        if (!empty($render['ok'])) {
+            if (!preg_match('#https?://#iu', (string) $render['text'])) {
+                return ['ok' => false, 'reason' => 'قالب پیام لینک مستقیم محصول ندارد؛ هر پیام باید به صفحه محصول وصل شود.'];
+            }
+            return ['ok' => true, 'reason' => 'قالب آماده است'];
+        }
+        $detail = (string) ($render['error'] ?? '');
+        if ($detail === '' && !empty($render['warnings'])) {
+            $detail = implode(' ', (array) $render['warnings']);
+        }
+        return ['ok' => false, 'reason' => 'قالب پیام معتبر نیست: ' . ($detail !== '' ? $detail : 'متن خالی است')];
+    }
+
+    /**
+     * Human-readable pre-publish checks. Warnings do not block; failures do.
+     *
+     * @return array<int, array{key:string, ok:bool, warning:bool, label:string}>
+     */
+    public static function readiness(int $productId, string $channel): array
+    {
+        $product = wc_get_product($productId);
+        if (!$product) {
+            return [['key' => 'product', 'ok' => false, 'warning' => false, 'label' => 'محصول پیدا نشد']];
+        }
+        $price = self::channelPriceText($product, $channel);
+        $render = OSH_Templates::renderForProduct($product, $channel);
+        $checks = [
+            ['key' => 'status', 'ok' => $product->get_status() === 'publish', 'warning' => false, 'label' => 'وضعیت محصول: ' . $product->get_status()],
+            ['key' => 'price', 'ok' => $price !== 'قیمت کانال تنظیم نشده', 'warning' => false, 'label' => 'قیمت کانال: ' . $price],
+            ['key' => 'stock', 'ok' => $product->is_in_stock(), 'warning' => false, 'label' => $product->is_in_stock() ? 'موجودی: موجود' : 'موجودی: ناموجود'],
+            ['key' => 'link', 'ok' => (bool) get_permalink($productId), 'warning' => false, 'label' => 'لینک مستقیم محصول'],
+            ['key' => 'image', 'ok' => (bool) $product->get_image_id(), 'warning' => true, 'label' => $product->get_image_id() ? 'تصویر محصول' : 'بدون تصویر؛ پیام متنی ارسال می‌شود'],
+            ['key' => 'template', 'ok' => !empty($render['ok']), 'warning' => false, 'label' => !empty($render['ok']) ? 'قالب پیام (' . $render['length'] . '/' . $render['limit'] . ' کاراکتر)' : 'قالب پیام: ' . (string) ($render['error'] ?? implode(' ', (array) $render['warnings']))],
+        ];
+        $allocation = self::canPublish($productId, $channel);
+        if (!$allocation['ok'] && $allocation['reason'] !== 'آماده انتشار') {
+            $checks[] = ['key' => 'publish', 'ok' => false, 'warning' => false, 'label' => $allocation['reason']];
+        }
+        return $checks;
     }
 
     /**
@@ -2562,26 +2934,14 @@ final class OSH_Plugin
         return $winner === null ? null : $matched[$winner];
     }
 
-    /** SEO-friendly Persian caption: title, trimmed summary, channel price, link and hashtags. */
-    public static function channelCaption($product, string $channel): string
+    /** Rendered publication text for a product using the configured template. */
+    public static function channelCaption($product, string $channel, int $templateId = 0, string $override = ''): string
     {
-        $title = trim($product->get_name());
-        $short = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $product->get_short_description())));
-        if ($short === '') {
-            $short = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $product->get_description())));
+        if (!$product instanceof WC_Product) {
+            return '';
         }
-        if (mb_strlen($short) > 180) {
-            $short = mb_substr($short, 0, 177) . '…';
-        }
-        $price = self::channelPriceText($product, $channel);
-        $terms = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'names']);
-        $tags = implode(' ', array_map(static fn ($name) => '#' . preg_replace('/\s+/u', '_', trim($name)), array_slice((array) $terms, 0, 3)));
-        $lines = [$title, '', $short, '', '💰 ' . trim($price), $product->is_in_stock() ? '📦 موجود' : '⛔ ناموجود', '🔗 ' . get_permalink($product->get_id())];
-        if ($tags !== '') {
-            $lines[] = '';
-            $lines[] = $tags;
-        }
-        return trim(implode("\n", $lines));
+        $render = OSH_Templates::renderForProduct($product, $channel, $templateId, $override);
+        return (string) ($render['text'] ?? '');
     }
 
     /** Backward-compatible Telegram caption. */
@@ -2743,13 +3103,31 @@ final class OSH_Plugin
         if (!$product) {
             self::redirect('osh-channels', 'محصول انتخاب‌شده پیدا نشد.', 'error');
         }
+        $templateId = absint($_POST['template_id'] ?? 0);
+        $render = OSH_Templates::renderForProduct($product, $key, $templateId);
+        $checks = self::readiness($product->get_id(), $key);
+        $ready = !empty($render['ok']);
+        foreach ($checks as $check) {
+            if (empty($check['ok']) && empty($check['warning'])) {
+                $ready = false;
+            }
+        }
         set_transient('osh_' . $key . '_preview_' . get_current_user_id(), [
             'id' => $product->get_id(),
             'name' => $product->get_name(),
-            'caption' => self::channelCaption($product, $key),
-            'image' => wp_get_attachment_image_url($product->get_image_id(), 'large')
+            'caption' => (string) ($render['text'] ?? ''),
+            'image' => wp_get_attachment_image_url($product->get_image_id(), 'large'),
+            'template_id' => $templateId,
+            'mode' => $render['mode'] ?? 'text',
+            'length' => (int) ($render['length'] ?? 0),
+            'limit' => (int) ($render['limit'] ?? OSH_Templates::CAPTION_LIMIT),
+            'warnings' => (array) ($render['warnings'] ?? []),
+            'omitted' => (array) ($render['omitted'] ?? []),
+            'error' => (string) ($render['error'] ?? ''),
+            'checks' => $checks,
+            'ready' => $ready,
         ], 10 * MINUTE_IN_SECONDS);
-        self::redirect('osh-channels', 'پیش‌نمایش پیام آماده است.');
+        self::redirect('osh-channels', $ready ? 'پیش‌نمایش پیام آماده است.' : 'پیش‌نمایش آماده است، اما چند مورد باید اصلاح شود.');
     }
 
     /* ---------- handlers ---------- */
@@ -2775,10 +3153,12 @@ final class OSH_Plugin
             $settings['token'] = self::encrypt($token);
         }
         $settings['chat_id'] = sanitize_text_field(wp_unslash($_POST['chat_id'] ?? ''));
+        $stockAction = sanitize_key((string) ($_POST['stock_action'] ?? 'update'));
+        $settings['stock_action'] = in_array($stockAction, ['update', 'unpublish'], true) ? $stockAction : 'update';
         // A changed token or destination invalidates earlier verification proof.
         delete_option('osh_' . $key . '_verification');
         self::updateChannel($key, $settings, !empty($settings['token']) ? 'active' : 'inactive');
-        self::audit($key . '_saved', 'channel', 0, ['has_token' => !empty($settings['token']), 'chat_id' => $settings['chat_id']]);
+        self::audit($key . '_saved', 'channel', 0, ['has_token' => !empty($settings['token']), 'chat_id' => $settings['chat_id'], 'stock_action' => $settings['stock_action']]);
         self::redirect('osh-channels', 'تنظیمات ' . ($connector ? $connector->label() : $key) . ' ذخیره شد.');
     }
 
@@ -2835,6 +3215,17 @@ final class OSH_Plugin
             self::queueChannelSync($parentId);
             return;
         }
+        // Remove published posts before the product row disappears; the job
+        // carries the stored remote id so it does not need the product later.
+        foreach (self::messagingChannelKeys() as $channelKey) {
+            $state = OSH_Channel_State::get($parentId, 0, $channelKey);
+            if ($state && (string) $state->remote_id !== '') {
+                self::enqueue($channelKey, 'unpublish_product', [
+                    'product_id' => $parentId,
+                    'remote_id' => (string) $state->remote_id,
+                ], 'unpublish:' . $channelKey . ':' . $parentId);
+            }
+        }
         $wpdb->delete(self::table('channel_product_state'), ['product_id' => $parentId]);
         foreach (self::messagingChannelKeys() as $channelKey) {
             foreach (['sync:' . $channelKey . ':' . $parentId, 'publish:' . $channelKey . ':' . $parentId] as $dedupeKey) {
@@ -2879,6 +3270,41 @@ final class OSH_Plugin
         }
     }
 
+    /**
+     * Campaign price changes happen outside the normal product-save hook, so
+     * every affected published product needs an explicit messenger sync.
+     */
+    public static function queueCampaignChannelSync(int $campaignId): void
+    {
+        global $wpdb;
+        $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $campaignId));
+        if (!$campaign) {
+            return;
+        }
+        $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+            'SELECT DISTINCT product_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d AND product_id > 0',
+            $campaignId
+        )));
+        if ((int) $campaign->category_id > 0) {
+            $term = get_term((int) $campaign->category_id, 'product_cat');
+            if ($term && !is_wp_error($term)) {
+                $categoryIds = get_posts([
+                    'post_type' => 'product',
+                    'post_status' => 'publish',
+                    'fields' => 'ids',
+                    'numberposts' => -1,
+                    'tax_query' => [['taxonomy' => 'product_cat', 'field' => 'term_id', 'terms' => [(int) $campaign->category_id]]],
+                ]);
+                $ids = array_merge($ids, array_map('intval', (array) $categoryIds));
+            }
+        }
+        foreach (array_unique($ids) as $productId) {
+            if ($productId > 0) {
+                self::queueChannelSync($productId);
+            }
+        }
+    }
+
     public static function publishTelegram(): void
     {
         self::publishMessagingChannel('telegram');
@@ -2902,13 +3328,39 @@ final class OSH_Plugin
         if (!$product) {
             self::redirect('osh-channels', 'محصولی برای انتشار پیدا نشد.', 'error');
         }
-        $check = self::canPublish($product->get_id(), $key);
+        $templateId = absint($_POST['template_id'] ?? 0);
+        $caption = OSH_Templates::sanitizeBody((string) ($_POST['caption'] ?? ''));
+        if ($caption !== '' && !preg_match('#https?://#iu', $caption)) {
+            self::redirect('osh-channels', 'متن نهایی لینک خرید ندارد؛ انتشار متوقف شد.', 'error');
+        }
+        $check = self::canPublish($product->get_id(), $key, $caption === '');
         if (!$check['ok']) {
             self::redirect('osh-channels', 'انتشار انجام نشد: ' . $check['reason'], 'error');
         }
-        $jobId = self::enqueue($key, 'publish_product', ['product_id' => $product->get_id()], 'publish:' . $key . ':' . $product->get_id());
-        OSH_Channel_State::record($product->get_id(), 0, $key, 'queued');
-        self::audit($key . '_publish_queued', 'product', $product->get_id(), ['job' => $jobId]);
+        if ($caption !== '') {
+            $rendered = OSH_Templates::renderForProduct($product, $key, $templateId, $caption);
+            if (empty($rendered['ok'])) {
+                self::redirect('osh-channels', 'انتشار انجام نشد: ' . (string) ($rendered['error'] ?? 'متن نهایی معتبر نیست.'), 'error');
+            }
+        }
+        if (!empty($_POST['save_override']) && $caption !== '') {
+            update_post_meta($product->get_id(), '_osh_caption_' . $key, $caption);
+        } elseif (isset($_POST['save_override'])) {
+            // Unchecked means "this text is for this send only"; revert to the template.
+            delete_post_meta($product->get_id(), '_osh_caption_' . $key);
+        }
+        if ($templateId > 0) {
+            update_post_meta($product->get_id(), '_osh_template_' . $key, $templateId);
+        } elseif (isset($_POST['template_id'])) {
+            delete_post_meta($product->get_id(), '_osh_template_' . $key);
+        }
+        $payload = ['product_id' => $product->get_id(), 'template_id' => $templateId];
+        if ($caption !== '') {
+            $payload['caption'] = $caption;
+        }
+        $jobId = self::enqueue($key, 'publish_product', $payload, 'publish:' . $key . ':' . $product->get_id());
+        OSH_Channel_State::record($product->get_id(), 0, $key, 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, $key)]);
+        self::audit($key . '_publish_queued', 'product', $product->get_id(), ['job' => $jobId, 'template_id' => $templateId, 'manual_caption' => $caption !== '']);
         self::redirect('osh-channels', 'انتشار محصول در ' . $label . ' در صف قرار گرفت (شناسه ' . $jobId . ').');
     }
 
@@ -4196,7 +4648,7 @@ final class OSH_Plugin
                 }
             }
             $channels = $wpdb->get_results('SELECT channel_key, label FROM ' . self::table('channels') . ' ORDER BY id');
-            $salesReport = self::wooActive() ? OSH_Reports::salesReport($from, $to) : ['ok' => false, 'error' => 'ووکامرس فعال نیست.', 'currencies' => [], 'orders' => 0, 'truncated' => false, 'from' => $from, 'to' => $to, 'timezone' => wp_timezone_string(), 'scanned_pages' => 0, 'max_orders' => OSH_Reports::ORDER_PAGE_SIZE * OSH_Reports::MAX_ORDER_PAGES, 'status_counts' => []];
+            $salesReport = self::wooActive() ? OSH_Reports::salesReport($from, $to) : ['ok' => false, 'error' => 'ووکامرس فعال نیست.', 'currencies' => [], 'orders' => 0, 'truncated' => false, 'from' => $from, 'to' => $to, 'timezone' => wp_timezone_string(), 'scanned_pages' => 0, 'max_orders' => OSH_Reports::ORDER_PAGE_SIZE * OSH_Reports::MAX_ORDER_PAGES, 'status_counts' => [], 'sources' => []];
             $campaignReport = OSH_Reports::campaignReport($from, $to, $channelFilterKey);
             $notificationSummary = OSH_Reports::notificationReport(OSH_Reports::MAX_NOTIFICATION_ROWS)['counts'];
             $campaignStatusLabels = ['draft' => 'پیش‌نویس', 'scheduled' => 'زمان‌بندی‌شده', 'running' => 'فعال', 'blocked' => 'مسدود (تداخل)', 'ended' => 'پایان‌یافته', 'cancelled' => 'لغوشده'];
@@ -4211,7 +4663,7 @@ final class OSH_Plugin
 
             <section class="osh-panel">
                 <h2>گزارش فروش ووکامرس (منبع رسمی)</h2>
-                <p class="osh-help">مبنای تاریخ: تاریخ ایجاد سفارش به وقت سایت (<?php echo esc_html($salesReport['timezone']); ?>) از <?php echo esc_html($from); ?> ۰۰:۰۰:۰۰ تا پایان <?php echo esc_html($to); ?>. وضعیت‌های شامل: در حال انجام، تکمیل‌شده، بازپرداخت‌شده (سفارش‌های کاملاً بازپرداخت‌شده حذف نمی‌شوند). خارج از گزارش: در انتظار پرداخت، در انتظار بررسی، ناموفق، لغوشده، پیش‌نویس و زباله. فروش ناخالص مجموع مبلغ اصلی سفارش‌ها، بازپرداخت مجموع بازپرداخت‌های ثبت‌شده روی همان سفارش‌ها تا لحظه گزارش، و فروش خالص = ناخالص − بازپرداخت است. سود، حاشیه و ارزش انبار محاسبه نمی‌شود و بدون انتساب قابل اتکا سفارش به کانال، فروش کانال گزارش نمی‌شود؛ فیلتر کانال روی این بخش اعمال نمی‌شود.</p>
+                <p class="osh-help">مبنای تاریخ: تاریخ ایجاد سفارش به وقت سایت (<?php echo esc_html($salesReport['timezone']); ?>) از <?php echo esc_html($from); ?> ۰۰:۰۰:۰۰ تا پایان <?php echo esc_html($to); ?>. وضعیت‌های شامل: در حال انجام، تکمیل‌شده، بازپرداخت‌شده (سفارش‌های کاملاً بازپرداخت‌شده حذف نمی‌شوند). خارج از گزارش: در انتظار پرداخت، در انتظار بررسی، ناموفق، لغوشده، پیش‌نویس و زباله. فروش ناخالص مجموع مبلغ اصلی سفارش‌ها، بازپرداخت مجموع بازپرداخت‌های ثبت‌شده روی همان سفارش‌ها تا لحظه گزارش، و فروش خالص = ناخالص − بازپرداخت است. سود، حاشیه و ارزش انبار محاسبه نمی‌شود. انتساب کانال فقط از فیلد منبعِ ثبت‌شده روی خود سفارش خوانده می‌شود و سفارش بدون منبع در ستون «نامشخص» می‌ماند؛ هیچ منبعی حدس زده نمی‌شود.</p>
                 <?php if (empty($salesReport['ok'])) : ?>
                     <p class="muted"><?php echo esc_html((string) ($salesReport['error'] ?? 'گزارش فروش در دسترس نیست.')); ?></p>
                 <?php else : ?>
@@ -4239,8 +4691,35 @@ final class OSH_Plugin
                             </tr>
                         <?php endforeach; ?>
                         </tbody></table>
-                        <p class="osh-help">صفحات پیمایش‌شده: <?php echo esc_html(number_format_i18n((int) $salesReport['scanned_pages'])); ?> از حداکثر <?php echo esc_html(number_format_i18n(OSH_Reports::MAX_ORDER_PAGES)); ?> (هر صفحه <?php echo esc_html(number_format_i18n(OSH_Reports::ORDER_PAGE_SIZE)); ?> سفارش).</p>
                     <?php endif; ?>
+                    <p class="osh-help">صفحات پیمایش‌شده: <?php echo esc_html(number_format_i18n((int) $salesReport['scanned_pages'])); ?> از حداکثر <?php echo esc_html(number_format_i18n(OSH_Reports::MAX_ORDER_PAGES)); ?> (هر صفحه <?php echo esc_html(number_format_i18n(OSH_Reports::ORDER_PAGE_SIZE)); ?> سفارش).</p>
+                    <h3>فروش به تفکیک منبع ورود</h3>
+                    <p class="osh-help">منبع فقط وقتی به تلگرام یا بله نسبت داده می‌شود که مشتری از لینک ردیابی‌شده همان کانال وارد شود و همان‌جا سفارش دهد. سفارش بدون نشانگر کانال در ردیف «نامشخص» می‌ماند و هیچ کانالی حدس زده نمی‌شود. این اعداد «سفارش منتسب‌شده» هستند، نه تعداد کلیک یا بازدید؛ کلیک سنجیده نمی‌شود.</p>
+                    <?php if (empty($salesReport['sources'])) : ?>
+                        <p class="muted">در این بازه سفارش واجد شرایطی برای تفکیک منبع وجود ندارد؛ سفارش بدون نشانگر کانال در صورت وجود با عنوان «نامشخص» نمایش داده می‌شود.</p>
+                    <?php else : ?>
+                        <table class="osh-table"><thead><tr><th>منبع</th><th>سفارش‌ها</th><th>ارز</th><th>فروش ناخالص</th><th>بازپرداخت</th><th>فروش خالص</th></tr></thead><tbody>
+                        <?php foreach ($salesReport['sources'] as $sourceKey => $sourceTotals) : ?>
+                            <?php
+                            $sourceLabel = $sourceKey === 'unknown' ? 'نامشخص' : (OSH_Orders::SOURCES[$sourceKey] ?? $sourceKey);
+                            $first = true;
+                            foreach ((array) $sourceTotals['currencies'] as $currencyCode => $currencyTotals) :
+                                ?>
+                                <tr>
+                                    <td><?php if ($first) : ?><strong><?php echo esc_html($sourceLabel); ?></strong><?php if (in_array($sourceKey, ['telegram', 'bale'], true)) : ?> <span class="osh-pill ok">کانال</span><?php endif; ?><?php endif; ?></td>
+                                    <td><?php if ($first) : ?><?php echo esc_html(number_format_i18n((int) $sourceTotals['orders'])); ?><?php endif; ?></td>
+                                    <td><?php echo esc_html($currencyCode); ?></td>
+                                    <td><?php echo wp_kses_post(wc_price((float) $currencyTotals['gross'], ['currency' => $currencyCode])); ?></td>
+                                    <td><?php echo wp_kses_post(wc_price((float) $currencyTotals['refunds'], ['currency' => $currencyCode])); ?></td>
+                                    <td><?php echo wp_kses_post(wc_price((float) $currencyTotals['net'], ['currency' => $currencyCode])); ?></td>
+                                </tr>
+                                <?php
+                                $first = false;
+                            endforeach;
+                            ?>
+                        <?php endforeach; ?>
+                        </tbody></table>
+                        <?php endif; ?>
                 <?php endif; ?>
             </section>
 
@@ -4902,5 +5381,9 @@ register_activation_hook(OSH_FILE, [OSH_Plugin::class, 'activate']);
 register_deactivation_hook(OSH_FILE, [OSH_Plugin::class, 'deactivate']);
 // HPOS must be declared before WooCommerce fires this hook.
 add_action('before_woocommerce_init', [OSH_Plugin::class, 'declareHpos']);
+// These must be registered while the plugin file loads: OSH_Plugin::init() runs on
+// init priority 20, so adding init callbacks from there would be too late to fire.
+add_action('init', [OSH_Tracking::class, 'capture'], 5);
+add_action('init', [OSH_Plugin::class, 'ensureCatchupSchedule'], 10);
 // After WooCommerce has registered its product types (init 5) and statuses (init 9).
 add_action('init', [OSH_Plugin::class, 'init'], 20);

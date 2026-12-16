@@ -96,7 +96,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
 
     public function capabilities(): array
     {
-        return ['push_product', 'sync_product', 'test'];
+        return ['push_product', 'sync_product', 'unpublish_product', 'test'];
     }
 
     protected function settings(): array
@@ -297,6 +297,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         return match ($action) {
             'publish_product' => $this->publish($payload),
             'sync_product' => $this->sync($payload),
+            'unpublish_product' => $this->unpublish($payload),
             default => parent::deliver($action, $payload),
         };
     }
@@ -309,13 +310,26 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         if ($token === '' || $chat === '' || !$product) {
             return ['ok' => false, 'error' => 'توکن، کانال یا محصول موجود نیست', 'retryable' => false];
         }
-        $fingerprint = OSH_Channel_State::fingerprint($product);
-        $caption = OSH_Plugin::channelCaption($product, $this->key());
-        $image = wp_get_attachment_image_url($product->get_image_id(), 'large');
+        $check = OSH_Plugin::canPublish($productId, $this->key());
+        if (empty($check['ok'])) {
+            return ['ok' => false, 'error' => (string) ($check['reason'] ?? 'محصول آماده انتشار نیست.'), 'retryable' => false];
+        }
+        $render = OSH_Templates::renderForProduct(
+            $product,
+            $this->key(),
+            (int) ($payload['template_id'] ?? 0),
+            (string) ($payload['caption'] ?? '')
+        );
+        if (empty($render['ok'])) {
+            return ['ok' => false, 'error' => (string) ($render['error'] ?? implode(' ', (array) ($render['warnings'] ?? []))), 'retryable' => false];
+        }
+        $caption = (string) $render['text'];
+        $fingerprint = OSH_Channel_State::fingerprint($product, $this->key());
+        $image = $render['mode'] === 'photo' ? wp_get_attachment_image_url($product->get_image_id(), 'large') : '';
         $response = $image
             ? wp_remote_post($this->apiBase() . '/bot' . $token . '/sendPhoto', [
                 'timeout' => 30,
-                'body' => ['chat_id' => $chat, 'photo' => $image, 'caption' => mb_substr($caption, 0, 1000)]
+                'body' => ['chat_id' => $chat, 'photo' => $image, 'caption' => $caption]
             ])
             : wp_remote_post($this->apiBase() . '/bot' . $token . '/sendMessage', [
                 'timeout' => 20,
@@ -336,12 +350,29 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         if (!$state || (string) $state->remote_id === '') {
             return ['ok' => false, 'error' => 'ابتدا محصول را منتشر کنید.', 'retryable' => false];
         }
+        if ($product->get_status() !== 'publish') {
+            return $this->unpublish(['remote_id' => (string) $state->remote_id]);
+        }
+        $settings = $this->settings();
+        if (!$product->is_in_stock() && ($settings['stock_action'] ?? 'update') === 'unpublish') {
+            return $this->unpublish(['remote_id' => (string) $state->remote_id]);
+        }
+        $render = OSH_Templates::renderForProduct(
+            $product,
+            $this->key(),
+            (int) ($payload['template_id'] ?? 0),
+            (string) ($payload['caption'] ?? ''),
+            false
+        );
+        if (empty($render['ok'])) {
+            return ['ok' => false, 'error' => (string) ($render['error'] ?? implode(' ', (array) ($render['warnings'] ?? []))), 'retryable' => false];
+        }
+        $caption = (string) $render['text'];
         $kind = in_array($state->remote_kind, ['photo', 'text'], true) ? $state->remote_kind : 'text';
-        $caption = OSH_Plugin::channelCaption($product, $this->key());
-        $fingerprint = OSH_Channel_State::fingerprint($product);
+        $fingerprint = OSH_Channel_State::fingerprint($product, $this->key());
         $body = ['chat_id' => $chat, 'message_id' => (string) $state->remote_id];
         if ($kind === 'photo') {
-            $body['caption'] = mb_substr($caption, 0, 1000);
+            $body['caption'] = $caption;
             $method = 'editMessageCaption';
         } else {
             $body['text'] = $caption;
@@ -350,6 +381,25 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         }
         $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/' . $method, ['timeout' => 20, 'body' => $body]);
         return $this->classify($response, true, (string) $state->remote_id, $kind, $kind, $fingerprint, $token);
+    }
+
+    /** Removes a published post; the link is never silently left dangling. */
+    protected function unpublish(array $payload): array
+    {
+        [$token, $chat] = $this->credentials();
+        $remoteId = (string) ($payload['remote_id'] ?? '');
+        if ($token === '' || $chat === '' || $remoteId === '') {
+            return ['ok' => false, 'error' => 'پیام منتشرشده یا اتصال کانال برای برداشتن پیام موجود نیست.', 'retryable' => false];
+        }
+        $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/deleteMessage', [
+            'timeout' => 20,
+            'body' => ['chat_id' => $chat, 'message_id' => $remoteId],
+        ]);
+        $result = $this->classify($response, false, $remoteId, '', 'text', '', $token);
+        if (empty($result['ok'])) {
+            return $result;
+        }
+        return ['ok' => true, 'external_id' => $remoteId, 'state' => 'unpublished'];
     }
 
     /**

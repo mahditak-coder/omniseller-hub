@@ -1,0 +1,764 @@
+<?php
+/**
+ * Editable, channel-aware publication templates.
+ *
+ * A template is plain text with a small allowlist of product variables. It is
+ * rendered server-side from real WooCommerce data; no PHP, HTML, shortcode or
+ * remote AI service is involved.
+ *
+ * @package OmniSellerHub
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class OSH_Templates
+{
+    public const TABLE = 'templates';
+    public const CHANNELS = ['telegram', 'bale'];
+    public const MAX_BODY = 4000;
+    public const CAPTION_LIMIT = 1024;
+    public const TEXT_LIMIT = 4096;
+
+    /** Variables the renderer understands. Unknown tokens block publication. */
+    public static function variables(): array
+    {
+        return [
+            'title' => 'عنوان محصول',
+            'short_description' => 'توضیح کوتاه محصول',
+            'description' => 'توضیح کامل محصول',
+            'price' => 'قیمت نهایی کانال (هرگز از قیمت ووکامرس جایگزین نمی‌شود)',
+            'regular_price' => 'قیمت پیش از تخفیف، فقط اگر تخفیف معتبر باشد',
+            'discount_percent' => 'درصد تخفیف معتبر',
+            'stock_status' => 'وضعیت موجودی',
+            'sku' => 'کد کالا (SKU)',
+            'categories' => 'دسته‌بندی‌ها',
+            'brand' => 'برند، در صورت ثبت‌شدن',
+            'attributes' => 'همه ویژگی‌های ثبت‌شده محصول',
+            'attribute:slug' => 'یک ویژگی مشخص؛ مثال: {attribute:pa_size}',
+            'link' => 'لینک مستقیم صفحه محصول همراه ردیابی منبع',
+            'shop_name' => 'نام فروشگاه',
+            'cta' => 'متن دعوت به خرید',
+            'hashtags' => 'هشتگ دسته‌بندی و برند',
+            'campaign_name' => 'نام کمپین فعال مرتبط',
+            'campaign_end' => 'تاریخ پایان کمپین فعال',
+        ];
+    }
+
+    /** Built-in templates. System templates can be edited and restored, never deleted. */
+    public static function defaults(): array
+    {
+        return [
+            'standard' => [
+                'name' => 'معرفی استاندارد محصول',
+                'body' => "✨ {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+            ],
+            'new' => [
+                'name' => 'معرفی محصول جدید',
+                'body' => "🆕 تازه رسید: {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n{attributes}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+            ],
+            'sale' => [
+                'name' => 'معرفی محصول تخفیف‌دار یا کمپینی',
+                'body' => "🔥 پیشنهاد ویژه: {title}\n\n{short_description}\n\n💳 قیمت با تخفیف: {price}\n🏷 قیمت قبلی: {regular_price}\n📉 تخفیف: {discount_percent}٪\n📦 وضعیت: {stock_status}\n🎯 کمپین: {campaign_name}\n⏳ پایان: {campaign_end}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+            ],
+            'short' => [
+                'name' => 'معرفی کوتاه و تبلیغاتی',
+                'body' => "⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}",
+            ],
+        ];
+    }
+
+    public static function table(): string
+    {
+        return OSH_Plugin::table(self::TABLE);
+    }
+
+    /** Creates missing system templates without overwriting edited ones. */
+    public static function ensureDefaults(): void
+    {
+        global $wpdb;
+        $table = self::table();
+        $now = current_time('mysql');
+        foreach (self::defaults() as $slug => $default) {
+            $exists = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE slug = %s AND channel_key = ''", $slug));
+            if ($exists) {
+                continue;
+            }
+            $wpdb->insert($table, [
+                'slug' => $slug,
+                'name' => $default['name'],
+                'channel_key' => '',
+                'body' => $default['body'],
+                'is_system' => 1,
+                'is_active' => 1,
+                'options' => '',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], ['%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s']);
+        }
+        foreach (self::CHANNELS as $channel) {
+            $current = (int) get_option('osh_template_default_' . $channel, 0);
+            if ($current > 0 && self::get($current)) {
+                continue;
+            }
+            $standard = $wpdb->get_row($wpdb->prepare("SELECT id FROM {$table} WHERE slug = %s AND channel_key = ''", 'standard'));
+            if ($standard) {
+                update_option('osh_template_default_' . $channel, (int) $standard->id, false);
+            }
+        }
+    }
+
+    /** @return object[] */
+    public static function all(bool $activeOnly = false): array
+    {
+        global $wpdb;
+        $where = $activeOnly ? ' WHERE is_active = 1' : '';
+        return $wpdb->get_results('SELECT * FROM ' . self::table() . $where . ' ORDER BY is_system DESC, id ASC') ?: [];
+    }
+
+    public static function get(int $id): ?object
+    {
+        global $wpdb;
+        if ($id < 1) {
+            return null;
+        }
+        return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table() . ' WHERE id = %d', $id)) ?: null;
+    }
+
+    public static function bySlug(string $slug, string $channel = ''): ?object
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM " . self::table() . " WHERE slug = %s AND (channel_key = %s OR channel_key = '') ORDER BY channel_key = %s DESC, id ASC LIMIT 1",
+            $slug,
+            $channel,
+            $channel
+        ));
+        return $row ?: null;
+    }
+
+    /** Active templates that may be used for a channel (shared + channel-specific). */
+    public static function forChannel(string $channel, bool $activeOnly = true): array
+    {
+        $rows = [];
+        foreach (self::all($activeOnly) as $row) {
+            if ($row->channel_key === '' || $row->channel_key === $channel) {
+                $rows[] = $row;
+            }
+        }
+        return $rows;
+    }
+
+    public static function defaultFor(string $channel): ?object
+    {
+        $id = (int) get_option('osh_template_default_' . $channel, 0);
+        $template = $id > 0 ? self::get($id) : null;
+        if ($template && (int) $template->is_active === 1 && ($template->channel_key === '' || $template->channel_key === $channel)) {
+            return $template;
+        }
+        return self::bySlug('standard', $channel);
+    }
+
+    /** Resolves the template for one product without changing channel defaults. */
+    public static function forProduct(int $productId, string $channel, int $explicitId = 0): array
+    {
+        $warnings = [];
+        if ($explicitId > 0) {
+            $template = self::get($explicitId);
+            if ($template && (int) $template->is_active === 1 && ($template->channel_key === '' || $template->channel_key === $channel)) {
+                return [$template, $warnings];
+            }
+            $warnings[] = 'قالب انتخاب‌شده برای این کانال معتبر یا فعال نیست؛ قالب پیش‌فرض استفاده شد.';
+        }
+        $productTemplate = (int) get_post_meta($productId, '_osh_template_' . $channel, true);
+        if ($productTemplate > 0) {
+            $template = self::get($productTemplate);
+            if ($template && (int) $template->is_active === 1 && ($template->channel_key === '' || $template->channel_key === $channel)) {
+                return [$template, $warnings];
+            }
+            $warnings[] = 'قالب ذخیره‌شده این محصول معتبر نیست؛ قالب پیش‌فرض کانال استفاده شد.';
+        }
+        $template = self::defaultFor($channel);
+        if (!$template) {
+            $warnings[] = 'هیچ قالب فعالی برای این کانال پیدا نشد.';
+        }
+        return [$template, $warnings];
+    }
+
+    /** @return array{ok:bool, id?:int, error?:string} */
+    public static function save(array $data): array
+    {
+        global $wpdb;
+        $id = (int) ($data['id'] ?? 0);
+        $name = sanitize_text_field(wp_unslash((string) ($data['name'] ?? '')));
+        $channel = sanitize_key((string) ($data['channel_key'] ?? ''));
+        $body = self::sanitizeBody((string) ($data['body'] ?? ''));
+        $active = !empty($data['is_active']) ? 1 : 0;
+        if ($name === '') {
+            return ['ok' => false, 'error' => 'نام قالب الزامی است.'];
+        }
+        if ($body === '') {
+            return ['ok' => false, 'error' => 'متن قالب خالی است.'];
+        }
+        if (mb_strlen($body) > self::MAX_BODY) {
+            return ['ok' => false, 'error' => 'متن قالب بیش از حد مجاز (' . self::MAX_BODY . ' کاراکتر) است.'];
+        }
+        if ($channel !== '' && !in_array($channel, self::CHANNELS, true)) {
+            return ['ok' => false, 'error' => 'کانال قالب نامعتبر است.'];
+        }
+        $now = current_time('mysql');
+        if ($id > 0) {
+            $existing = self::get($id);
+            if (!$existing) {
+                return ['ok' => false, 'error' => 'قالب پیدا نشد.'];
+            }
+            $updated = $wpdb->update(self::table(), [
+                'name' => $name,
+                'channel_key' => $channel,
+                'body' => $body,
+                'is_active' => $active,
+                'updated_at' => $now,
+            ], ['id' => $id], ['%s', '%s', '%s', '%d', '%s'], ['%d']);
+            if ($updated === false) {
+                return ['ok' => false, 'error' => 'ذخیره قالب ناموفق بود.'];
+            }
+            return ['ok' => true, 'id' => $id];
+        }
+        $slug = 'custom-' . strtolower(wp_generate_password(8, false));
+        $inserted = $wpdb->insert(self::table(), [
+            'slug' => $slug,
+            'name' => $name,
+            'channel_key' => $channel,
+            'body' => $body,
+            'is_system' => 0,
+            'is_active' => $active,
+            'options' => '',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], ['%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s']);
+        if (!$inserted) {
+            return ['ok' => false, 'error' => 'ساخت قالب ناموفق بود.'];
+        }
+        return ['ok' => true, 'id' => (int) $wpdb->insert_id];
+    }
+
+    /** System templates are never deleted; custom templates may be removed. */
+    public static function delete(int $id): array
+    {
+        global $wpdb;
+        $template = self::get($id);
+        if (!$template) {
+            return ['ok' => false, 'error' => 'قالب پیدا نشد.'];
+        }
+        if ((int) $template->is_system === 1) {
+            return ['ok' => false, 'error' => 'قالب پیش‌فرض سیستمی حذف نمی‌شود؛ می‌توانید آن را ویرایش یا به حالت اولیه بازگردانید.'];
+        }
+        $wpdb->delete(self::table(), ['id' => $id], ['%d']);
+        foreach (self::CHANNELS as $channel) {
+            if ((int) get_option('osh_template_default_' . $channel, 0) === $id) {
+                $standard = self::bySlug('standard', $channel);
+                update_option('osh_template_default_' . $channel, $standard ? (int) $standard->id : 0, false);
+            }
+        }
+        return ['ok' => true];
+    }
+
+    public static function duplicate(int $id): array
+    {
+        $template = self::get($id);
+        if (!$template) {
+            return ['ok' => false, 'error' => 'قالب پیدا نشد.'];
+        }
+        return self::save([
+            'name' => $template->name . ' (کپی)',
+            'channel_key' => $template->channel_key,
+            'body' => $template->body,
+            'is_active' => 1,
+        ]);
+    }
+
+    /** Resets every system template to the shipped body; custom templates are untouched. */
+    public static function restoreDefaults(): int
+    {
+        global $wpdb;
+        $restored = 0;
+        $now = current_time('mysql');
+        foreach (self::defaults() as $slug => $default) {
+            $existing = $wpdb->get_row($wpdb->prepare("SELECT id FROM " . self::table() . " WHERE slug = %s AND channel_key = ''", $slug));
+            if ($existing) {
+                $wpdb->update(self::table(), ['name' => $default['name'], 'body' => $default['body'], 'is_active' => 1, 'updated_at' => $now], ['id' => (int) $existing->id], ['%s', '%s', '%d', '%s'], ['%d']);
+            } else {
+                $wpdb->insert(self::table(), ['slug' => $slug, 'name' => $default['name'], 'channel_key' => '', 'body' => $default['body'], 'is_system' => 1, 'is_active' => 1, 'options' => '', 'created_at' => $now, 'updated_at' => $now], ['%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s']);
+            }
+            $restored++;
+        }
+        self::ensureDefaults();
+        return $restored;
+    }
+
+    public static function setDefault(int $id, string $channel): array
+    {
+        if (!in_array($channel, self::CHANNELS, true)) {
+            return ['ok' => false, 'error' => 'کانال نامعتبر است.'];
+        }
+        $template = self::get($id);
+        if (!$template || (int) $template->is_active !== 1) {
+            return ['ok' => false, 'error' => 'قالب پیدا نشد یا غیرفعال است.'];
+        }
+        if ($template->channel_key !== '' && $template->channel_key !== $channel) {
+            return ['ok' => false, 'error' => 'این قالب برای کانال دیگری ساخته شده است.'];
+        }
+        update_option('osh_template_default_' . $channel, $id, false);
+        return ['ok' => true];
+    }
+
+    /** Plain text only: strips tags, shortcodes and control characters. */
+    public static function sanitizeBody(string $body): string
+    {
+        $body = wp_unslash($body);
+        $body = strip_shortcodes($body);
+        $body = wp_strip_all_tags($body);
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+        $body = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $body) ?? '';
+        return trim($body);
+    }
+
+    /**
+     * Renders a template from real product data.
+     *
+     * @return array{ok:bool, text:string, warnings:string[], unknown:string[], omitted:string[], length:int, limit:int, mode:string}
+     */
+    public static function render(?object $template, $product, string $channel, array $options = []): array
+    {
+        $limit = !empty($options['has_image']) ? self::CAPTION_LIMIT : self::TEXT_LIMIT;
+        $empty = ['ok' => false, 'text' => '', 'warnings' => [], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => $limit, 'mode' => !empty($options['has_image']) ? 'photo' : 'text'];
+        if (!$template || !$product instanceof WC_Product) {
+            $empty['warnings'][] = 'قالب یا محصول برای ساخت پیام موجود نیست.';
+            return $empty;
+        }
+        $omit = array_values(array_filter(array_map('strval', (array) ($options['omit'] ?? []))));
+        $built = self::values($product, $channel, $omit);
+        $unknown = self::unknownTokens((string) $template->body);
+        $text = self::renderText((string) $template->body, $built['values'], $unknown);
+        $warnings = array_merge($built['warnings'], $unknown ? ['متغیر ناشناخته: ' . implode('، ', array_map(static fn ($token) => '{' . $token . '}', $unknown))] : []);
+        return [
+            'ok' => $text !== '' && !$unknown,
+            'text' => $text,
+            'warnings' => $warnings,
+            'unknown' => $unknown,
+            'omitted' => $omit,
+            'length' => mb_strlen($text),
+            'limit' => $limit,
+            'mode' => !empty($options['has_image']) ? 'photo' : 'text',
+        ];
+    }
+
+    /**
+     * Renders and, if needed, removes optional sections in a fixed order so the
+     * result fits the real API limit. It never cuts a sentence silently.
+     *
+     * @return array{ok:bool, text:string, warnings:string[], unknown:string[], omitted:string[], length:int, limit:int, mode:string, error?:string}
+     */
+    public static function renderFitted(?object $template, $product, string $channel, array $options = []): array
+    {
+        $hasImage = !empty($options['has_image']);
+        $attempts = [
+            [],
+            ['description'],
+            ['description', 'attributes'],
+            ['description', 'attributes', 'short_description'],
+            ['description', 'attributes', 'short_description', 'hashtags'],
+            ['description', 'attributes', 'short_description', 'hashtags', 'campaign_name', 'campaign_end'],
+        ];
+        $last = null;
+        foreach ($attempts as $omit) {
+            $result = self::render($template, $product, $channel, ['has_image' => $hasImage, 'omit' => $omit]);
+            $last = $result;
+            if (!empty($result['unknown'])) {
+                $result['ok'] = false;
+                $result['error'] = 'متغیرهای ناشناخته در قالب: ' . implode('، ', array_map(static fn ($token) => '{' . $token . '}', $result['unknown']));
+                return $result;
+            }
+            if ((string) $result['text'] === '') {
+                $result['ok'] = false;
+                $result['error'] = 'قالب پس از حذف داده‌های خالی، متنی برای انتشار ندارد.';
+                return $result;
+            }
+            if ($result['ok'] && $result['length'] <= $result['limit']) {
+                return $result;
+            }
+        }
+        $result = $last ?: self::render($template, $product, $channel, ['has_image' => $hasImage]);
+        $result['ok'] = false;
+        $result['error'] = 'متن پیام از محدودیت ' . $result['limit'] . ' کاراکتری این کانال بیشتر است؛ قالب را کوتاه‌تر کنید.';
+        return $result;
+    }
+
+    /** Convenience wrapper used by the connector and legacy callers. */
+    public static function renderForProduct($product, string $channel, int $templateId = 0, string $override = '', bool $useStoredCaption = true): array
+    {
+        if (!$product instanceof WC_Product) {
+            return ['ok' => false, 'text' => '', 'warnings' => ['محصول موجود نیست.'], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => self::CAPTION_LIMIT, 'mode' => 'text', 'error' => 'محصول موجود نیست.'];
+        }
+        $hasImage = (bool) $product->get_image_id();
+        if ($override === '' && $useStoredCaption) {
+            $stored = (string) get_post_meta((int) $product->get_id(), '_osh_caption_' . $channel, true);
+            if ($stored !== '') {
+                $override = $stored;
+            }
+        }
+        if ($override !== '') {
+            $text = self::cleanLines(self::sanitizeBody($override));
+            $limit = $hasImage ? self::CAPTION_LIMIT : self::TEXT_LIMIT;
+            $hasLink = (bool) preg_match('#https?://#iu', $text);
+            $ok = $text !== '' && $hasLink && mb_strlen($text) <= $limit;
+            $error = '';
+            if (!$ok) {
+                $error = $text === ''
+                    ? 'متن دستی خالی است.'
+                    : (!$hasLink ? 'متن دستی لینک محصول ندارد؛ انتشار متوقف شد.' : 'متن دستی از محدودیت ' . $limit . ' کاراکتر بیشتر است.');
+            }
+            return [
+                'ok' => $ok,
+                'text' => $text,
+                'warnings' => $ok ? [] : [$error],
+                'unknown' => [],
+                'omitted' => [],
+                'length' => mb_strlen($text),
+                'limit' => $limit,
+                'mode' => $hasImage ? 'photo' : 'text',
+                'error' => $error,
+            ];
+        }
+        [$template, $warnings] = self::forProduct((int) $product->get_id(), $channel, $templateId);
+        $result = self::renderFitted($template, $product, $channel, ['has_image' => $hasImage]);
+        $result['warnings'] = array_merge($warnings, $result['warnings']);
+        return $result;
+    }
+
+    /** @return array{values:array<string,string>, warnings:string[]} */
+    private static function values($product, string $channel, array $omit): array
+    {
+        $warnings = [];
+        $parent = $product->get_parent_id() ? wc_get_product($product->get_parent_id()) : $product;
+        $parent = $parent instanceof WC_Product ? $parent : $product;
+        $price = self::channelPrice($product, $channel);
+        if ($price === null) {
+            $warnings[] = 'قیمت کانال برای این محصول تنظیم نشده است.';
+        }
+        $regular = self::regularPrice($product, $price);
+        $discount = ($regular !== null && $price !== null && $regular > 0 && $price > 0 && $price < $regular)
+            ? (string) (int) round((($regular - $price) / $regular) * 100)
+            : '';
+        $short = self::plain((string) $product->get_short_description());
+        if ($short === '') {
+            $short = self::plain((string) $product->get_description());
+        }
+        $categories = self::termNames((int) $parent->get_id(), 'product_cat', 3);
+        $brand = self::brand($parent);
+        $attributes = self::attributeLines($product);
+        $campaign = self::campaignFor((int) $parent->get_id(), $channel);
+        $hashtags = self::hashtags($categories, $brand);
+        $format = static fn ($value) => html_entity_decode(wp_strip_all_tags(wc_price((float) $value)), ENT_QUOTES, 'UTF-8');
+        $values = [
+            'title' => trim((string) $product->get_name()),
+            'short_description' => $short,
+            'description' => self::plain((string) $product->get_description()),
+            'price' => $price === null ? '' : $format($price),
+            'regular_price' => $regular === null ? '' : $format($regular),
+            'discount_percent' => $discount,
+            'stock_status' => $product->is_in_stock() ? 'موجود' : 'ناموجود',
+            'sku' => trim((string) $product->get_sku()),
+            'categories' => implode('، ', $categories),
+            'brand' => $brand,
+            'attributes' => implode("\n", $attributes),
+            'link' => OSH_Tracking::link($parent, $channel, ['campaign' => $campaign ? (int) $campaign->id : 0]),
+            'shop_name' => (string) get_bloginfo('name'),
+            'cta' => (string) get_option('osh_template_cta', 'برای مشاهده جزئیات و ثبت سفارش، وارد سایت شوید:'),
+            'hashtags' => $hashtags,
+            'campaign_name' => $campaign ? (string) $campaign->name : '',
+            'campaign_end' => $campaign ? OSH_Utils::jdate((string) $campaign->end_at, false) : '',
+        ];
+        // Dynamic {attribute:slug} tokens.
+        foreach (self::attributeMap($product) as $slug => $value) {
+            $values['attribute:' . $slug] = $value;
+        }
+        foreach ($omit as $key) {
+            if (array_key_exists($key, $values)) {
+                $values[$key] = '';
+            }
+        }
+        return ['values' => $values, 'warnings' => $warnings];
+    }
+
+    private static function channelPrice($product, string $channel): ?float
+    {
+        global $wpdb;
+        if ($product->is_type('variable')) {
+            $prices = $wpdb->get_col($wpdb->prepare(
+                'SELECT price FROM ' . OSH_Plugin::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s ORDER BY price',
+                $product->get_id(),
+                $channel
+            ));
+            if (!$prices) {
+                return null;
+            }
+            return (float) min($prices);
+        }
+        $price = OSH_Plugin::channelPrice((int) $product->get_id(), $channel);
+        return $price !== null && $price > 0 ? $price : null;
+    }
+
+    private static function regularPrice($product, ?float $channelPrice): ?float
+    {
+        if ($channelPrice === null) {
+            return null;
+        }
+        if ($product->is_type('variable')) {
+            $regulars = [];
+            foreach ($product->get_children() as $variationId) {
+                $variation = wc_get_product($variationId);
+                if ($variation && (float) $variation->get_regular_price() > 0) {
+                    $regulars[] = (float) $variation->get_regular_price();
+                }
+            }
+            $regular = $regulars ? min($regulars) : 0.0;
+        } else {
+            $regular = (float) $product->get_regular_price();
+        }
+        return $regular > $channelPrice ? $regular : null;
+    }
+
+    private static function attributeMap($product): array
+    {
+        $map = [];
+        $attributes = $product->get_attributes();
+        if (!$attributes && $product->get_parent_id()) {
+            $parent = wc_get_product($product->get_parent_id());
+            $attributes = $parent ? $parent->get_attributes() : [];
+        }
+        foreach ((array) $attributes as $attribute) {
+            if (!is_object($attribute) || !method_exists($attribute, 'get_name')) {
+                continue;
+            }
+            $name = (string) $attribute->get_name();
+            $values = self::attributeValues($product, $attribute);
+            if ($values) {
+                $map[$name] = implode('، ', $values);
+            }
+        }
+        foreach ($product->get_attributes() as $name => $value) {
+            if (is_string($value) && $value !== '') {
+                $map[(string) $name] = $value;
+            }
+        }
+        return $map;
+    }
+
+    private static function attributeLines($product): array
+    {
+        $lines = [];
+        $attributes = $product->get_attributes();
+        if (!$attributes && $product->get_parent_id()) {
+            $parent = wc_get_product($product->get_parent_id());
+            $attributes = $parent ? $parent->get_attributes() : [];
+        }
+        foreach ((array) $attributes as $attribute) {
+            if (!is_object($attribute) || !method_exists($attribute, 'get_name')) {
+                continue;
+            }
+            if (method_exists($attribute, 'get_visible') && !$attribute->get_visible()) {
+                continue;
+            }
+            $values = self::attributeValues($product, $attribute);
+            if (!$values) {
+                continue;
+            }
+            $label = wc_attribute_label((string) $attribute->get_name(), $product);
+            $lines[] = '• ' . $label . ': ' . implode('، ', $values);
+            if (count($lines) >= 6) {
+                break;
+            }
+        }
+        return $lines;
+    }
+
+    private static function attributeValues($product, $attribute): array
+    {
+        $name = (string) $attribute->get_name();
+        if (method_exists($attribute, 'is_taxonomy') && $attribute->is_taxonomy()) {
+            $terms = wc_get_product_terms((int) ($product->get_parent_id() ?: $product->get_id()), $name, ['fields' => 'names']);
+            return array_values(array_filter(array_map('strval', (array) $terms)));
+        }
+        return array_values(array_filter(array_map('strval', (array) $attribute->get_options())));
+    }
+
+    private static function brand($product): string
+    {
+        foreach (['product_brand', 'pa_brand'] as $taxonomy) {
+            if (taxonomy_exists($taxonomy)) {
+                $names = wp_get_post_terms((int) $product->get_id(), $taxonomy, ['fields' => 'names']);
+                if (!is_wp_error($names) && $names) {
+                    return (string) $names[0];
+                }
+            }
+        }
+        $meta = (string) $product->get_meta('_brand');
+        return trim($meta);
+    }
+
+    private static function termNames(int $productId, string $taxonomy, int $limit): array
+    {
+        $names = wp_get_post_terms($productId, $taxonomy, ['fields' => 'names']);
+        if (is_wp_error($names) || !$names) {
+            return [];
+        }
+        return array_slice(array_map('strval', $names), 0, max(1, $limit));
+    }
+
+    private static function hashtags(array $categories, string $brand): string
+    {
+        $tags = [];
+        foreach (array_merge($categories, $brand !== '' ? [$brand] : []) as $name) {
+            $tag = preg_replace('/[^\p{L}\p{N}_]+/u', '_', trim($name)) ?? '';
+            $tag = trim($tag, '_');
+            if ($tag !== '') {
+                $tags[] = '#' . $tag;
+            }
+        }
+        return implode(' ', array_slice(array_unique($tags), 0, 5));
+    }
+
+    /** Latest running campaign that really covers this product and channel. */
+    private static function campaignFor(int $productId, string $channel): ?object
+    {
+        global $wpdb;
+        $now = current_time('mysql');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . OSH_Plugin::table('campaigns') . " WHERE status = 'running' AND start_at <= %s AND end_at >= %s AND channels LIKE %s ORDER BY id DESC",
+            $now,
+            $now,
+            '%' . $wpdb->esc_like($channel) . '%'
+        ));
+        foreach ((array) $rows as $row) {
+            $channels = array_map('trim', explode(',', (string) $row->channels));
+            if (!in_array($channel, $channels, true)) {
+                continue;
+            }
+            $direct = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . OSH_Plugin::table('campaign_products') . ' WHERE campaign_id = %d AND (product_id = %d OR product_id = %d)', (int) $row->id, $productId, (int) (wp_get_post_parent_id($productId) ?: $productId)));
+            if ($direct > 0) {
+                return $row;
+            }
+            $category = (int) $row->category_id;
+            if ($category === 0) {
+                return $row;
+            }
+            $terms = wp_get_post_terms($productId, 'product_cat', ['fields' => 'ids']);
+            if (!is_wp_error($terms) && in_array($category, array_map('intval', $terms), true)) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    private static function plain(string $html): string
+    {
+        $text = wp_strip_all_tags($html);
+        $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+    }
+
+    /** @return string[] */
+    private static function unknownTokens(string $body): array
+    {
+        $known = array_keys(self::variables());
+        $known = array_map(static fn ($key) => str_starts_with($key, 'attribute:') ? 'attribute:' : $key, $known);
+        preg_match_all('/\{([^{}\s]+)\}/u', $body, $matches);
+        $unknown = [];
+        foreach ((array) ($matches[1] ?? []) as $token) {
+            $token = (string) $token;
+            $base = str_starts_with($token, 'attribute:') ? 'attribute:' : $token;
+            if (!in_array($base, $known, true)) {
+                $unknown[] = $token;
+            }
+        }
+        return array_values(array_unique($unknown));
+    }
+
+    private static function substitute(string $body, array $values, array $unknown): string
+    {
+        return preg_replace_callback('/\{([^{}\s]+)\}/u', static function ($match) use ($values, $unknown) {
+            $token = (string) $match[1];
+            if (in_array($token, $unknown, true)) {
+                return '';
+            }
+            return array_key_exists($token, $values) ? (string) $values[$token] : '';
+        }, $body) ?? '';
+    }
+
+    /**
+     * Substitutes token-by-token per line and drops a line when its only
+     * meaningful content was an empty variable ("برند: {brand}").
+     */
+    private static function renderText(string $body, array $values, array $unknown): string
+    {
+        $out = [];
+        foreach (explode("\n", $body) as $line) {
+            $tokens = [];
+            preg_match_all('/\{([^{}\s]+)\}/u', $line, $matches);
+            foreach ((array) ($matches[1] ?? []) as $token) {
+                $token = (string) $token;
+                $tokens[$token] = in_array($token, $unknown, true) ? '' : (string) ($values[$token] ?? '');
+            }
+            $rendered = self::substitute($line, $values, $unknown);
+            if ($tokens && !array_filter($tokens, static fn ($value) => trim((string) $value) !== '')) {
+                $literal = preg_replace('/\{[^{}\s]+\}/u', '', $line) ?? '';
+                $literal = preg_replace('/[\s\p{P}\p{S}]+/u', '', $literal) ?? '';
+                if ($literal === '') {
+                    continue;
+                }
+            }
+            // A label whose only value is empty must disappear, not leave "برند:".
+            if (preg_match('/^\s*[^{}\n]*:\s*\{[^{}\s]+\}\s*$/u', $line, $labelMatch)) {
+                $token = trim(substr($labelMatch[0], strpos($labelMatch[0], '{') + 1), "{} \t");
+                if (trim((string) ($tokens[$token] ?? '')) === '') {
+                    continue;
+                }
+            }
+            $rendered = rtrim($rendered);
+            $rendered = preg_replace('/\s*[·|،,]+$/u', '', $rendered) ?? $rendered;
+            $out[] = $rendered;
+        }
+        $text = implode("\n", $out);
+        $text = preg_replace("/\n{3,}/u", "\n\n", $text) ?? '';
+        return trim($text);
+    }
+
+    /** Drops lines whose only meaningful content was an empty variable. */
+    private static function cleanLines(string $text): string
+    {
+        $lines = explode("\n", $text);
+        $out = [];
+        foreach ($lines as $line) {
+            $line = rtrim($line);
+            if (preg_match('/^\s*[^{}\n]*:\s*\{[^{}\s]+\}\s*$/u', $line)) {
+                $value = preg_replace('/^\s*[^{}\n]*:\s*/u', '', $line);
+                if (trim((string) $value) === '') {
+                    continue;
+                }
+            }
+            if (preg_match('/^\s*[^{}\n]*\{[^{}\s]+\}[^{}\n]*$/u', $line)) {
+                $literal = preg_replace('/\{[^{}\s]+\}/u', '', $line);
+                $literal = preg_replace('/[\s\p{P}\p{S}]+/u', '', (string) $literal);
+                if ($literal === '') {
+                    continue;
+                }
+            }
+            $out[] = $line;
+        }
+        $text = implode("\n", $out);
+        $text = preg_replace("/\n{3,}/u", "\n\n", $text) ?? '';
+        return trim($text);
+    }
+}
