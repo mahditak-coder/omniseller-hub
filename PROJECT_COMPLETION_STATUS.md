@@ -95,3 +95,8 @@ Commit and push `feature/torob-removal-bale-support`, verify GitHub Actions, the
 
 - Commit `0241d81` pushed to `feature/torob-removal-bale-support`; GitHub Actions run `49771744436` PASS all 3 jobs.
 - Rebuilt `dist/omniseller-hub-1.11.0.zip` (40 files, 380,223 bytes, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`); copy saved to `~/storage/downloads/omniseller-hub-1.11.0.zip`. Production deploy not performed.
+
+### Media management publish (2026-12-17)
+
+- Commit `d27f88d` pushed to `feature/torob-removal-bale-support`; GitHub Actions run `49952321974` PASS all 3 jobs (Lint and unit PHP 8.1/8.3; WordPress integration and Chromium browser).
+- Artifact `dist/omniseller-hub-1.11.0.zip` (392,890 bytes, 41 entries, SHA-256 `e8ed5b8b268d2ac917e68ab59238fac98a897f4c0fda3cb866b246e29d86605e`) copied to Downloads and installed on QA clone; production untouched.

@@ -55,3 +55,4 @@
 
 - بسته با اجازه مالک ساخته شد: `dist/omniseller-hub-1.11.0.zip` — ۴۱ فایل (۳۶ فایل اجرایی + پوشه‌ها؛ تست‌ها حذف)، ۳۹۲٬۸۹۰ بایت، SHA-256 `e8ed5b8b268d2ac917e68ab59238fac98a897f4c0fda3cb866b246e29d86605e`؛ کپی در `/storage/emulated/0/Download/omniseller-hub-1.11.0.zip` (و `~/storage/downloads`).
 - نصب روی QA «فروشگاه جنگل» (`runtime/osh-1319`) انجام شد؛ فروشگاه واقعی تولید دست‌نخورده است.
+- Commit `d27f88d` روی شاخه `feature/torob-removal-bale-support` به GitHub Push شد و اجرای GitHub Actions شماره `49952321974` در هر سه Job موفق بود (Lint و تست واحد PHP 8.1 و 8.3؛ WordPress integration و مرورگر Chromium).

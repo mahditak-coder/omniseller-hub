@@ -180,3 +180,6 @@ All notable changes made during the completion mission are recorded here with co
 
 ### Documentation/control files
 - Updated `readme.txt`, root `README.md`, `docs/ARCHITECTURE.md`, `docs/TEST_COVERAGE.md`, `docs/TESTING.md`, `docs/KNOWN_LIMITATIONS.md`, added `docs/MEDIA-MANAGEMENT-2026-12-17.md`, and updated `PROJECT_TEST_MATRIX.md`, `PROJECT_COMPLETION_STATUS.md`, `PROJECT_DECISIONS.md`, `PROJECT_BACKLOG.md`.
+
+### Publish
+- Pushed `feature/torob-removal-bale-support` commit `d27f88d`; GitHub Actions run `49952321974` PASS all 3 jobs (Lint and unit PHP 8.1/8.3; WordPress integration and Chromium browser).
