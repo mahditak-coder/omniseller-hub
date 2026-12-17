@@ -45,7 +45,7 @@ node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8097
 
 - بدون `ADMIN_PASS` اجرا نمی‌شود.
 - روی یک سایت وردپرس دورانداختنی در حال اجرا با افزونه فعال اجرا شود؛ هرگز روی فروشگاه واقعی اجرا نشود.
-- بررسی‌ها: ورود، منوی شش‌بخشی، حذف قیمت بازار/تبدیل ارز، صفحات کلیدی (محصولات، موجودی، همگام‌سازی، سفارش‌ها، گزارش‌ها، قالب‌ها، کمپین سه‌مرحله‌ای، اتوماسیون، کانال‌ها)، RTL، سرریز افقی دسکتاپ/موبایل، فونت محلی، نشت CSS، AJAX وضعیت عملیات، خطاهای PHP/JavaScript/شبکه، شفافیت آزمایش اتصال کانال و تاریخچه اعلان ایمیل.
+- بررسی‌ها: ورود، منوی شش‌بخشی، حذف قیمت بازار/تبدیل ارز، صفحات کلیدی (محصولات، موجودی، همگام‌سازی، سفارش‌ها، گزارش‌ها، قالب‌ها، کمپین سه‌مرحله‌ای، اتوماسیون، کانال‌ها)، بخش عکس و ویدیوی محصول در جزئیات محصول (بارگذاری عکس/ویدیو، لینک مستقیم، دو انتخابگر کتابخانه رسانه، حذف صریح و راهنمای تغییر رسانه پیام منتشرشده)، RTL، سرریز افقی دسکتاپ/موبایل، فونت محلی، نشت CSS، AJAX وضعیت عملیات، خطاهای PHP/JavaScript/شبکه، شفافیت آزمایش اتصال کانال و تاریخچه اعلان ایمیل.
 - یک گروه شرطی «ماندگاری انتخاب گروهی» ممکن است در نصب با کاتالوگ کمتر از دو صفحه SKIP شود؛ خروجی گزارش JSON این مورد را ثبت می‌کند.
 
 ## ۶. تست‌های یکپارچه
@@ -125,11 +125,12 @@ bash omniseller-hub/tests/run-integration.sh
 | اصلاح RC | `test-remediation*.php` | قفل/ژورنال کمپین، مالکیت، Soft-block اتوماسیون، Cooldown، jdate، Telegram Redaction، صفحه‌بندی Queryها |
 | بله | `test-bale.php` | ثبت کانال، رمزنگاری توکن، اثبات اتصال، انتشار/ویرایش روی Host بله، قیمت مستقل، پاک‌سازی پیکربندی کانال منسوخ و رندر صفحه |
 | قالب‌ها | `test-templates.php` | چهار قالب پیشنهادی، پیش‌فرض مستقل هر کانال، رندر داده واقعی، حذف خط خالی، متغیر ناشناخته، محدودیت کپشن/متن، انتخاب قالب و متن یک محصول و بازگردانی |
+| رسانه محصول | `test-media.php` | عکس SVG → پیام متنی بدون `sendPhoto`، عکس واقعی PNG → `sendPhoto` + ویرایش کپشن، ویدیو/لینک مستقیم → `sendVideo` + ویرایش کپشن، رد لینک صفحه و فایل جعلی، تشخیص تغییر رسانه و جلوگیری از ویرایش کپشن، خطای HTTP 200 با `ok:false`، بازگشت متن فقط در رد قطعی ۴۰۰، هندلر با Nonce/دسترسی/اعتبارسنجی/Audit و تغییر Fingerprint |
 | ردیابی منبع | `test-tracking.php` | لینک دقیق محصول با UTM، پذیرش فقط تلگرام/بله، Session/Cookie، انتساب سفارش HPOS/Legacy، عدم بازنویسی منبع و گزارش تفکیک‌شده |
 | تکمیل | `test-completion.php` | اعتبارسنجی دسته/ارز/کمپین، CSV، تنظیمات Uninstall، هندلرهای واقعی قواعد و قیمت |
 | حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی در مجموعه خودکار) |
 
-ترتیب پیش‌فرض در `run-integration.sh` همه ۲۵ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries bale templates tracking completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند.
+ترتیب پیش‌فرض در `run-integration.sh` همه ۲۶ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries bale templates media tracking completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند.
 
 ### نکته درباره ایمیل و HTTP در تست‌ها
 

@@ -122,6 +122,34 @@
     show(0);
   });
 
+  // Product media picker: chooses a library attachment and fills the hidden id.
+  document.querySelectorAll('[data-osh-media-picker]').forEach(function (button) {
+    button.addEventListener('click', function (event) {
+      event.preventDefault();
+      var target = document.getElementById(button.getAttribute('data-osh-media-picker'));
+      if (!target) return;
+      if (!window.wp || !window.wp.media) {
+        var typed = window.prompt('شناسه فایل در کتابخانه رسانه را وارد کن:');
+        if (typed && /^\d+$/.test(typed)) target.value = typed;
+        return;
+      }
+      var kind = button.getAttribute('data-osh-kind') === 'video' ? 'video' : 'image';
+      var frame = window.wp.media({ title: kind === 'video' ? 'انتخاب ویدیو' : 'انتخاب عکس', library: { type: kind }, multiple: false });
+      frame.on('select', function () {
+        var attachment = frame.state().get('selection').first().toJSON();
+        if (!attachment || !attachment.id) return;
+        target.value = String(attachment.id);
+        var previewId = button.getAttribute('data-osh-preview');
+        var preview = previewId ? document.getElementById(previewId) : null;
+        if (preview && (attachment.url || attachment.sizes)) {
+          preview.src = (attachment.sizes && attachment.sizes.large && attachment.sizes.large.url) || attachment.url || '';
+          preview.hidden = !preview.src;
+        }
+      });
+      frame.open();
+    });
+  });
+
   var cfg = window.OSH_AJAX;
   if (!cfg) return;
   var row = document.querySelector('tr[data-batch]');

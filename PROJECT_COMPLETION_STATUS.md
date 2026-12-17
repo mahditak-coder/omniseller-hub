@@ -1,13 +1,13 @@
 # OmniSeller Hub — Completion Status
 
-Last updated: 2026-12-16 (session 4 — publication templates + source attribution)
+Last updated: 2026-12-17 (session 6 — product photo/video management + Telegram SVG publish fix)
 Branch: `feature/torob-removal-bale-support`
 Baseline: `0418209c0d6a69eb3d81c7835ce2845af6d05495`
 Plugin version: `1.11.0` (migrations `1.10.0 => removeRetiredChannel`, `1.11.0 => publishTemplates`)
 
 ## Mission phase
 
-Phase E — Owner-requested storefront capabilities implemented on the same dedicated branch: the retired marketplace channel remains fully removed; Telegram + Bale are the only messengers; editable publication templates with real-data preview, exact product links with first-party source attribution, honest order-source reporting and published-message sync are in place. Locally verified and packaged as 1.11.0. **Not merged, tagged, released, deployed, or claimed fully production-certified.**
+Phase E — Owner-requested storefront capabilities implemented on the same dedicated branch: the retired marketplace channel remains fully removed; Telegram + Bale are the only messengers; editable publication templates with real-data preview, exact product links with first-party source attribution, honest order-source reporting, published-message sync and product photo/video management are in place. Locally verified and packaged as 1.11.0. **Not merged, tagged, released, deployed, or claimed fully production-certified.**
 
 ## Verified baseline
 
@@ -78,11 +78,17 @@ Full details and per-finding records: `PROJECT_BACKLOG.md`, `PROJECT_TEST_MATRIX
 
 ## Artifact
 
-`dist/omniseller-hub-1.11.0.zip` — 40 files, 380,223 bytes, 40 files, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`; rebuilt after the 2026-12-16 UX simplification and copied to `~/storage/downloads/omniseller-hub-1.11.0.zip`. Installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
+`dist/omniseller-hub-1.11.0.zip` — 392,890 bytes, 41 entries (36 runtime files + folders), SHA-256 `e8ed5b8b268d2ac917e68ab59238fac98a897f4c0fda3cb866b246e29d86605e`; rebuilt after the 2026-12-17 media changes and copied to `/storage/emulated/0/Download/omniseller-hub-1.11.0.zip` (`~/storage/downloads`). Installable runtime package (excludes tests); upload via WordPress Plugins → Add New → Upload Plugin on a staging site after backup.
 
 ## Next action
 
 Commit and push `feature/torob-removal-bale-support`, verify GitHub Actions, then report to the owner in Persian with the new download link. Do not merge/release/deploy/start Phase 8 without explicit owner authorization.
+
+## 2026-12-17 media management session
+
+- Root cause of failed Telegram publish (QA job #30, product 629): SVG placeholder featured image was sent to `sendPhoto`; Telegram returned HTTP 400 wrong type of web page content.
+- Added `OSH_Media` single source of truth (video > raster photo > text), product workspace photo/video panel (upload / media library / direct video URL / explicit remove), validated atomic save handler with audit and sync queueing, media-aware readiness/preview/template caption limits, caption-edit sync with honest `media_changed` guard, definitive-400 text fallback and HTTP 200 `ok:false` failure classification.
+- Verification: PHP lint 51 files PASS; unit 95/95; integration 26 suites/544 checks PASS in HPOS enabled and legacy modes; QA browser 50/50 PASS; ZIP rebuilt, copied to Downloads and reinstalled on QA clone; production store untouched; no live Telegram/Bale send performed.
 
 
 ## 2026-12-16 UX simplification publish

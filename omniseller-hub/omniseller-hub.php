@@ -40,6 +40,7 @@ require_once OSH_DIR . 'includes/class-osh-utils.php';
 require_once OSH_DIR . 'includes/class-osh-reports.php';
 require_once OSH_DIR . 'includes/class-osh-tracking.php';
 require_once OSH_DIR . 'includes/class-osh-templates.php';
+require_once OSH_DIR . 'includes/class-osh-media.php';
 
 final class OSH_Plugin
 {
@@ -124,6 +125,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_restore_templates', [self::class, 'restoreTemplatesHandler']);
         add_action('admin_post_osh_preview_template', [self::class, 'previewTemplateHandler']);
         add_action('admin_post_osh_save_template_settings', [self::class, 'saveTemplateSettings']);
+        add_action('admin_post_osh_save_product_media', [self::class, 'saveProductMedia']);
         add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
         add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
         add_action('admin_init', [OSH_Batches::class, 'recover']);
@@ -1002,6 +1004,9 @@ final class OSH_Plugin
                 echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
                 return;
             }
+            if (!empty($_GET['product_id'])) {
+                wp_enqueue_media();
+            }
             $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true]);
             $preview = get_transient('osh_price_preview_' . get_current_user_id());
             ?>
@@ -1097,6 +1102,7 @@ final class OSH_Plugin
                                 </tbody></table>
                             </div>
                         </div>
+                        <?php self::productMediaPanel($workspaceProduct); ?>
                         <h3>قیمت کانال‌ها</h3>
                         <?php $workspaceOwnerLabels = ['campaign' => 'کمپین', 'rule' => 'قاعده', 'manual' => 'دستی']; ?>
                         <table class="osh-table"><thead><tr><th>کانال</th><th>تنوع</th><th>قیمت</th><th>مالکیت</th><th>آخرین به‌روزرسانی</th></tr></thead><tbody>
@@ -1247,6 +1253,243 @@ final class OSH_Plugin
 
             <?php
         });
+    }
+
+    /** Product workspace: change or remove the channel photo and video. */
+    private static function productMediaPanel(WC_Product $product): void
+    {
+        global $wpdb;
+        $productId = (int) $product->get_id();
+        $media = OSH_Media::mediaFor($product);
+        $photo = $media['photo'];
+        $video = $media['video'];
+        $rawVideoUrl = trim((string) get_post_meta($productId, OSH_Media::META_VIDEO_URL, true));
+        $videoId = (int) get_post_meta($productId, OSH_Media::META_VIDEO_ID, true);
+        $publishedStates = array_values(array_filter(
+            $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('channel_product_state') . " WHERE product_id = %d AND state = 'published' AND remote_id <> ''", $productId)) ?: [],
+            static fn ($row) => in_array((string) $row->channel_key, self::messagingChannelKeys(), true)
+        ));
+        ?>
+        <div class="osh-media-panel" id="osh-product-media">
+            <h3>عکس و ویدیوی محصول</h3>
+            <p class="osh-help">
+                هر پیام کانال یکی از این حالت‌ها را دارد:
+                <span class="osh-pill muted">ویدیو + کپشن</span>
+                <span class="osh-pill muted">تصویر + کپشن</span>
+                <span class="osh-pill muted">فقط متن</span>.
+                حالت فعلی این محصول: <strong><?php echo esc_html(OSH_Media::modeLabel((string) $media['mode'])); ?></strong>.
+                عکس فقط JPG، PNG یا WebP و ویدیو فقط MP4/M4V/MOV/WEBM یا لینک مستقیم فایل است؛ SVG و لینک صفحه (مثل یوتیوب) پذیرفته نمی‌شود.
+            </p>
+            <?php if (!empty($media['warnings'])) : ?>
+                <p class="osh-help"><span class="osh-pill danger">هشدار رسانه</span> <?php echo esc_html(implode(' ', (array) $media['warnings'])); ?></p>
+            <?php endif; ?>
+            <p class="osh-help"><span class="osh-pill muted">راهنما</span>
+                با ویرایش کپشن، عکس یا ویدیوی پیام قبلی عوض نمی‌شود؛ برای تغییر رسانه، اول پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن.
+                <?php if ($publishedStates) : ?>
+                    این محصول در
+                    <?php echo esc_html(implode('، ', array_map(static fn ($row) => self::channelLabel((string) $row->channel_key), $publishedStates))); ?>
+                    منتشر شده است.
+                <?php endif; ?>
+            </p>
+            <div class="osh-grid two">
+                <div>
+                    <h4>عکس محصول</h4>
+                    <?php if (!empty($photo['present']) && empty($photo['ok'])) : ?>
+                        <p class="osh-help"><span class="osh-pill danger">عکس فعلی قابل ارسال نیست</span> <?php echo esc_html((string) $photo['error']); ?></p>
+                    <?php elseif (!empty($photo['ok'])) : ?>
+                        <img class="osh-preview-img" src="<?php echo esc_url((string) $photo['url']); ?>" alt="" data-osh-photo-preview>
+                    <?php else : ?>
+                        <p class="muted">این محصول عکس ندارد؛ پیام متنی ارسال می‌شود.</p>
+                    <?php endif; ?>
+                </div>
+                <div>
+                    <h4>ویدیو محصول</h4>
+                    <?php if (!empty($video['present']) && empty($video['ok'])) : ?>
+                        <p class="osh-help"><span class="osh-pill danger">ویدیوی فعلی قابل ارسال نیست</span> <?php echo esc_html((string) $video['error']); ?></p>
+                    <?php elseif (!empty($video['ok'])) : ?>
+                        <video class="osh-preview-img" src="<?php echo esc_url((string) $video['url']); ?>" controls preload="metadata"></video>
+                        <p class="osh-help">ویدیو در پیام کانال بر عکس اولویت دارد؛ برای ارسال عکس، ابتدا ویدیو را حذف کن.</p>
+                    <?php else : ?>
+                        <p class="muted">ویدیویی برای این محصول ثبت نشده است.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" enctype="multipart/form-data" class="osh-form">
+                <?php wp_nonce_field('osh_save_product_media', 'osh_nonce'); ?>
+                <input type="hidden" name="action" value="osh_save_product_media">
+                <input type="hidden" name="product_id" value="<?php echo esc_attr($productId); ?>">
+                <div class="osh-fields">
+                    <label>بارگذاری عکس جدید (JPG، PNG یا WebP، حداکثر ۱۰ مگابایت)
+                        <input type="file" name="photo_upload" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+                    </label>
+                    <label>یا انتخاب عکس از کتابخانه رسانه
+                        <span class="osh-inline">
+                            <input type="hidden" id="osh-photo-id" name="photo_id" value="<?php echo esc_attr((int) ($photo['id'] ?? $product->get_image_id())); ?>">
+                            <button type="button" class="button" data-osh-media-picker="osh-photo-id" data-osh-kind="image" data-osh-preview="osh-photo-preview">انتخاب از کتابخانه رسانه</button>
+                            <img id="osh-photo-preview" class="osh-media-thumb" src="<?php echo esc_url(!empty($photo['ok']) ? (string) $photo['url'] : ''); ?>" alt="" <?php echo empty($photo['ok']) ? 'hidden' : ''; ?>>
+                        </span>
+                    </label>
+                    <label>بارگذاری ویدیو جدید (MP4/M4V/MOV/WEBM، حداکثر ۵۰ مگابایت)
+                        <input type="file" name="video_upload" accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm">
+                    </label>
+                    <label>یا لینک مستقیم فایل ویدیو
+                        <input type="url" name="video_url" value="<?php echo esc_attr($rawVideoUrl); ?>" placeholder="https://example.com/video.mp4" dir="ltr">
+                    </label>
+                    <label>یا انتخاب ویدیو از کتابخانه رسانه
+                        <span class="osh-inline">
+                            <input type="hidden" id="osh-video-id" name="video_id" value="<?php echo esc_attr($videoId); ?>">
+                            <button type="button" class="button" data-osh-media-picker="osh-video-id" data-osh-kind="video">انتخاب از کتابخانه رسانه</button>
+                        </span>
+                    </label>
+                </div>
+                <div class="osh-inline">
+                    <label class="osh-check"><input type="checkbox" name="remove_photo" value="1"> حذف عکس محصول</label>
+                    <label class="osh-check"><input type="checkbox" name="remove_video" value="1"> حذف ویدیو محصول</label>
+                </div>
+                <button class="button button-primary">ذخیره عکس و ویدیو</button>
+            </form>
+        </div>
+        <?php
+    }
+
+    /** Saves product photo/video with capability, nonce, validation, audit and atomic apply. */
+    public static function saveProductMedia(): void
+    {
+        self::guard('osh_nonce', 'osh_save_product_media');
+        $productId = absint($_POST['product_id'] ?? 0);
+        $product = wc_get_product($productId);
+        if (!$product) {
+            self::redirect('osh-pricing', 'محصول پیدا نشد.', 'error');
+        }
+        $errors = [];
+        $photoPlan = ['action' => 'unchanged', 'id' => 0];
+        $videoPlan = ['action' => 'unchanged', 'id' => 0, 'url' => ''];
+        $uploadedIds = [];
+
+        // ---- plan photo (no product change yet) ----
+        if (!empty($_POST['remove_photo'])) {
+            if ((int) $product->get_image_id() > 0) {
+                $photoPlan = ['action' => 'removed', 'id' => 0];
+            }
+        } else {
+            $uploadedPhoto = isset($_FILES['photo_upload']) && is_array($_FILES['photo_upload'])
+                && (int) ($_FILES['photo_upload']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            $newPhotoId = 0;
+            if ($uploadedPhoto) {
+                if (!current_user_can('upload_files')) {
+                    $errors[] = 'اجازه بارگذاری فایل در کتابخانه رسانه را نداری.';
+                } else {
+                    $upload = OSH_Media::handleUpload('photo_upload', $productId, 'photo');
+                    if (empty($upload['ok'])) {
+                        $errors[] = (string) ($upload['error'] ?? 'بارگذاری عکس ناموفق بود.');
+                    } else {
+                        $newPhotoId = (int) ($upload['id'] ?? 0);
+                        $uploadedIds[] = $newPhotoId;
+                    }
+                }
+            } else {
+                $picked = absint($_POST['photo_id'] ?? 0);
+                if ($picked > 0 && $picked !== (int) $product->get_image_id()) {
+                    $newPhotoId = $picked;
+                }
+            }
+            if ($newPhotoId > 0) {
+                $check = OSH_Media::photoAttachment($newPhotoId);
+                if (empty($check['ok'])) {
+                    $errors[] = (string) $check['error'];
+                } else {
+                    $photoPlan = ['action' => 'updated', 'id' => $newPhotoId];
+                }
+            }
+        }
+
+        // ---- plan video (no meta change yet) ----
+        $existingUrl = trim((string) get_post_meta($productId, OSH_Media::META_VIDEO_URL, true));
+        $existingId = (int) get_post_meta($productId, OSH_Media::META_VIDEO_ID, true);
+        if (!empty($_POST['remove_video'])) {
+            if ($existingUrl !== '' || $existingId > 0) {
+                $videoPlan = ['action' => 'removed', 'id' => 0, 'url' => ''];
+            }
+        } else {
+            $uploadedVideo = isset($_FILES['video_upload']) && is_array($_FILES['video_upload'])
+                && (int) ($_FILES['video_upload']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            $urlInput = trim((string) wp_unslash($_POST['video_url'] ?? ''));
+            if ($uploadedVideo) {
+                if (!current_user_can('upload_files')) {
+                    $errors[] = 'اجازه بارگذاری فایل در کتابخانه رسانه را نداری.';
+                } else {
+                    $upload = OSH_Media::handleUpload('video_upload', $productId, 'video');
+                    if (empty($upload['ok'])) {
+                        $errors[] = (string) ($upload['error'] ?? 'بارگذاری ویدیو ناموفق بود.');
+                    } else {
+                        $newVideoId = (int) ($upload['id'] ?? 0);
+                        $uploadedIds[] = $newVideoId;
+                        $videoPlan = ['action' => 'updated', 'id' => $newVideoId, 'url' => ''];
+                    }
+                }
+            } elseif ($urlInput !== '' && $urlInput !== $existingUrl) {
+                $checked = OSH_Media::validateVideoUrl($urlInput);
+                if (empty($checked['ok'])) {
+                    $errors[] = (string) $checked['error'];
+                } else {
+                    $videoPlan = ['action' => 'updated', 'id' => 0, 'url' => (string) $checked['url']];
+                }
+            } elseif ($urlInput === '' || $urlInput === $existingUrl) {
+                $picked = absint($_POST['video_id'] ?? 0);
+                if ($picked > 0 && $picked !== $existingId) {
+                    $check = OSH_Media::videoAttachment($picked);
+                    if (empty($check['ok'])) {
+                        $errors[] = (string) $check['error'];
+                    } else {
+                        $videoPlan = ['action' => 'updated', 'id' => $picked, 'url' => ''];
+                    }
+                }
+            }
+        }
+
+        if ($errors) {
+            foreach (array_filter($uploadedIds) as $uploadedId) {
+                wp_delete_attachment((int) $uploadedId, true);
+            }
+            self::audit('product_media_rejected', 'product', $productId, ['errors' => $errors]);
+            self::redirect('osh-pricing', implode(' ', array_unique($errors)), 'error', ['product_id' => $productId]);
+        }
+
+        $changed = false;
+        if ($photoPlan['action'] === 'removed') {
+            $product->set_image_id(0);
+            $product->save();
+            $changed = true;
+        } elseif ($photoPlan['action'] === 'updated') {
+            $product->set_image_id((int) $photoPlan['id']);
+            $product->save();
+            $changed = true;
+        }
+        if ($videoPlan['action'] === 'removed') {
+            delete_post_meta($productId, OSH_Media::META_VIDEO_URL);
+            delete_post_meta($productId, OSH_Media::META_VIDEO_ID);
+            $changed = true;
+        } elseif ($videoPlan['action'] === 'updated') {
+            if ($videoPlan['url'] !== '') {
+                delete_post_meta($productId, OSH_Media::META_VIDEO_ID);
+                update_post_meta($productId, OSH_Media::META_VIDEO_URL, (string) $videoPlan['url']);
+            } else {
+                delete_post_meta($productId, OSH_Media::META_VIDEO_URL);
+                update_post_meta($productId, OSH_Media::META_VIDEO_ID, (int) $videoPlan['id']);
+            }
+            $changed = true;
+        }
+
+        if ($changed) {
+            self::queueChannelSync($productId);
+            self::audit('product_media_saved', 'product', $productId, ['photo' => $photoPlan['action'], 'video' => $videoPlan['action']]);
+        }
+        $fresh = wc_get_product($productId);
+        $mode = $fresh ? (string) OSH_Media::mediaFor($fresh)['mode'] : 'text';
+        $notice = $changed
+            ? 'عکس/ویدیوی محصول ذخیره شد (حالت فعلی پیام: ' . OSH_Media::modeLabel($mode) . ').'
+            : 'تغییری در عکس یا ویدیوی محصول ثبت نشد.';
+        self::redirect('osh-pricing', $notice, 'success', ['product_id' => $productId]);
     }
 
     public static function pageInventory(): void
@@ -1804,7 +2047,7 @@ final class OSH_Plugin
                         <td><span class="osh-pill <?php echo $stateRow->state === 'published' ? 'ok' : ($stateRow->state === 'failed' ? 'danger' : 'muted'); ?>"><?php echo esc_html($stateLabels[$stateRow->state] ?? $stateRow->state); ?></span></td>
                         <td><?php echo $stateRow->remote_id ? '<code>' . esc_html($stateRow->remote_id) . '</code>' : '—'; ?></td>
                         <td><?php echo esc_html($stateRow->last_confirmed_at ? OSH_Utils::jdate($stateRow->last_confirmed_at) : '—'); ?></td>
-                        <td><?php echo $drifted ? '<span class="osh-pill muted">قیمت/موجودی تغییر کرده</span>' : '—'; ?></td>
+                        <td><?php echo $drifted ? '<span class="osh-pill muted">محتوا تغییر کرده (قیمت/موجودی/رسانه)</span>' : '—'; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody></table>
@@ -1880,10 +2123,10 @@ final class OSH_Plugin
                 <div class="osh-preview">
                     <div class="osh-inline">
                         <span class="osh-pill <?php echo !empty($preview['ready']) ? 'ok' : 'danger'; ?>"><?php echo !empty($preview['ready']) ? 'آماده انتشار' : 'نیازمند اصلاح'; ?></span>
-                        <span class="osh-pill muted"><?php echo esc_html(($preview['mode'] ?? '') === 'photo' ? 'تصویر + کپشن' : 'فقط متن'); ?></span>
+                        <span class="osh-pill muted"><?php echo esc_html(OSH_Media::modeLabel((string) ($preview['mode'] ?? 'text'))); ?></span>
                         <span class="osh-pill <?php echo (int) ($preview['length'] ?? 0) <= (int) ($preview['limit'] ?? 0) ? 'ok' : 'danger'; ?>"><?php echo esc_html(number_format_i18n((int) ($preview['length'] ?? 0)) . ' / ' . number_format_i18n((int) ($preview['limit'] ?? 1024)) . ' کاراکتر'); ?></span>
                     </div>
-                    <?php if (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
+                    <?php if (!empty($preview['video'])) : ?><video class="osh-preview-img" src="<?php echo esc_url($preview['video']); ?>" controls preload="metadata"></video><?php elseif (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
                     <?php if (!empty($preview['checks'])) : ?>
                         <ul class="osh-checks">
                             <?php foreach ((array) $preview['checks'] as $check) : ?>
@@ -1989,8 +2232,8 @@ final class OSH_Plugin
                 </form>
                 <?php if ($preview) : ?>
                     <div class="osh-preview">
-                        <p><span class="osh-pill <?php echo !empty($preview['ok']) ? 'ok' : 'danger'; ?>"><?php echo !empty($preview['ok']) ? 'پیش‌نمایش آماده' : 'نیازمند اصلاح'; ?></span> <span class="osh-pill muted"><?php echo esc_html(($preview['channel'] ?? '') === 'bale' ? 'بله' : 'تلگرام'); ?></span> <span class="osh-pill muted"><?php echo esc_html(($preview['mode'] ?? '') === 'photo' ? 'تصویر + کپشن' : 'فقط متن'); ?></span> <span class="osh-pill <?php echo (int) ($preview['length'] ?? 0) <= (int) ($preview['limit'] ?? 0) ? 'ok' : 'danger'; ?>"><?php echo esc_html(number_format_i18n((int) ($preview['length'] ?? 0)) . ' / ' . number_format_i18n((int) ($preview['limit'] ?? 0)) . ' کاراکتر'); ?></span></p>
-                        <?php if (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
+                        <p><span class="osh-pill <?php echo !empty($preview['ok']) ? 'ok' : 'danger'; ?>"><?php echo !empty($preview['ok']) ? 'پیش‌نمایش آماده' : 'نیازمند اصلاح'; ?></span> <span class="osh-pill muted"><?php echo esc_html(($preview['channel'] ?? '') === 'bale' ? 'بله' : 'تلگرام'); ?></span> <span class="osh-pill muted"><?php echo esc_html(OSH_Media::modeLabel((string) ($preview['mode'] ?? 'text'))); ?></span> <span class="osh-pill <?php echo (int) ($preview['length'] ?? 0) <= (int) ($preview['limit'] ?? 0) ? 'ok' : 'danger'; ?>"><?php echo esc_html(number_format_i18n((int) ($preview['length'] ?? 0)) . ' / ' . number_format_i18n((int) ($preview['limit'] ?? 0)) . ' کاراکتر'); ?></span></p>
+                        <?php if (!empty($preview['video'])) : ?><video class="osh-preview-img" src="<?php echo esc_url($preview['video']); ?>" controls preload="metadata"></video><?php elseif (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
                         <pre class="osh-caption"><?php echo esc_html((string) ($preview['text'] ?? '')); ?></pre>
                         <?php if (!empty($preview['warnings'])) : ?><p class="osh-help"><span class="osh-pill danger">هشدار</span> <?php echo esc_html(implode(' ', (array) $preview['warnings'])); ?></p><?php endif; ?>
                         <?php if (!empty($preview['error'])) : ?><p class="osh-help"><span class="osh-pill danger">خطا</span> <?php echo esc_html((string) $preview['error']); ?></p><?php endif; ?>
@@ -2072,7 +2315,8 @@ final class OSH_Plugin
             self::redirect('osh-templates', 'محصول نمونه پیدا نشد.', 'error', $id ? ['edit' => $id] : []);
         }
         $template = (object) ['id' => $id, 'name' => $name, 'body' => $body, 'channel_key' => ''];
-        $result = OSH_Templates::renderFitted($template, $product, $channel, ['has_image' => (bool) $product->get_image_id()]);
+        $media = OSH_Media::mediaFor($product);
+        $result = OSH_Templates::renderFitted($template, $product, $channel, ['media' => $media]);
         set_transient('osh_template_preview_' . get_current_user_id(), [
             'id' => $id,
             'name' => $name,
@@ -2086,7 +2330,8 @@ final class OSH_Plugin
             'mode' => $result['mode'],
             'ok' => $result['ok'],
             'error' => $result['error'] ?? '',
-            'image' => wp_get_attachment_image_url($product->get_image_id(), 'large'),
+            'image' => $result['mode'] === 'photo' && !empty($media['photo']['ok']) ? (string) $media['photo']['url'] : '',
+            'video' => $result['mode'] === 'video' && !empty($media['video']['ok']) ? (string) $media['video']['url'] : '',
         ], 10 * MINUTE_IN_SECONDS);
         self::redirect('osh-templates', $result['ok'] ? 'پیش‌نمایش آماده است.' : 'پیش‌نمایش نیازمند اصلاح است.', $result['ok'] ? 'success' : 'error', $id ? ['edit' => $id, 'preview' => 1] : ['preview' => 1]);
     }
@@ -2341,6 +2586,7 @@ final class OSH_Plugin
             if ($finalStatus === 'done') {
                 $resultState = (string) ($result['state'] ?? 'published');
                 if ($resultState === 'unpublished') {
+                    OSH_Media::forgetRemoteIdentity($productId, (string) $job->channel_key);
                     OSH_Channel_State::record($productId, 0, $job->channel_key, 'unpublished', [
                         'remote_id' => '',
                         'remote_kind' => '',
@@ -2365,7 +2611,16 @@ final class OSH_Plugin
             } elseif ($finalStatus === 'unknown') {
                 OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['error' => (string) ($result['error'] ?? '')]);
             } else {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
+                // A failed caption edit leaves the already-published remote
+                // message in place and stale: keep it published (with the error
+                // and the old fingerprint) so drift stays visible until the
+                // manager removes/re-publishes it.
+                $previousState = OSH_Channel_State::get($productId, 0, $job->channel_key);
+                if ($job->action === 'sync_product' && $previousState && $previousState->state === 'published' && (string) $previousState->remote_id !== '') {
+                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['error' => (string) ($result['error'] ?? '')]);
+                } else {
+                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
+                }
             }
         }
         self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => !empty($result['ok']), 'retry' => $retry, 'status' => $finalStatus, 'external_id' => $result['external_id'] ?? '']);
@@ -2691,14 +2946,24 @@ final class OSH_Plugin
         }
         $price = self::channelPriceText($product, $channel);
         $render = OSH_Templates::renderForProduct($product, $channel);
+        $media = is_array($render['media'] ?? null) ? $render['media'] : OSH_Media::mediaFor($product);
+        $mode = (string) ($media['mode'] ?? 'text');
+        $mediaLabel = match ($mode) {
+            'video' => 'ویدیو محصول + کپشن',
+            'photo' => 'تصویر محصول (JPG/PNG/WebP) + کپشن',
+            default => 'بدون عکس یا ویدیوی قابل ارسال؛ پیام متنی ارسال می‌شود',
+        };
         $checks = [
             ['key' => 'status', 'ok' => $product->get_status() === 'publish', 'warning' => false, 'label' => 'وضعیت محصول: ' . $product->get_status()],
             ['key' => 'price', 'ok' => $price !== 'قیمت کانال تنظیم نشده', 'warning' => false, 'label' => 'قیمت کانال: ' . $price],
             ['key' => 'stock', 'ok' => $product->is_in_stock(), 'warning' => false, 'label' => $product->is_in_stock() ? 'موجودی: موجود' : 'موجودی: ناموجود'],
             ['key' => 'link', 'ok' => (bool) get_permalink($productId), 'warning' => false, 'label' => 'لینک مستقیم محصول'],
-            ['key' => 'image', 'ok' => (bool) $product->get_image_id(), 'warning' => true, 'label' => $product->get_image_id() ? 'تصویر محصول' : 'بدون تصویر؛ پیام متنی ارسال می‌شود'],
-            ['key' => 'template', 'ok' => !empty($render['ok']), 'warning' => false, 'label' => !empty($render['ok']) ? 'قالب پیام (' . $render['length'] . '/' . $render['limit'] . ' کاراکتر)' : 'قالب پیام: ' . (string) ($render['error'] ?? implode(' ', (array) $render['warnings']))],
+            ['key' => 'image', 'ok' => $mode !== 'text', 'warning' => true, 'label' => 'رسانه پیام: ' . $mediaLabel],
         ];
+        foreach ((array) ($media['warnings'] ?? []) as $mediaWarning) {
+            $checks[] = ['key' => 'media_warning', 'ok' => false, 'warning' => true, 'label' => (string) $mediaWarning];
+        }
+        $checks[] = ['key' => 'template', 'ok' => !empty($render['ok']), 'warning' => false, 'label' => !empty($render['ok']) ? 'قالب پیام (' . $render['length'] . '/' . $render['limit'] . ' کاراکتر · ' . OSH_Media::modeLabel($mode) . ')' : 'قالب پیام: ' . (string) ($render['error'] ?? implode(' ', (array) $render['warnings']))];
         $allocation = self::canPublish($productId, $channel);
         if (!$allocation['ok'] && $allocation['reason'] !== 'آماده انتشار') {
             $checks[] = ['key' => 'publish', 'ok' => false, 'warning' => false, 'label' => $allocation['reason']];
@@ -2970,13 +3235,16 @@ final class OSH_Plugin
                 $ready = false;
             }
         }
+        $previewMedia = is_array($render['media'] ?? null) ? $render['media'] : OSH_Media::mediaFor($product);
+        $previewMode = (string) ($render['mode'] ?? 'text');
         set_transient('osh_' . $key . '_preview_' . get_current_user_id(), [
             'id' => $product->get_id(),
             'name' => $product->get_name(),
             'caption' => (string) ($render['text'] ?? ''),
-            'image' => wp_get_attachment_image_url($product->get_image_id(), 'large'),
+            'image' => $previewMode === 'photo' && !empty($previewMedia['photo']['ok']) ? (string) $previewMedia['photo']['url'] : '',
+            'video' => $previewMode === 'video' && !empty($previewMedia['video']['ok']) ? (string) $previewMedia['video']['url'] : '',
             'template_id' => $templateId,
-            'mode' => $render['mode'] ?? 'text',
+            'mode' => $previewMode,
             'length' => (int) ($render['length'] ?? 0),
             'limit' => (int) ($render['limit'] ?? OSH_Templates::CAPTION_LIMIT),
             'warnings' => (array) ($render['warnings'] ?? []),

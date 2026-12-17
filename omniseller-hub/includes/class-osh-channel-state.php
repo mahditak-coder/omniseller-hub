@@ -34,7 +34,7 @@ final class OSH_Channel_State
             $data['error'] = $extra['error'] === null || $extra['error'] === '' ? null : substr((string) $extra['error'], 0, 300);
         }
         if (array_key_exists('remote_kind', $extra)) {
-            $data['remote_kind'] = in_array($extra['remote_kind'], ['text', 'photo'], true) ? $extra['remote_kind'] : '';
+            $data['remote_kind'] = in_array($extra['remote_kind'], ['text', 'photo', 'video'], true) ? $extra['remote_kind'] : '';
         }
         if ($state === 'published') {
             $data['last_confirmed_at'] = current_time('mysql');
@@ -74,7 +74,7 @@ final class OSH_Channel_State
         return $wpdb->get_results('SELECT channel_key, state, COUNT(*) n FROM ' . OSH_Plugin::table(self::TABLE) . ' GROUP BY channel_key, state ORDER BY channel_key, state');
     }
 
-    /** Stable fingerprint of what a channel post represents, including its channel price. */
+    /** Stable fingerprint of what a channel post represents, including price, template and media. */
     public static function fingerprint($product, string $channel = ''): string
     {
         if (!$product instanceof WC_Product) {
@@ -83,6 +83,7 @@ final class OSH_Channel_State
         $channelPrice = $channel !== '' ? OSH_Plugin::channelPrice((int) $product->get_id(), $channel) : null;
         $template = $channel !== '' ? (int) get_post_meta((int) $product->get_id(), '_osh_template_' . $channel, true) : 0;
         $caption = $channel !== '' ? (string) get_post_meta((int) $product->get_id(), '_osh_caption_' . $channel, true) : '';
+        $media = class_exists('OSH_Media') ? OSH_Media::identity($product) : 'text';
         return md5(implode('|', [
             $product->get_id(),
             $product->get_regular_price(),
@@ -93,6 +94,7 @@ final class OSH_Channel_State
             $channelPrice === null ? '' : $channelPrice,
             $template,
             $caption,
+            $media,
         ]));
     }
 

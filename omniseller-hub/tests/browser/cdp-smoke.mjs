@@ -211,6 +211,18 @@ async function main() {
     skip('ماندگاری انتخاب گروهی', 'کاتالوگ کمتر از دو صفحه یا بدون محصول است');
   }
 
+  // product workspace: photo/video management is visible and safe
+  const detailHref = await evaluate("(() => { const a = Array.from(document.querySelectorAll('a.button')).find((x) => (x.getAttribute('href') || '').includes('product_id=')); return a ? a.getAttribute('href') : ''; })()");
+  if (detailHref) {
+    await navigate(detailHref.startsWith('http') ? detailHref : `${BASE}${detailHref}`);
+    const mediaPanel = await evaluate("(() => { const panel = document.querySelector('.osh-media-panel'); return { text: document.body.innerText, exists: !!panel, photoUpload: !!panel?.querySelector('input[name=\"photo_upload\"]'), videoUpload: !!panel?.querySelector('input[name=\"video_upload\"]'), videoUrl: !!panel?.querySelector('input[name=\"video_url\"]'), pickers: panel ? panel.querySelectorAll('[data-osh-media-picker]').length : 0, removePhoto: !!panel?.querySelector('input[name=\"remove_photo\"]'), removeVideo: !!panel?.querySelector('input[name=\"remove_video\"]'), forms: panel ? panel.querySelectorAll('form').length : 0 }; })()");
+    check('جزئیات محصول بخش عکس و ویدیو را بدون خطای PHP نشان می‌دهد', mediaPanel.exists && mediaPanel.text.includes('عکس و ویدیوی محصول') && mediaPanel.text.includes('حالت فعلی این محصول') && !/Fatal error|Warning:/.test(mediaPanel.text), mediaPanel.text.slice(0, 180));
+    check('کنترل‌های تغییر و حذف عکس و ویدیو در دسترس‌اند', mediaPanel.photoUpload && mediaPanel.videoUpload && mediaPanel.videoUrl && mediaPanel.pickers === 2 && mediaPanel.removePhoto && mediaPanel.removeVideo && mediaPanel.forms === 1, JSON.stringify(mediaPanel));
+    check('راهنمای تغییر رسانه پیام منتشرشده نمایش داده می‌شود', mediaPanel.text.includes('با ویرایش کپشن، عکس یا ویدیوی پیام قبلی عوض نمی‌شود'), mediaPanel.text.slice(0, 220));
+  } else {
+    skip('بخش عکس و ویدیوی محصول', 'محصولی در کاتالوگ نبود');
+  }
+
   // sync center renders and stays inside the viewport
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-sync`);
   const sync = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");

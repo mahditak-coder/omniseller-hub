@@ -284,3 +284,9 @@
 .osh-wrap .osh-wizard.is-ready .osh-wizard-step { display: none; }
 .osh-wrap .osh-wizard.is-ready .osh-wizard-step.is-active { display: block; }
 .osh-wrap .button-small { min-height: 28px; padding: 0 9px; font-size: .72rem; }
+
+/* Product media workspace */
+.osh-wrap .osh-media-panel { margin-top: 18px; padding: 14px; border: 1px solid var(--osh-line); border-radius: var(--osh-radius); background: #fbfcfd; }
+.osh-wrap .osh-media-panel h4 { margin: 8px 0; }
+.osh-wrap .osh-media-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--osh-line); }
+.osh-wrap video.osh-preview-img { max-height: 280px; background: #111; }

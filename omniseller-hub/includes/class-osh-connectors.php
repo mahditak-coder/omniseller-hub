@@ -325,17 +325,55 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         }
         $caption = (string) $render['text'];
         $fingerprint = OSH_Channel_State::fingerprint($product, $this->key());
-        $image = $render['mode'] === 'photo' ? wp_get_attachment_image_url($product->get_image_id(), 'large') : '';
-        $response = $image
-            ? wp_remote_post($this->apiBase() . '/bot' . $token . '/sendPhoto', [
-                'timeout' => 30,
-                'body' => ['chat_id' => $chat, 'photo' => $image, 'caption' => $caption]
-            ])
-            : wp_remote_post($this->apiBase() . '/bot' . $token . '/sendMessage', [
-                'timeout' => 20,
-                'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
+        $media = OSH_Media::mediaFor($product);
+        $mode = (string) $media['mode'];
+        $response = $this->sendDelivery($mode, $media, $token, $chat, $caption);
+        $result = $this->classify($response, false, '', '', $mode, $fingerprint, $token);
+        // A definitive media rejection (for example a video link the host
+        // refused) safely falls back to a plain text message. Ambiguous
+        // outcomes never retry as text because the first send may have won.
+        if (empty($result['ok']) && $mode !== 'text' && $this->definitiveMediaFailure($result)) {
+            $fallback = $this->sendDelivery('text', $media, $token, $chat, $caption);
+            $result = $this->classify($fallback, false, '', '', 'text', $fingerprint, $token);
+            if (!empty($result['ok'])) {
+                $result['media_fallback'] = true;
+            }
+        }
+        if (!empty($result['ok'])) {
+            OSH_Media::rememberRemoteIdentity($productId, $this->key(), (string) ($result['remote_kind'] ?? 'text') === 'text' ? 'text' : (string) $media['identity']);
+        }
+        return $result;
+    }
+
+    /** Sends the rendered caption with the chosen media mode. */
+    protected function sendDelivery(string $mode, array $media, string $token, string $chat, string $caption)
+    {
+        if ($mode === 'video' && !empty($media['video']['ok'])) {
+            return wp_remote_post($this->apiBase() . '/bot' . $token . '/sendVideo', [
+                'timeout' => 45,
+                'body' => ['chat_id' => $chat, 'video' => (string) $media['video']['url'], 'caption' => $caption, 'supports_streaming' => true]
             ]);
-        return $this->classify($response, false, '', '', $image ? 'photo' : 'text', $fingerprint, $token);
+        }
+        if ($mode === 'photo' && !empty($media['photo']['ok'])) {
+            return wp_remote_post($this->apiBase() . '/bot' . $token . '/sendPhoto', [
+                'timeout' => 30,
+                'body' => ['chat_id' => $chat, 'photo' => (string) $media['photo']['url'], 'caption' => $caption]
+            ]);
+        }
+        return wp_remote_post($this->apiBase() . '/bot' . $token . '/sendMessage', [
+            'timeout' => 20,
+            'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
+        ]);
+    }
+
+    /** True only when the API clearly rejected the media payload and sent nothing. */
+    protected function definitiveMediaFailure(array $result): bool
+    {
+        if (!empty($result['ambiguous']) || !empty($result['retryable'])) {
+            return false;
+        }
+        $status = (int) ($result['http_status'] ?? 0);
+        return in_array($status, [400, 413, 415, 422], true);
     }
 
     protected function sync(array $payload): array
@@ -368,10 +406,32 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             return ['ok' => false, 'error' => (string) ($render['error'] ?? implode(' ', (array) ($render['warnings'] ?? []))), 'retryable' => false];
         }
         $caption = (string) $render['text'];
-        $kind = in_array($state->remote_kind, ['photo', 'text'], true) ? $state->remote_kind : 'text';
+        $kind = in_array((string) $state->remote_kind, ['photo', 'video', 'text'], true) ? (string) $state->remote_kind : 'text';
+        $media = OSH_Media::mediaFor($product);
+        $localMode = (string) $media['mode'];
+        // Editing a caption can never replace the photo/video attached to an
+        // already published message. Never delete or repost silently; explain
+        // that the manager must remove the old post and publish again.
+        if ($localMode !== $kind) {
+            return [
+                'ok' => false,
+                'error' => 'رسانه پیام منتشرشده (' . OSH_Media::modeLabel($kind) . ') با رسانه فعلی محصول (' . OSH_Media::modeLabel($localMode) . ') یکی نیست. ویرایش کپشن عکس یا ویدیو را عوض نمی‌کند؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن.',
+                'retryable' => false,
+                'media_changed' => true,
+            ];
+        }
+        $remoteIdentity = OSH_Media::remoteIdentity($productId, $this->key());
+        if ($localMode !== 'text' && $remoteIdentity !== '' && $remoteIdentity !== (string) $media['identity']) {
+            return [
+                'ok' => false,
+                'error' => 'عکس یا ویدیوی محصول بعد از انتشار عوض شده است. ویرایش کپشن رسانه پیام قبلی را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن.',
+                'retryable' => false,
+                'media_changed' => true,
+            ];
+        }
         $fingerprint = OSH_Channel_State::fingerprint($product, $this->key());
         $body = ['chat_id' => $chat, 'message_id' => (string) $state->remote_id];
-        if ($kind === 'photo') {
+        if (in_array($kind, ['photo', 'video'], true)) {
             $body['caption'] = $caption;
             $method = 'editMessageCaption';
         } else {
@@ -380,7 +440,11 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             $method = 'editMessageText';
         }
         $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/' . $method, ['timeout' => 20, 'body' => $body]);
-        return $this->classify($response, true, (string) $state->remote_id, $kind, $kind, $fingerprint, $token);
+        $result = $this->classify($response, true, (string) $state->remote_id, $kind, $kind, $fingerprint, $token);
+        if (!empty($result['ok'])) {
+            OSH_Media::rememberRemoteIdentity($productId, $this->key(), $localMode === 'text' ? 'text' : (string) $media['identity']);
+        }
+        return $result;
     }
 
     /** Removes a published post; the link is never silently left dangling. */
@@ -417,6 +481,16 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         $body = (string) wp_remote_retrieve_body($response);
         $decoded = json_decode($body, true);
         if ($code === 200) {
+            if (!is_array($decoded) || empty($decoded['ok'])) {
+                $safeBody = $this->redactToken(substr($body, 0, 200), $token);
+                return [
+                    'ok' => false,
+                    'error' => 'HTTP 200 ' . ($safeBody !== '' ? $safeBody : 'پاسخ نامعتبر'),
+                    'http_status' => 200,
+                    'retryable' => false,
+                    'ambiguous' => false,
+                ];
+            }
             return [
                 'ok' => true,
                 'external_id' => (string) ($decoded['result']['message_id'] ?? $remoteId),

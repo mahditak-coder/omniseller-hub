@@ -8,6 +8,7 @@
 - `includes/class-osh-batches.php` durable batch processor.
 - `includes/class-osh-campaigns.php` campaign targeting, application and restoration.
 - `includes/class-osh-templates.php` editable publication templates and safe product-variable rendering.
+- `includes/class-osh-media.php` single source of truth for channel photo/video mode, upload validation, direct video links and per-channel remote media identity.
 - `includes/class-osh-tracking.php` first-party channel attribution (UTM link, session/cookie, order meta).
 - `assets/admin.css` design system for the admin UI.
 
@@ -38,6 +39,14 @@
 - Transient failures retry with backoff (60/300/900s, filterable); exhausted items become a dead letter that an admin can requeue.
 - Counters are always recomputed from items. `recover()` requeues crashed workers and pending batches whose scheduled action disappeared.
 - Action Scheduler is used when present; otherwise a single WP-Cron event, never a recursive in-request loop.
+
+## Product media
+- `OSH_Media::mediaFor($product)` is the single source of truth for a channel message: valid video wins, otherwise a valid raster photo, otherwise plain text. Invalid media never blocks the text fallback; it produces a clear warning shown in product details, readiness and previews.
+- Photos must be real JPG/PNG/WebP attachments (magic-byte check via `getimagesize`). SVG placeholders and other formats are never sent to `sendPhoto`; Telegram/Bale would reject them with HTTP 400. Videos must be real MP4/M4V/MOV/WEBM attachments (header sniffing) or direct `http(s)` file links ending in those extensions; video page links such as YouTube/Aparat are rejected.
+- Photo source of truth is the WooCommerce featured image (`_thumbnail_id`). Video uses `_osh_video_url` or `_osh_video_id`; saving one clears the other, and removal is an explicit manager choice. Uploads go through the WordPress media library behind capability, nonce, size/type validation and audit (`product_media_saved` / `product_media_rejected`).
+- Caption limit is 1024 with photo/video and 4096 for plain text, selected from the resolved mode.
+- Published remote messages remember their media identity per channel in `_osh_remote_media_<channel>`. Sync edits captions for photo/video (`editMessageCaption`) or text (`editMessageText`). If the local mode or media identity differs from the published message, sync fails honestly with `media_changed` and keeps the published state/drift visible; the plugin never silently deletes or reposts. The manager must remove the old post and publish again.
+- Publish falls back once from photo/video to plain text only on a definitive media rejection (HTTP 400/413/415/422, not ambiguous/retryable). Ambiguous outcomes never fallback. A response with HTTP 200 but `ok:false` or non-JSON is classified as a failure.
 
 ## Channel pricing
 - Rule precedence is lexicographic: product rule, then category rule, then general rule; numeric priority only breaks ties inside one level; newest id breaks a full tie (`OSH_Pricing::bestRule()`).

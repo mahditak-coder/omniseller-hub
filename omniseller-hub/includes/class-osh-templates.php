@@ -331,8 +331,13 @@ final class OSH_Templates
      */
     public static function render(?object $template, $product, string $channel, array $options = []): array
     {
-        $limit = !empty($options['has_image']) ? self::CAPTION_LIMIT : self::TEXT_LIMIT;
-        $empty = ['ok' => false, 'text' => '', 'warnings' => [], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => $limit, 'mode' => !empty($options['has_image']) ? 'photo' : 'text'];
+        $media = is_array($options['media'] ?? null) ? $options['media'] : null;
+        $mode = (string) ($media['mode'] ?? (!empty($options['has_image']) ? 'photo' : 'text'));
+        if (!in_array($mode, ['text', 'photo', 'video'], true)) {
+            $mode = 'text';
+        }
+        $limit = (int) ($media['caption_limit'] ?? ($mode === 'text' ? self::TEXT_LIMIT : self::CAPTION_LIMIT));
+        $empty = ['ok' => false, 'text' => '', 'warnings' => [], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => $limit, 'mode' => $mode, 'media' => $media];
         if (!$template || !$product instanceof WC_Product) {
             $empty['warnings'][] = 'قالب یا محصول برای ساخت پیام موجود نیست.';
             return $empty;
@@ -341,7 +346,11 @@ final class OSH_Templates
         $built = self::values($product, $channel, $omit);
         $unknown = self::unknownTokens((string) $template->body);
         $text = self::renderText((string) $template->body, $built['values'], $unknown);
-        $warnings = array_merge($built['warnings'], $unknown ? ['متغیر ناشناخته: ' . implode('، ', array_map(static fn ($token) => '{' . $token . '}', $unknown))] : []);
+        $warnings = array_merge(
+            $built['warnings'],
+            $media ? (array) ($media['warnings'] ?? []) : [],
+            $unknown ? ['متغیر ناشناخته: ' . implode('، ', array_map(static fn ($token) => '{' . $token . '}', $unknown))] : []
+        );
         return [
             'ok' => $text !== '' && !$unknown,
             'text' => $text,
@@ -350,7 +359,8 @@ final class OSH_Templates
             'omitted' => $omit,
             'length' => mb_strlen($text),
             'limit' => $limit,
-            'mode' => !empty($options['has_image']) ? 'photo' : 'text',
+            'mode' => $mode,
+            'media' => $media,
         ];
     }
 
@@ -362,7 +372,12 @@ final class OSH_Templates
      */
     public static function renderFitted(?object $template, $product, string $channel, array $options = []): array
     {
-        $hasImage = !empty($options['has_image']);
+        $media = is_array($options['media'] ?? null) ? $options['media'] : null;
+        $mode = (string) ($media['mode'] ?? (!empty($options['has_image']) ? 'photo' : 'text'));
+        $renderOptions = ['has_image' => $mode !== 'text'];
+        if ($media) {
+            $renderOptions['media'] = $media;
+        }
         $attempts = [
             [],
             ['description'],
@@ -373,7 +388,7 @@ final class OSH_Templates
         ];
         $last = null;
         foreach ($attempts as $omit) {
-            $result = self::render($template, $product, $channel, ['has_image' => $hasImage, 'omit' => $omit]);
+            $result = self::render($template, $product, $channel, $renderOptions + ['omit' => $omit]);
             $last = $result;
             if (!empty($result['unknown'])) {
                 $result['ok'] = false;
@@ -389,7 +404,7 @@ final class OSH_Templates
                 return $result;
             }
         }
-        $result = $last ?: self::render($template, $product, $channel, ['has_image' => $hasImage]);
+        $result = $last ?: self::render($template, $product, $channel, $renderOptions);
         $result['ok'] = false;
         $result['error'] = 'متن پیام از محدودیت ' . $result['limit'] . ' کاراکتری این کانال بیشتر است؛ قالب را کوتاه‌تر کنید.';
         return $result;
@@ -399,9 +414,11 @@ final class OSH_Templates
     public static function renderForProduct($product, string $channel, int $templateId = 0, string $override = '', bool $useStoredCaption = true): array
     {
         if (!$product instanceof WC_Product) {
-            return ['ok' => false, 'text' => '', 'warnings' => ['محصول موجود نیست.'], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => self::CAPTION_LIMIT, 'mode' => 'text', 'error' => 'محصول موجود نیست.'];
+            return ['ok' => false, 'text' => '', 'warnings' => ['محصول موجود نیست.'], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => self::CAPTION_LIMIT, 'mode' => 'text', 'media' => null, 'error' => 'محصول موجود نیست.'];
         }
-        $hasImage = (bool) $product->get_image_id();
+        $media = OSH_Media::mediaFor($product);
+        $mode = (string) $media['mode'];
+        $limit = (int) $media['caption_limit'];
         if ($override === '' && $useStoredCaption) {
             $stored = (string) get_post_meta((int) $product->get_id(), '_osh_caption_' . $channel, true);
             if ($stored !== '') {
@@ -410,7 +427,6 @@ final class OSH_Templates
         }
         if ($override !== '') {
             $text = self::cleanLines(self::sanitizeBody($override));
-            $limit = $hasImage ? self::CAPTION_LIMIT : self::TEXT_LIMIT;
             $hasLink = (bool) preg_match('#https?://#iu', $text);
             $ok = $text !== '' && $hasLink && mb_strlen($text) <= $limit;
             $error = '';
@@ -422,17 +438,18 @@ final class OSH_Templates
             return [
                 'ok' => $ok,
                 'text' => $text,
-                'warnings' => $ok ? [] : [$error],
+                'warnings' => array_merge($media['warnings'], $ok ? [] : [$error]),
                 'unknown' => [],
                 'omitted' => [],
                 'length' => mb_strlen($text),
                 'limit' => $limit,
-                'mode' => $hasImage ? 'photo' : 'text',
+                'mode' => $mode,
+                'media' => $media,
                 'error' => $error,
             ];
         }
         [$template, $warnings] = self::forProduct((int) $product->get_id(), $channel, $templateId);
-        $result = self::renderFitted($template, $product, $channel, ['has_image' => $hasImage]);
+        $result = self::renderFitted($template, $product, $channel, ['media' => $media]);
         $result['warnings'] = array_merge($warnings, $result['warnings']);
         return $result;
     }

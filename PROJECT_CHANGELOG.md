@@ -152,3 +152,31 @@ All notable changes made during the completion mission are recorded here with co
 - Packaging rebuilt with owner authorization: `dist/omniseller-hub-1.11.0.zip` (380,223 bytes, 40 files, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`); `unzip -t` clean, 40 files, tests excluded; copy saved at `~/storage/downloads/omniseller-hub-1.11.0.zip`. Commit/push to GitHub performed with this session.
 
 - Pushed `feature/torob-removal-bale-support` commit `0241d81`; GitHub Actions run `49771744436` PASS all 3 jobs (PHP 8.1/8.3 lint+unit; WordPress integration and Chromium browser).
+
+## 2026-12-17 — Session 6: product photo/video management and Telegram publish fix
+
+### Root cause
+- Owner-reported failed Telegram publish (QA job #30, product 629 «آموزش ویدیویی — دیجیتال») returned `HTTP 400 {"ok":false,"error_code":400,"description":"Bad Request: wrong type of the web page content"}` because the featured image attachment 628 is an SVG (`image/svg+xml`) that was sent to `sendPhoto`. Telegram/Bale only accept raster JPG/PNG/WebP photos.
+- Review also found: HTTP 200 with `ok:false` or invalid JSON could be treated as success; sync only handled text/photo and could hide a changed photo behind a caption edit; no UI existed to change/remove product media.
+
+### Code
+- Added `includes/class-osh-media.php` (single source of truth): mode priority video > valid raster photo > text; raster MIME whitelist; explicit video extension→MIME map; direct video URL validation (no page links, no userinfo); video header sniffing and photo `getimagesize` validation for uploads; upload size limits (10MB photo, 50MB video); media-library upload handler; media warnings; per-channel remote media identity meta (`_osh_remote_media_<channel>`).
+- `OSH_Templates`: mode/limit and media warnings now come from resolved media (1024 caption for photo/video, 4096 text).
+- `OSH_Channel_State`: `video` added to allowed remote kinds; fingerprint includes media identity.
+- `OSH_Messaging_Connector`: publish uses `sendVideo`/`sendPhoto`/`sendMessage`; definitive media rejection (400/413/415/422) falls back once to plain text; ambiguous outcomes never fallback; HTTP 200 `ok:false`/non-JSON is failure; sync uses `editMessageCaption` for photo/video and refuses caption edits when local mode/media identity differs from the published message (`retryable=false`, `media_changed=true`), keeping published state/drift visible.
+- `processJob`: forgets remote media identity on unpublish; failed `sync_product` for a published message keeps `published` + error/fingerprint so drift remains visible.
+- Admin product workspace: new «عکس و ویدیوی محصول» panel with photo/video preview, upload inputs, media-library pickers (`wp.media`), direct video URL, explicit remove checkboxes and guidance; media panel lists published channels when applicable. Handler `saveProductMedia()` (`admin_post_osh_save_product_media`) with capability+nonce guard, `upload_files` check for uploads, atomic apply (validation failure changes nothing and deletes fresh uploads), audit `product_media_saved`/`product_media_rejected`, and sync queueing.
+- Readiness, channel/template previews and channel-state drift labels now show resolved media mode, video preview and media warnings. Added CSS for media panel/video preview.
+- Added `tests/integration/test-media.php` (38 checks) and `media` to `tests/run-integration.sh` (26 suites); browser smoke adds product-workspace media panel checks (50 executed checks on QA).
+- Fixed a browser-smoke-discovered UX gap: published-media change guidance is now always visible in the product panel (not only when the product already has published states).
+
+### Verification executed (local disposable `runtime/ci-repro` + QA clone)
+- PHP lint all files (51 files) PASS; JS/Node syntax PASS; unit 5 files / 95 checks PASS.
+- Integration HPOS enabled: 26 suites / 544 checks PASS, 0 failures (`osh-media-full2.log`).
+- Integration HPOS disabled/Legacy (`OSH_EXPECT_LEGACY_ORDERS=1`): 26 suites / 544 checks PASS, 0 failures (`osh-media-legacy2.log`); HPOS restored.
+- Browser Chromium/CDP on QA clone «فروشگاه جنگل» (`runtime/osh-1319`, `http://127.0.0.1:8098`): 50/50 checks PASS, skipped [], consoleErrors [], networkFailures [] (`browser-media3.log`).
+- Rebuilt `dist/omniseller-hub-1.11.0.zip` (owner-authorized): 41 files/entries (36 runtime files + folders; tests excluded), 392,890 bytes, SHA-256 `e8ed5b8b268d2ac917e68ab59238fac98a897f4c0fda3cb866b246e29d86605e`; `unzip -t` clean; copied to `/storage/emulated/0/Download/omniseller-hub-1.11.0.zip`.
+- Plugin reinstalled on QA clone; production store untouched; no live Telegram/Bale send performed (HTTP mocks only).
+
+### Documentation/control files
+- Updated `readme.txt`, root `README.md`, `docs/ARCHITECTURE.md`, `docs/TEST_COVERAGE.md`, `docs/TESTING.md`, `docs/KNOWN_LIMITATIONS.md`, added `docs/MEDIA-MANAGEMENT-2026-12-17.md`, and updated `PROJECT_TEST_MATRIX.md`, `PROJECT_COMPLETION_STATUS.md`, `PROJECT_DECISIONS.md`, `PROJECT_BACKLOG.md`.

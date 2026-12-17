@@ -1,6 +1,6 @@
 # OmniSeller Hub — Test Matrix
 
-Last updated: 2026-12-16 (session 4 — publication templates + source attribution, plugin 1.11.0)
+Last updated: 2026-12-17 (session 6 — product photo/video management, Telegram SVG publish fix, plugin 1.11.0)
 
 ## Environments
 
@@ -37,6 +37,7 @@ Last updated: 2026-12-16 (session 4 — publication templates + source attributi
 | 12b. Adversarial diff/self-review | Manual source review + regression tests | **PASS (internal)** | Reviewed full completion diff and admin handlers; found/fixed CM-13 (campaign product existence/dedupe, direct batch finite guard), CM-14 (market/campaign write-result guards) and CM-15 (deterministic catalog pagination); tests extended to 57 checks. Independent pentest remains NOT TESTED. |
 | 13. Packaging/install | zip build + clean install | **PASS** | `dist/omniseller-hub-1.11.0.zip` (40 files, 386,996 bytes, SHA-256 `a70cc63…`, excludes tests). Dropped all 19 plugin tables/options/meta to simulate a fresh site, installed from the ZIP: active 1.11.0, 19 tables, 4 system templates, defaults 1/1, channels `woocommerce,telegram,bale`, db 1.11.0, no upgrade failure; activation/upgrade/bale/templates/tracking/security/uninstall suites 155/155 PASS. |
 | 14. Upgrade/rollback/backup/restore | disposable DB export/import + uninstall rehearsal | **PASS (disposable)** | Default uninstall policy kept all data; explicit opt-in removed 19→0 plugin tables, all plugin options/transients, `_osh_%` product and HPOS order meta, and 455 plugin AS actions; full mysqldump restore recovered 19 tables and 2439 audit rows, plugin reactivated. Production uninstall not performed. |
+| 13b. Packaging (media session) | zip rebuild + QA reinstall | **PASS** | `dist/omniseller-hub-1.11.0.zip` rebuilt after media changes: 41 entries (36 runtime files + folders), 392,890 bytes, SHA-256 `e8ed5b8b268d2ac917e68ab59238fac98a897f4c0fda3cb866b246e29d86605e`, tests excluded, `unzip -t` clean; copied to `/storage/emulated/0/Download/omniseller-hub-1.11.0.zip`; reinstalled on QA clone. |
 
 ## Completion test run log
 
@@ -79,6 +80,8 @@ Last updated: 2026-12-16 (session 4 — publication templates + source attributi
 - Non-Chromium browsers/full accessibility (NOT TESTED).
 - Bale live delivery/verification against `tapi.bale.ai` (BLOCKED: no owner token; mocked HTTP only).
 - Bale real media upload and live rate-limit behavior (NOT TESTED).
+- Live Telegram/Bale photo/video publish, public-URL media fetch on a real host and live caption edit (BLOCKED: mocked HTTP only; no live send).
+- Browser form upload of a multi-megabyte photo/video on QA (NOT TESTED; upload/validation handler covered by integration tests and sample files).
 - Sales report product/accounting definitions (pending human sign-off).
 
 ## UX simplification run (2026-12-16, uncommitted working tree)
@@ -93,3 +96,15 @@ Last updated: 2026-12-16 (session 4 — publication templates + source attributi
 | Page render smoke | all 13 admin slugs with admin cookie | **PASS** | HTTP 200, no PHP Warning/Fatal/Notice, no leftover English UI jargon in visible main content. |
 | Packaging | `dist/omniseller-hub-1.11.0.zip` | **PASS** | Rebuilt after owner authorization: 380,223 bytes, 40 files, SHA-256 `127467d7fe32657db17e8869096932056d8530e0697d527c240b8d59942e4294`; `unzip -t` clean, 40 files (tests excluded), copied to `~/storage/downloads/`. |
 | GitHub push / CI | `feature/torob-removal-bale-support` `0241d81` | **PASS** | Push run `49771744436` PASS all 3 jobs (Lint and unit PHP 8.1/8.3; WordPress integration and browser). |
+
+## Product media run (2026-12-17)
+
+| Check | Environment | Result | Evidence |
+|---|---|---|---|
+| PHP lint / JS syntax | all 51 plugin PHP files + admin.js + cdp-smoke.mjs | **PASS** | `php -l`, `node --check`. |
+| Unit tests | local CLI | **PASS** | 5 files / 95 checks, 0 failures. |
+| Integration HPOS enabled | local disposable `runtime/ci-repro` | **PASS** | 26 suites / 544 checks, 0 failures (`osh-media-full2.log`); new `test-media.php` 38 checks. |
+| Integration HPOS disabled/Legacy | same, `OSH_EXPECT_LEGACY_ORDERS=1` | **PASS** | 26 suites / 544 checks, 0 failures (`osh-media-legacy2.log`); HPOS re-enabled afterwards. |
+| Browser Chromium/CDP | QA clone `runtime/osh-1319` (150 products) | **PASS** | 50/50 checks, skipped [], consoleErrors [], networkFailures [] (`browser-media3.log`); includes product-workspace media panel checks. |
+| Initial failing check caught and fixed | QA browser run | **FIXED** | Published-media change guidance was only shown when a product already had published channel states; now always visible in product panel; rerun 50/50 PASS. |
+| Packaging | `dist/omniseller-hub-1.11.0.zip` | **PASS** | 41 entries (36 runtime files + folders), 392,890 bytes, SHA-256 `e8ed5b8b268d2ac917e68ab59238fac98a897f4c0fda3cb866b246e29d86605e`; tests excluded; copied to Downloads; QA reinstalled. |
