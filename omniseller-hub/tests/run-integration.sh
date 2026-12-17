@@ -32,6 +32,9 @@ wp_run() {
     php -d memory_limit=512M "$WP_BIN" "$@" --path="$WP_PATH" --allow-root
 }
 
+export OSH_TEST_WP_BIN="$WP_BIN"
+export OSH_TEST_WP_PATH="$WP_PATH"
+
 if ! wp_run plugin is-active omniseller-hub >/dev/null 2>&1; then
     echo "OmniSeller Hub is not active in $WP_PATH." >&2
     exit 4
@@ -41,7 +44,7 @@ echo "PHP: $(php -r 'echo PHP_VERSION;')"
 echo "WordPress: $(wp_run core version 2>/dev/null)"
 echo "WooCommerce: $(wp_run plugin get woocommerce --field=version 2>/dev/null || echo 'not installed')"
 
-SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries bale templates media tracking completion reservations allocations queue delete-message orders security uninstall"}
+SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation automation-concurrency remediation-ownership remediation-misc remediation-queries bale templates media tracking completion reservations allocations queue queue-concurrency delete-message orders security uninstall"}
 failures=0
 for suite in $SUITES; do
     echo

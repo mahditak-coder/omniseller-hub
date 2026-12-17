@@ -170,7 +170,7 @@ try {
     $changed->set_image_id($png2Id);
     $changed->save();
     // Clear any queued auto-sync for this product, then enqueue one explicitly.
-    $wpdb->query($wpdb->prepare("UPDATE {$J} SET status = 'cancelled' WHERE dedupe_key = %s AND status = 'pending'", 'sync:telegram:' . $photoPid));
+    $wpdb->query($wpdb->prepare("UPDATE {$J} SET status = 'cancelled', active_dedupe_key = NULL WHERE dedupe_key = %s AND status = 'pending'", 'sync:telegram:' . $photoPid));
     $stateBefore = OSH_Channel_State::get($photoPid, 0, 'telegram');
     osh_check('changing the photo makes the published state drift', $stateBefore && OSH_Channel_State::drifted($stateBefore));
     $mediaChangeJob = OSH_Plugin::enqueue('telegram', 'sync_product', ['product_id' => $photoPid], 'sync:telegram:' . $photoPid);
@@ -195,7 +195,7 @@ try {
     $switchNow = wc_get_product($switchPid);
     $switchNow->set_image_id($pngId);
     $switchNow->save();
-    $wpdb->query($wpdb->prepare("UPDATE {$J} SET status = 'cancelled' WHERE dedupe_key = %s AND status = 'pending'", 'sync:telegram:' . $switchPid));
+    $wpdb->query($wpdb->prepare("UPDATE {$J} SET status = 'cancelled', active_dedupe_key = NULL WHERE dedupe_key = %s AND status = 'pending'", 'sync:telegram:' . $switchPid));
     $switchSync = OSH_Plugin::enqueue('telegram', 'sync_product', ['product_id' => $switchPid], 'sync:telegram:' . $switchPid);
     $jobIds[] = $switchSync;
     OSH_Plugin::processJob($switchSync);
