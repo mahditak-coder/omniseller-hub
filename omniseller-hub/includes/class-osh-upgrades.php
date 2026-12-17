@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.11.0';
+    public const VERSION = '1.11.1';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -99,6 +99,7 @@ final class OSH_Upgrades
             'channel_allocations' => ['product_variation_channel', 'product_id,variation_id,channel_key', []],
             'channel_product_state' => ['product_variation_channel', 'product_id,variation_id,channel_key', []],
             'templates' => ['slug_channel', 'slug,channel_key', []],
+            'jobs' => ['active_dedupe', 'active_dedupe_key', []],
         ];
         foreach ($keys as $name => [$key, $columns, $obsolete]) {
             $table = OSH_Plugin::table($name);
@@ -262,6 +263,76 @@ final class OSH_Upgrades
             if ((int) get_option('osh_template_default_' . $channel, 0) < 1) {
                 throw new RuntimeException('template default channel');
             }
+        }
+    }
+
+    /** v1.11.1: one active job per dedupe key, backfilled safely from legacy rows. */
+    private static function dedupeActiveJobs(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $table = OSH_Plugin::table('jobs');
+        // Recompute from scratch so a retried migration never keeps stale active keys.
+        if ($wpdb->query("UPDATE {$table} SET active_dedupe_key = NULL") === false) {
+            throw new RuntimeException('job dedupe reset');
+        }
+        $rows = $wpdb->get_results("SELECT id, dedupe_key, status FROM {$table} WHERE dedupe_key <> '' AND status IN ('pending','running','unknown') ORDER BY id ASC");
+        $groups = [];
+        foreach ((array) $rows as $row) {
+            $groups[(string) $row->dedupe_key][] = $row;
+        }
+        $now = current_time('mysql');
+        foreach ($groups as $key => $group) {
+            $keeper = null;
+            $keeperRank = PHP_INT_MAX;
+            foreach ($group as $row) {
+                $rank = $row->status === 'running' ? 0 : ($row->status === 'unknown' ? 1 : 2);
+                if ($keeper === null || $rank < $keeperRank || ($rank === $keeperRank && (int) $row->id < (int) $keeper->id)) {
+                    $keeper = $row;
+                    $keeperRank = $rank;
+                }
+            }
+            foreach ($group as $row) {
+                $id = (int) $row->id;
+                if ($id === (int) $keeper->id) {
+                    $updated = $wpdb->query($wpdb->prepare(
+                        "UPDATE {$table} SET active_dedupe_key = %s WHERE id = %d AND (active_dedupe_key IS NULL OR active_dedupe_key <> %s)",
+                        $key,
+                        $id,
+                        $key
+                    ));
+                    if ($updated === false) {
+                        throw new RuntimeException('job dedupe backfill');
+                    }
+                    continue;
+                }
+                if ($row->status === 'pending') {
+                    $note = 'ردیف تکراری صف در ارتقا لغو شد.';
+                    $wpdb->query($wpdb->prepare(
+                        "UPDATE {$table} SET status = 'cancelled', active_dedupe_key = NULL, next_attempt_at = NULL, error = CONCAT_WS(' ', NULLIF(error, ''), %s), updated_at = %s WHERE id = %d AND status = 'pending'",
+                        $note,
+                        $now,
+                        $id
+                    ));
+                } else {
+                    // Preserve ambiguous/in-flight sends for manual reconciliation under a unique legacy key.
+                    $legacyKey = substr('dup' . $id . ':' . $key, 0, 191);
+                    $updated = $wpdb->update(
+                        $table,
+                        ['dedupe_key' => $legacyKey, 'active_dedupe_key' => $legacyKey],
+                        ['id' => $id],
+                        ['%s', '%s'],
+                        ['%d']
+                    );
+                    if ($updated !== 1) {
+                        throw new RuntimeException('job dedupe legacy');
+                    }
+                }
+            }
+        }
+        $mismatch = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE status IN ('pending','running','unknown') AND dedupe_key <> '' AND (active_dedupe_key IS NULL OR active_dedupe_key <> dedupe_key)");
+        if ($mismatch > 0) {
+            throw new RuntimeException('job dedupe active');
         }
     }
 

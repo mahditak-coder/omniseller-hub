@@ -241,7 +241,8 @@ final class OSH_Plugin
             correlation_id varchar(64) NOT NULL DEFAULT '',
             actor_id bigint(20) unsigned NOT NULL DEFAULT 0,
             dedupe_key varchar(191) NOT NULL DEFAULT '',
-            PRIMARY KEY (id), KEY status (status), KEY channel_key (channel_key), KEY correlation_id (correlation_id), KEY dedupe_key (dedupe_key)
+            active_dedupe_key varchar(191) NULL DEFAULT NULL,
+            PRIMARY KEY (id), KEY status (status), KEY channel_key (channel_key), KEY correlation_id (correlation_id), KEY dedupe_key (dedupe_key), UNIQUE KEY active_dedupe (active_dedupe_key)
         ) $charset;
         CREATE TABLE {$p}inventory (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -2470,38 +2471,63 @@ final class OSH_Plugin
         if ($channel === '' || $action === '') {
             return 0;
         }
-        if ($dedupeKey !== '') {
+        $table = self::table('jobs');
+        $key = $dedupeKey !== '' ? substr($dedupeKey, 0, 191) : '';
+        if ($key !== '') {
             $existing = (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT id FROM " . self::table('jobs') . " WHERE dedupe_key = %s AND status IN ('pending','running','unknown') AND id <> %d ORDER BY id DESC LIMIT 1",
-                $dedupeKey,
+                "SELECT id FROM {$table} WHERE active_dedupe_key = %s AND id <> %d ORDER BY id ASC LIMIT 1",
+                $key,
                 $excludeJobId
             ));
             if ($existing) {
                 return $existing;
             }
         }
-        $inserted = $wpdb->insert(self::table('jobs'), [
-            'created_at' => current_time('mysql'),
-            'channel_key' => $channel,
-            'action' => $action,
-            'payload' => wp_json_encode($payload, JSON_UNESCAPED_UNICODE),
-            'status' => 'pending',
-            'attempts' => 0,
-            'updated_at' => current_time('mysql'),
-            'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()),
-            'actor_id' => get_current_user_id(),
-            'dedupe_key' => substr($dedupeKey, 0, 191)
-        ], ['%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d', '%s']);
-        if (!$inserted) {
-            return 0;
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $data = [
+                'created_at' => current_time('mysql'),
+                'channel_key' => $channel,
+                'action' => $action,
+                'payload' => wp_json_encode($payload, JSON_UNESCAPED_UNICODE),
+                'status' => 'pending',
+                'attempts' => 0,
+                'updated_at' => current_time('mysql'),
+                'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()),
+                'actor_id' => get_current_user_id(),
+                'dedupe_key' => $key
+            ];
+            $formats = ['%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d', '%s'];
+            if ($key !== '') {
+                $data['active_dedupe_key'] = $key;
+                $formats[] = '%s';
+            }
+            $suppress = $wpdb->suppress_errors(true);
+            $inserted = $wpdb->insert($table, $data, $formats);
+            $wpdb->suppress_errors($suppress);
+            if ($inserted) {
+                $id = (int) $wpdb->insert_id;
+                if (function_exists('as_enqueue_async_action')) {
+                    as_enqueue_async_action('osh_process_job', [$id], 'omniseller-hub');
+                } else {
+                    self::processJob($id);
+                }
+                return $id;
+            }
+            if ($key === '') {
+                return 0;
+            }
+            // The unique active key won a concurrent insert; return that job.
+            $existing = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT id FROM {$table} WHERE active_dedupe_key = %s AND id <> %d ORDER BY id ASC LIMIT 1",
+                $key,
+                $excludeJobId
+            ));
+            if ($existing) {
+                return $existing;
+            }
+            // It may have completed between the failed insert and this lookup; retry once.
         }
-        $id = (int) $wpdb->insert_id;
-        if (function_exists('as_enqueue_async_action')) {
-            as_enqueue_async_action('osh_process_job', [$id], 'omniseller-hub');
-        } else {
-            self::processJob($id);
-        }
-        return $id;
+        return 0;
     }
 
     private static function scheduleJob(int $id, int $delay): void
@@ -2527,123 +2553,137 @@ final class OSH_Plugin
     {
         global $wpdb;
         $table = self::table('jobs');
-        $now = current_time('mysql');
-        $claimed = $wpdb->query($wpdb->prepare(
-            "UPDATE {$table} SET status = 'running', attempts = attempts + 1, updated_at = %s WHERE id = %d AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= %s)",
-            $now,
-            $id,
-            $now
-        ));
-        if ($claimed !== 1) {
+        // Per-job advisory lock is connection-owned and always released in finally.
+        // The row claim below is the durable TTL lease (stale after 900s via recoverJobs).
+        $jobLock = OSH_DB::acquireLock('job_' . $id, max(0, (int) apply_filters('osh_job_lock_timeout', 5)));
+        if ($jobLock === '') {
             return;
         }
-        $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id));
-        if (!$job) {
-            return;
-        }
-        if ((string) $job->external_id !== '') {
-            $wpdb->update($table, ['status' => 'done', 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => $id]);
-            return;
-        }
-        $payload = json_decode((string) $job->payload, true) ?: [];
-        $connector = OSH_Connector_Registry::get($job->channel_key);
-        $actionCapability = match ($job->action) {
-            'publish_product' => 'push_product',
-            'sync_product', 'unpublish_product' => $job->action,
-            default => '',
-        };
-        $result = ['ok' => false, 'error' => 'اقدام ناشناخته: ' . $job->channel_key . '/' . $job->action, 'retryable' => false];
-        if ($connector && $actionCapability !== '' && in_array($actionCapability, $connector->capabilities(), true)) {
-            $lock = 'osh_send_' . preg_replace('/[^a-z0-9_]/', '', $job->channel_key);
-            $held = (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 20)', $lock)) === 1;
-            if (!$held) {
-                $result = ['ok' => false, 'error' => 'ارسال این کانال مشغول است.', 'retryable' => true, 'retry_after' => 30];
-            } else {
-                try {
-                    $result = $connector->deliver($job->action, $payload);
-                } finally {
-                    $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
-                }
+        try {
+            $now = current_time('mysql');
+            $claimed = $wpdb->query($wpdb->prepare(
+                "UPDATE {$table} SET status = 'running', attempts = attempts + 1, updated_at = %s WHERE id = %d AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= %s)",
+                $now,
+                $id,
+                $now
+            ));
+            if ($claimed !== 1) {
+                return;
             }
-        }
-        $retry = false;
-        $finalStatus = 'done';
-        $productId = (int) ($payload['product_id'] ?? 0);
-        if (!empty($result['ok'])) {
-            $wpdb->update($table, [
-                'status' => 'done',
-                'error' => null,
-                'external_id' => (string) ($result['external_id'] ?? ''),
-                'next_attempt_at' => null,
-                'updated_at' => current_time('mysql')
-            ], ['id' => $id]);
-        } else {
-            $max = max(1, (int) apply_filters('osh_job_max_attempts', 3));
-            $ambiguous = !empty($result['ambiguous'])
-                || (int) ($result['http_status'] ?? 0) >= 500
-                || (bool) preg_match('/timed out|timeout|cURL error 28|cURL error 52|cURL error 56|empty reply|connection reset/i', (string) ($result['error'] ?? ''));
-            $retry = !$ambiguous && !empty($result['retryable']) && (int) $job->attempts < $max;
-            $backoff = array_values((array) apply_filters('osh_job_backoff', [60, 300, 900]));
-            $delay = max(0, (int) ($result['retry_after'] ?? ($backoff[min(max(0, (int) $job->attempts - 1), count($backoff) - 1)] ?? 60)));
-            $finalStatus = $retry ? 'pending' : ($ambiguous ? 'unknown' : 'failed');
-            $wpdb->update($table, [
-                'status' => $finalStatus,
-                'error' => substr((string) ($result['error'] ?? 'خطای نامشخص'), 0, 300),
-                'next_attempt_at' => $retry ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
-                'updated_at' => current_time('mysql')
-            ], ['id' => $id]);
-            if ($retry) {
-                self::scheduleJob($id, $delay);
+            $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id));
+            if (!$job) {
+                return;
             }
-        }
-        $stateProduct = $productId ? wc_get_product($productId) : null;
-        $stateCapability = match ($job->action) {
-            'publish_product' => 'push_product',
-            'sync_product', 'unpublish_product' => $job->action,
-            default => '',
-        };
-        if ($stateProduct && $connector && $stateCapability !== '' && in_array($stateCapability, $connector->capabilities(), true)) {
-            if ($finalStatus === 'done') {
-                $resultState = (string) ($result['state'] ?? 'published');
-                if ($resultState === 'unpublished') {
-                    OSH_Media::forgetRemoteIdentity($productId, (string) $job->channel_key);
-                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'unpublished', [
-                        'remote_id' => '',
-                        'remote_kind' => '',
-                        'fingerprint' => OSH_Channel_State::fingerprint($stateProduct, $job->channel_key),
-                        'error' => null
-                    ]);
+            if ((string) $job->external_id !== '') {
+                $wpdb->update($table, ['status' => 'done', 'active_dedupe_key' => null, 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => $id]);
+                return;
+            }
+            $payload = json_decode((string) $job->payload, true) ?: [];
+            $connector = OSH_Connector_Registry::get($job->channel_key);
+            $actionCapability = match ($job->action) {
+                'publish_product' => 'push_product',
+                'sync_product', 'unpublish_product' => $job->action,
+                default => '',
+            };
+            $result = ['ok' => false, 'error' => 'اقدام ناشناخته: ' . $job->channel_key . '/' . $job->action, 'retryable' => false];
+            if ($connector && $actionCapability !== '' && in_array($actionCapability, $connector->capabilities(), true)) {
+                $sendLock = OSH_DB::acquireLock('send_' . preg_replace('/[^a-z0-9_]/', '', (string) $job->channel_key), 20);
+                if ($sendLock === '') {
+                    $result = ['ok' => false, 'error' => 'ارسال این کانال مشغول است.', 'retryable' => true, 'retry_after' => 30];
                 } else {
-                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
-                        'remote_id' => (string) ($result['external_id'] ?? ''),
-                        'remote_kind' => (string) ($result['remote_kind'] ?? ''),
-                        'fingerprint' => (string) ($result['fingerprint'] ?? OSH_Channel_State::fingerprint($stateProduct, $job->channel_key)),
-                        'error' => null
-                    ]);
-                    // A product change during the request leaves drift: queue one follow-up.
-                    $fresh = OSH_Channel_State::get($productId, 0, $job->channel_key);
-                    if ($fresh && OSH_Channel_State::drifted($fresh)) {
-                        self::enqueue($job->channel_key, 'sync_product', ['product_id' => $productId], 'sync:' . $job->channel_key . ':' . $productId, $id);
+                    try {
+                        $result = $connector->deliver($job->action, $payload);
+                    } finally {
+                        OSH_DB::releaseLock($sendLock);
                     }
                 }
-            } elseif ($finalStatus === 'pending') {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['error' => (string) ($result['error'] ?? '')]);
-            } elseif ($finalStatus === 'unknown') {
-                OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['error' => (string) ($result['error'] ?? '')]);
+            }
+            $retry = false;
+            $finalStatus = 'done';
+            $productId = (int) ($payload['product_id'] ?? 0);
+            if (!empty($result['ok'])) {
+                $wpdb->update($table, [
+                    'status' => 'done',
+                    'error' => null,
+                    'external_id' => (string) ($result['external_id'] ?? ''),
+                    'active_dedupe_key' => null,
+                    'next_attempt_at' => null,
+                    'updated_at' => current_time('mysql')
+                ], ['id' => $id]);
             } else {
-                // A failed caption edit leaves the already-published remote
-                // message in place and stale: keep it published (with the error
-                // and the old fingerprint) so drift stays visible until the
-                // manager removes/re-publishes it.
-                $previousState = OSH_Channel_State::get($productId, 0, $job->channel_key);
-                if ($job->action === 'sync_product' && $previousState && $previousState->state === 'published' && (string) $previousState->remote_id !== '') {
-                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['error' => (string) ($result['error'] ?? '')]);
-                } else {
-                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
+                $max = max(1, (int) apply_filters('osh_job_max_attempts', 3));
+                $ambiguous = !empty($result['ambiguous'])
+                    || (int) ($result['http_status'] ?? 0) >= 500
+                    || (bool) preg_match('/timed out|timeout|cURL error 28|cURL error 52|cURL error 56|empty reply|connection reset/i', (string) ($result['error'] ?? ''));
+                $retry = !$ambiguous && !empty($result['retryable']) && (int) $job->attempts < $max;
+                $backoff = array_values((array) apply_filters('osh_job_backoff', [60, 300, 900]));
+                $delay = max(0, (int) ($result['retry_after'] ?? ($backoff[min(max(0, (int) $job->attempts - 1), count($backoff) - 1)] ?? 60)));
+                $finalStatus = $retry ? 'pending' : ($ambiguous ? 'unknown' : 'failed');
+                $update = [
+                    'status' => $finalStatus,
+                    'error' => substr((string) ($result['error'] ?? 'خطای نامشخص'), 0, 300),
+                    'next_attempt_at' => $retry ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
+                    'updated_at' => current_time('mysql')
+                ];
+                if ($finalStatus === 'failed') {
+                    $update['active_dedupe_key'] = null;
+                }
+                $wpdb->update($table, $update, ['id' => $id]);
+                if ($retry) {
+                    self::scheduleJob($id, $delay);
                 }
             }
+            $stateProduct = $productId ? wc_get_product($productId) : null;
+            $stateCapability = match ($job->action) {
+                'publish_product' => 'push_product',
+                'sync_product', 'unpublish_product' => $job->action,
+                default => '',
+            };
+            if ($stateProduct && $connector && $stateCapability !== '' && in_array($stateCapability, $connector->capabilities(), true)) {
+                if ($finalStatus === 'done') {
+                    $resultState = (string) ($result['state'] ?? 'published');
+                    if ($resultState === 'unpublished') {
+                        OSH_Media::forgetRemoteIdentity($productId, (string) $job->channel_key);
+                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'unpublished', [
+                            'remote_id' => '',
+                            'remote_kind' => '',
+                            'fingerprint' => OSH_Channel_State::fingerprint($stateProduct, $job->channel_key),
+                            'error' => null
+                        ]);
+                    } else {
+                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
+                            'remote_id' => (string) ($result['external_id'] ?? ''),
+                            'remote_kind' => (string) ($result['remote_kind'] ?? ''),
+                            'fingerprint' => (string) ($result['fingerprint'] ?? OSH_Channel_State::fingerprint($stateProduct, $job->channel_key)),
+                            'error' => null
+                        ]);
+                        // A product change during the request leaves drift: queue one follow-up.
+                        $fresh = OSH_Channel_State::get($productId, 0, $job->channel_key);
+                        if ($fresh && OSH_Channel_State::drifted($fresh)) {
+                            self::enqueue($job->channel_key, 'sync_product', ['product_id' => $productId], 'sync:' . $job->channel_key . ':' . $productId, $id);
+                        }
+                    }
+                } elseif ($finalStatus === 'pending') {
+                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['error' => (string) ($result['error'] ?? '')]);
+                } elseif ($finalStatus === 'unknown') {
+                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['error' => (string) ($result['error'] ?? '')]);
+                } else {
+                    // A failed caption edit leaves the already-published remote
+                    // message in place and stale: keep it published (with the error
+                    // and the old fingerprint) so drift stays visible until the
+                    // manager removes/re-publishes it.
+                    $previousState = OSH_Channel_State::get($productId, 0, $job->channel_key);
+                    if ($job->action === 'sync_product' && $previousState && $previousState->state === 'published' && (string) $previousState->remote_id !== '') {
+                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['error' => (string) ($result['error'] ?? '')]);
+                    } else {
+                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
+                    }
+                }
+            }
+            self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => !empty($result['ok']), 'retry' => $retry, 'status' => $finalStatus, 'external_id' => $result['external_id'] ?? '']);
+        } finally {
+            OSH_DB::releaseLock($jobLock);
         }
-        self::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'ok' => !empty($result['ok']), 'retry' => $retry, 'status' => $finalStatus, 'external_id' => $result['external_id'] ?? '']);
     }
 
     /** Manual dead-letter retry after an operator has checked the channel. */
@@ -2651,8 +2691,14 @@ final class OSH_Plugin
     {
         global $wpdb;
         $table = self::table('jobs');
-        $count = $wpdb->query($wpdb->prepare("UPDATE {$table} SET status = 'pending', attempts = 0, next_attempt_at = NULL, error = NULL, updated_at = %s WHERE id = %d AND status = 'failed'", current_time('mysql'), $id));
+        $suppress = $wpdb->suppress_errors(true);
+        $count = $wpdb->query($wpdb->prepare("UPDATE {$table} SET status = 'pending', attempts = 0, next_attempt_at = NULL, error = NULL, active_dedupe_key = CASE WHEN dedupe_key = '' THEN NULL ELSE dedupe_key END, updated_at = %s WHERE id = %d AND status = 'failed'", current_time('mysql'), $id));
+        $error = (string) $wpdb->last_error;
+        $wpdb->suppress_errors($suppress);
         if (!$count) {
+            if ($error !== '') {
+                return ['ok' => false, 'error' => 'برای این آیتم کار فعال دیگری در صف است.'];
+            }
             return ['ok' => false, 'error' => 'ارسال ناموفقی با این شناسه پیدا نشد.'];
         }
         self::scheduleJob($id, 1);
@@ -2687,9 +2733,10 @@ final class OSH_Plugin
             'status' => $sent ? 'done' : 'failed',
             'error' => $sent ? null : 'تأیید دستی: ارسال نشد. ' . substr($note, 0, 180),
             'external_id' => $sent ? substr($remoteId, 0, 190) : '',
+            'active_dedupe_key' => null,
             'next_attempt_at' => null,
             'updated_at' => current_time('mysql')
-        ], ['id' => $id, 'status' => 'unknown'], ['%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
+        ], ['id' => $id, 'status' => 'unknown'], ['%s', '%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
         if ($updated !== 1) {
             return ['ok' => false, 'error' => 'ثبت تطبیق ناموفق بود.'];
         }
@@ -3334,7 +3381,7 @@ final class OSH_Plugin
     {
         global $wpdb;
         $updated = $wpdb->query($wpdb->prepare(
-            "UPDATE " . self::table('jobs') . " SET status = 'cancelled', next_attempt_at = NULL, updated_at = %s WHERE id = %d AND status = 'pending'",
+            "UPDATE " . self::table('jobs') . " SET status = 'cancelled', active_dedupe_key = NULL, next_attempt_at = NULL, updated_at = %s WHERE id = %d AND status = 'pending'",
             current_time('mysql'),
             $id
         ));
@@ -5141,6 +5188,9 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_run_rules');
         $result = OSH_Automation::run();
+        if (!empty($result['skipped'])) {
+            self::redirect('osh-automation', 'اجرای خودکار دیگری در حال انجام است. لطفاً بعداً دوباره تلاش کنید.', 'error');
+        }
         $message = sprintf('%d قاعده اجرا شد؛ %d اقدام انجام شد.', (int) ($result['rules'] ?? 0), (int) ($result['actions'] ?? 0));
         if (!empty($result['notifications_sent']) || !empty($result['notifications_failed']) || !empty($result['notifications_suppressed'])) {
             $message .= sprintf(

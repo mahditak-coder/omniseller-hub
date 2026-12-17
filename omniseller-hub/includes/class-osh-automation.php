@@ -130,13 +130,38 @@ final class OSH_Automation
     }
 
     /**
-     * Evaluates every active rule against the catalog and applies its action.
-     * Product queries are paginated and bounded; block_channel only soft-blocks
-     * publication via channel state and never deletes channel price/ownership rows.
+     * Serializes automation runs on this site. A second concurrent runner skips
+     * instead of sending duplicate notifications or audits.
      *
-     * @return array{rules:int, actions:int, matched:int, blocked:int, released:int, notifications_sent:int, notifications_accepted:int, notifications_failed:int, notifications_suppressed:int, details:array}
+     * @return array{rules:int, actions:int, matched:int, blocked:int, released:int, notifications_sent:int, notifications_accepted:int, notifications_failed:int, notifications_suppressed:int, details:array, skipped?:bool}
      */
     public static function run(): array
+    {
+        $lock = OSH_DB::acquireLock('automation', 0);
+        if ($lock === '') {
+            return [
+                'rules' => 0,
+                'actions' => 0,
+                'matched' => 0,
+                'blocked' => 0,
+                'released' => 0,
+                'notifications_sent' => 0,
+                'notifications_accepted' => 0,
+                'notifications_failed' => 0,
+                'notifications_suppressed' => 0,
+                'details' => [['status' => 'skipped', 'error' => 'اجرای خودکار دیگری در حال انجام است.']],
+                'skipped' => true,
+            ];
+        }
+        try {
+            return self::runLocked();
+        } finally {
+            OSH_DB::releaseLock($lock);
+        }
+    }
+
+    /** @return array{rules:int, actions:int, matched:int, blocked:int, released:int, notifications_sent:int, notifications_accepted:int, notifications_failed:int, notifications_suppressed:int, details:array} */
+    private static function runLocked(): array
     {
         global $wpdb;
         if (!function_exists('wc_get_products')) {

@@ -12,6 +12,27 @@ if (!defined('ABSPATH')) {
 final class OSH_DB
 {
     /**
+     * Site-scoped MySQL advisory lock. MySQL releases it automatically if the
+     * connection dies, so a crashed worker can never keep it permanently.
+     */
+    public static function acquireLock(string $name, int $timeout = 0): string
+    {
+        global $wpdb;
+        $lock = 'osh_l_' . substr(md5((defined('DB_NAME') ? DB_NAME : '') . ':' . $wpdb->prefix . ':' . $name), 0, 40);
+        $got = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, max(0, $timeout)));
+        return (int) $got === 1 ? $lock : '';
+    }
+
+    public static function releaseLock(string $lock): void
+    {
+        if ($lock === '') {
+            return;
+        }
+        global $wpdb;
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+    }
+
+    /**
      * Runs a callback in a transaction (or a savepoint when nested).
      * The callback returns an array merged into the successful result.
      *
