@@ -140,7 +140,8 @@ OmniSeller Hub یک افزونه وردپرس/ووکامرس برای مدیری
   - `91d80e3` — `feat(ui): remove duplicate sidebar and improve mobile admin layout`
   - `fc4c5e0` — `docs: add AGENTS.md engineering workflow`
 - **تگ‌ها:** هیچ تگی وجود ندارد (`git tag` خالی است).
-- **شاخه‌ها:** ۱۴ شاخه محلی و ۱۵ مرجع remote؛ شاخه‌های تاریخی `phase-0-audit` تا `phase-7b`، `completion/production-readiness-2026-12-16`، `remediation/rc-audit-2026-12-15` و `feature/test-infrastructure` همگی در `main` ادغام نشده‌اند و نقاط جدا از main دارند. شاخه محلی عجیب `origin` هم در کنار شاخه‌های کاری دیده می‌شود.
+- **شاخه‌ها (وضعیت در زمان ممیزی):** ۱۴ شاخه محلی و ۱۵ مرجع remote (شامل `origin/HEAD`)؛ شاخه‌های تاریخی `phase-0-audit` تا `phase-7b`، `completion/production-readiness-2026-12-16`، `remediation/rc-audit-2026-12-15` و `feature/test-infrastructure` در آن زمان در `main` ادغام نشده بودند و نقاط جدا از main داشتند.
+- **به‌روزرسانی فاز ۱:** `main` به‌صورت fast-forward با آخرین کد همگام شد، شاخه‌های ادغام‌شده محلی حذف شدند و تگ `v1.11.1` ساخته شد؛ جزئیات و شواهد تست در `PHASE-1-REPORT.md` ثبت شده است.
 - **تعداد کامیت‌های unmerged نسبت به main:** ۴۲ کامیت (فهرست کامل زیر). هیچ کامیت `main`-only وجود ندارد، پس از نظر گرافیکی fast-forward ممکن است، اما تصمیم ادغام/rebase باید در فاز ۱ گرفته شود.
 
 ```text
