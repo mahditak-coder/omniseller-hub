@@ -339,7 +339,7 @@ try {
     osh_check('legacy schema simulation removed ownership columns', !$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$CP} LIKE 'owner_type'")));
     update_option('osh_db_version', '1.8.0', false);
     $upgraded = OSH_Upgrades::ensure();
-    osh_check('migration completes on legacy schema', $upgraded === true && get_option('osh_db_version') === OSH_VERSION && !get_option('osh_upgrade_failure'), [get_option('osh_db_version'), get_option('osh_upgrade_failure')]);
+    osh_check('migration completes on legacy schema', $upgraded === true && get_option('osh_db_version') === OSH_Upgrades::VERSION && !get_option('osh_upgrade_failure'), [get_option('osh_db_version'), get_option('osh_upgrade_failure')]);
     $columns = $wpdb->get_col("SHOW COLUMNS FROM {$CP}", 0);
     osh_check('migration adds owner_type and owner_id columns', in_array('owner_type', $columns, true) && in_array('owner_id', $columns, true), $columns);
 
@@ -362,7 +362,7 @@ try {
     OSH_Plugin::backfillChannelOwners();
     $row = OSH_Plugin::channelPriceRow($migExplicitProduct, 'telegram');
     osh_check('explicit ownership survives repeated backfill', $row && $row->owner_type === 'manual' && (int) $row->owner_id === 0, $row);
-    update_option('osh_db_version', OSH_VERSION, false);
+    update_option('osh_db_version', OSH_Upgrades::VERSION, false);
 
     // 4. Explicit ownership drives rule apply, campaign end recalculation and restoration.
     $lifeProduct = $make('Lifecycle');

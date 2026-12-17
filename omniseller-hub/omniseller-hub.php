@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال کامل تلگرام و بله.
- * Version:     1.11.0
+ * Version:     1.11.1
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.11.0');
+define('OSH_VERSION', '1.11.1');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -53,6 +53,8 @@ final class OSH_Plugin
             return;
         }
         add_action('admin_menu', [self::class, 'menu']);
+        add_filter('parent_file', [self::class, 'menuParent']);
+        add_filter('submenu_file', [self::class, 'menuSubmenu']);
         add_action('admin_enqueue_scripts', [self::class, 'assets']);
         add_action('admin_post_osh_save_telegram', [self::class, 'saveTelegram']);
         add_action('admin_post_osh_test_telegram', [self::class, 'testTelegram']);
@@ -743,6 +745,28 @@ final class OSH_Plugin
 
     /* ---------- admin shell ---------- */
 
+    public static function menuParent($parentFile)
+    {
+        $page = sanitize_key(wp_unslash($_GET['page'] ?? ''));
+        foreach (self::navGroups() as $group) {
+            if (isset($group['pages'][$page])) {
+                return 'omniseller-hub';
+            }
+        }
+        return $parentFile;
+    }
+
+    public static function menuSubmenu($submenuFile)
+    {
+        $page = sanitize_key(wp_unslash($_GET['page'] ?? ''));
+        foreach (self::navGroups() as $group) {
+            if (isset($group['pages'][$page])) {
+                return (string) array_key_first($group['pages']);
+            }
+        }
+        return $submenuFile;
+    }
+
     public static function menu(): void
     {
         add_menu_page('OmniSeller Hub', 'OmniSeller Hub', self::CAP, 'omniseller-hub', [self::class, 'pageDashboard'], 'dashicons-networking', 56);
@@ -752,7 +776,6 @@ final class OSH_Plugin
         add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
         add_submenu_page('omniseller-hub', 'گزارش‌ها', 'گزارش‌ها', self::CAP, 'osh-reports', [self::class, 'pageReports']);
         add_submenu_page('omniseller-hub', 'تنظیمات', 'تنظیمات', self::CAP, 'osh-settings', [self::class, 'pageSettings']);
-        // Related tools stay reachable by direct URL and appear as tabs inside the six sections.
         $hidden = [
             'osh-inventory' => [self::class, 'pageInventory'],
             'osh-campaigns' => [self::class, 'pageCampaigns'],
@@ -764,6 +787,7 @@ final class OSH_Plugin
         ];
         foreach ($hidden as $slug => $callback) {
             add_submenu_page(null, $slug, $slug, self::CAP, $slug, $callback);
+            remove_submenu_page(null, $slug);
         }
     }
 
@@ -813,24 +837,11 @@ final class OSH_Plugin
             }
         }
         echo '<div class="wrap osh-wrap osh-app" dir="rtl" lang="fa">';
-        echo '<aside class="osh-sidebar">';
-        echo '<div class="osh-topbar-title"><span class="osh-logo-mark" aria-hidden="true"><span class="dashicons dashicons-store"></span></span><div><strong>OmniSeller Hub</strong><small>مدیریت یکپارچه فروش چندکاناله</small></div></div>';
-        echo '<nav class="osh-tabs" aria-label="بخش‌های افزونه">';
-        foreach ($groups as $key => $group) {
-            $primary = (string) array_key_first($group['pages']);
-            printf(
-                '<a class="osh-tab%s" href="%s"><span class="dashicons %s" aria-hidden="true"></span><span>%s</span></a>',
-                $key === $groupKey ? ' is-active' : '',
-                esc_url(admin_url('admin.php?page=' . $primary)),
-                esc_attr($group['icon']),
-                esc_html($group['label'])
-            );
-        }
-        echo '</nav>';
-        echo '<div class="osh-sidebar-foot"><span class="osh-pill muted">نسخه ' . esc_html(OSH_VERSION) . '</span><a href="' . esc_url(admin_url('admin.php?page=osh-guide')) . '">راهنما</a></div>';
-        echo '</aside>';
         echo '<main class="osh-main">';
-        echo '<div class="osh-page-head"><div><h1>' . esc_html($title) . '</h1><p class="osh-sub">' . esc_html($subtitle) . '</p></div></div>';
+        echo '<div class="osh-page-head">';
+        echo '<div class="osh-page-title"><span class="osh-logo-mark" aria-hidden="true"><span class="dashicons dashicons-store"></span></span><div><h1>' . esc_html($title) . '</h1><p class="osh-sub">' . esc_html($subtitle) . '</p></div></div>';
+        echo '<div class="osh-page-tools"><span class="osh-collapse-tools" data-osh-collapse-tools hidden><button type="button" class="button button-small" data-osh-collapse-all>جمع‌کردن همه</button><button type="button" class="button button-small" data-osh-expand-all>بازکردن همه</button></span><a class="button button-small" href="' . esc_url(admin_url('admin.php?page=osh-guide')) . '">راهنما</a><span class="osh-pill muted">نسخه ' . esc_html(OSH_VERSION) . '</span></div>';
+        echo '</div>';
         if ($groupKey !== '' && count($groups[$groupKey]['pages']) > 1) {
             echo '<nav class="osh-subtabs" aria-label="بخش‌های مرتبط">';
             foreach ($groups[$groupKey]['pages'] as $slug => $label) {

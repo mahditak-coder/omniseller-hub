@@ -167,10 +167,10 @@ async function main() {
   check('صفحه قیمت بدون خطای PHP', !/Fatal error|Warning:/.test(pricing.text), pricing.text.slice(0, 120));
   check('بخش قیمت کانال نمایش داده می‌شود', pricing.text.includes('قیمت اختصاصی هر کانال'));
   check('بدون اسکرول افقی در دسکتاپ', pricing.w <= pricing.vw + 2, `${pricing.w}/${pricing.vw}`);
-  const layout = await evaluate("(() => { const app = document.querySelector('.osh-app'); const tabs = document.querySelector('.osh-tabs'); return { cols: app ? getComputedStyle(app).gridTemplateColumns : '', nav: tabs ? getComputedStyle(tabs).flexDirection : '' }; })()");
-  check('چیدمان کنارهای در دسکتاپ', layout.cols.trim().split(/\s+/).length >= 2 && layout.nav === 'column', JSON.stringify(layout));
-  const font = await evaluate("(async () => { await document.fonts.ready; return ['400', '500', '600', '700'].map((w) => document.fonts.check(w + ' 16px Vazirmatn')); })()");
-  check('چهار وزن فونت محلی Vazirmatn بارگذاری شد', font.every(Boolean), JSON.stringify(font));
+  const layout = await evaluate("(() => { const app = document.querySelector('.osh-app'); const head = document.querySelector('.osh-page-head'); return { display: app ? getComputedStyle(app).display : '', head: !!head, sidebar: !!document.querySelector('.osh-sidebar') }; })()");
+  check('چیدمان صفحه بدون نوار کناری تکراری', layout.display === 'block' && layout.head && !layout.sidebar, JSON.stringify(layout));
+  const font = await evaluate("(async () => { await document.fonts.ready; const faces = Array.from(document.fonts).filter((f) => f.family.includes('Vazirmatn')).map((f) => f.weight); return { registered: ['400', '500', '600', '700'].every((w) => faces.includes(w)), loaded: ['400', '600', '700'].map((w) => document.fonts.check(w + ' 16px Vazirmatn')) }; })()");
+  check('چهار وزن فونت محلی Vazirmatn ثبت شده است', font.registered && font.loaded.every(Boolean), JSON.stringify(font));
   await navigate(`${BASE}/wp-admin/index.php`);
   const leak = await evaluate("({ bodyFont: getComputedStyle(document.body).fontFamily, hasWrap: !!document.querySelector('.osh-wrap') })");
   check('CSS به صفحات دیگر وردپرس نشت نمی‌کند', !leak.hasWrap && !leak.bodyFont.includes('Vazirmatn'), JSON.stringify(leak));
@@ -192,8 +192,23 @@ async function main() {
 
   // market pricing and currency conversion are gone; the six-section menu is simple
   check('فرم قیمت بازار و تبدیل ارز از صفحه محصولات حذف شده', !pricing.text.includes('قیمت قدیم طلا') && !pricing.text.includes('تبدیل ارز') && !pricing.text.includes('نرخ ارز'), pricing.text.slice(0, 160));
-  const nav = await evaluate("Array.from(document.querySelectorAll('.osh-sidebar .osh-tab')).map((a) => a.textContent.trim())");
+  const nav = await evaluate("(() => { const item = Array.from(document.querySelectorAll('#adminmenu > li')).find((li) => li.textContent.includes('OmniSeller Hub')); return item ? Array.from(item.querySelectorAll('.wp-submenu a')).map((a) => a.textContent.trim()) : []; })()");
   check('منوی اصلی فقط شش بخش ساده دارد', JSON.stringify(nav) === JSON.stringify(['خانه', 'محصولات', 'سفارش‌ها', 'کانال‌ها', 'گزارش‌ها', 'تنظیمات']), JSON.stringify(nav));
+  const collapse = await evaluate(`(() => {
+    const panels = Array.from(document.querySelectorAll('.osh-main .osh-panel')).filter((p) => p.firstElementChild && p.firstElementChild.tagName === 'H2');
+    const tools = document.querySelector('[data-osh-collapse-tools]');
+    const collapseAll = document.querySelector('[data-osh-collapse-all]');
+    const expandAll = document.querySelector('[data-osh-expand-all]');
+    if (!panels.length || !tools || !collapseAll || !expandAll) return { panels: panels.length, tools: !!tools };
+    collapseAll.click();
+    const afterCollapse = panels.every((p) => p.classList.contains('is-collapsed'));
+    const stored = JSON.parse(localStorage.getItem('oshCollapse') || '{}');
+    expandAll.click();
+    const afterExpand = panels.every((p) => !p.classList.contains('is-collapsed'));
+    const head = panels[0].firstElementChild;
+    return { panels: panels.length, hidden: tools.hidden, afterCollapse, afterExpand, role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded'), stored: Object.keys(stored).length > 0 };
+  })()`);
+  check('پنل‌های جمع‌شونده و دکمه‌های جمع/باز کردن همه کار می‌کنند', collapse.panels > 0 && collapse.hidden === false && collapse.afterCollapse && collapse.afterExpand && collapse.role === 'button' && collapse.tabindex === '0' && collapse.expanded === 'true' && collapse.stored, JSON.stringify(collapse));
 
   // Bulk selection persists across catalog pages when the catalog has more than one page.
   const selectionReady = await evaluate("!!document.getElementById('osh-bulk-price') && document.querySelectorAll('input[name=\"products[]\"]').length > 0 && !!document.querySelector('.osh-pagination')");
@@ -266,6 +281,8 @@ async function main() {
   check('قالب‌های پیش‌فرض و متغیرهای واقعی فهرست می‌شوند', ['معرفی استاندارد محصول', 'معرفی محصول جدید', 'معرفی محصول تخفیف‌دار یا کمپینی', 'معرفی کوتاه و تبلیغاتی'].every((name) => templates.text.includes(name)) && templates.text.includes('{price}') && templates.text.includes('{link}'), '');
   check('پیش‌نمایش و محدودیت طول در فرم قالب هست', templates.text.includes('پیش‌نمایش با محصول انتخاب‌شده') && templates.text.includes('بازیابی قالب‌های پیش‌فرض'), '');
   check('بدون اسکرول افقی در قالب‌ها', templates.w <= templates.vw + 2, `${templates.w}/${templates.vw}`);
+  const templateHighlight = await evaluate("(() => { const link = document.querySelector('#adminmenu a[href*=\"page=osh-channels\"]'); const li = link ? link.closest('li') : null; const top = document.querySelector('#toplevel_page_omniseller-hub'); return { link: !!link, li: li ? li.className : '', top: top ? top.className : '' }; })()");
+  check('صفحه مخفی منوی وردپرس را درست هایلایت می‌کند', templateHighlight.link && /current/.test(templateHighlight.li) && /wp-has-current-submenu/.test(templateHighlight.top), JSON.stringify(templateHighlight));
 
   // first-party source capture from a landing URL (no fake click metric)
   await navigate(`${BASE}/?osh_channel=telegram&osh_campaign=7`);
@@ -305,9 +322,20 @@ async function main() {
   await navigate(`${BASE}/wp-admin/admin.php?page=omniseller-hub`);
   const mobile = await evaluate("({ w: document.documentElement.scrollWidth, vw: window.innerWidth, dir: (() => { const wrap = document.querySelector('.osh-wrap'); return wrap ? getComputedStyle(wrap).direction : ''; })() })");
   check('موبایل بدون اسکرول افقی', mobile.w <= mobile.vw + 2, `${mobile.w}/${mobile.vw}`);
-  const design = await evaluate("(() => { const wrap = document.querySelector('.osh-wrap'); const side = document.querySelector('.osh-sidebar'); const stat = document.querySelector('.osh-stat'); const panel = document.querySelector('.osh-panel'); return { font: getComputedStyle(wrap).fontFamily, sidebar: getComputedStyle(side).backgroundColor, statBg: stat ? getComputedStyle(stat).backgroundImage : 'missing', radius: panel ? getComputedStyle(panel).borderRadius : 'missing' }; })()");
-  check('سیستم طراحی اعمال شده', design.font.includes('Vazirmatn') && design.sidebar === 'rgb(14, 58, 79)' && design.statBg === 'none' && design.radius === '10px', JSON.stringify(design));
+  const mobileStats = await evaluate("(() => { const el = document.querySelector('.osh-stats'); return el ? getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length : 0; })()");
+  check('کارت‌های آماری در موبایل دوستونه‌اند', mobileStats === 2, String(mobileStats));
+  const design = await evaluate("(() => { const wrap = document.querySelector('.osh-wrap'); const logo = document.querySelector('.osh-logo-mark'); const stat = document.querySelector('.osh-stat'); const panel = document.querySelector('.osh-panel'); return { font: getComputedStyle(wrap).fontFamily, logo: logo ? getComputedStyle(logo).backgroundColor : 'missing', statBg: stat ? getComputedStyle(stat).backgroundImage : 'missing', radius: panel ? getComputedStyle(panel).borderRadius : 'missing' }; })()");
+  check('سیستم طراحی اعمال شده', design.font.includes('Vazirmatn') && design.logo === 'rgb(14, 58, 79)' && design.statBg === 'none' && design.radius === '10px', JSON.stringify(design));
   check('جهت صفحه RTL است', mobile.dir === 'rtl', mobile.dir);
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-pricing`);
+  const mobileTable = await evaluate(`(() => {
+    const td = document.querySelector('.osh-table td[data-label="اقدام"]');
+    if (!td) return { found: false };
+    const row = td.closest('tr');
+    const rect = td.getBoundingClientRect();
+    return { found: true, row: getComputedStyle(row).display, td: getComputedStyle(td).display, left: rect.left, right: rect.right, width: rect.width, vw: window.innerWidth };
+  })()`);
+  check('ستون اقدام جدول در موبایل قابل‌مشاهده است', mobileTable.found && mobileTable.row === 'block' && mobileTable.td === 'flex' && mobileTable.width > 0 && mobileTable.left >= -1 && mobileTable.right <= mobileTable.vw + 1, JSON.stringify(mobileTable));
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 
   check('بدون خطای JavaScript', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));

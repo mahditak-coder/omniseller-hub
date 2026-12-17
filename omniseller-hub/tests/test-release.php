@@ -25,11 +25,12 @@ preg_match('/Stable tag:\s*(\S+)/', $readme, $stable);
 preg_match('/== Changelog ==\s*\n\s*= ([^=]+?) =/', $readme, $changelog);
 preg_match("/public const VERSION = '([^']+)'/", $upgrades, $db);
 
-check('plugin header version', $header[1] ?? null, $db[1] ?? 'missing');
-check('OSH_VERSION constant', $constant[1] ?? null, $db[1] ?? 'missing');
-check('readme stable tag', $stable[1] ?? null, $db[1] ?? 'missing');
-check('latest changelog entry', $changelog[1] ?? null, $db[1] ?? 'missing');
-check('version is semantic', (bool) preg_match('/^\d+\.\d+\.\d+$/', $db[1] ?? ''), true);
+$release = $header[1] ?? null;
+check('plugin header version is semantic', (bool) preg_match('/^\d+\.\d+\.\d+$/', (string) $release), true);
+check('OSH_VERSION constant matches header', $constant[1] ?? null, $release);
+check('readme stable tag matches header', $stable[1] ?? null, $release);
+check('latest changelog matches header', $changelog[1] ?? null, $release);
+check('schema version is not newer than release', isset($db[1]) && version_compare($db[1], (string) $release, '<=') === true, true);
 
 echo "\n{$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

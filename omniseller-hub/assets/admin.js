@@ -183,3 +183,96 @@
   refresh();
   setInterval(refresh, 5000);
 })();
+
+(function () {
+  var main = document.querySelector('.osh-main');
+  if (!main) return;
+  var panels = Array.from(main.querySelectorAll('.osh-panel')).filter(function (panel) {
+    return panel.firstElementChild && panel.firstElementChild.tagName === 'H2';
+  });
+  if (!panels.length) return;
+  var page = '';
+  try {
+    page = new URLSearchParams(window.location.search).get('page') || '';
+  } catch (error) {
+    page = '';
+  }
+  var store = {};
+  try {
+    store = JSON.parse(localStorage.getItem('oshCollapse') || '{}') || {};
+  } catch (error) {
+    store = {};
+  }
+  function keyFor(panel) {
+    var text = (panel.firstElementChild.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    return page + '|' + text;
+  }
+  function save() {
+    try {
+      localStorage.setItem('oshCollapse', JSON.stringify(store));
+    } catch (error) {
+    }
+  }
+  panels.forEach(function (panel) {
+    var head = panel.firstElementChild;
+    var key = keyFor(panel);
+    panel.classList.add('is-collapsible');
+    head.setAttribute('role', 'button');
+    head.setAttribute('tabindex', '0');
+    var collapsed = store[key] === 1;
+    panel.classList.toggle('is-collapsed', collapsed);
+    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    function toggle() {
+      var next = !panel.classList.contains('is-collapsed');
+      panel.classList.toggle('is-collapsed', next);
+      head.setAttribute('aria-expanded', next ? 'false' : 'true');
+      store[key] = next ? 1 : 0;
+      save();
+    }
+    head.addEventListener('click', toggle);
+    head.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+        if (event.key === ' ' || event.key === 'Spacebar') event.preventDefault();
+        toggle();
+      }
+    });
+  });
+  var tools = document.querySelector('[data-osh-collapse-tools]');
+  if (tools) tools.hidden = false;
+  function setAll(collapsed) {
+    panels.forEach(function (panel) {
+      var head = panel.firstElementChild;
+      panel.classList.toggle('is-collapsed', collapsed);
+      head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      store[keyFor(panel)] = collapsed ? 1 : 0;
+    });
+    save();
+  }
+  document.querySelectorAll('[data-osh-collapse-all]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      setAll(true);
+    });
+  });
+  document.querySelectorAll('[data-osh-expand-all]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      setAll(false);
+    });
+  });
+})();
+
+(function () {
+  document.querySelectorAll('.osh-table').forEach(function (table) {
+    var headers = Array.from(table.querySelectorAll('thead th')).map(function (cell) {
+      return (cell.textContent || '').replace(/\s+/g, ' ').trim();
+    });
+    if (!headers.length) return;
+    table.querySelectorAll('tbody tr').forEach(function (row) {
+      if (row.querySelector('td[colspan]')) return;
+      Array.from(row.children).forEach(function (cell, index) {
+        if (cell.tagName !== 'TD') return;
+        if (headers[index]) cell.setAttribute('data-label', headers[index]);
+        else cell.removeAttribute('data-label');
+      });
+    });
+  });
+})();

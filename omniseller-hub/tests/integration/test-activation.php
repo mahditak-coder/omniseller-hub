@@ -10,7 +10,7 @@ foreach ($tables as $table) {
 }
 $engine = $wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $wpdb->prefix . 'osh_inventory'));
 osh_check('inventory uses InnoDB', strtolower((string) $engine) === 'innodb', $engine);
-osh_check('database version is checkpointed', get_option('osh_db_version') === OSH_VERSION, [get_option('osh_db_version'), OSH_VERSION]);
+osh_check('database version is checkpointed', get_option('osh_db_version') === OSH_Upgrades::VERSION, [get_option('osh_db_version'), OSH_Upgrades::VERSION]);
 osh_check('no upgrade failure is recorded', !get_option('osh_upgrade_failure'));
 $seeded = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('channels') . " WHERE channel_key IN ('woocommerce','telegram','bale')");
 osh_check('core channels are seeded', $seeded === 3, $seeded);
