@@ -579,7 +579,7 @@ final class OSH_Plugin
     public static function guard(string $nonce, string $action): void
     {
         if (!current_user_can(self::CAP)) {
-            wp_die('دسترسی مجاز نیست.');
+            wp_die('دسترسی مجاز نیست.', '', ['response' => 403]);
         }
         check_admin_referer($action, $nonce);
     }
@@ -2547,8 +2547,13 @@ final class OSH_Plugin
         }
         $payload = json_decode((string) $job->payload, true) ?: [];
         $connector = OSH_Connector_Registry::get($job->channel_key);
+        $actionCapability = match ($job->action) {
+            'publish_product' => 'push_product',
+            'sync_product', 'unpublish_product' => $job->action,
+            default => '',
+        };
         $result = ['ok' => false, 'error' => 'اقدام ناشناخته: ' . $job->channel_key . '/' . $job->action, 'retryable' => false];
-        if ($connector && in_array($job->action, ['publish_product', 'sync_product'], true) && in_array($job->action === 'sync_product' ? 'sync_product' : 'push_product', $connector->capabilities(), true)) {
+        if ($connector && $actionCapability !== '' && in_array($actionCapability, $connector->capabilities(), true)) {
             $lock = 'osh_send_' . preg_replace('/[^a-z0-9_]/', '', $job->channel_key);
             $held = (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 20)', $lock)) === 1;
             if (!$held) {
@@ -2592,8 +2597,12 @@ final class OSH_Plugin
             }
         }
         $stateProduct = $productId ? wc_get_product($productId) : null;
-        $stateCapability = in_array($job->action, ['sync_product', 'unpublish_product'], true) ? 'sync_product' : 'push_product';
-        if ($stateProduct && $connector && in_array($stateCapability, $connector->capabilities(), true)) {
+        $stateCapability = match ($job->action) {
+            'publish_product' => 'push_product',
+            'sync_product', 'unpublish_product' => $job->action,
+            default => '',
+        };
+        if ($stateProduct && $connector && $stateCapability !== '' && in_array($stateCapability, $connector->capabilities(), true)) {
             if ($finalStatus === 'done') {
                 $resultState = (string) ($result['state'] ?? 'published');
                 if ($resultState === 'unpublished') {
