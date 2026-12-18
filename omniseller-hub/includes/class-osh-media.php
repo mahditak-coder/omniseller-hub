@@ -243,7 +243,12 @@ final class OSH_Media
     {
         $isPhoto = $kind === 'photo';
         $fail = static fn (string $error): array => ['ok' => false, 'mime' => '', 'ext' => '', 'error' => $error];
-        if (!isset($file['error']) || is_array($file['error'])) {
+        foreach (['error', 'tmp_name', 'name', 'size', 'type'] as $field) {
+            if (array_key_exists($field, $file) && !is_scalar($file[$field])) {
+                return $fail('فایل انتخاب‌شده معتبر نیست.');
+            }
+        }
+        if (!isset($file['error'])) {
             return $fail('فایل انتخاب‌شده معتبر نیست.');
         }
         $error = (int) $file['error'];
@@ -327,13 +332,11 @@ final class OSH_Media
      */
     public static function handleUpload(string $field, int $postId, string $kind): array
     {
-        if (empty($_FILES[$field]) || !is_array($_FILES[$field])) {
+        $files = $_FILES;
+        if (empty($files[$field]) || !is_array($files[$field])) {
             return ['ok' => false, 'error' => 'فایلی انتخاب نشد.'];
         }
-        $file = $_FILES[$field];
-        if (isset($file['error']) && (int) $file['error'] === UPLOAD_ERR_NO_FILE) {
-            return ['ok' => false, 'error' => 'فایلی انتخاب نشد.'];
-        }
+        $file = wp_unslash($files[$field]);
         $check = self::validateUpload($file, $kind);
         if (!$check['ok']) {
             return ['ok' => false, 'error' => $check['error']];
