@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.11.1';
+    public const VERSION = '1.12.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -100,6 +100,7 @@ final class OSH_Upgrades
             'channel_product_state' => ['product_variation_channel', 'product_id,variation_id,channel_key', []],
             'templates' => ['slug_channel', 'slug,channel_key', []],
             'jobs' => ['active_dedupe', 'active_dedupe_key', []],
+            'notifications' => ['active_dedupe', 'active_dedupe_key', []],
         ];
         foreach ($keys as $name => [$key, $columns, $obsolete]) {
             $table = OSH_Plugin::table($name);
@@ -333,6 +334,25 @@ final class OSH_Upgrades
         $mismatch = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE status IN ('pending','running','unknown') AND dedupe_key <> '' AND (active_dedupe_key IS NULL OR active_dedupe_key <> dedupe_key)");
         if ($mismatch > 0) {
             throw new RuntimeException('job dedupe active');
+        }
+    }
+
+    /** v1.12.0: durable resumable background tasks and queued automation notifications. */
+    private static function taskQueue(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $tasks = OSH_Plugin::table('tasks');
+        $notifications = OSH_Plugin::table('notifications');
+        foreach (['id', 'type', 'status', 'cursor_pos', 'payload', 'processed', 'success', 'failed', 'attempts', 'next_attempt_at'] as $column) {
+            if (!in_array($column, $wpdb->get_col("SHOW COLUMNS FROM {$tasks}", 0), true)) {
+                throw new RuntimeException('task columns');
+            }
+        }
+        foreach (['rule_id', 'product_id', 'channel_key', 'recipient', 'status', 'attempts', 'next_attempt_at', 'active_dedupe_key'] as $column) {
+            if (!in_array($column, $wpdb->get_col("SHOW COLUMNS FROM {$notifications}", 0), true)) {
+                throw new RuntimeException('notification columns');
+            }
         }
     }
 

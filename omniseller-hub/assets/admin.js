@@ -61,21 +61,71 @@
   };
   if (form) form.addEventListener('submit', window.oshPrepareBulkSelection);
 
-  // Searchable product pickers: keep every option, filter by typed text.
+  // Searchable product pickers. When the select announces bounded server
+  // search, query the AJAX endpoint (never the whole catalog) and keep the
+  // already-selected options so an edit does not drop choices.
   document.querySelectorAll('[data-osh-filter-select]').forEach(function (input) {
     var select = document.getElementById(input.getAttribute('data-osh-filter-select'));
     if (!select) return;
+    var ajaxReady = select.getAttribute('data-osh-ajax-search') === '1' && window.OSH_AJAX && window.OSH_AJAX.url && window.OSH_AJAX.product_nonce;
     var options = Array.from(select.options).map(function (option) {
       return { option: option, text: (option.textContent || '').toLowerCase() };
     });
-    input.addEventListener('input', function () {
-      var query = input.value.trim().toLowerCase();
-      var firstVisible = null;
-      options.forEach(function (entry) {
-        entry.option.hidden = query !== '' && entry.text.indexOf(query) === -1;
-        if (!entry.option.hidden && firstVisible === null) firstVisible = entry.option;
+    if (!ajaxReady) {
+      input.addEventListener('input', function () {
+        var query = input.value.trim().toLowerCase();
+        var firstVisible = null;
+        options.forEach(function (entry) {
+          entry.option.hidden = query !== '' && entry.text.indexOf(query) === -1;
+          if (!entry.option.hidden && firstVisible === null) firstVisible = entry.option;
+        });
+        if (select.selectedOptions.length === 0 && firstVisible) firstVisible.selected = true;
       });
-      if (select.selectedOptions.length === 0 && firstVisible) firstVisible.selected = true;
+      return;
+    }
+    var multiple = select.multiple;
+    var selectedValues = new Map();
+    Array.from(select.options).forEach(function (option) {
+      if (option.selected) selectedValues.set(option.value, option.textContent || '');
+    });
+    select.addEventListener('change', function () {
+      Array.from(select.options).forEach(function (option) {
+        if (option.selected) selectedValues.set(option.value, option.textContent || '');
+        else if (!multiple) selectedValues.delete(option.value);
+      });
+    });
+    var timer = null;
+    var requestSeq = 0;
+    function render(rows) {
+      var merged = new Map(selectedValues);
+      rows.forEach(function (row) { merged.set(String(row.id), String(row.name)); });
+      var current = select.value;
+      select.innerHTML = '';
+      merged.forEach(function (label, value) {
+        var option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        select.appendChild(option);
+      });
+      Array.from(select.options).forEach(function (option) {
+        option.selected = selectedValues.has(option.value) || (!multiple && option.value === current);
+      });
+      if (!multiple && !select.value && select.options.length) select.options[0].selected = true;
+    }
+    input.addEventListener('input', function () {
+      var query = input.value.trim();
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        var seq = ++requestSeq;
+        var url = window.OSH_AJAX.url + '?action=osh_product_search&nonce=' + encodeURIComponent(window.OSH_AJAX.product_nonce) + '&status=' + encodeURIComponent(select.getAttribute('data-osh-ajax-status') || 'publish') + '&term=' + encodeURIComponent(query);
+        window.fetch(url, { credentials: 'same-origin' })
+          .then(function (response) { return response.json(); })
+          .then(function (payload) {
+            if (seq !== requestSeq || !payload || !payload.success || !payload.data) return;
+            render(payload.data.products || []);
+          })
+          .catch(function () { /* keep current bounded options on network failure */ });
+      }, 250);
     });
   });
 

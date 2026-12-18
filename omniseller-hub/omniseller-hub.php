@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال کامل تلگرام و بله.
- * Version:     1.11.1
+ * Version:     1.12.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.11.1');
+define('OSH_VERSION', '1.12.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -36,6 +36,7 @@ require_once OSH_DIR . 'includes/class-osh-operations.php';
 require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
+require_once OSH_DIR . 'includes/class-osh-tasks.php';
 require_once OSH_DIR . 'includes/class-osh-utils.php';
 require_once OSH_DIR . 'includes/class-osh-reports.php';
 require_once OSH_DIR . 'includes/class-osh-tracking.php';
@@ -74,6 +75,8 @@ final class OSH_Plugin
         add_action('admin_post_osh_reconcile_job', [self::class, 'reconcileJobHandler']);
         add_action('admin_post_osh_export_price_history', [self::class, 'exportPriceHistory']);
         add_action('osh_process_batch', [OSH_Batches::class, 'process']);
+        add_action('osh_process_task', [self::class, 'processTaskHook']);
+        add_action('osh_automation_notifications', [OSH_Automation::class, 'drainNotificationQueue']);
         add_action('admin_post_osh_undo_channel_prices', [self::class, 'undoChannelPricesHandler']);
         add_action('admin_post_osh_save_campaign', [self::class, 'saveCampaign']);
         add_action('admin_post_osh_apply_campaign', [self::class, 'applyCampaignHandler']);
@@ -117,6 +120,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_sync_retry_jobs', [self::class, 'syncRetryJobsHandler']);
         add_action('admin_post_osh_sync_recover', [self::class, 'syncRecoverHandler']);
         add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
+        add_action('wp_ajax_osh_product_search', [self::class, 'ajaxProductSearch']);
         add_action('admin_post_osh_preview_bale', [self::class, 'previewBale']);
         add_action('admin_post_osh_publish_telegram', [self::class, 'publishTelegram']);
         add_action('admin_post_osh_publish_bale', [self::class, 'publishBale']);
@@ -131,6 +135,7 @@ final class OSH_Plugin
         add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
         add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
         add_action('admin_init', [OSH_Batches::class, 'recover']);
+        add_action('admin_init', [OSH_Tasks::class, 'recover']);
         add_action('admin_init', [self::class, 'recoverJobs']);
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
         add_action('admin_notices', [self::class, 'wooNotice']);
@@ -149,7 +154,7 @@ final class OSH_Plugin
     /** Plugin Action Scheduler hooks registered by this plugin. @return string[] */
     public static function scheduledActions(): array
     {
-        return ['osh_process_batch', 'osh_campaign_start', 'osh_campaign_end', 'osh_campaign_catchup', 'osh_run_automation', 'osh_process_job'];
+        return ['osh_process_batch', 'osh_process_task', 'osh_campaign_start', 'osh_campaign_end', 'osh_campaign_catchup', 'osh_run_automation', 'osh_process_job', 'osh_automation_notifications'];
     }
 
     /** Cancels plugin scheduled actions without touching stored store data. */
@@ -329,6 +334,40 @@ final class OSH_Plugin
             next_attempt_at datetime NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY batch_item (batch_id, product_id, variation_id), KEY batch_status (batch_id, status)
+        ) $charset;
+        CREATE TABLE {$p}tasks (
+            id varchar(40) NOT NULL,
+            type varchar(40) NOT NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            cursor_pos bigint(20) unsigned NOT NULL DEFAULT 0,
+            payload longtext NULL,
+            total int(11) NOT NULL DEFAULT 0,
+            processed int(11) NOT NULL DEFAULT 0,
+            success int(11) NOT NULL DEFAULT 0,
+            failed int(11) NOT NULL DEFAULT 0,
+            attempts int(11) NOT NULL DEFAULT 0,
+            next_attempt_at datetime NULL,
+            error text NULL,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), KEY status (status), KEY type_status (type, status)
+        ) $charset;
+        CREATE TABLE {$p}notifications (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            rule_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            channel_key varchar(64) NOT NULL DEFAULT '',
+            recipient varchar(190) NOT NULL DEFAULT '',
+            subject varchar(255) NOT NULL DEFAULT '',
+            message text NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            attempts int(11) NOT NULL DEFAULT 0,
+            next_attempt_at datetime NULL,
+            error text NULL,
+            active_dedupe_key varchar(191) NULL DEFAULT NULL,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY (id), KEY status (status), KEY rule_product (rule_id, product_id), UNIQUE KEY active_dedupe (active_dedupe_key)
         ) $charset;
         CREATE TABLE {$p}market_rates (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -802,7 +841,8 @@ final class OSH_Plugin
         wp_enqueue_script('osh-admin-js', OSH_URL . 'assets/admin.js', [], OSH_VERSION, true);
         wp_localize_script('osh-admin-js', 'OSH_AJAX', [
             'url' => admin_url('admin-ajax.php'),
-            'nonce' => wp_create_nonce('osh_batch_status')
+            'nonce' => wp_create_nonce('osh_batch_status'),
+            'product_nonce' => wp_create_nonce('osh_product_search')
         ]);
     }
 
@@ -1504,6 +1544,75 @@ final class OSH_Plugin
         self::redirect('osh-pricing', $notice, 'success', ['product_id' => $productId]);
     }
 
+    /**
+     * Bounded product picker data for admin forms. Only one page is loaded;
+     * explicit selections stay visible when editing. Additional products are
+     * found through the AJAX search endpoint instead of loading the catalog.
+     *
+     * @param int[] $include
+     * @param string[] $status
+     * @return WC_Product[]
+     */
+    private static function pickerProducts(array $include = [], array $status = ['publish'], int $limit = 100): array
+    {
+        if (!self::wooActive()) {
+            return [];
+        }
+        $limit = max(1, min(500, (int) apply_filters('osh_admin_picker_limit', $limit)));
+        $result = wc_get_products([
+            'limit' => $limit,
+            'return' => 'objects',
+            'status' => $status,
+            'orderby' => 'title',
+            'order' => 'ASC',
+            'paginate' => true,
+        ]);
+        $products = is_object($result) && isset($result->products) ? (array) $result->products : (array) $result;
+        $loaded = array_map(static fn ($product) => (int) $product->get_id(), $products);
+        $include = array_values(array_unique(array_filter(array_map('intval', $include))));
+        foreach (array_chunk($include, 100) as $chunk) {
+            $extra = wc_get_products(['include' => $chunk, 'limit' => count($chunk), 'return' => 'objects']);
+            foreach ((array) $extra as $product) {
+                if ($product instanceof WC_Product && !in_array((int) $product->get_id(), $loaded, true)) {
+                    $products[] = $product;
+                    $loaded[] = (int) $product->get_id();
+                }
+            }
+        }
+        return $products;
+    }
+
+    /** AJAX product search for bounded admin pickers (never returns the catalog). */
+    public static function ajaxProductSearch(): void
+    {
+        check_ajax_referer('osh_product_search', 'nonce');
+        if (!current_user_can(self::CAP)) {
+            wp_send_json_error(['message' => 'دسترسی مجاز نیست'], 403);
+        }
+        if (!self::wooActive()) {
+            wp_send_json_success(['products' => []]);
+        }
+        $term = sanitize_text_field(wp_unslash($_GET['term'] ?? ''));
+        $status = sanitize_key(wp_unslash($_GET['status'] ?? 'publish'));
+        $statuses = $status === 'any' ? ['publish', 'draft', 'private'] : ['publish'];
+        $limit = max(1, min(50, (int) apply_filters('osh_admin_picker_search_limit', 30)));
+        $result = wc_get_products([
+            'limit' => $limit,
+            'return' => 'objects',
+            'status' => $statuses,
+            'orderby' => 'title',
+            'order' => 'ASC',
+            'paginate' => true,
+            's' => $term,
+        ]);
+        $products = is_object($result) && isset($result->products) ? (array) $result->products : (array) $result;
+        $rows = [];
+        foreach ($products as $product) {
+            $rows[] = ['id' => (int) $product->get_id(), 'name' => $product->get_name()];
+        }
+        wp_send_json_success(['products' => $rows, 'term' => $term]);
+    }
+
     public static function pageInventory(): void
     {
         self::shell('موجودی', 'موجودی مرکزی، رزرو و هشدار کم‌موجودی', function (): void {
@@ -1517,7 +1626,7 @@ final class OSH_Plugin
                 ? $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('inventory') . ' WHERE warehouse = %s ORDER BY updated_at DESC LIMIT 50', $warehouse))
                 : $wpdb->get_results('SELECT * FROM ' . self::table('inventory') . ' ORDER BY updated_at DESC LIMIT 50');
             $warehouses = $wpdb->get_results('SELECT warehouse, SUM(qty) qty, SUM(reserved) reserved FROM ' . self::table('inventory') . ' GROUP BY warehouse');
-            $inventoryProducts = wc_get_products(['limit' => -1, 'return' => 'objects', 'status' => 'publish', 'orderby' => 'title', 'order' => 'ASC']);
+            $inventoryProducts = self::pickerProducts();
             $low = wc_get_products(['limit' => 12, 'return' => 'objects', 'stock_status' => 'instock', 'orderby' => 'meta_value_num', 'meta_key' => '_stock', 'order' => 'ASC']);
             $ledgerRows = $wpdb->get_results('SELECT * FROM ' . self::table('stock_ledger') . ' ORDER BY id DESC LIMIT 25');
             $ledgerLabels = ['opening' => 'افتتاحیه', 'sync' => 'همگام‌سازی', 'woo_stock_sync' => 'تغییر ووکامرس', 'repair' => 'اصلاح مغایرت', 'adjust' => 'تعدیل', 'reserve' => 'رزرو', 'release' => 'آزادسازی'];
@@ -1546,7 +1655,7 @@ final class OSH_Plugin
                 <input type="hidden" name="action" value="osh_adjust_inventory">
                 <input type="search" class="osh-search" placeholder="جست‌وجوی محصول…" data-osh-filter-select="osh-inventory-product">
                 <div class="osh-fields">
-                    <label>محصول<select id="osh-inventory-product" name="product_id"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                    <label>محصول<select id="osh-inventory-product" name="product_id" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
                     <label>شناسه تنوع (اختیاری)<input type="number" name="variation_id" min="0" value="0"></label>
                     <label>انبار<input type="text" name="warehouse" value="main" maxlength="64"></label>
                     <label>تغییر تعداد (+/-)<input type="number" name="delta" value="1" step="1" required></label>
@@ -1559,7 +1668,7 @@ final class OSH_Plugin
                 <input type="hidden" name="action" value="osh_set_allocation">
                 <input type="search" class="osh-search" placeholder="جست‌وجوی محصول…" data-osh-filter-select="osh-allocation-product">
                 <div class="osh-fields">
-                    <label>محصول<select id="osh-allocation-product" name="product_id"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                    <label>محصول<select id="osh-allocation-product" name="product_id" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
                     <label>شناسه تنوع (اختیاری)<input type="number" name="variation_id" min="0" value="0"></label>
                     <label>کانال<select name="channel"><?php foreach ($channelRows as $channelRow) : ?><option value="<?php echo esc_attr($channelRow->channel_key); ?>"><?php echo esc_html($channelRow->label); ?></option><?php endforeach; ?></select></label>
                     <label>سهم موجودی<input type="number" name="allocated" min="0" value="1" required></label>
@@ -1845,7 +1954,7 @@ final class OSH_Plugin
             if ($source !== '' && isset(OSH_Orders::SOURCES[$source])) {
                 $args['meta_query'] = [['key' => '_osh_order_source', 'value' => $source, 'compare' => '=']];
             }
-            $manualProducts = wc_get_products(['limit' => -1, 'return' => 'objects', 'status' => 'publish', 'orderby' => 'title', 'order' => 'ASC']);
+            $manualProducts = self::pickerProducts();
             $result = wc_get_orders($args);
             $holdMap = [];
             if ($result->orders) {
@@ -1883,7 +1992,7 @@ final class OSH_Plugin
                         <label>منبع<select name="source"><option value="phone">تلفنی</option><option value="in_person">حضوری</option><option value="other">سایر</option></select></label>
                         <label>نام مشتری<input type="text" name="customer" maxlength="120"></label>
                         <label>تلفن<input type="tel" name="phone" maxlength="30" dir="ltr"></label>
-                        <label>محصول<select id="osh-manual-product" name="product_id"><?php foreach ($manualProducts as $manualProduct) : ?><option value="<?php echo esc_attr($manualProduct->get_id()); ?>"><?php echo esc_html($manualProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                        <label>محصول<select id="osh-manual-product" name="product_id" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($manualProducts as $manualProduct) : ?><option value="<?php echo esc_attr($manualProduct->get_id()); ?>"><?php echo esc_html($manualProduct->get_name()); ?></option><?php endforeach; ?></select></label>
                         <label>شناسه تنوع (اختیاری)<input type="number" name="variation_id" min="0" value="0"></label>
                         <label>تعداد<input type="number" name="qty" min="1" value="1" required></label>
                         <label>وضعیت<select name="status"><option value="pending">در انتظار پرداخت</option><option value="processing">در حال انجام (کاهش موجودی)</option><option value="completed">تکمیل‌شده</option></select></label>
@@ -2083,7 +2192,7 @@ final class OSH_Plugin
         $channel = self::channel($key);
         $settings = $channel ? (json_decode((string) $channel->settings, true) ?: []) : [];
         $status = $connector->status();
-        $products = self::wooActive() ? wc_get_products(['limit' => -1, 'return' => 'objects', 'status' => 'publish', 'orderby' => 'title', 'order' => 'ASC']) : [];
+        $products = self::pickerProducts();
         $templates = OSH_Templates::forChannel($key);
         $defaultTemplate = OSH_Templates::defaultFor($key);
         $preview = get_transient('osh_' . $key . '_preview_' . get_current_user_id());
@@ -2123,7 +2232,7 @@ final class OSH_Plugin
                     <input type="hidden" name="action" value="osh_preview_<?php echo esc_attr($key); ?>">
                     <input type="search" class="osh-search" placeholder="جست‌وجوی محصول…" data-osh-filter-select="<?php echo esc_attr('osh-channel-product-' . $key); ?>">
                     <div class="osh-fields">
-                        <label>محصول برای انتشار<select id="<?php echo esc_attr('osh-channel-product-' . $key); ?>" name="product_id"><?php foreach ($products as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?></option><?php endforeach; ?></select></label>
+                        <label>محصول برای انتشار<select id="<?php echo esc_attr('osh-channel-product-' . $key); ?>" name="product_id" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($products as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?></option><?php endforeach; ?></select></label>
                         <label>قالب این پیام<select name="template_id"><option value="0">قالب پیش‌فرض کانال<?php echo $defaultTemplate ? ' (' . esc_html($defaultTemplate->name) . ')' : ''; ?></option><?php foreach ($templates as $template) : ?><option value="<?php echo esc_attr($template->id); ?>"><?php echo esc_html($template->name); ?></option><?php endforeach; ?></select></label>
                     </div>
                     <button class="button button-secondary">پیش‌نمایش و بررسی آمادگی</button>
@@ -2176,7 +2285,7 @@ final class OSH_Plugin
         $preview = get_transient('osh_template_preview_' . get_current_user_id());
         $channelLabels = ['' => 'مشترک (تلگرام و بله)', 'telegram' => 'فقط تلگرام', 'bale' => 'فقط بله'];
         $omitLabels = ['description' => 'توضیح کامل', 'attributes' => 'ویژگی‌ها', 'short_description' => 'توضیح کوتاه', 'hashtags' => 'هشتگ‌ها', 'campaign_name' => 'نام کمپین', 'campaign_end' => 'پایان کمپین'];
-        $products = self::wooActive() ? wc_get_products(['limit' => -1, 'return' => 'objects', 'status' => ['publish', 'draft', 'private'], 'orderby' => 'title', 'order' => 'ASC']) : [];
+        $products = self::pickerProducts([], ['publish', 'draft', 'private']);
         self::shell('قالب‌های انتشار', 'متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن', function () use ($editing, $editId, $body, $name, $scope, $active, $preview, $channelLabels, $omitLabels, $products): void {
             ?>
             <section class="osh-panel">
@@ -2234,7 +2343,7 @@ final class OSH_Plugin
                     <label>متن قالب<textarea name="body" rows="10" required maxlength="<?php echo esc_attr(OSH_Templates::MAX_BODY); ?>"><?php echo esc_textarea($body); ?></textarea></label>
                     <input type="search" class="osh-search" placeholder="جست‌وجوی محصول نمونه…" data-osh-filter-select="osh-template-product">
                     <div class="osh-fields">
-                        <label>محصول نمونه برای پیش‌نمایش<select id="osh-template-product" name="product_id"><?php foreach ($products as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?><?php echo $tp->get_status() !== 'publish' ? ' (' . esc_html($tp->get_status()) . ')' : ''; ?></option><?php endforeach; ?></select></label>
+                        <label>محصول نمونه برای پیش‌نمایش<select id="osh-template-product" name="product_id" data-osh-ajax-search="1" data-osh-ajax-status="any"><?php foreach ($products as $tp) : ?><option value="<?php echo esc_attr($tp->get_id()); ?>"><?php echo esc_html($tp->get_name()); ?><?php echo $tp->get_status() !== 'publish' ? ' (' . esc_html($tp->get_status()) . ')' : ''; ?></option><?php endforeach; ?></select></label>
                         <label>کانال پیش‌نمایش<select name="preview_channel"><option value="telegram">تلگرام</option><option value="bale">بله</option></select></label>
                     </div>
                     <div class="osh-inline">
@@ -3038,40 +3147,93 @@ final class OSH_Plugin
         return $checks;
     }
 
+    /** Runs one bounded chunk for a durable task type. */
+    public static function runTask(string $type, array $payload, int $cursor, int $limit): array
+    {
+        return match ($type) {
+            'channel_rules' => self::taskChannelRules($payload, $cursor, $limit),
+            'undo_channel' => self::taskUndoChannel($payload, $cursor, $limit),
+            'undo_price' => self::taskUndoPrice($payload, $cursor, $limit),
+            'campaign_sync' => self::taskCampaignSync($payload, $cursor, $limit),
+            'automation_rule' => OSH_Automation::processRuleTask($payload, $cursor, $limit),
+            'notification_drain' => OSH_Automation::processNotificationTask($payload, $cursor, $limit),
+            default => ['done' => true, 'processed' => 0, 'success' => 0, 'failed' => 0, 'error' => 'نوع کار ناشناخته است'],
+        };
+    }
+
+    /** Scheduled worker for generic durable tasks. */
+    public static function processTaskHook($id): void
+    {
+        $id = is_string($id) ? $id : '';
+        if ($id === '') {
+            return;
+        }
+        $task = OSH_Tasks::get($id);
+        if (!$task) {
+            return;
+        }
+        if ((string) $task->type === 'automation_rule') {
+            OSH_Automation::resumeTask($id);
+            return;
+        }
+        OSH_Tasks::process($id);
+    }
+
     /**
-     * Recomputes channel prices with predictable rule precedence:
-     * product rule > category rule > general rule, then priority desc, then id desc.
-     * Variations are priced independently from their parent.
+     * One keyset page of published products priced by active channel rules.
+     * The cursor is the last processed product ID and is persisted by OSH_Tasks.
      */
-    public static function applyChannelRules(bool $dryRun = false, int $limit = 0): array
+    private static function taskChannelRules(array $payload, int $cursor, int $limit): array
     {
         global $wpdb;
         if (!self::wooActive()) {
-            return ['rules' => 0, 'updated' => 0, 'rows' => [], 'error' => 'ووکامرس فعال نیست'];
+            return ['done' => true, 'processed' => 0, 'success' => 0, 'failed' => 0, 'error' => 'ووکامرس فعال نیست'];
         }
-        $rules = $wpdb->get_results('SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1 ORDER BY priority DESC, id DESC');
-        $batchId = 'ch_' . gmdate('YmdHis') . '_' . wp_generate_password(4, false);
+        $batchId = (string) ($payload['batch_id'] ?? '');
+        $dryRun = !empty($payload['dry_run']);
+        $rules = $wpdb->get_results('SELECT * FROM ' . self::table('price_rules') . ' WHERE active = 1 ORDER BY priority DESC, id DESC') ?: [];
         $channels = array_values(array_unique(array_column($rules, 'channel_key')));
+        $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+            "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish' AND ID > %d ORDER BY ID ASC LIMIT %d",
+            $cursor,
+            max(1, min(200, $limit))
+        )));
+        $state = [
+            'batch_id' => $batchId,
+            'updated' => (int) ($payload['updated'] ?? 0),
+            'skipped' => (int) ($payload['skipped'] ?? 0),
+            'products' => (int) ($payload['products'] ?? 0),
+            'rules' => count($rules),
+            'truncated' => false,
+        ];
+        if (!$ids) {
+            if (!$dryRun && empty($payload['finalized'])) {
+                update_option('osh_last_channel_batch_id', $batchId, false);
+                self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $state['updated']]);
+                $state['finalized'] = true;
+            }
+            return ['done' => true, 'processed' => 0, 'success' => 0, 'failed' => 0, 'cursor' => $cursor, 'state' => $state, 'total' => $state['products']];
+        }
+        $campaignOwned = [];
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        $ownedRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT cp.product_id, cp.variation_id, cp.channel_key FROM " . self::table('channel_prices') . " cp
+             INNER JOIN " . self::table('campaigns') . " c ON c.id = cp.owner_id
+             WHERE cp.owner_type = 'campaign' AND c.status = 'running' AND cp.product_id IN ({$placeholders})",
+            ...$ids
+        )) ?: [];
+        foreach ($ownedRows as $ownedRow) {
+            $campaignOwned[(int) $ownedRow->product_id . ':' . (int) $ownedRow->variation_id . ':' . $ownedRow->channel_key] = true;
+        }
         $rows = [];
         $updated = 0;
         $skipped = 0;
-        $campaignOwned = [];
-        foreach ($wpdb->get_results(
-            'SELECT cp.product_id, cp.variation_id, cp.channel_key FROM ' . self::table('channel_prices') . ' cp
-             INNER JOIN ' . self::table('campaigns') . " c ON c.id = cp.owner_id
-             WHERE cp.owner_type = 'campaign' AND c.status = 'running'"
-        ) as $ownedRow) {
-            $campaignOwned[(int) $ownedRow->product_id . ':' . (int) $ownedRow->variation_id . ':' . $ownedRow->channel_key] = true;
-        }
-        $processed = 0;
-        $page = 1;
-        do {
-            $result = wc_get_products(['limit' => 100, 'page' => $page, 'return' => 'objects', 'status' => 'publish', 'paginate' => true]);
-            foreach ($result->products as $product) {
-                if ($limit > 0 && $processed >= $limit) {
-                    break 2;
-                }
-                $processed++;
+        $previewLimit = max(1, (int) apply_filters('osh_channel_preview_limit', 1000));
+        foreach ($ids as $productId) {
+            $product = wc_get_product($productId);
+            if (!$product) {
+                continue;
+            }
             $targets = [];
             if ($product->is_type('variable')) {
                 foreach ($product->get_children() as $variationId) {
@@ -3083,14 +3245,14 @@ final class OSH_Plugin
             } else {
                 $targets[] = [$product, 0, $product->get_name()];
             }
-            $categoryIds = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'ids']);
+            $categoryIds = wp_get_post_terms($productId, 'product_cat', ['fields' => 'ids']);
             foreach ($targets as [$item, $variationId, $label]) {
                 $base = (float) $item->get_regular_price();
                 if ($base <= 0) {
                     continue;
                 }
                 foreach ($channels as $channel) {
-                    $winner = self::winningRule($rules, $channel, $product->get_id(), $categoryIds);
+                    $winner = self::winningRule($rules, $channel, $productId, $categoryIds);
                     if (!$winner) {
                         continue;
                     }
@@ -3104,27 +3266,33 @@ final class OSH_Plugin
                         (int) $winner->product_id ? 'محصول' : ((int) $winner->category_id ? 'دسته‌بندی' : 'عمومی'),
                         $winner->priority
                     );
-                    $rows[] = ['label' => $label, 'channel' => $channel, 'base' => $base, 'price' => $price, 'rule' => (int) $winner->id, 'reason' => $reason, 'skip' => isset($campaignOwned[$product->get_id() . ':' . $variationId . ':' . $channel]) ? 'کمپین فعال مالک قیمت این کانال است' : ''];
-                    if (isset($campaignOwned[$product->get_id() . ':' . $variationId . ':' . $channel])) {
+                    $owned = isset($campaignOwned[$productId . ':' . $variationId . ':' . $channel]);
+                    if ($dryRun) {
+                        if (count($rows) < $previewLimit) {
+                            $rows[] = ['label' => $label, 'channel' => $channel, 'base' => $base, 'price' => $price, 'rule' => (int) $winner->id, 'reason' => $reason, 'skip' => $owned ? 'کمپین فعال مالک قیمت این کانال است' : ''];
+                        } elseif (!$state['truncated']) {
+                            $state['truncated'] = true;
+                        }
+                    }
+                    if ($owned) {
                         $skipped++;
                         continue;
                     }
                     if (!$dryRun) {
-                        $existingPrice = self::channelPrice($product->get_id(), $channel, $variationId);
+                        $existingPrice = self::channelPrice($productId, $channel, $variationId);
                         if ($existingPrice !== null && abs($existingPrice - $price) < 0.009) {
-                            $existingRow = self::channelPriceRow($product->get_id(), $channel, $variationId);
+                            $existingRow = self::channelPriceRow($productId, $channel, $variationId);
                             if (!$existingRow || $existingRow->owner_type !== 'rule' || (int) $existingRow->owner_id !== (int) $winner->id) {
-                                // Keep idempotency (no duplicate history) while clearing legacy or stale ownership.
                                 $wpdb->update(
                                     self::table('channel_prices'),
                                     ['owner_type' => 'rule', 'owner_id' => (int) $winner->id, 'rule_id' => (int) $winner->id, 'updated_at' => current_time('mysql')],
-                                    ['product_id' => $product->get_id(), 'variation_id' => $variationId, 'channel_key' => $channel]
+                                    ['product_id' => $productId, 'variation_id' => $variationId, 'channel_key' => $channel]
                                 );
                             }
                             continue;
                         }
                         $wpdb->replace(self::table('channel_prices'), [
-                            'product_id' => $product->get_id(),
+                            'product_id' => $productId,
                             'variation_id' => $variationId,
                             'channel_key' => $channel,
                             'price' => $price,
@@ -3139,7 +3307,7 @@ final class OSH_Plugin
                             'user_id' => get_current_user_id(),
                             'channel_key' => $channel,
                             'rule_id' => (int) $winner->id,
-                            'product_id' => $product->get_id(),
+                            'product_id' => $productId,
                             'variation_id' => $variationId,
                             'old_price' => $existingPrice ?? 0,
                             'new_price' => $price,
@@ -3149,15 +3317,308 @@ final class OSH_Plugin
                     }
                 }
             }
-            }
-            $maxPages = (int) ($result->max_num_pages ?? 1);
-            $page++;
-        } while ($page <= $maxPages && $page <= 1000);
-        if (!$dryRun) {
-            update_option('osh_last_channel_batch_id', $batchId, false);
-            self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $updated]);
         }
-        return ['rules' => count($rules), 'updated' => $updated, 'skipped' => $skipped, 'rows' => $rows, 'batchId' => $batchId];
+        $state['updated'] += $updated;
+        $state['skipped'] += $skipped;
+        $state['products'] += count($ids);
+        $done = count($ids) < max(1, min(200, $limit));
+        if (!empty($payload['max_products']) && $state['products'] >= (int) $payload['max_products']) {
+            $done = true;
+        }
+        if ($done && !$dryRun && empty($payload['finalized'])) {
+            update_option('osh_last_channel_batch_id', $batchId, false);
+            self::audit('channel_rules_applied', 'channel_price', 0, ['rules' => count($rules), 'updated' => $state['updated']]);
+            $state['finalized'] = true;
+        }
+        return [
+            'done' => $done,
+            'cursor' => (int) end($ids),
+            'processed' => count($ids),
+            'success' => $updated,
+            'failed' => $skipped,
+            'state' => $state,
+            'delta' => ['updated' => $updated, 'skipped' => $skipped, 'products' => count($ids), 'rules' => count($rules), 'rows' => $rows],
+            'total' => $state['products'],
+        ];
+    }
+
+    /** One descending keyset page of a channel-price batch undo. */
+    private static function taskUndoChannel(array $payload, int $cursor, int $limit): array
+    {
+        global $wpdb;
+        $batchId = (string) ($payload['batch_id'] ?? '');
+        $history = self::table('price_history');
+        $prices = self::table('channel_prices');
+        $limit = max(1, min(200, $limit));
+        $total = isset($payload['total']) ? (int) $payload['total'] : null;
+        if ($total === null) {
+            $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$history} WHERE batch_id = %s AND status = 'applied'", $batchId));
+        }
+        $sql = "SELECT * FROM {$history} WHERE batch_id = %s AND status = 'applied'";
+        $args = [$batchId];
+        if ($cursor > 0) {
+            $sql .= ' AND id < %d';
+            $args[] = $cursor;
+        }
+        $sql .= ' ORDER BY id DESC LIMIT %d';
+        $args[] = $limit;
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$args)) ?: [];
+        $restored = 0;
+        $skipped = 0;
+        $lastId = $cursor;
+        $priceMap = [];
+        if ($rows) {
+            $productIds = array_values(array_unique(array_map(static fn ($row) => (int) $row->product_id, $rows)));
+            $channels = array_values(array_unique(array_map(static fn ($row) => (string) $row->channel_key, $rows)));
+            $productPlaceholders = implode(',', array_fill(0, count($productIds), '%d'));
+            $channelPlaceholders = implode(',', array_fill(0, count($channels), '%s'));
+            $currentRows = $wpdb->get_results($wpdb->prepare(
+                "SELECT * FROM {$prices} WHERE product_id IN ({$productPlaceholders}) AND channel_key IN ({$channelPlaceholders})",
+                ...array_merge($productIds, $channels)
+            )) ?: [];
+            foreach ($currentRows as $currentRow) {
+                $priceMap[(int) $currentRow->product_id . ':' . (int) $currentRow->variation_id . ':' . $currentRow->channel_key] = $currentRow;
+            }
+        }
+        $skippedIds = [];
+        $restoredIds = [];
+        foreach ($rows as $row) {
+            $lastId = (int) $row->id;
+            $currentRow = $priceMap[(int) $row->product_id . ':' . (int) $row->variation_id . ':' . $row->channel_key] ?? null;
+            $current = $currentRow === null ? null : (float) $currentRow->price;
+            if ($current === null || abs($current - (float) $row->new_price) > 0.009 || ($currentRow && $currentRow->owner_type === 'campaign')) {
+                $skipped++;
+                $skippedIds[] = (int) $row->id;
+                continue;
+            }
+            if ((float) $row->old_price > 0) {
+                $wpdb->replace($prices, [
+                    'product_id' => (int) $row->product_id,
+                    'variation_id' => (int) $row->variation_id,
+                    'channel_key' => $row->channel_key,
+                    'price' => (float) $row->old_price,
+                    'rule_id' => 0,
+                    'owner_type' => 'manual',
+                    'owner_id' => 0,
+                    'updated_at' => current_time('mysql')
+                ]);
+                $priceMap[(int) $row->product_id . ':' . (int) $row->variation_id . ':' . $row->channel_key] = (object) ['price' => (float) $row->old_price, 'owner_type' => 'manual'];
+            } else {
+                $wpdb->delete($prices, ['product_id' => (int) $row->product_id, 'variation_id' => (int) $row->variation_id, 'channel_key' => $row->channel_key]);
+                unset($priceMap[(int) $row->product_id . ':' . (int) $row->variation_id . ':' . $row->channel_key]);
+            }
+            $restored++;
+            $restoredIds[] = (int) $row->id;
+        }
+        foreach (['skipped' => $skippedIds, 'undone' => $restoredIds] as $newStatus => $ids) {
+            if (!$ids) {
+                continue;
+            }
+            $idPlaceholders = implode(',', array_fill(0, count($ids), '%d'));
+            $wpdb->query($wpdb->prepare("UPDATE {$history} SET status = %s WHERE id IN ({$idPlaceholders})", $newStatus, ...$ids));
+        }
+        $done = count($rows) < $limit;
+        $state = [
+            'batch_id' => $batchId,
+            'total' => $total,
+            'restored' => (int) ($payload['restored'] ?? 0) + $restored,
+            'skipped' => (int) ($payload['skipped'] ?? 0) + $skipped,
+        ];
+        return [
+            'done' => $done,
+            'cursor' => $lastId,
+            'processed' => count($rows),
+            'success' => $restored,
+            'failed' => $skipped,
+            'state' => $state,
+            'delta' => ['restored' => $restored, 'skipped' => $skipped, 'total' => $total],
+            'total' => $total,
+        ];
+    }
+
+    /** One descending keyset page of a WooCommerce regular-price batch undo. */
+    private static function taskUndoPrice(array $payload, int $cursor, int $limit): array
+    {
+        global $wpdb;
+        $batchId = (string) ($payload['batch_id'] ?? '');
+        $history = self::table('price_history');
+        $limit = max(1, min(200, $limit));
+        $total = isset($payload['total']) ? (int) $payload['total'] : null;
+        if ($total === null) {
+            $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$history} WHERE batch_id = %s AND status = 'applied'", $batchId));
+        }
+        $sql = "SELECT * FROM {$history} WHERE batch_id = %s AND status = 'applied'";
+        $args = [$batchId];
+        if ($cursor > 0) {
+            $sql .= ' AND id < %d';
+            $args[] = $cursor;
+        }
+        $sql .= ' ORDER BY id DESC LIMIT %d';
+        $args[] = $limit;
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$args)) ?: [];
+        $restored = 0;
+        $skipped = 0;
+        $lastId = $cursor;
+        foreach ($rows as $row) {
+            $lastId = (int) $row->id;
+            $item = (int) $row->variation_id ? wc_get_product((int) $row->variation_id) : wc_get_product((int) $row->product_id);
+            if (!$item) {
+                $wpdb->update($history, ['status' => 'missing'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                $skipped++;
+                continue;
+            }
+            $current = (float) $item->get_regular_price();
+            if (abs($current - (float) $row->new_price) > 0.009) {
+                $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
+                $skipped++;
+                continue;
+            }
+            $item->set_regular_price((string) $row->old_price);
+            $item->save();
+            $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
+            $restored++;
+        }
+        $done = count($rows) < $limit;
+        $state = [
+            'batch_id' => $batchId,
+            'total' => $total,
+            'restored' => (int) ($payload['restored'] ?? 0) + $restored,
+            'skipped' => (int) ($payload['skipped'] ?? 0) + $skipped,
+        ];
+        return [
+            'done' => $done,
+            'cursor' => $lastId,
+            'processed' => count($rows),
+            'success' => $restored,
+            'failed' => $skipped,
+            'state' => $state,
+            'delta' => ['restored' => $restored, 'skipped' => $skipped, 'total' => $total],
+            'total' => $total,
+        ];
+    }
+
+    /**
+     * Queues channel sync jobs for one campaign in keyset pages. Explicit
+     * campaign selections are processed first, then category products.
+     */
+    private static function taskCampaignSync(array $payload, int $cursor, int $limit): array
+    {
+        global $wpdb;
+        $campaignId = (int) ($payload['campaign_id'] ?? 0);
+        $phase = (string) ($payload['phase'] ?? 'explicit');
+        $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $campaignId));
+        if (!$campaign) {
+            return ['done' => true, 'processed' => 0, 'success' => 0, 'failed' => 0, 'state' => ['phase' => 'done']];
+        }
+        $limit = max(1, min(200, $limit));
+        $queued = 0;
+        if ($phase === 'explicit') {
+            $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+                'SELECT DISTINCT product_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d AND product_id > %d ORDER BY product_id ASC LIMIT %d',
+                $campaignId,
+                $cursor,
+                $limit
+            )));
+            foreach ($ids as $productId) {
+                self::queueChannelSync($productId);
+                $queued++;
+            }
+            $done = count($ids) < $limit;
+            if ($done) {
+                if ((int) $campaign->category_id > 0) {
+                    return ['done' => false, 'cursor' => 0, 'processed' => count($ids), 'success' => $queued, 'failed' => 0, 'state' => ['phase' => 'category', 'queued' => (int) ($payload['queued'] ?? 0) + $queued], 'delta' => ['queued' => $queued]];
+                }
+                return ['done' => true, 'cursor' => 0, 'processed' => count($ids), 'success' => $queued, 'failed' => 0, 'state' => ['phase' => 'done', 'queued' => (int) ($payload['queued'] ?? 0) + $queued], 'delta' => ['queued' => $queued]];
+            }
+            return ['done' => false, 'cursor' => (int) end($ids), 'processed' => count($ids), 'success' => $queued, 'failed' => 0, 'state' => ['phase' => 'explicit', 'queued' => (int) ($payload['queued'] ?? 0) + $queued], 'delta' => ['queued' => $queued]];
+        }
+        $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+            "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+             WHERE p.post_type = 'product' AND p.post_status = 'publish'
+               AND tt.taxonomy = 'product_cat' AND tt.term_id = %d AND p.ID > %d
+             ORDER BY p.ID ASC LIMIT %d",
+            (int) $campaign->category_id,
+            $cursor,
+            $limit
+        )));
+        foreach ($ids as $productId) {
+            self::queueChannelSync($productId);
+            $queued++;
+        }
+        $done = count($ids) < $limit;
+        return [
+            'done' => $done,
+            'cursor' => $done ? 0 : (int) end($ids),
+            'processed' => count($ids),
+            'success' => $queued,
+            'failed' => 0,
+            'state' => ['phase' => $done ? 'done' : 'category', 'queued' => (int) ($payload['queued'] ?? 0) + $queued],
+            'delta' => ['queued' => $queued],
+        ];
+    }
+
+    /**
+     * Recomputes channel prices with predictable rule precedence:
+     * product rule > category rule > general rule, then priority desc, then id desc.
+     * Variations are priced independently from their parent.
+     */
+    public static function applyChannelRules(bool $dryRun = false, int $limit = 0): array
+    {
+        global $wpdb;
+        if (!self::wooActive()) {
+            return ['rules' => 0, 'updated' => 0, 'rows' => [], 'error' => 'ووکامرس فعال نیست'];
+        }
+        $ruleCount = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('price_rules') . ' WHERE active = 1');
+        $batchId = 'ch_' . gmdate('YmdHis') . '_' . wp_generate_password(4, false);
+        // Product loads are keyset-paged in bounded chunks; catalog APIs keep 'paginate' => true.
+        if ($dryRun) {
+            $rows = [];
+            $skipped = 0;
+            $products = 0;
+            $cursor = 0;
+            $payload = ['batch_id' => $batchId, 'dry_run' => true, 'updated' => 0, 'skipped' => 0, 'products' => 0];
+            $previewLimit = max(1, (int) apply_filters('osh_channel_preview_limit', 1000));
+            $maxPages = max(1, (int) apply_filters('osh_channel_max_pages', 1000));
+            $pages = 0;
+            do {
+                $chunk = self::taskChannelRules($payload, $cursor, 100);
+                $pages++;
+                $rows = array_merge($rows, (array) ($chunk['delta']['rows'] ?? []));
+                $skipped += (int) ($chunk['delta']['skipped'] ?? 0);
+                $products += (int) ($chunk['delta']['products'] ?? 0);
+                $cursor = (int) ($chunk['cursor'] ?? 0);
+                $payload['skipped'] = $skipped;
+                $payload['products'] = $products;
+                if ($limit > 0 && count($rows) >= $limit) {
+                    $rows = array_slice($rows, 0, $limit);
+                    break;
+                }
+            } while (empty($chunk['done']) && count($rows) < $previewLimit && $pages < $maxPages);
+            if (count($rows) >= $previewLimit) {
+                $rows = array_slice($rows, 0, $previewLimit);
+            }
+            return ['rules' => $ruleCount, 'updated' => 0, 'skipped' => $skipped, 'rows' => $rows, 'batchId' => $batchId];
+        }
+        $payload = ['batch_id' => $batchId, 'dry_run' => false, 'updated' => 0, 'skipped' => 0, 'products' => 0];
+        if ($limit > 0) {
+            $payload['max_products'] = $limit;
+        }
+        $taskId = OSH_Tasks::enqueue('channel_rules', $payload, 0);
+        if ($taskId === '') {
+            return ['rules' => $ruleCount, 'updated' => 0, 'skipped' => 0, 'rows' => [], 'batchId' => $batchId, 'error' => 'ثبت کار پس‌زمینه ناموفق بود.'];
+        }
+        $drain = OSH_Tasks::drain($taskId, 10000, 100);
+        $task = OSH_Tasks::get($taskId);
+        $state = $task ? (json_decode((string) $task->payload, true) ?: []) : [];
+        return [
+            'rules' => $ruleCount,
+            'updated' => (int) ($state['updated'] ?? 0),
+            'skipped' => (int) ($state['skipped'] ?? 0),
+            'rows' => [],
+            'batchId' => $batchId,
+        ];
     }
 
     /** Highest specificity rule that matches a channel, product and its categories. */
@@ -3204,38 +3665,19 @@ final class OSH_Plugin
     /** Restores one channel-price batch, never overwriting newer changes. */
     public static function undoChannelBatch(string $batchId): array
     {
-        global $wpdb;
-        $history = self::table('price_history');
-        $prices = self::table('channel_prices');
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$history} WHERE batch_id = %s AND status = 'applied' ORDER BY id DESC", $batchId));
-        $restored = 0;
-        $skipped = 0;
-        foreach ($rows as $row) {
-            $currentRow = self::channelPriceRow((int) $row->product_id, $row->channel_key, (int) $row->variation_id);
-            $current = $currentRow === null ? null : (float) $currentRow->price;
-            if ($current === null || abs($current - (float) $row->new_price) > 0.009 || ($currentRow && $currentRow->owner_type === 'campaign')) {
-                $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
-                $skipped++;
-                continue;
-            }
-            if ((float) $row->old_price > 0) {
-                $wpdb->replace($prices, [
-                    'product_id' => (int) $row->product_id,
-                    'variation_id' => (int) $row->variation_id,
-                    'channel_key' => $row->channel_key,
-                    'price' => (float) $row->old_price,
-                    'rule_id' => 0,
-                    'owner_type' => 'manual',
-                    'owner_id' => 0,
-                    'updated_at' => current_time('mysql')
-                ]);
-            } else {
-                $wpdb->delete($prices, ['product_id' => (int) $row->product_id, 'variation_id' => (int) $row->variation_id, 'channel_key' => $row->channel_key]);
-            }
-            $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
-            $restored++;
+        $taskId = OSH_Tasks::enqueue('undo_channel', ['batch_id' => $batchId], 0);
+        if ($taskId === '') {
+            return ['batch' => $batchId, 'restored' => 0, 'skipped' => 0, 'total' => 0, 'error' => 'ثبت کار بازگردانی ناموفق بود.'];
         }
-        return ['batch' => $batchId, 'restored' => $restored, 'skipped' => $skipped, 'total' => count($rows)];
+        OSH_Tasks::drain($taskId, 10000, 100);
+        $task = OSH_Tasks::get($taskId);
+        $state = $task ? (json_decode((string) $task->payload, true) ?: []) : [];
+        return [
+            'batch' => $batchId,
+            'restored' => (int) ($state['restored'] ?? 0),
+            'skipped' => (int) ($state['skipped'] ?? 0),
+            'total' => (int) ($state['total'] ?? 0),
+        ];
     }
 
     public static function undoChannelPricesHandler(): void
@@ -3474,28 +3916,11 @@ final class OSH_Plugin
         if (!$campaign) {
             return;
         }
-        $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
-            'SELECT DISTINCT product_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d AND product_id > 0',
-            $campaignId
-        )));
-        if ((int) $campaign->category_id > 0) {
-            $term = get_term((int) $campaign->category_id, 'product_cat');
-            if ($term && !is_wp_error($term)) {
-                $categoryIds = get_posts([
-                    'post_type' => 'product',
-                    'post_status' => 'publish',
-                    'fields' => 'ids',
-                    'numberposts' => -1,
-                    'tax_query' => [['taxonomy' => 'product_cat', 'field' => 'term_id', 'terms' => [(int) $campaign->category_id]]],
-                ]);
-                $ids = array_merge($ids, array_map('intval', (array) $categoryIds));
-            }
+        // Enqueue only: the sync worker runs outside the campaign engine lock.
+        if (OSH_Tasks::findActive('campaign_sync', '"campaign_id":' . (int) $campaignId . ',') !== null) {
+            return;
         }
-        foreach (array_unique($ids) as $productId) {
-            if ($productId > 0) {
-                self::queueChannelSync($productId);
-            }
-        }
+        OSH_Tasks::enqueue('campaign_sync', ['campaign_id' => (int) $campaignId, 'phase' => 'explicit', 'queued' => 0], 0);
     }
 
     public static function publishTelegram(): void
@@ -3656,11 +4081,19 @@ final class OSH_Plugin
         }
 
         $rows = [];
-        $pending = [];
+        $batchId = $dryRun ? '' : OSH_Batches::begin('price');
+        if (!$dryRun && $batchId === '') {
+            return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => 'ثبت عملیات گروهی ناموفق بود.'];
+        }
+        $queued = 0;
         $page = 1;
+        $maxPages = max(1, (int) apply_filters('osh_price_max_pages', 1000));
+        $previewLimit = max(1, (int) apply_filters('osh_price_preview_limit', 500));
+        $truncated = false;
         do {
             $args['page'] = $page;
             $result = wc_get_products($args);
+            $pagePending = [];
             foreach ($result->products as $product) {
                 $targets = [];
                 if ($product->is_type('variable')) {
@@ -3690,29 +4123,33 @@ final class OSH_Plugin
                     if ($sale !== '' && $sale !== null && (float) $sale > $new) {
                         $skip = 'قیمت حراج بالاتر از قیمت جدید است';
                     }
-                    $delta = OSH_Pricing::deltaPercent($old, $new);
-                    $rows[] = ['id' => $parentId, 'variation_id' => $variationId, 'name' => $label, 'old' => $old, 'new' => $new, 'delta' => $delta, 'skip' => $skip];
+                    if (count($rows) < $previewLimit) {
+                        $delta = OSH_Pricing::deltaPercent($old, $new);
+                        $rows[] = ['id' => $parentId, 'variation_id' => $variationId, 'name' => $label, 'old' => $old, 'new' => $new, 'delta' => $delta, 'skip' => $skip];
+                    } elseif (!$truncated) {
+                        $truncated = true;
+                    }
                     if ($dryRun || $skip !== '' || abs($new - $old) < 0.009) {
                         continue;
                     }
-                    $pending[] = ['product_id' => $parentId, 'variation_id' => $variationId, 'new_price' => $new];
+                    $pagePending[] = ['product_id' => $parentId, 'variation_id' => $variationId, 'new_price' => $new];
                 }
             }
-            $maxPages = (int) ($result->max_num_pages ?? 1);
+            if (!$dryRun && $pagePending) {
+                $queued += OSH_Batches::append($batchId, $pagePending);
+            }
+            $totalPages = (int) ($result->max_num_pages ?? 1);
             $page++;
-        } while ($page <= $maxPages && $page <= 1000);
+        } while ($page <= $totalPages && $page <= $maxPages);
 
         if ($dryRun) {
-            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0];
+            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'truncated' => $truncated];
         }
-        if (!$pending) {
+        $batchId = OSH_Batches::finish($batchId);
+        if ($batchId === '') {
             return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'error' => 'تغییری برای اعمال نبود.'];
         }
-        $batchId = OSH_Batches::create('price', $pending);
-        if ($batchId === '') {
-            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'error' => 'ثبت عملیات گروهی ناموفق بود.'];
-        }
-        return ['batchId' => $batchId, 'rows' => $rows, 'applied' => false, 'queued' => count($pending)];
+        return ['batchId' => $batchId, 'rows' => $rows, 'applied' => false, 'queued' => $queued, 'truncated' => $truncated || $page > $maxPages];
     }
 
     /** Validates a category filter: 0 means all; any non-zero ID must be a real product_cat term. */
@@ -3814,25 +4251,30 @@ final class OSH_Plugin
                 return;
             }
             $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true]);
-            $products = wc_get_products(['limit' => -1, 'return' => 'objects', 'status' => 'publish', 'orderby' => 'title', 'order' => 'ASC']);
-            $campaigns = $wpdb->get_results('SELECT * FROM ' . self::table('campaigns') . ' ORDER BY id DESC');
-            $channels = $wpdb->get_results('SELECT channel_key, label FROM ' . self::table('channels') . ' ORDER BY id');
-            $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
             $editId = (int) ($_GET['campaign_id'] ?? 0);
             $editing = $editId ? $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $editId)) : null;
             $editingProducts = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT product_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d', $editing->id))) : [];
             $editingChannels = $editing ? array_map('trim', explode(',', (string) $editing->channels)) : ['woocommerce'];
             $editingVariations = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT variation_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d AND variation_id > 0', $editing->id))) : [];
-            if ($editingProducts) {
-                $loadedIds = array_map(static fn ($loaded) => $loaded->get_id(), $products);
-                foreach (array_chunk(array_map('intval', $editingProducts), 100) as $productChunk) {
-                    foreach (wc_get_products(['include' => $productChunk, 'limit' => count($productChunk), 'return' => 'objects']) as $extraProduct) {
-                        if (!in_array($extraProduct->get_id(), $loadedIds, true)) {
-                            $products[] = $extraProduct;
-                        }
-                    }
-                }
-            }
+            $products = self::pickerProducts($editingProducts);
+            $campaignPage = max(1, (int) ($_GET['campaign_page'] ?? 1));
+            $campaignPageSize = max(1, min(200, (int) apply_filters('osh_campaign_list_page_size', 50)));
+            $campaignTotal = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('campaigns'));
+            $campaignPages = max(1, (int) ceil($campaignTotal / $campaignPageSize));
+            $campaignPage = min($campaignPage, $campaignPages);
+            $campaigns = $wpdb->get_results($wpdb->prepare(
+                'SELECT * FROM ' . self::table('campaigns') . ' ORDER BY id DESC LIMIT %d OFFSET %d',
+                $campaignPageSize,
+                ($campaignPage - 1) * $campaignPageSize
+            )) ?: [];
+            $activeCampaigns = $wpdb->get_results('SELECT * FROM ' . self::table('campaigns') . " WHERE status IN ('running','scheduled') ORDER BY id DESC LIMIT 500") ?: [];
+            $calendarCampaigns = $wpdb->get_results($wpdb->prepare(
+                'SELECT * FROM ' . self::table('campaigns') . ' WHERE status <> %s AND end_at >= %s ORDER BY start_at ASC LIMIT 200',
+                'cancelled',
+                wp_date('Y-m-d 00:00:00')
+            )) ?: [];
+            $channels = $wpdb->get_results('SELECT channel_key, label FROM ' . self::table('channels') . ' ORDER BY id');
+            $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
             $availableVariations = [];
             foreach ($products as $campaignProduct) {
                 if (!$campaignProduct->is_type('variable')) {
@@ -3846,16 +4288,23 @@ final class OSH_Plugin
                 }
             }
             $counts = [];
-            foreach ($wpdb->get_results('SELECT campaign_id, COUNT(*) n FROM ' . self::table('campaign_products') . ' GROUP BY campaign_id') as $row) {
-                $counts[(int) $row->campaign_id] = (int) $row->n;
+            $displayedCampaignIds = array_map(static fn ($row) => (int) $row->id, $campaigns);
+            if ($displayedCampaignIds) {
+                $countPlaceholders = implode(',', array_fill(0, count($displayedCampaignIds), '%d'));
+                foreach ($wpdb->get_results($wpdb->prepare(
+                    'SELECT campaign_id, COUNT(*) n FROM ' . self::table('campaign_products') . " WHERE campaign_id IN ({$countPlaceholders}) GROUP BY campaign_id",
+                    ...$displayedCampaignIds
+                )) as $row) {
+                    $counts[(int) $row->campaign_id] = (int) $row->n;
+                }
             }
             $statusLabels = ['draft' => 'پیش‌نویس', 'scheduled' => 'زمان‌بندی‌شده', 'running' => 'فعال', 'blocked' => 'مسدود (تداخل)', 'ended' => 'پایان‌یافته', 'cancelled' => 'لغوشده'];
-            $conflictMap = OSH_Campaigns::conflictMap($campaigns);
+            $conflictMap = OSH_Campaigns::conflictMap(array_merge($campaigns, $activeCampaigns));
             $calendarDays = [];
             for ($dayOffset = 0; $dayOffset < 30; $dayOffset++) {
                 $day = wp_date('Y-m-d', strtotime("+{$dayOffset} days"));
                 $names = [];
-                foreach ($campaigns as $row) {
+                foreach ($calendarCampaigns as $row) {
                     if ($row->status === 'cancelled') {
                         continue;
                     }
@@ -3895,7 +4344,7 @@ final class OSH_Plugin
                         </div>
                         <input type="search" class="osh-search" placeholder="جست‌وجوی محصول…" data-osh-filter-select="osh-campaign-products">
                         <div class="osh-fields">
-                            <label class="osh-wide">محصولات (چندتایی)<select id="osh-campaign-products" name="products[]" multiple size="8"><?php foreach ($products as $campaignProduct) : ?><option value="<?php echo esc_attr($campaignProduct->get_id()); ?>" <?php selected(in_array($campaignProduct->get_id(), $editingProducts, true)); ?>><?php echo esc_html($campaignProduct->get_name()); ?></option><?php endforeach; ?></select></label>
+                            <label class="osh-wide">محصولات (چندتایی)<select id="osh-campaign-products" name="products[]" multiple size="8" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($products as $campaignProduct) : ?><option value="<?php echo esc_attr($campaignProduct->get_id()); ?>" <?php selected(in_array($campaignProduct->get_id(), $editingProducts, true)); ?>><?php echo esc_html($campaignProduct->get_name()); ?></option><?php endforeach; ?></select></label>
                             <label class="osh-wide">تنوع‌های خاص (اختیاری؛ اگر انتخاب شوند فقط همان‌ها مشمول‌اند)<select name="variations[]" multiple size="5"><?php foreach ($availableVariations as $availableVariation) : ?><option value="<?php echo esc_attr($availableVariation['pair']); ?>" <?php selected(in_array((int) explode(':', $availableVariation['pair'])[1], $editingVariations, true)); ?>><?php echo esc_html($availableVariation['label']); ?></option><?php endforeach; ?></select></label>
                             <label>کانال‌ها<select name="channels[]" multiple size="3"><?php foreach ($channels as $channel) : ?><option value="<?php echo esc_attr($channel->channel_key); ?>" <?php selected(in_array($channel->channel_key, $editingChannels, true)); ?>><?php echo esc_html($channel->label); ?></option><?php endforeach; ?></select></label>
                         </div>
@@ -3987,6 +4436,14 @@ final class OSH_Plugin
                     </tr>
                 <?php endforeach; ?>
                 </tbody></table>
+                <?php if ($campaignPages > 1) : ?>
+                    <div class="osh-inline">
+                        <?php for ($pageNumber = 1; $pageNumber <= $campaignPages; $pageNumber++) : ?>
+                            <a class="button<?php echo $pageNumber === $campaignPage ? ' button-primary' : ''; ?>" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'campaign_page' => $pageNumber], admin_url('admin.php'))); ?>"><?php echo esc_html(number_format_i18n($pageNumber)); ?></a>
+                        <?php endfor; ?>
+                        <span class="muted"><?php echo esc_html(sprintf('%s کمپین', number_format_i18n($campaignTotal))); ?></span>
+                    </div>
+                <?php endif; ?>
             </section>
 
             <section class="osh-panel">
@@ -4292,50 +4749,129 @@ final class OSH_Plugin
     }
 
     /** Safety net: applies due campaigns and closes expired ones even if the queue is not running. */
+    /**
+     * Cron/admin catch-up: applies due campaigns, retries blocked ones and
+     * closes expired ones. Runs under one advisory lock and walks the whole
+     * keyset in bounded pages with per-campaign error isolation, so one broken
+     * campaign cannot stop the rest or be silently skipped by a LIMIT.
+     */
     public static function catchUpCampaigns(): void
     {
         if (!self::wooActive()) {
             return;
         }
         global $wpdb;
-        $table = self::table('campaigns');
-        $now = current_time('mysql');
-        $due = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE status = 'scheduled' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
-        foreach ($due as $campaign) {
-            $result = OSH_Campaigns::apply((int) $campaign->id);
-            if (empty($result['ok'])) {
-                if (!empty($result['conflict'])) {
-                    $wpdb->update($table, ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
-                }
-                self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_apply', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال خودکار کمپین ناموفق بود.')), 0, 200)]);
-            }
-            self::audit('campaign_catchup_applied', 'campaign', (int) $campaign->id, $result);
-            self::rescheduleCampaign((int) $campaign->id);
+        $lock = OSH_DB::acquireLock('campaign_catchup', 0);
+        if ($lock === '') {
+            return;
         }
-        // Retry blocked campaigns slowly; the conflict may have ended since.
-        if (!get_transient('osh_blocked_campaign_retry')) {
-            $blocked = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE status = 'blocked' AND start_at <= %s AND end_at > %s LIMIT 3", $now, $now));
-            foreach ($blocked as $campaign) {
-                $result = OSH_Campaigns::apply((int) $campaign->id);
-                self::audit('campaign_blocked_retry', 'campaign', (int) $campaign->id, $result);
-                self::rescheduleCampaign((int) $campaign->id);
-            }
-            set_transient('osh_blocked_campaign_retry', 1, 5 * MINUTE_IN_SECONDS);
-        }
-        // Expired scheduled/blocked campaigns are auto-closed; any applied state is restored safely.
-        $expired = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE status IN ('running','scheduled','blocked') AND end_at <= %s ORDER BY (status = 'running') DESC, id ASC LIMIT 3", $now));
-        foreach ($expired as $campaign) {
-            if (in_array($campaign->status, ['scheduled', 'blocked'], true) && !OSH_Campaigns::hasAppliedState((int) $campaign->id)) {
-                $result = OSH_Campaigns::expireUnapplied($campaign, 'catchup_expired');
-                self::audit('campaign_catchup_expired', 'campaign', (int) $campaign->id, $result);
-            } else {
-                $result = OSH_Campaigns::end((int) $campaign->id, 'ended');
-                if (empty($result['ok'])) {
-                    self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_end', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان خودکار کمپین ناموفق بود.')), 0, 200)]);
+        try {
+            $table = self::table('campaigns');
+            $pageSize = max(1, min(200, (int) apply_filters('osh_campaign_catchup_page_size', 50)));
+            $maxPages = max(1, (int) apply_filters('osh_campaign_catchup_max_pages', 200));
+            $deadline = microtime(true) + max(1, (int) apply_filters('osh_campaign_catchup_budget', 20));
+
+            // 1. Due scheduled campaigns.
+            $cursor = 0;
+            for ($page = 0; $page < $maxPages && microtime(true) < $deadline; $page++) {
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT * FROM {$table} WHERE status = 'scheduled' AND start_at <= %s AND end_at > %s AND id > %d ORDER BY id ASC LIMIT %d",
+                    current_time('mysql'),
+                    current_time('mysql'),
+                    $cursor,
+                    $pageSize
+                )) ?: [];
+                if (!$rows) {
+                    break;
                 }
-                self::audit('campaign_catchup_ended', 'campaign', (int) $campaign->id, $result);
+                foreach ($rows as $campaign) {
+                    $cursor = max($cursor, (int) $campaign->id);
+                    try {
+                        $result = OSH_Campaigns::apply((int) $campaign->id);
+                        if (empty($result['ok'])) {
+                            if (!empty($result['conflict'])) {
+                                $wpdb->update($table, ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => (int) $campaign->id]);
+                            }
+                            self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_apply', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'اعمال خودکار کمپین ناموفق بود.')), 0, 200)]);
+                        }
+                        self::audit('campaign_catchup_applied', 'campaign', (int) $campaign->id, $result);
+                        self::rescheduleCampaign((int) $campaign->id);
+                    } catch (Throwable $error) {
+                        self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_apply', 'error' => mb_substr(sanitize_text_field($error->getMessage()), 0, 200), 'isolated' => true]);
+                    }
+                }
+                if (count($rows) < $pageSize) {
+                    break;
+                }
             }
-            self::rescheduleCampaign((int) $campaign->id);
+
+            // 2. Retry blocked campaigns slowly; the conflict may have ended since.
+            if (!get_transient('osh_blocked_campaign_retry')) {
+                $cursor = 0;
+                for ($page = 0; $page < $maxPages && microtime(true) < $deadline; $page++) {
+                    $rows = $wpdb->get_results($wpdb->prepare(
+                        "SELECT * FROM {$table} WHERE status = 'blocked' AND start_at <= %s AND end_at > %s AND id > %d ORDER BY id ASC LIMIT %d",
+                        current_time('mysql'),
+                        current_time('mysql'),
+                        $cursor,
+                        $pageSize
+                    )) ?: [];
+                    if (!$rows) {
+                        break;
+                    }
+                    foreach ($rows as $campaign) {
+                        $cursor = max($cursor, (int) $campaign->id);
+                        try {
+                            $result = OSH_Campaigns::apply((int) $campaign->id);
+                            self::audit('campaign_blocked_retry', 'campaign', (int) $campaign->id, $result);
+                            self::rescheduleCampaign((int) $campaign->id);
+                        } catch (Throwable $error) {
+                            self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_retry', 'error' => mb_substr(sanitize_text_field($error->getMessage()), 0, 200), 'isolated' => true]);
+                        }
+                    }
+                    if (count($rows) < $pageSize) {
+                        break;
+                    }
+                }
+                set_transient('osh_blocked_campaign_retry', 1, 5 * MINUTE_IN_SECONDS);
+            }
+
+            // 3. Expired scheduled/blocked/running campaigns are auto-closed; applied state is restored safely.
+            $cursor = 0;
+            for ($page = 0; $page < $maxPages && microtime(true) < $deadline; $page++) {
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT * FROM {$table} WHERE status IN ('running','scheduled','blocked') AND end_at <= %s AND id > %d ORDER BY id ASC LIMIT %d",
+                    current_time('mysql'),
+                    $cursor,
+                    $pageSize
+                )) ?: [];
+                if (!$rows) {
+                    break;
+                }
+                foreach ($rows as $campaign) {
+                    $cursor = max($cursor, (int) $campaign->id);
+                    try {
+                        if (in_array($campaign->status, ['scheduled', 'blocked'], true) && !OSH_Campaigns::hasAppliedState((int) $campaign->id)) {
+                            $result = OSH_Campaigns::expireUnapplied($campaign, 'catchup_expired');
+                            self::audit('campaign_catchup_expired', 'campaign', (int) $campaign->id, $result);
+                        } else {
+                            $result = OSH_Campaigns::end((int) $campaign->id, 'ended');
+                            if (empty($result['ok'])) {
+                                self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_end', 'error' => mb_substr(sanitize_text_field((string) ($result['error'] ?? 'پایان خودکار کمپین ناموفق بود.')), 0, 200)]);
+                            }
+                            self::audit('campaign_catchup_ended', 'campaign', (int) $campaign->id, $result);
+                        }
+                        self::rescheduleCampaign((int) $campaign->id);
+                    } catch (Throwable $error) {
+                        self::audit('campaign_failed', 'campaign', (int) $campaign->id, ['phase' => 'catchup_expire', 'error' => mb_substr(sanitize_text_field($error->getMessage()), 0, 200), 'isolated' => true]);
+                    }
+                }
+                if (count($rows) < $pageSize) {
+                    break;
+                }
+            }
+        } finally {
+            OSH_DB::releaseLock($lock);
         }
     }
 
@@ -5234,30 +5770,19 @@ final class OSH_Plugin
      */
     public static function undoPriceBatch(string $batchId): array
     {
-        global $wpdb;
-        $history = self::table('price_history');
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$history} WHERE batch_id = %s AND status = 'applied' ORDER BY id DESC", $batchId));
-        $restored = 0;
-        $skipped = 0;
-        foreach ($rows as $row) {
-            $item = (int) $row->variation_id ? wc_get_product((int) $row->variation_id) : wc_get_product((int) $row->product_id);
-            if (!$item) {
-                $wpdb->update($history, ['status' => 'missing'], ['id' => (int) $row->id], ['%s'], ['%d']);
-                $skipped++;
-                continue;
-            }
-            $current = (float) $item->get_regular_price();
-            if (abs($current - (float) $row->new_price) > 0.009) {
-                $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
-                $skipped++;
-                continue;
-            }
-            $item->set_regular_price((string) $row->old_price);
-            $item->save();
-            $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
-            $restored++;
+        $taskId = OSH_Tasks::enqueue('undo_price', ['batch_id' => $batchId], 0);
+        if ($taskId === '') {
+            return ['batch' => $batchId, 'restored' => 0, 'skipped' => 0, 'total' => 0, 'error' => 'ثبت کار بازگردانی ناموفق بود.'];
         }
-        return ['batch' => $batchId, 'restored' => $restored, 'skipped' => $skipped, 'total' => count($rows)];
+        OSH_Tasks::drain($taskId, 10000, 100);
+        $task = OSH_Tasks::get($taskId);
+        $state = $task ? (json_decode((string) $task->payload, true) ?: []) : [];
+        return [
+            'batch' => $batchId,
+            'restored' => (int) ($state['restored'] ?? 0),
+            'skipped' => (int) ($state['skipped'] ?? 0),
+            'total' => (int) ($state['total'] ?? 0),
+        ];
     }
 
     public static function adjustInventory(): void

@@ -16,7 +16,7 @@ if (get_option('osh_delete_data_on_uninstall') !== 'yes') {
 }
 
 global $wpdb;
-$oshHooks = ['osh_process_batch', 'osh_campaign_start', 'osh_campaign_end', 'osh_campaign_catchup', 'osh_run_automation', 'osh_process_job'];
+$oshHooks = ['osh_process_batch', 'osh_process_task', 'osh_campaign_start', 'osh_campaign_end', 'osh_campaign_catchup', 'osh_run_automation', 'osh_process_job', 'osh_automation_notifications'];
 
 // Unschedule plugin actions via API when Action Scheduler is loaded.
 if (function_exists('as_unschedule_all_actions')) {
@@ -49,7 +49,7 @@ if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $oshActions)) === $oshA
     }
 }
 
-foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'stock_ledger', 'price_rules', 'channel_prices', 'price_history', 'rules', 'campaigns', 'campaign_products', 'batches', 'batch_items', 'market_rates', 'product_market', 'channel_allocations', 'channel_product_state', 'templates'] as $table) {
+foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'stock_ledger', 'price_rules', 'channel_prices', 'price_history', 'rules', 'campaigns', 'campaign_products', 'batches', 'batch_items', 'tasks', 'notifications', 'market_rates', 'product_market', 'channel_allocations', 'channel_product_state', 'templates'] as $table) {
     $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}osh_{$table}");
 }
 foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_last_price_batch', 'osh_last_batch_id', 'osh_last_channel_batch_id', 'osh_currency_rates', 'osh_automation_interval', 'osh_delete_data_on_uninstall', 'osh_campaign_ownership_policies', 'osh_telegram_verification', 'osh_bale_verification', 'osh_last_channel_owner_backfill', 'osh_legacy_ambiguous_jobs_marked', 'osh_template_cta', 'osh_template_default_telegram', 'osh_template_default_bale'] as $option) {

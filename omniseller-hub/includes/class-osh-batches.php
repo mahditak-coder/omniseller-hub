@@ -59,6 +59,73 @@ final class OSH_Batches
         return $id;
     }
 
+    /**
+     * Starts a streaming batch whose items are appended page by page. This
+     * keeps memory bounded by one catalog chunk instead of the whole catalog.
+     */
+    public static function begin(string $type): string
+    {
+        global $wpdb;
+        $id = 'bt_' . gmdate('YmdHis') . '_' . wp_generate_password(5, false);
+        $now = current_time('mysql');
+        $inserted = $wpdb->insert(OSH_Plugin::table('batches'), [
+            'id' => $id, 'type' => $type, 'status' => 'building', 'total' => 0,
+            'success' => 0, 'failed' => 0, 'message' => '', 'created_at' => $now, 'updated_at' => $now,
+            'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()), 'actor_id' => get_current_user_id()
+        ], ['%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d']);
+        return $inserted ? $id : '';
+    }
+
+    /** Appends one bounded page of items. Duplicate tuples are ignored. */
+    public static function append(string $id, array $rows): int
+    {
+        global $wpdb;
+        if ($id === '') {
+            return 0;
+        }
+        $now = current_time('mysql');
+        $added = 0;
+        $seen = [];
+        foreach ($rows as $row) {
+            $key = (int) $row['product_id'] . ':' . (int) ($row['variation_id'] ?? 0);
+            if (isset($seen[$key]) || (float) $row['new_price'] <= 0) {
+                continue;
+            }
+            $seen[$key] = true;
+            $suppress = $wpdb->suppress_errors(true);
+            $inserted = $wpdb->insert(OSH_Plugin::table('batch_items'), [
+                'batch_id' => $id, 'product_id' => (int) $row['product_id'],
+                'variation_id' => (int) ($row['variation_id'] ?? 0), 'new_price' => (float) $row['new_price'],
+                'status' => 'pending', 'attempts' => 0, 'updated_at' => $now
+            ], ['%s', '%d', '%d', '%f', '%s', '%d', '%s']);
+            $wpdb->suppress_errors($suppress);
+            if ($inserted) {
+                $added++;
+            }
+        }
+        return $added;
+    }
+
+    /** Finalizes a streaming batch and schedules processing. Returns '' when empty. */
+    public static function finish(string $id): string
+    {
+        global $wpdb;
+        if ($id === '') {
+            return '';
+        }
+        $items = OSH_Plugin::table('batch_items');
+        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$items} WHERE batch_id = %s", $id));
+        if ($total < 1) {
+            $wpdb->delete(OSH_Plugin::table('batches'), ['id' => $id], ['%s']);
+            return '';
+        }
+        $wpdb->update(OSH_Plugin::table('batches'), [
+            'status' => 'pending', 'total' => $total, 'updated_at' => current_time('mysql')
+        ], ['id' => $id], ['%s', '%d', '%s'], ['%s']);
+        self::schedule($id);
+        return $id;
+    }
+
     /** Queues exactly one follow-up chunk; duplicates are suppressed. */
     public static function schedule(string $id, int $delay = 1): void
     {
@@ -331,6 +398,8 @@ final class OSH_Batches
                 $recovered[] = $id;
             }
         }
+        // A request that died while building a streaming batch leaves no runnable items.
+        $wpdb->query($wpdb->prepare("UPDATE {$table} SET status = 'failed', message = %s, updated_at = %s WHERE status = 'building' AND updated_at < %s", 'ساخت دسته نیمه‌کاره ماند؛ دوباره اجرا کنید.', current_time('mysql'), $staleBefore));
         $rescheduled = [];
         foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM {$table} WHERE status = 'pending' AND updated_at < %s LIMIT 20", wp_date('Y-m-d H:i:s', time() - 300))) as $id) {
             self::schedule($id);
