@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.12.0';
+    public const VERSION = '1.13.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue', '1.13.0' => 'queryPerformance'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -334,6 +334,36 @@ final class OSH_Upgrades
         $mismatch = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE status IN ('pending','running','unknown') AND dedupe_key <> '' AND (active_dedupe_key IS NULL OR active_dedupe_key <> dedupe_key)");
         if ($mismatch > 0) {
             throw new RuntimeException('job dedupe active');
+        }
+    }
+
+    /** v1.13.0: composite indexes for campaign evidence and date-range reports. */
+    private static function queryPerformance(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $expected = [
+            'audit' => ['campaign_lookup' => 'object_type,action,object_id'],
+            'price_history' => ['campaign_lookup' => 'rule_id,batch_id,status', 'created_at' => 'created_at'],
+            'jobs' => ['created_at' => 'created_at'],
+            'batches' => ['created_at' => 'created_at'],
+        ];
+        foreach ($expected as $name => $keys) {
+            $table = OSH_Plugin::table($name);
+            $actual = [];
+            foreach ($wpdb->get_results("SHOW INDEX FROM {$table}") ?: [] as $index) {
+                $keyName = (string) $index->Key_name;
+                if (isset($keys[$keyName])) {
+                    $actual[$keyName][(int) $index->Seq_in_index] = (string) $index->Column_name;
+                }
+            }
+            foreach ($keys as $keyName => $columns) {
+                $indexColumns = $actual[$keyName] ?? [];
+                ksort($indexColumns);
+                if (implode(',', $indexColumns) !== $columns) {
+                    throw new RuntimeException('performance index');
+                }
+            }
         }
     }
 

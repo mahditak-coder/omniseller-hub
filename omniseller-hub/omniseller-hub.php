@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال کامل تلگرام و بله.
- * Version:     1.12.0
+ * Version:     1.13.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.12.0');
+define('OSH_VERSION', '1.13.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -241,7 +241,7 @@ final class OSH_Plugin
             object_type varchar(64) NOT NULL,
             object_id bigint(20) unsigned NOT NULL DEFAULT 0,
             details longtext NULL,
-            PRIMARY KEY (id), KEY created_at (created_at), KEY action (action)
+            PRIMARY KEY (id), KEY created_at (created_at), KEY action (action), KEY campaign_lookup (object_type, action, object_id)
         ) $charset;
         CREATE TABLE {$p}jobs (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -259,7 +259,7 @@ final class OSH_Plugin
             actor_id bigint(20) unsigned NOT NULL DEFAULT 0,
             dedupe_key varchar(191) NOT NULL DEFAULT '',
             active_dedupe_key varchar(191) NULL DEFAULT NULL,
-            PRIMARY KEY (id), KEY status (status), KEY channel_key (channel_key), KEY correlation_id (correlation_id), KEY dedupe_key (dedupe_key), UNIQUE KEY active_dedupe (active_dedupe_key)
+            PRIMARY KEY (id), KEY status (status), KEY channel_key (channel_key), KEY correlation_id (correlation_id), KEY dedupe_key (dedupe_key), KEY created_at (created_at), UNIQUE KEY active_dedupe (active_dedupe_key)
         ) $charset;
         CREATE TABLE {$p}inventory (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -332,7 +332,7 @@ final class OSH_Plugin
             updated_at datetime NOT NULL,
             correlation_id varchar(64) NOT NULL DEFAULT '',
             actor_id bigint(20) unsigned NOT NULL DEFAULT 0,
-            PRIMARY KEY (id), KEY status (status), KEY correlation_id (correlation_id)
+            PRIMARY KEY (id), KEY status (status), KEY correlation_id (correlation_id), KEY created_at (created_at)
         ) $charset;
         CREATE TABLE {$p}batch_items (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -412,7 +412,7 @@ final class OSH_Plugin
             old_price decimal(18,2) NOT NULL DEFAULT 0,
             new_price decimal(18,2) NOT NULL DEFAULT 0,
             status varchar(20) NOT NULL DEFAULT 'applied',
-            PRIMARY KEY (id), KEY batch_id (batch_id), KEY product_id (product_id)
+            PRIMARY KEY (id), KEY batch_id (batch_id), KEY product_id (product_id), KEY campaign_lookup (rule_id, batch_id, status), KEY created_at (created_at)
         ) $charset;
         CREATE TABLE {$p}reservations (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
