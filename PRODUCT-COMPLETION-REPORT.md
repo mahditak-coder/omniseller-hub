@@ -42,14 +42,14 @@
 ## ۳. کاهش فایل اصلی و ماژول‌های استخراج‌شده
 
 - `omniseller-hub.php` از **6,143 خط** (پس از i18n و پیش از بازآرایی) به **1,871 خط** کاهش یافت؛ حدود **69.5٪ کوچک‌تر** (نسبت به 6,073 خط نسخه 1.15.0 اولیه نیز ~69.2٪ کمتر).
-- **7 کلاس مستقل** استخراج شد و **142 متد** به آن‌ها منتقل شد (به‌علاوه wrapperهای نازک عمومی روی `OSH_Plugin` برای حفظ API/هوک‌ها):
+- **7 کلاس مستقل** استخراج شد و **139 متد** به آن‌ها منتقل شد (به‌علاوه 1 helper جدید Audit در `OSH_Queue`؛ مجموع 140 متد در ماژول‌ها) و wrapperهای نازک عمومی روی `OSH_Plugin` برای حفظ API/هوک‌ها باقی ماند:
   1. `OSH_Admin_UI` — 13 متد
   2. `OSH_Admin_Products` — 35 متد
   3. `OSH_Admin_Campaigns` — 16 متد
   4. `OSH_Admin_Reports` — 7 متد
   5. `OSH_Admin_Channels` — 26 متد
   6. `OSH_Admin_Operations` — 24 متد
-  7. `OSH_Queue` — 18 متد
+  7. `OSH_Queue` — 18 متد منتقل‌شده + 1 متد جدید `auditChannelOutcome`
 - قرارداد `OSH_Connector_Contract`/`OSH_Messaging_Connector`/`OSH_Connector_Registry` و نام هوک‌ها/اکشن‌ها/فیلترها و امضای متدهای عمومی حفظ شد. هر `admin_post_osh_*` همچنان در wrapper خود `guard()` مستقیم یا از طریق helper محافظت‌شده دارد.
 
 ## ۴. رویدادهای Audit اضافه/تکمیل‌شده
