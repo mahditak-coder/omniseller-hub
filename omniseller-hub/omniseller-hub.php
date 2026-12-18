@@ -74,9 +74,13 @@ final class OSH_Plugin
         add_action('admin_post_osh_retry_job', [self::class, 'retryJobHandler']);
         add_action('admin_post_osh_reconcile_job', [self::class, 'reconcileJobHandler']);
         add_action('admin_post_osh_export_price_history', [self::class, 'exportPriceHistory']);
-        add_action('osh_process_batch', [OSH_Batches::class, 'process']);
+        add_action('osh_process_batch', static function ($id): void {
+            OSH_Batches::process((string) $id);
+        });
         add_action('osh_process_task', [self::class, 'processTaskHook']);
-        add_action('osh_automation_notifications', [OSH_Automation::class, 'drainNotificationQueue']);
+        add_action('osh_automation_notifications', static function (): void {
+            OSH_Automation::drainNotificationQueue();
+        });
         add_action('admin_post_osh_undo_channel_prices', [self::class, 'undoChannelPricesHandler']);
         add_action('admin_post_osh_save_campaign', [self::class, 'saveCampaign']);
         add_action('admin_post_osh_apply_campaign', [self::class, 'applyCampaignHandler']);
@@ -94,7 +98,9 @@ final class OSH_Plugin
         add_action('admin_post_osh_run_rules', [self::class, 'runRules']);
         add_action('admin_post_osh_update_order', [self::class, 'updateOrder']);
         add_action('admin_post_osh_save_automation_schedule', [self::class, 'saveAutomationSchedule']);
-        add_action('osh_run_automation', [OSH_Automation::class, 'run']);
+        add_action('osh_run_automation', static function (): void {
+            OSH_Automation::run();
+        });
         add_action('woocommerce_product_set_stock', [OSH_Inventory::class, 'stockChanged']);
         add_action('woocommerce_variation_set_stock', [OSH_Inventory::class, 'stockChanged']);
         add_action('woocommerce_reduce_order_stock', [self::class, 'settleOrder'], 20);
@@ -134,9 +140,15 @@ final class OSH_Plugin
         add_action('admin_post_osh_save_product_media', [self::class, 'saveProductMedia']);
         add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
         add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
-        add_action('admin_init', [OSH_Batches::class, 'recover']);
-        add_action('admin_init', [OSH_Tasks::class, 'recover']);
-        add_action('admin_init', [self::class, 'recoverJobs']);
+        add_action('admin_init', static function (): void {
+            OSH_Batches::recover();
+        });
+        add_action('admin_init', static function (): void {
+            OSH_Tasks::recover();
+        });
+        add_action('admin_init', static function (): void {
+            self::recoverJobs();
+        });
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
         add_action('admin_notices', [self::class, 'wooNotice']);
         add_action('osh_process_job', [self::class, 'processJob']);
@@ -826,8 +838,8 @@ final class OSH_Plugin
             'osh-guide' => [self::class, 'pageGuide'],
         ];
         foreach ($hidden as $slug => $callback) {
-            add_submenu_page(null, $slug, $slug, self::CAP, $slug, $callback);
-            remove_submenu_page(null, $slug);
+            add_submenu_page('', $slug, $slug, self::CAP, $slug, $callback);
+            remove_submenu_page('', $slug);
         }
     }
 
@@ -1127,7 +1139,7 @@ final class OSH_Plugin
                     foreach ($workspaceOps['batches'] as $batchRow) {
                         $workspaceOpsRows[] = ['kind' => 'گروهی', 'ref' => 'B#' . $batchRow->id, 'status' => OSH_Operations::normalizeBatch($batchRow), 'attempts' => 0, 'at' => $batchRow->updated_at, 'error' => (string) $batchRow->message];
                     }
-                    usort($workspaceOpsRows, static fn ($a, $b) => strcmp((string) $b['at'], (string) $a['at']));
+                    array_multisort(array_column($workspaceOpsRows, 'at'), SORT_DESC, SORT_STRING, $workspaceOpsRows);
                     ?>
                     <section class="osh-panel">
                         <div class="osh-page-head">
@@ -2202,7 +2214,7 @@ final class OSH_Plugin
         ?>
         <section class="osh-panel">
             <h2>اتصال <?php echo esc_html($label); ?></h2>
-            <p class="osh-help"><?php echo $botHint; ?> و وارد کن. توکن رمزنگاری‌شده و فقط برای مدیر فروشگاه قابل مشاهده است. <span class="osh-pill <?php echo esc_attr($token ? 'ok' : 'muted'); ?>"><?php echo esc_html($token ? 'توکن ذخیره شده' : 'بدون توکن'); ?></span> <span class="osh-pill <?php echo esc_attr($status['verified'] ? 'ok' : 'muted'); ?>"><?php echo esc_html($status['detail']); ?></span></p>
+            <p class="osh-help"><?php echo wp_kses_post($botHint); ?> و وارد کن. توکن رمزنگاری‌شده و فقط برای مدیر فروشگاه قابل مشاهده است. <span class="osh-pill <?php echo esc_attr($token ? 'ok' : 'muted'); ?>"><?php echo esc_html($token ? 'توکن ذخیره شده' : 'بدون توکن'); ?></span> <span class="osh-pill <?php echo esc_attr($status['verified'] ? 'ok' : 'muted'); ?>"><?php echo esc_html($status['detail']); ?></span></p>
             <p class="osh-help">«آزمایش اتصال و دسترسی کانال» فقط اعتبار توکن و اجازه انتشار ربات در مقصد را بررسی می‌کند و به معنی ارسال پیام آزمایشی نیست.</p>
             <details class="osh-advanced"><summary>راهنمای گام‌به‌گام اتصال</summary>
                 <ol class="osh-list">
@@ -2286,7 +2298,7 @@ final class OSH_Plugin
         $channelLabels = ['' => 'مشترک (تلگرام و بله)', 'telegram' => 'فقط تلگرام', 'bale' => 'فقط بله'];
         $omitLabels = ['description' => 'توضیح کامل', 'attributes' => 'ویژگی‌ها', 'short_description' => 'توضیح کوتاه', 'hashtags' => 'هشتگ‌ها', 'campaign_name' => 'نام کمپین', 'campaign_end' => 'پایان کمپین'];
         $products = self::pickerProducts([], ['publish', 'draft', 'private']);
-        self::shell('قالب‌های انتشار', 'متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن', function () use ($editing, $editId, $body, $name, $scope, $active, $preview, $channelLabels, $omitLabels, $products): void {
+        self::shell('قالب‌های انتشار', 'متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن', function () use ($editing, $body, $name, $scope, $active, $preview, $channelLabels, $omitLabels, $products): void {
             ?>
             <section class="osh-panel">
                 <h2>قالب‌های موجود</h2>
@@ -4162,7 +4174,7 @@ final class OSH_Plugin
             return ['ok' => false, 'slug' => '', 'error' => 'دسته‌بندی انتخاب‌شده نامعتبر است.'];
         }
         $term = get_term($category, 'product_cat');
-        if (!$term || is_wp_error($term) || ($term->taxonomy ?? '') !== 'product_cat') {
+        if (!$term || is_wp_error($term) || $term->taxonomy !== 'product_cat') {
             return ['ok' => false, 'slug' => '', 'error' => 'دسته‌بندی انتخاب‌شده وجود ندارد یا از نوع دسته محصول نیست.'];
         }
         return ['ok' => true, 'slug' => (string) $term->slug, 'error' => ''];
@@ -4383,7 +4395,8 @@ final class OSH_Plugin
             $historyId = (int) ($_GET['history_id'] ?? 0);
             if ($historyId) :
                 $historyCampaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $historyId));
-                $historyRows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE 'cmp\\_%' ORDER BY id DESC LIMIT 200", $historyId));
+                $historyCampaignLike = $wpdb->esc_like('cmp_') . '%';
+                $historyRows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('price_history') . ' WHERE rule_id = %d AND batch_id LIKE %s ORDER BY id DESC LIMIT 200', $historyId, $historyCampaignLike));
                 ?>
                 <section class="osh-panel">
                     <h2>تاریخچه کمپین «<?php echo esc_html($historyCampaign->name ?? $historyId); ?>»</h2>
@@ -4677,7 +4690,8 @@ final class OSH_Plugin
         if ($campaign->status === 'running') {
             self::redirect('osh-campaigns', 'این کمپین در حال اجراست.', 'error');
         }
-        $openRows = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . self::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE 'cmp\\_%' AND status IN ('applied','pending','ending')", $id));
+        $campaignLike = $wpdb->esc_like('cmp_') . '%';
+        $openRows = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . self::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE %s AND status IN ('applied','pending','ending')", $id, $campaignLike));
         if ($openRows > 0 && $campaign->status !== 'blocked') {
             self::redirect('osh-campaigns', 'این کمپین از قبل اعمال شده است؛ اول آن را پایان بده یا بازگردانی کن.', 'error');
         }
@@ -5085,6 +5099,7 @@ final class OSH_Plugin
             $result = self::undoPriceBatch($batchId);
         } else {
             self::redirect('osh-history', 'این دسته از صفحه کمپین‌ها بازگردانی می‌شود.', 'error');
+            return;
         }
         self::audit('history_batch_undone', 'batch', 0, ['batch' => $batchId] + $result);
         self::redirect('osh-history', sprintf('بازگردانی %s: %d برگشت، %d رد شد.', $batchId, $result['restored'] ?? 0, $result['skipped'] ?? 0));
@@ -5529,6 +5544,9 @@ final class OSH_Plugin
         }
         $lines = [];
         foreach ($refund->get_items() as $item) {
+            if (!$item instanceof WC_Order_Item_Product) {
+                continue;
+            }
             $lines[] = [
                 'product_id' => (int) $item->get_product_id(),
                 'variation_id' => (int) $item->get_variation_id(),
@@ -5557,6 +5575,9 @@ final class OSH_Plugin
         $items = 0;
         $errors = [];
         foreach ($order->get_items() as $item) {
+            if (!$item instanceof WC_Order_Item_Product) {
+                continue;
+            }
             $productId = (int) $item->get_product_id();
             $variationId = (int) $item->get_variation_id();
             $lines[] = ['product_id' => $productId, 'variation_id' => $variationId, 'qty' => (int) $item->get_quantity()];

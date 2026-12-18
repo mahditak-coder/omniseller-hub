@@ -55,7 +55,7 @@ final class OSH_Allocations
                 $channel
             ));
             if ($qty + $others > $physical) {
-                throw new RuntimeException(sprintf('مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود.', $qty + $others, $physical));
+                throw new RuntimeException(esc_html(sprintf('مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود.', $qty + $others, $physical)));
             }
             if ($wpdb->replace($table, [
                 'product_id' => $productId,

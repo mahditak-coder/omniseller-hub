@@ -700,17 +700,17 @@ final class OSH_Campaigns
                                     if ($campaign->end_at) {
                                         $fresh->set_date_on_sale_to($campaign->end_at);
                                     }
-                                    $fresh->update_meta_data('_osh_campaign_id', $campaignId);
+                                    $fresh->update_meta_data('_osh_campaign_id', (string) $campaignId);
                                     $fresh->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
-                                    $fresh->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                                    $fresh->update_meta_data('_osh_campaign_strike', (string) (int) $campaign->show_strikethrough);
                                     $fresh->save();
                                     if ($variationId && empty($parentsDone[$productId])) {
                                         $parentsDone[$productId] = true;
                                         $parent = wc_get_product($productId);
                                         if ($parent) {
-                                            $parent->update_meta_data('_osh_campaign_id', $campaignId);
+                                            $parent->update_meta_data('_osh_campaign_id', (string) $campaignId);
                                             $parent->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
-                                            $parent->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                                            $parent->update_meta_data('_osh_campaign_strike', (string) (int) $campaign->show_strikethrough);
                                             $parent->save();
                                         }
                                     }
@@ -733,7 +733,7 @@ final class OSH_Campaigns
                                     $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
                                     $applied++;
                                 } elseif ($current && ($currentPrice <= 0 || abs($currentPrice - $old) <= 0.009)) {
-                                    if ($current && $current->owner_type !== '' && !($current->owner_type === 'campaign' && (int) $current->owner_id === $campaignId)) {
+                                    if ($current->owner_type !== '' && !($current->owner_type === 'campaign' && (int) $current->owner_id === $campaignId)) {
                                         $overrides[$current->owner_type . ':' . (int) $current->owner_id] = true;
                                     }
                                     do_action('osh_campaign_apply_item', $campaignId, $productId, $variationId, $channel, $batchId);
@@ -792,17 +792,17 @@ final class OSH_Campaigns
                             if ($campaign->end_at) {
                                 $item->set_date_on_sale_to($campaign->end_at);
                             }
-                            $item->update_meta_data('_osh_campaign_id', $campaignId);
+                            $item->update_meta_data('_osh_campaign_id', (string) $campaignId);
                             $item->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
-                            $item->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                            $item->update_meta_data('_osh_campaign_strike', (string) (int) $campaign->show_strikethrough);
                             $item->save();
                             if ($variationId && empty($parentsDone[$productId])) {
                                 $parentsDone[$productId] = true;
                                 $parent = wc_get_product($productId);
                                 if ($parent) {
-                                    $parent->update_meta_data('_osh_campaign_id', $campaignId);
+                                    $parent->update_meta_data('_osh_campaign_id', (string) $campaignId);
                                     $parent->update_meta_data('_osh_campaign_label', $campaign->show_label ? $campaign->name : '');
-                                    $parent->update_meta_data('_osh_campaign_strike', (int) $campaign->show_strikethrough);
+                                    $parent->update_meta_data('_osh_campaign_strike', (string) (int) $campaign->show_strikethrough);
                                     $parent->save();
                                 }
                             }

@@ -124,7 +124,7 @@ final class OSH_Tracking
         OSH_Orders::setSource($order, $channel);
         $campaign = self::campaign();
         if ($campaign > 0) {
-            $order->update_meta_data('_osh_campaign_id', $campaign);
+            $order->update_meta_data('_osh_campaign_id', (string) $campaign);
         }
     }
 
@@ -135,12 +135,12 @@ final class OSH_Tracking
         }
         $expires = time() + (self::DAYS * DAY_IN_SECONDS);
         if (function_exists('wc_setcookie')) {
-            wc_setcookie($name, $value, $expires, is_ssl(), true, 'lax');
+            wc_setcookie($name, $value, $expires, is_ssl(), true);
             return;
         }
         setcookie($name, $value, [
             'expires' => $expires,
-            'path' => COOKIEPATH ?: '/',
+            'path' => COOKIEPATH,
             'domain' => COOKIE_DOMAIN ?: '',
             'secure' => is_ssl(),
             'httponly' => true,

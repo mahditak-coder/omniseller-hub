@@ -72,7 +72,7 @@ final class OSH_Inventory
             }
             $available = self::available((int) $row->qty, (int) $row->reserved);
             if ($available < $qty - $prior) {
-                throw new RuntimeException('موجودی کافی نیست: ' . $available);
+                throw new RuntimeException('موجودی کافی نیست: ' . esc_html((string) $available));
             }
             $updated = $wpdb->update(
                 $inventory,

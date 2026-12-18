@@ -290,7 +290,7 @@ final class OSH_Media
             if (defined('IMAGETYPE_WEBP')) {
                 $allowedTypes[] = IMAGETYPE_WEBP;
             }
-            if (!is_array($info) || !in_array((int) ($info[2] ?? 0), $allowedTypes, true)) {
+            if (!is_array($info) || !in_array((int) $info[2], $allowedTypes, true)) {
                 return $fail('فایل انتخاب‌شده یک عکس واقعی JPG، PNG یا WebP نیست.');
             }
         } elseif (!self::looksLikeVideo($tmp)) {

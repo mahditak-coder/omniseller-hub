@@ -179,7 +179,7 @@ final class OSH_Tasks
         $wpdb->update($table, $update, ['id' => $id], $formats, ['%s']);
         if ($status === 'pending') {
             self::schedule($id, $delay);
-        } elseif ($status === 'done' || $status === 'failed') {
+        } else {
             self::unschedule($id);
         }
         return [
