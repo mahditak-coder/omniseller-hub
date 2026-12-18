@@ -12,6 +12,11 @@
 - `includes/class-osh-tracking.php` first-party channel attribution (UTM link, session/cookie, order meta).
 - `assets/admin.css` design system for the admin UI.
 
+## Distribution and i18n
+- Runtime package whitelist: `omniseller-hub.php`, `uninstall.php`, `readme.txt`, `LICENSE`, `includes/`, `assets/`, `languages/`. Tests, docs (`*.md`), `vendor/`, `bin/`, `dist/` and hidden files are excluded by `bin/build-plugin.sh`; the ZIP and `.sha256` are deterministic under `build/`.
+- `load_plugin_textdomain('omniseller-hub', false, dirname(plugin_basename(OSH_FILE)) . '/languages')` runs in `init()`. `bin/build-pot.php` extracts gettext calls for the `omniseller-hub` domain (menu, admin shell, shared notices, built-in guide) into `languages/omniseller-hub.pot`; `composer pot:check` enforces freshness. Most historical Persian UI strings remain hardcoded (see `docs/KNOWN_LIMITATIONS.md`).
+- Release automation lives in `.github/workflows/release.yml` (tag `v*` or manual dispatch): verify version match, run `composer check`, validate ZIP/checksum/package list, then `gh release create`. It never deploys to a server.
+
 ## Tables (prefix `wp_osh_`)
 - `channels` per-channel settings (messenger token encrypted, chat id) and status.
 - `audit` every privileged operation with user id and JSON details.
