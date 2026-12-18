@@ -1,6 +1,6 @@
 # OmniSeller Hub — چک‌لیست امنیتی (Phase 6)
 
-- **نسخه افزونه:** `1.12.0` (اسکیمای دیتابیس بدون تغییر)
+- **نسخه افزونه:** `1.13.0` (اسکیمای دیتابیس `1.13.0`؛ افزودن ایندکس‌های ترکیبی عملکردی)
 - **تاریخ بازبینی:** 2026-12-18
 - **دامنه:** کد Runtime افزونه (`omniseller-hub.php`، `uninstall.php`، `includes/`، `assets/`) و تست‌های این مخزن.
 - **ماهیت بازبینی:** خودارزیابی کد و آزمون‌های خودکار محلی؛ **جای تست نفوذ مستقل را نمی‌گیرد.**
@@ -54,11 +54,11 @@
 |---|---|
 | `bash bin/lint.sh` (syntax PHP/JS + PHPCS متمرکز) | PASS |
 | PHPStan سطح ۵ | PASS — ۰ خطا (هشدار بارگذاری turbo extension فقط محیط Termux) |
-| PHPUnit unit | PASS — 21 tests, 184 assertions |
-| PHPUnit integration (WP 7.2 / WooCommerce 11.3.2 / دیتابیس `osh_phpunit_test`) | PASS — 22 tests, 235 assertions |
+| PHPUnit unit | PASS — 27 tests, 215 assertions |
+| PHPUnit integration (WP 7.2 / WooCommerce 11.3.2 / دیتابیس `osh_phpunit_test`) | PASS — 29 tests, 389 assertions |
 | Legacy unit (۵ فایل) | PASS — ۰ شکست |
-| Legacy WP-CLI integration (۳۰ مجموعه) | PASS — ۰ شکست |
-| ساخت بسته قطعی Runtime | PASS — 30 فایل، ZIP `build/omniseller-hub-1.12.0.zip` و checksum SHA-256 هم‌خوان |
+| Legacy WP-CLI integration (۳۰ مجموعه) | PASS — ۶۰۰ بررسی، ۰ شکست |
+| ساخت بسته قطعی Runtime | PASS — 29 فایل، ZIP `build/omniseller-hub-1.13.0.zip` و checksum SHA-256 `8eaea8…cab01` هم‌خوان |
 | `phpcs --standard=WordPress --sniffs=WordPress.Security.ValidatedSanitizedInput,WordPress.Security.EscapeOutput,WordPress.Security.SafeRedirect` روی کد Runtime | PASS — ۰ خطا |
 
 ## ۴. موارد باز / BLOCKED / NOT TESTED

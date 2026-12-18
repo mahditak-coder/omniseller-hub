@@ -1,6 +1,44 @@
 # پوشش تست OmniSeller Hub
 
 
+## به‌روزرسانی فاز ۸ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.13.0)
+
+فاز ۸ عملکرد و مقیاس را تکمیل کرد: اهداف/پیش‌نمایش کمپین، پیش‌نمایش قیمت، کاتالوگ و فهرست عملیات از N+1 پاک شدند، پیش‌نمایش خشک پس از سقف ۵۰۰ ردیف متوقف می‌شود، صفحه‌بندی اهداف/پیش‌نمایش قیمت قطعی شد، ایندکس‌های ترکیبی نسخه‌دار `1.13.0` اضافه شدند، وزن ۵۰۰ بلااستفاده فونت حذف و تصاویر پیش‌نمایش Lazy شدند. اعداد Before/After در `docs/PERFORMANCE.md` ثبت شده‌اند. بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.
+
+### نتیجه اجرای محلی فاز ۸
+
+محیط: Termux، PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB محلی، نصب دورانداختنی `runtime/ci-repro` و بنچمارک جدا `osh_perf_test`.
+
+| لایه | دستور | نتیجه |
+|---|---|---|
+| Lint PHP + JS + PHPCS متمرکز | `bash bin/lint.sh` | **PASS** |
+| تحلیل ایستا PHPStan سطح ۵ با هدف PHP 8.0 | `vendor/bin/phpstan analyse --configuration=phpstan.neon.dist` | **PASS — ۰ خطا** (هشدار بارگذاری افزونه turbo فقط مربوط به محیط Termux است) |
+| بررسی نحو PHP 8.0 همه فایل‌های PHP افزونه/تست | `vendor/bin/php-parse --version=8.0` | **PASS — ۷۸ فایل، ۰ خطا** |
+| PHPUnit واحد | `vendor/bin/phpunit --configuration phpunit.xml.dist` | **PASS — ۲۷ تست، ۲۱۵ assertion** |
+| تست واحد قدیمی بدون وابستگی | `bash bin/run-legacy-unit-tests.sh` | **PASS — ۵ فایل، ۰ شکست** |
+| PHPUnit یکپارچه با کتابخانه تست WordPress | `vendor/bin/phpunit --configuration phpunit-integration.xml.dist` | **PASS — ۲۹ تست، ۳۸۹ assertion** |
+| مجموعه‌های WP-CLI (قدیمی، HPOS فعال) | `run-integration.sh` | **PASS — ۳۰ مجموعه، ۶۰۰ بررسی، ۰ شکست** |
+| بنچمارک Before/After | `osh-perf-runtime` + `osh_perf_test` | **PASS — اعداد کامل در `docs/PERFORMANCE.md`؛ `price_preview` ۴۹۰→۴۵ Query (۹۲٫۴٪−)، `campaign_targets` ۲۰٬۴۰۶→۳۰۹ Query (۸۴٪−)، `campaign_preview` ۳۳۶→۱۵ Query؛ ۰ تغییر معنایی در خروجی کمپین** |
+| ساخت بسته Runtime | `bash bin/build-plugin.sh` | **PASS — `build/omniseller-hub-1.13.0.zip`، ۲۹ فایل Runtime، ۳۳۲۴۲۰ بایت، SHA-256: `8eaea83039d7b276bc2fc0903992a416a11ce882d6e67196446ab570a46cab01`** |
+| اجرای تازه Browser/CDP | `cdp-smoke.mjs` | **BLOCKED/NOT TESTED در این محیط** — هارنس محلی CDP/headless با `ERR_CONNECTION_REFUSED`؛ تست مرورگر از ۴ وزن فونت به ۳ وزن به‌روزرسانی شد اما اجرای تازه انجام نشد |
+| CI روی Pull Request | `.github/workflows/tests.yml` | **NOT TESTED پس از این تغییرات** — push انجام نشده است |
+
+### ماتریس پوشش فاز ۸
+
+| حوزه | تست | وضعیت |
+|---|---|---|
+| Query bounds و N+1 | `PerformanceTest.php` + `PerformanceMetadataTest.php` + `test-remediation-queries.php` | PASS — ترتیب/کش/سقف Query در `targetKeys()` و `applyPriceBatch()`؛ static assertions قبلی (`osh_method_body()`، `'paginate' => true`، `osh_campaign_max_target_pages`، `osh_reconcile_page_size`، `data-osh-filter-select`) حفظ شدند |
+| ایندکس و Migration | `PerformanceTest.php` + بنچمارک `osh_perf_test` | PASS محلی — ستون‌های واقعی `SHOW INDEX` و ارتقای `1.12.0→1.13.0`؛ انتخاب ایندکس روی حجم بزرگ Production NOT TESTED |
+| دارایی‌ها و Lazy Loading | `PerformanceMetadataTest.php` + `test_admin_assets_are_conditionally_enqueued` | PASS — ۳ فونت وزن ۴۰۰/۶۰۰/۷۰۰، نبود فایل Medium، بارگذاری شرطی دارایی‌ها، `loading="lazy" decoding="async"`؛ مرورگر واقعی NOT TESTED |
+
+### محدودیت‌های فاز ۸ (صادقانه)
+
+- بنچمارک فقط روی Fixture محلی Termux/MariaDB است؛ Production، بار همزمان واقعی، Object Cache خارجی، افزونه‌های شخص ثالث، MySQL نسخه متفاوت و Core Web Vitals واقعی **NOT TESTED** است.
+- انتخاب ایندکس‌ها توسط بهینه‌ساز تضمین‌شده نیست؛ در Fixture محلی Query با `batch_id LIKE 'cmp_%'` ایندکس `batch_id` را انتخاب کرد.
+- اجرای واقعی روی حداقل نسخه‌های PHP 8.0/WordPress 6.0/WooCommerce 8.0، ارسال زنده کانال‌ها، Cron/Action Scheduler روی هاست واقعی، Uninstall روی Production، مرورگرهای غیر Chromium و اجرای واقعی GitHub Actions **NOT TESTED/BLOCKED** است.
+
+
+
 ## به‌روزرسانی فاز ۷ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.12.0)
 
 فاز ۷ سازگاری و پایداری را تکمیل کرد: اهداف PHP 8.0/WordPress 6.0/WooCommerce 8.0 در PHPStan اعمال شد، هشدارهای فایل‌سیستم در اعتبارسنجی رسانه حذف شد، `meta_query` ناسازگار WooCommerce 9.2+ از صفحه سفارش‌ها برداشته شد و حالت‌های خطای شبکه/پاسخ خالی/API تعریف و تست شدند. بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.

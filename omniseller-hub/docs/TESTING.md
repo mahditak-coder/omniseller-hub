@@ -61,7 +61,7 @@ PHPStan سطح ۵ با افزونه `szepeviktor/phpstan-wordpress` و stubها�
 composer test:unit
 ```
 
-شش کلاس در `tests/phpunit/unit/`:
+هفت کلاس در `tests/phpunit/unit/`:
 
 - `PricingTest.php` — قیمت مؤثر، اولویت کمپین/کانال/پایه، specificity و tie-break قواعد.
 - `AutomationTest.php` — تصمیم قواعد و محاسبات مرتبط.
@@ -69,6 +69,7 @@ composer test:unit
 - `UtilsTest.php` — تاریخ جلالی، منطقه زمانی سایت، ارقام فارسی و تبدیل زمان محلی.
 - `TemplatesAndMediaTest.php` — اعتبارسنجی/رندر قالب و قواعد رسانه.
 - `CompatibilityTargetsTest.php` — اهداف اعلام‌شده PHP 8.0/WordPress 6.0/WooCommerce 8.0، هدف PHP 8.0 در PHPStan و نبود فراخوانی‌های فایل‌سیستم با `@` در اعتبارسنجی رسانه.
+- `PerformanceMetadataTest.php` — سه وزن فونت Vazirmatn و نبود فایل Medium، صفات `loading="lazy" decoding="async"` تصاویر پیش‌نمایش و وجود ایندکس‌های عملکردی اسکیمای `1.13.0` در DDL/Upgrades.
 
 این تست‌ها به WordPress یا دیتابیس نیاز ندارند و در زمان کوتاه اجرا می‌شوند.
 
@@ -128,6 +129,7 @@ php -d memory_limit=512M vendor/bin/phpunit --configuration phpunit-integration.
 | `PricingValidationTest.php` | رد مقدار/دسته‌بندی نامعتبر قیمت، الزام پیش‌نمایش منطبق و اعمال batch با به‌روزرسانی قیمت/تاریخچه |
 | `AutomationNotificationsTest.php` | Soft-block با حفظ قیمت/مالکیت و عدم انتشار، آزادسازی با بازیابی موجودی، بدون تکرار، dedupe/cooldown اعلان، وضعیت صادقانه `accepted`/`transport_accepted=true`/`delivery_confirmed=false`، شمارش جداگانه خطا و retry تا terminal failed |
 | `CompatibilityReliabilityTest.php` | اعلام سازگاری HPOS، ساخت سفارش Canonical با منبع در HPOS/Legacy، گزارش فروش Canonical، فیلتر منبع صفحه سفارش‌ها بدون هشدار، خطای انتقال/Timeout/قطع اتصال/پاسخ خالی یا نامعتبر HTTP 200 به‌عنوان `unknown` بدون ارسال مجدد، Envelope معتبر `ok:false` با کد 400/500/429، `Retry-After` بدنه/هدر عددی/آرایه‌ای، Redact توکن و متن خطای امن UTF-8 |
+| `PerformanceTest.php` | ستون‌های واقعی ایندکس‌های `1.13.0` با `SHOW INDEX`، ترتیب قطعی/کش/سقف Query در `targetKeys()` و `applyPriceBatch()`، رفتار `truncated` در سقف دقیق و بارگذاری شرطی دارایی‌ها |
 
 هر تست fixture خود را می‌سازد و در `finally` پاک می‌کند تا روی نصب دارای داده باقی‌مانده هم قابل اجرا باشد. وضعیت HPOS/Legacy از تنظیمات همان دیتابیس دورانداختنی خوانده می‌شود؛ تست‌های سفارش/گزارش/صفحه سفارش برای هر دو حالت نوشته شده‌اند. در آخرین اجرای محلی، PHPUnit روی ذخیره‌سازی Legacy اجرا شد و مجموعه‌های WP-CLI پایین روی HPOS فعال PASS شدند؛ برای پوشش هر دو حالت باید دیتابیس PHPUnit را نیز یک‌بار در هر حالت اجرا کرد.
 
@@ -248,6 +250,8 @@ composer build
 - `languages/` اگر موجود باشد
 
 تست‌ها، مستندات، `vendor/`، فایل‌های توسعه و آرشیوهای قدیمی در بسته نیستند. ZIP با تاریخ ثابت و ترتیب مرتب ساخته می‌شود و اسکریپت یکتایی ترتیب، نبود فایل توسعه، سلامت آرشیو و checksum را بررسی می‌کند؛ فایل `build/omniseller-hub-<version>.zip.sha256` هم نوشته می‌شود. آرشیوهای تاریخی `dist/omniseller-hub-1.10.0.zip` و `dist/omniseller-hub-1.11.0.zip` خوانده یا بازنویسی نمی‌شوند.
+
+روش و اعداد بنچمارک Before/After فاز ۸ در `docs/PERFORMANCE.md` ثبت شده است؛ بنچمارک روی Fixture محلی است و جایگزین اندازه‌گیری Production نیست.
 
 ## ۱۰. GitHub Actions
 
