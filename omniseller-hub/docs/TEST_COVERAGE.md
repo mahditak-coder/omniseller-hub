@@ -1,5 +1,49 @@
 # پوشش تست OmniSeller Hub
 
+
+## به‌روزرسانی فاز ۵ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.12.0)
+
+فاز ۵ ساختار تست را استاندارد کرد: PHPUnit واحد و یکپارچه با `wp-phpunit/wp-phpunit` در کنار مجموعه‌های قدیمی بدون وابستگی و WP-CLI اضافه شد، PHPStan سطح ۵ و PHPCS با مجموعه متمرکز فعال شد، CI کامل (`lint + analyse + unit + integration + build`) اضافه شد و بسته Runtime قطعی با checksum ساخته می‌شود. بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.
+
+### نتیجه اجرای محلی فاز ۵
+
+محیط: Termux، PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB محلی، نصب دورانداختنی `runtime/ci-repro`.
+
+| لایه | دستور | نتیجه |
+|---|---|---|
+| Lint PHP + JS + PHPCS متمرکز | `composer lint` | **PASS** |
+| تحلیل ایستا PHPStan سطح ۵ | `composer analyse` | **PASS — ۰ خطا** (هشدار بارگذاری افزونه turbo فقط مربوط به محیط Termux) |
+| PHPUnit واحد | `composer test:unit` | **PASS — 5 فایل، 20 تست، 174 assertion** |
+| تست واحد قدیمی بدون وابستگی | `composer test:legacy-unit` | **PASS — 5 فایل، 95 بررسی، ۰ شکست** |
+| PHPUnit یکپارچه با کتابخانه تست WordPress | `composer test:integration` | **PASS — 18 تست، 217 assertion** |
+| مجموعه‌های WP-CLI (قدیمی) | `run-integration.sh` | **PASS — 30 مجموعه، 595 بررسی، ۰ شکست** |
+| ساخت بسته Runtime | `composer build` | **PASS — `build/omniseller-hub-1.12.0.zip`، 30 فایل Runtime، checksum SHA-256 معتبر** |
+| اجرای تازه Browser/CDP | `cdp-smoke.mjs` | **NOT TESTED در فاز ۵** — هارنس محلی headless/CDP با `ERR_CONNECTION_REFUSED`؛ فقط CI تاریخی دارد و مرحله CI حفظ شده است |
+| CI روی Pull Request | `.github/workflows/tests.yml` | **پیکربندی‌شده برای اجرا روی هر push/PR؛ اجرای واقعی GitHub Actions از این محیط بدون push قابل تأیید نیست** |
+
+### ماتریس پوشش مسیرهای حساس P0 (فاز ۵)
+
+| مسیر حساس | تست PHPUnit / لایه | سناریوهای پوشش‌داده‌شده | وضعیت |
+|---|---|---|---|
+| **دسترسی و امنیت** | `SecurityAccessTest.php` + `test-security.php` + `test-remediation-misc.php` | رد غیرمجاز/نقش Subscriber، nonce نامعتبر، بررسی static همه هندلرهای `admin_post_osh_*` برای عبور از `guard()`، بررسی nonce/capability در AJAX، sanitize ورودی، رد رمز plaintext قدیمی، صفحه‌بندی Queryها | PASS |
+| **پرداخت/سفارش و موجودی** | `InventoryOrdersTest.php` + `test-orders.php` + `test-reservations.php` + `test-allocations.php` | کاهش موجودی ساده/Variation یک‌بار برای سفارش پرداخت‌شده، بازگردانی با لغو، رزرو idempotent، آزادسازی جزئی/کامل، آزادسازی hold با بازپرداخت جزئی، reconcile hold اصلی | PASS محلی؛ **درگاه پرداخت/Checkout واقعی NOT TESTED** |
+| **صف، تسک و خطا** | `QueueProcessingTest.php` + `test-queue.php` + `test-queue-concurrency.php` + `test-automation-concurrency.php` | خطای 429 → retry → موفق بدون ارسال تکراری، اقدام ناشناخته، به‌تعویق‌افتاده/Dead Letter batch و جلوگیری از تاریخچه تکراری، تسک پایدار با cursor، بازیابی lease کهنه، عدم replay، هم‌زمانی claim | PASS محلی؛ **API واقعی کانال‌ها NOT TESTED/BLOCKED** |
+| **حذف/ویرایش داده** | `MessageDeletionTest.php` + `test-delete-message.php` + `test-media.php` + `test-templates.php` | حذف پیام منتشرشده تلگرام/بله با شناسه ذخیره‌شده، Idempotency، محصول هرگز منتشرنشده بدون job/HTTP، خطای حذف و retry فقط مدیر مجاز با nonce معتبر، محدودیت ویرایش پیام/رسانه و جلوگیری از ارسال جایگزین خودکار | PASS با HTTP جعلی؛ **حذف/ویرایش واقعی کانال NOT TESTED/BLOCKED** |
+| **قیمت و اعتبارسنجی** | `PricingValidationTest.php` + `PricingTest.php` + `test-completion.php` + `test-remediation-queries.php` | رد مبلغ/دسته نامعتبر، الزام پیش‌نمایش منطبق، اعمال batch و تاریخچه، اولویت و tie-break قواعد قیمت | PASS |
+| **اتوماسیون و اعلان‌ها** | `AutomationNotificationsTest.php` + `test-remediation-automation.php` + `test-phase7a.php` + `ReportsTest.php` | Soft-block با حفظ قیمت/مالکیت و عدم انتشار، آزادسازی با بازیابی موجودی، عدم تکرار Audit، dedupe/cooldown، شمارش جداگانه خطا، retry/backoff تا `failed` نهایی، ثبت `accepted` با `transport_accepted=true` و `delivery_confirmed=false` | PASS با Mock ایمیل/HTTP؛ **SMTP و صندوق ورودی واقعی NOT TESTED/BLOCKED** |
+| **گزارش و شفافیت** | `ReportsTest.php` + `test-phase7b.php` | مرز روز محلی/UTC/DST، نگاشت صادقانه وضعیت اعلان، تفکیک سفارش دارای منبع از «نامشخص»، سقف/ناقص‌بودن گزارش و چرخه کمپین | PASS |
+| **ساخت و انتشار بسته** | `bin/build-plugin.sh` + `test-release.php` | هم‌راستایی نسخه/ثابت/readme/اسکیما، ZIP قطعی فقط با فایل Runtime، بررسی نبود تست/مستندات/vendor، بررسی سلامت آرشیو و checksum، دست‌نخورده‌ماندن `dist/` قدیمی | PASS |
+
+### محدودیت‌های فاز ۵ (صادقانه)
+
+- ارسال واقعی تلگرام/بله، تحویل واقعی ایمیل/SMTP، پرداخت/Checkout واقعی، کرون/Action Scheduler روی هاست واقعی و اجرای Uninstall روی سایت Production **BLOCKED/NOT TESTED** است؛ تست‌ها فقط Mock محلی/HTTP جعلی دارند.
+- اجرای واقعی GitHub Actions پس از push قابل مشاهده است؛ این محیط فقط lint/tests/build را محلی اجرا کرده است. push انجام نشد.
+- حداقل نسخه‌های PHP 8.0، WordPress 6.0 و WooCommerce 8.0 **NOT TESTED** است؛ ابزار PHPUnit 10.5 حداقل PHP 8.1 دارد و CI فقط PHP 8.1/8.3 را اجرا می‌کند.
+- استاندارد کامل WordPress/WPCS تمیز نیست (کد قدیمی سبک/SQL)؛ فقط مجموعه متمرکز `phpcs.xml.dist` PASS است.
+- مهاجرت HPOS↔Legacy، مرورگرهای غیر Chromium، دسترسی‌پذیری کامل، بازبینی امنیتی مستقل و Rate limit واقعی سرویس‌ها **NOT TESTED** است.
+- تست مرورگر تازه در فاز ۵ اجرا نشد (خطای محیط محلی CDP/headless)؛ فقط پیکربندی CI و سابقه تاریخی موجود است.
+
+
 ## به‌روزرسانی تکمیل — ۱۶ دسامبر ۲۰۲۶ (نسخه 1.11.0)
 
 اجرای محلی روی `runtime/ci-repro` (PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB):

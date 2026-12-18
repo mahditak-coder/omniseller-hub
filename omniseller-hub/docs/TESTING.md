@@ -4,62 +4,140 @@
 
 ## ۱. خلاصه
 
-| لایه | مسیر | نیاز به WordPress | نیاز به دیتابیس |
-|---|---|---|---|
-| Lint | همه فایل‌های PHP | ندارد | ندارد |
-| تست واحد | `tests/test-*.php` | ندارد | ندارد |
-| تست یکپارچه | `tests/integration/test-*.php` | دارد | دارد (فقط نسخه دورانداختنی) |
-| تست مرورگر | `tests/browser/cdp-smoke.mjs` | دارد | دارد |
+| لایه | مسیر | ابزار | نیاز به WordPress | نیاز به دیتابیس |
+|---|---|---|---|---|
+| Lint | `omniseller-hub/` و `tests/` | `php -l`، `node --check`، PHPCS با قواعد متمرکز | ندارد | ندارد |
+| تحلیل ایستا | `omniseller-hub/` (بدون `tests/`) | PHPStan سطح ۵ + stubهای WordPress/WooCommerce | ندارد | ندارد |
+| تست واحد PHPUnit | `tests/phpunit/unit/` | PHPUnit 10.5 | ندارد | ندارد |
+| تست واحد بدون وابستگی | `omniseller-hub/tests/test-*.php` | PHP خام | ندارد | ندارد |
+| تست یکپارچه PHPUnit | `tests/phpunit/integration/` | PHPUnit + `wp-phpunit/wp-phpunit` | دارد (هسته واقعی + WooCommerce) | دارد (DB دورانداختنی) |
+| تست یکپارچه WP-CLI | `omniseller-hub/tests/integration/test-*.php` | WP-CLI + PHP خام | دارد | دارد (فقط نسخه دورانداختنی) |
+| تست مرورگر | `omniseller-hub/tests/browser/cdp-smoke.mjs` | Node.js + Chromium/CDP | دارد | دارد |
+| ساخت بسته | `bin/build-plugin.sh` | Python 3 + PHP | ندارد | ندارد |
 
 ## ۲. پیش‌نیازها
 
-- PHP 8.0 یا بالاتر (CI با 8.1 و 8.3 اجرا می‌شود)
-- WP-CLI (`wp`)
-- WordPress 6.0+ و WooCommerce 8.0+
-- MariaDB یا MySQL برای تست یکپارچه
-- Node.js 18+ و Chromium فقط برای تست مرورگر
+- PHP 8.1 یا بالاتر برای ابزارهای توسعه و PHPUnit 10.5 (کد افزونه برای PHP 8.0 اعلام شده اما اجرای واقعی روی PHP 8.0 در این محیط **NOT TESTED** است؛ CI روی PHP 8.1 و 8.3 اجرا می‌شود).
+- Composer 2 برای نصب وابستگی‌های توسعه (`composer install`؛ پوشه `vendor/` در گیت نیست).
+- WP-CLI (`wp`) برای مجموعه‌های یکپارچه قدیمی و آماده‌سازی محیط.
+- WordPress 6.0+ و WooCommerce 8.0+ (حداقل نسخه‌ها **NOT TESTED**؛ اجرای محلی روی WordPress 7.2 و WooCommerce 11.3.2 بوده است).
+- MariaDB یا MySQL برای تست یکپارچه.
+- Node.js 18+ برای بررسی نحو JS و تست مرورگر؛ Chromium فقط برای تست مرورگر.
+- Python 3 فقط برای ساخت ZIP قطعی (deterministic).
 
-## ۳. Lint
+نصب وابستگی‌ها:
 
 ```bash
-find omniseller-hub -name '*.php' -print0 | xargs -0 -n1 php -l
-node --check omniseller-hub/assets/admin.js
-node --check omniseller-hub/tests/browser/cdp-smoke.mjs
+composer install
 ```
 
-## ۴. تست‌های واحد
+## ۳. Lint و بررسی استانداردها
 
 ```bash
-for f in omniseller-hub/tests/test-*.php; do php "$f" || exit 1; done
+composer lint
 ```
 
-پنج فایل `test-release.php`، `test-pricing.php`، `test-automation.php`، `test-reports.php` و `test-utils.php` در مجموع ۹۵ بررسی دارند. این تست‌ها به WordPress نیاز ندارند. هر فایل در پایان می‌نویسد `N checks, M failures` و با کد خروج غیرصفر در صورت شکست خارج می‌شود.
+این دستور:
 
-## ۵. تست مرورگر
+- همه فایل‌های PHP زیر `omniseller-hub/` و `tests/` را با `php -l` بررسی می‌کند؛
+- نحو فایل‌های JS/MJS (`assets/admin.js`، `tests/browser/cdp-smoke.mjs`) را با `node --check` بررسی می‌کند؛
+- PHPCS را با `phpcs.xml.dist` اجرا می‌کند.
+
+`phpcs.xml.dist` یک مجموعه متمرکز و تمیز شامل قواعد امنیتی/کیفیتی انتخاب‌شده از WPCS است (مانند `SafeRedirect`، `PluginMenuSlug`، `EscapeOutput`، `DontExtract`، `StrictInArray`، `GlobalVariablesOverride`، `DiscouragedFunctions`، `ForbiddenFunctions` و `LineEndings`). استاندارد کامل `WordPress` روی کد قدیمی هزاران هشدار/خطای سبک و SQL دارد و **تمیز نیست**؛ بنابراین ادعای انطباق کامل با WPCS وجود ندارد. دو sniff استفاده از `base64` برای پاکت اعتبارنامه رمزنگاری‌شده به‌صورت مستند از این مجموعه کنار گذاشته شده‌اند (نه برای مبهم‌سازی کد).
+
+## ۴. تحلیل ایستا
 
 ```bash
-ADMIN_USER=admin ADMIN_PASS=your-password \
-CHROME_BIN=chromium-browser \
-node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8097
+composer analyse
 ```
 
-- بدون `ADMIN_PASS` اجرا نمی‌شود.
-- روی یک سایت وردپرس دورانداختنی در حال اجرا با افزونه فعال اجرا شود؛ هرگز روی فروشگاه واقعی اجرا نشود.
-- بررسی‌ها: ورود، منوی شش‌بخشی، حذف قیمت بازار/تبدیل ارز، صفحات کلیدی (محصولات، موجودی، همگام‌سازی، سفارش‌ها، گزارش‌ها، قالب‌ها، کمپین سه‌مرحله‌ای، اتوماسیون، کانال‌ها)، بخش عکس و ویدیوی محصول در جزئیات محصول (بارگذاری عکس/ویدیو، لینک مستقیم، دو انتخابگر کتابخانه رسانه، حذف صریح و راهنمای تغییر رسانه پیام منتشرشده)، RTL، سرریز افقی دسکتاپ/موبایل، فونت محلی، نشت CSS، AJAX وضعیت عملیات، خطاهای PHP/JavaScript/شبکه، شفافیت آزمایش اتصال کانال و تاریخچه اعلان ایمیل.
-- یک گروه شرطی «ماندگاری انتخاب گروهی» ممکن است در نصب با کاتالوگ کمتر از دو صفحه SKIP شود؛ خروجی گزارش JSON این مورد را ثبت می‌کند.
+PHPStan سطح ۵ با افزونه `szepeviktor/phpstan-wordpress` و stubهای WooCommerce اجرا می‌شود. در این محیط باید حافظه را صریح داد؛ اسکریپت Composer این کار را انجام می‌دهد. نتیجه مبنای فعلی: بدون خطا. هیچ baseline یا `@phpstan-ignore` برای دور زدن خطا استفاده نشده است.
 
-## ۶. تست‌های یکپارچه
+## ۵. تست‌های واحد
 
-### چرا WordPress واقعی؟
-
-محیط رسمی PHPUnit وردپرس و ووکامرس در این مخزن نصب نشده است (بدون `composer.json` و بدون کتابخانه تست ووکامرس). به‌جای شبیه‌سازی، تست‌ها روی یک **نصب واقعی WordPress + WooCommerce** با WP-CLI اجرا می‌شوند. این یک محیط جایگزین مستند است؛ Mock به‌جای تست واقعی معرفی نمی‌شود.
-
-### آماده‌سازی یک محیط دورانداختنی
-
-هرگز روی فروشگاه واقعی اجرا نکنید. یک نصب/کلون جدا بسازید و مطمئن شوید نام دیتابیس شامل `test`، `qa`، `sandbox` یا `ci` است.
+### PHPUnit
 
 ```bash
-# مثال: کپی افزونه در نصب آزمایشی
+composer test:unit
+```
+
+پنج کلاس در `tests/phpunit/unit/`:
+
+- `PricingTest.php` — قیمت مؤثر، اولویت کمپین/کانال/پایه، specificity و tie-break قواعد.
+- `AutomationTest.php` — تصمیم قواعد و محاسبات مرتبط.
+- `ReportsTest.php` — نگاشت صادقانه وضعیت اعلان و گزارش.
+- `UtilsTest.php` — تاریخ جلالی، منطقه زمانی سایت، ارقام فارسی و تبدیل زمان محلی.
+- `TemplatesAndMediaTest.php` — اعتبارسنجی/رندر قالب و قواعد رسانه.
+
+این تست‌ها به WordPress یا دیتابیس نیاز ندارند و در زمان کوتاه اجرا می‌شوند.
+
+### تست‌های واحد قدیمی بدون وابستگی
+
+```bash
+composer test:legacy-unit
+```
+
+پنج فایل `omniseller-hub/tests/test-release.php`، `test-pricing.php`، `test-automation.php`، `test-reports.php` و `test-utils.php` در مجموع ۹۵ بررسی دارند. هر فایل در پایان می‌نویسد `N checks, M failures` و در صورت شکست با کد خروج غیرصفر خارج می‌شود. این مجموعه حفظ شده است و جایگزین PHPUnit نشده است.
+
+## ۶. تست‌های یکپارچه PHPUnit با کتابخانه تست وردپرس
+
+### چرا و چگونه؟
+
+تست‌های `tests/phpunit/integration/` روی **هسته واقعی WordPress** و **WooCommerce واقعی** با کتابخانه رسمی `wp-phpunit/wp-phpunit` و `WP_UnitTestCase` اجرا می‌شوند. افزونه از همان مسیر `muplugins_loaded` بارگذاری می‌شود. شبکه واقعی استفاده نمی‌شود؛ درخواست‌های HTTP/ایمیل فقط با فیلترهای `pre_http_request` و `pre_wp_mail` شبیه‌سازی می‌شوند و این Mock جایگزین تست زنده سرویس‌ها نیست.
+
+`tests/phpunit/bootstrap-integration.php` فایل موقت `wp-tests-config.php` را در پوشه موقت سیستم می‌سازد تا اعتبارنامه/مسیر محلی در مخزن ذخیره نشود. فقط دیتابیسی با نام شامل `test`، `qa`، `sandbox` یا `ci` پذیرفته می‌شود. جدول‌های تست با پیشوند `wptests_` ساخته می‌شوند و روی دیتابیس دورانداختنی جدا هستند.
+
+### آماده‌سازی محیط دورانداختنی
+
+هرگز روی فروشگاه واقعی اجرا نکنید. یک نصب WordPress + WooCommerce جدا با دیتابیس دورانداختنی آماده کنید (مثلاً همان `runtime/ci-repro` یا نصب CI):
+
+```bash
+OSH_TEST_WP_CORE_DIR=/path/to/disposable/wordpress \
+OSH_TEST_DB_NAME=osh_phpunit_test \
+OSH_TEST_DB_USER=root \
+OSH_TEST_DB_PASSWORD= \
+OSH_TEST_DB_HOST=127.0.0.1 \
+composer test:integration
+```
+
+معادل مستقیم:
+
+```bash
+php -d memory_limit=512M vendor/bin/phpunit --configuration phpunit-integration.xml.dist
+```
+
+نیازهای محیط:
+
+- `OSH_TEST_WP_CORE_DIR`: مسیر ریشه WordPress دورانداختنی که `wp-settings.php` و افزونه WooCommerce را دارد.
+- `OSH_TEST_WC_PLUGIN_FILE` (اختیاری): مسیر `woocommerce.php` اگر در جای پیش‌فرض نباشد.
+- `OSH_TEST_DB_NAME`: نام دیتابیس با یکی از نشانگرهای `test/qa/sandbox/ci`.
+- `OSH_TEST_DB_USER`، `OSH_TEST_DB_PASSWORD`، `OSH_TEST_DB_HOST`: اتصال دیتابیس؛ پیش‌فرض‌ها `root`، خالی و `127.0.0.1`.
+- `WP_TESTS_DIR` (اختیاری): مسیر کتابخانه تست وردپرس؛ پیش‌فرض `vendor/wp-phpunit/wp-phpunit`.
+
+نکته: در CI، همین تست‌ها روی دیتابیس `wordpress_test` و ریشه WordPress نصب‌شده (`wp/`) اجرا می‌شوند؛ نصب اصلی سایت تست با پیشوند `wp_` و تست‌های PHPUnit با پیشوند `wptests_` از هم جدا هستند.
+
+### پوشش
+
+| فایل | تمرکز P0 |
+|---|---|
+| `SecurityAccessTest.php` | بررسی capability و nonce، رد درخواست غیرمجاز/جعلی، بررسی static همه هندلرهای `admin_post_osh_*` برای عبور از `guard()`، AJAX وضعیت، sanitize ورودی و رد رمزهای plaintext قدیمی |
+| `MessageDeletionTest.php` | حذف پیام منتشرشده تلگرام، Idempotency، محصول هرگز منتشرنشده بدون job/HTTP، endpoint بله، retry حذف ناموفق فقط با مجوز مدیر و nonce معتبر |
+| `QueueProcessingTest.php` | خطای 429 و retry بدون ارسال تکراری، اقدام ناشناخته، batch با retry/dead-letter/بدون تاریخچه تکراری، تسک پایدار با cursor، بازیابی lease کهنه و عدم replay |
+| `InventoryOrdersTest.php` | رزرو idempotent و آزادسازی جزئی/کامل، کاهش موجودی سفارش پرداخت‌شده یک‌بار، بازگردانی با لغو، آزادسازی hold با بازپرداخت جزئی و reconcile hold اصلی |
+| `PricingValidationTest.php` | رد مقدار/دسته‌بندی نامعتبر قیمت، الزام پیش‌نمایش منطبق و اعمال batch با به‌روزرسانی قیمت/تاریخچه |
+| `AutomationNotificationsTest.php` | Soft-block با حفظ قیمت/مالکیت و عدم انتشار، آزادسازی با بازیابی موجودی، بدون تکرار، dedupe/cooldown اعلان، وضعیت صادقانه `accepted`/`transport_accepted=true`/`delivery_confirmed=false`، شمارش جداگانه خطا و retry تا terminal failed |
+
+هر تست fixture خود را می‌سازد و در `finally` پاک می‌کند تا روی نصب دارای داده باقی‌مانده هم قابل اجرا باشد.
+
+## ۷. تست‌های یکپارچه قدیمی با WP-CLI
+
+مجموعه‌های قبلی در `omniseller-hub/tests/integration/test-*.php` حفظ شده‌اند و روی یک نصب واقعی WordPress + WooCommerce با WP-CLI اجرا می‌شوند. این لایه مکمل تست‌های PHPUnit است و حذف نشده است.
+
+### آماده‌سازی
+
+روی نصب دورانداختنی (نام دیتابیس باید شامل `test`، `qa`، `sandbox` یا `ci` باشد):
+
+```bash
 cp -a omniseller-hub /path/to/wordpress/wp-content/plugins/omniseller-hub
 wp plugin activate omniseller-hub --path=/path/to/wordpress
 ```
@@ -81,8 +159,6 @@ OSH_TEST_SUITE="phase7a" bash omniseller-hub/tests/run-integration.sh
 
 ### اجرای حالت HPOS غیرفعال (Legacy/CPT)
 
-روی همان نصب دورانداختنی ابتدا HPOS را غیرفعال کنید (`wp wc hpos disable`) و سپس با پرچم انتظار حالت Legacy اجرا کنید:
-
 ```bash
 wp wc hpos disable --path=/path/to/wordpress
 OSH_EXPECT_LEGACY_ORDERS=1 \
@@ -92,18 +168,18 @@ OSH_TEST_WP="$(command -v wp)" \
 bash omniseller-hub/tests/run-integration.sh
 ```
 
-پس از اجرا HPOS را دوباره فعال کنید (`wp wc hpos enable`).
+پس از اجرا HPOS را دوباره فعال کنید (`wp wc hpos enable`). مهاجرت داده بین دو حالت **NOT TESTED** است.
 
 ### محافظ‌های ایمنی
 
-`tests/integration/bootstrap.php` در این شرایط اجرا نمی‌شود:
+`omniseller-hub/tests/integration/bootstrap.php` در این شرایط اجرا نمی‌شود:
 
 - بدون WordPress (باید با `wp eval-file` اجرا شود)
 - وقتی افزونه فعال نیست
 - وقتی نام دیتابیس `test/qa/sandbox/ci` ندارد
 - وقتی `OSH_TEST_ALLOW_WRITE=1` تنظیم نشده باشد
 
-### مجموعه‌ها
+### مجموعه‌ها (۳۰ مجموعه)
 
 | مجموعه | فایل | پوشش |
 |---|---|---|
@@ -120,44 +196,87 @@ bash omniseller-hub/tests/run-integration.sh
 | فاز ۴ | `test-phase4.php` | Capabilityها، Sync/Edit تلگرام، Dedupe، Idempotency و Unknown |
 | فاز ۵ | `test-phase5.php` | کاتالوگ، انتخاب گروهی، Variation، قیمت مستقیم کانال و اولویت کمپین |
 | فاز ۶ | `test-phase6.php` | Workspace، Partial SKU، کمپین Variation و عملیات محصول |
-| فاز ۷A | `test-phase7a.php` | خطای مبهم HTTP، آزمون دسترسی تلگرام با HTTP جعلی، مالکیت صریح قیمت و Backfill، پایان کمپین، اعلان واقعی ایمیل و UI آن |
+| فاز ۷A | `test-phase7a.php` | خطای مبهم HTTP، آزمون دسترسی تلگرام با HTTP جعلی، مالکیت صریح قیمت و Backfill، پایان کمپین، اعلان واقعی ایمیل (Mock) و UI آن |
 | فاز ۷B | `test-phase7b.php` | گزارش فروش Canonical، چرخه کمپین، خلاصه اعلان‌ها و صداقت UI |
 | اصلاح RC | `test-remediation*.php` | قفل/ژورنال کمپین، مالکیت، Soft-block اتوماسیون، Cooldown، jdate، Telegram Redaction، صفحه‌بندی Queryها |
 | بله | `test-bale.php` | ثبت کانال، رمزنگاری توکن، اثبات اتصال، انتشار/ویرایش روی Host بله، قیمت مستقل، پاک‌سازی پیکربندی کانال منسوخ و رندر صفحه |
 | قالب‌ها | `test-templates.php` | چهار قالب پیشنهادی، پیش‌فرض مستقل هر کانال، رندر داده واقعی، حذف خط خالی، متغیر ناشناخته، محدودیت کپشن/متن، انتخاب قالب و متن یک محصول و بازگردانی |
-| رسانه محصول | `test-media.php` | عکس SVG → پیام متنی بدون `sendPhoto`، عکس واقعی PNG → `sendPhoto` + ویرایش کپشن، ویدیو/لینک مستقیم → `sendVideo` + ویرایش کپشن، رد لینک صفحه و فایل جعلی، تشخیص تغییر رسانه و جلوگیری از ویرایش کپشن، خطای HTTP 200 با `ok:false`، بازگشت متن فقط در رد قطعی ۴۰۰، هندلر با Nonce/دسترسی/اعتبارسنجی/Audit و تغییر Fingerprint |
+| رسانه محصول | `test-media.php` | عکس SVG → پیام متنی، عکس PNG → `sendPhoto` + کپشن، ویدیو/لینک مستقیم → `sendVideo`، رد لینک صفحه/فایل جعلی، تشخیص تغییر رسانه و جلوگیری از ویرایش کپشن، خطای HTTP 200 با `ok:false`، بازگشت متن فقط در رد قطعی ۴۰۰، هندلر با Nonce/دسترسی/اعتبارسنجی/Audit و تغییر Fingerprint |
 | ردیابی منبع | `test-tracking.php` | لینک دقیق محصول با UTM، پذیرش فقط تلگرام/بله، Session/Cookie، انتساب سفارش HPOS/Legacy، عدم بازنویسی منبع و گزارش تفکیک‌شده |
 | تکمیل | `test-completion.php` | اعتبارسنجی دسته/ارز/کمپین، CSV، تنظیمات Uninstall، هندلرهای واقعی قواعد و قیمت |
 | حذف | `test-uninstall.php` | سیاست حفظ داده و کامل بودن فهرست حذف (بدون حذف واقعی در مجموعه خودکار) |
+| مقیاس فاز ۴ | `test-phase4-scale.php` | تسک ۱۰٬۰۰۰ رکوردی، Automation بیش از ۱۰٬۰۰۰ محصول، Preview و Catch-up صفحه‌بندی‌شده |
+| هم‌زمانی صف | `test-queue-concurrency.php` | Claim/Retry/دوباره‌کاری هم‌زمان و جلوگیری از ارسال تکراری |
+| هم‌زمانی اتوماسیون | `test-automation-concurrency.php` | قفل اجرای هم‌زمان اتوماسیون |
+| حذف پیام | `test-delete-message.php` | حذف پیام تلگرام/بله، Idempotency، حذف محصول منتشرنشده بدون ارسال، retry فقط مدیر مجاز/Nonce |
+| الگوهای چندوهله‌ای | `test-remediation-ownership/misc/queries` و `test-remediation.php` | مالکیت قیمت، پاک‌سازی/مرزها، Queryهای صفحه‌بندی‌شده و رگرسیون‌های RC |
 
-ترتیب پیش‌فرض در `run-integration.sh` همه ۲۶ مجموعه را اجرا می‌کند (`activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b remediation remediation-automation remediation-ownership remediation-misc remediation-queries bale templates media tracking completion reservations allocations queue orders security uninstall`). `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند.
+ترتیب پیش‌فرض در `run-integration.sh` هر ۳۰ مجموعه را اجرا می‌کند؛ `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. در آخرین اجرای محلی این لایه **۳۰ مجموعه / ۵۹۵ بررسی / ۰ شکست** بوده است.
 
 ### نکته درباره ایمیل و HTTP در تست‌ها
 
-- تست‌های `test-phase7a.php` مسیر `wp_mail` را با فیلتر `pre_wp_mail` و تلگرام را با `pre_http_request` Mock می‌کنند؛ `test-bale.php` همین کار را برای `https://tapi.bale.ai` انجام می‌دهد. هیچ پیام/ایمیل واقعی ارسال نمی‌شود و این Mock جایگزین تست زنده نیست.
-- در محیط Termux ممکن است خطای `sh: /usr/sbin/sendmail: inaccessible or not found` در مجموعه‌های قدیمی سفارش دیده شود؛ این خطای محیطی ازقبل‌موجود است.
+- تست‌های `test-phase7a.php` مسیر `wp_mail` را با فیلتر `pre_wp_mail` و تلگرام را با `pre_http_request` Mock می‌کنند؛ `test-bale.php` و `test-media.php` همین کار را برای بله/تلگرام انجام می‌دهند. هیچ پیام/ایمیل واقعی ارسال نمی‌شود و این Mock جایگزین تست زنده نیست.
+- در محیط Termux ممکن است خطای `sh: /usr/sbin/sendmail: inaccessible or not found` در مجموعه‌های قدیمی سفارش دیده شود؛ این خطای محیطی از قبل موجود است و به شکست بررسی تبدیل نمی‌شود.
 
-## ۷. GitHub Actions
+## ۸. تست مرورگر
+
+```bash
+ADMIN_USER=admin ADMIN_PASS=your-password \
+CHROME_BIN=chromium-browser \
+node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8097
+```
+
+- بدون `ADMIN_PASS` اجرا نمی‌شود.
+- روی یک سایت وردپرس دورانداختنی در حال اجرا با افزونه فعال اجرا شود؛ هرگز روی فروشگاه واقعی اجرا نشود.
+- بررسی‌ها: ورود، منوی شش‌بخشی، حذف قیمت بازار/تبدیل ارز، صفحات کلیدی (محصولات، موجودی، همگام‌سازی، سفارش‌ها، گزارش‌ها، قالب‌ها، کمپین سه‌مرحله‌ای، اتوماسیون، کانال‌ها)، بخش عکس و ویدیوی محصول در جزئیات محصول (بارگذاری عکس/ویدیو، لینک مستقیم، دو انتخابگر کتابخانه رسانه، حذف صریح و راهنمای تغییر رسانه پیام منتشرشده)، RTL، سرریز افقی دسکتاپ/موبایل، فونت محلی، نشت CSS، AJAX وضعیت عملیات، خطاهای PHP/JavaScript/شبکه، شفافیت آزمایش اتصال کانال و تاریخچه اعلان ایمیل.
+- یک گروه شرطی «ماندگاری انتخاب گروهی» ممکن است در نصب با کاتالوگ کمتر از دو صفحه SKIP شود؛ خروجی گزارش JSON این مورد را ثبت می‌کند.
+- در این محیط محلی اجرای تازه مرورگر به دلیل `ERR_CONNECTION_REFUSED` در هارنس CDP/headless انجام نشد (**NOT TESTED** در فاز ۵)؛ فقط اجرای تاریخی CI ثبت شده است. CI همچنان این مرحله را اجرا می‌کند.
+
+## ۹. ساخت بسته Runtime
+
+```bash
+composer build
+```
+
+`bin/build-plugin.sh` ابتدا `test-release.php` را اجرا می‌کند تا نسخه هدر، `OSH_VERSION`، `readme.txt` و نسخه اسکیما هم‌راستا باشند، سپس فقط فایل‌های Runtime را در `build/omniseller-hub-<version>.zip` می‌سازد:
+
+- `omniseller-hub.php`، `uninstall.php`، `readme.txt`
+- `includes/`
+- `assets/`
+- `languages/` اگر موجود باشد
+
+تست‌ها، مستندات، `vendor/`، فایل‌های توسعه و آرشیوهای قدیمی در بسته نیستند. ZIP با تاریخ ثابت و ترتیب مرتب ساخته می‌شود و اسکریپت یکتایی ترتیب، نبود فایل توسعه، سلامت آرشیو و checksum را بررسی می‌کند؛ فایل `build/omniseller-hub-<version>.zip.sha256` هم نوشته می‌شود. آرشیوهای تاریخی `dist/omniseller-hub-1.10.0.zip` و `dist/omniseller-hub-1.11.0.zip` خوانده یا بازنویسی نمی‌شوند.
+
+## ۱۰. GitHub Actions
 
 فایل `.github/workflows/tests.yml`:
 
-- `unit`: PHP lint + تست‌های واحد روی PHP 8.1 و 8.3
-- `integration`: MySQL 8، نصب واقعی WordPress + WooCommerce، فعال‌سازی HPOS، اجرای مجموعه‌های یکپارچه و تست مرورگر Chromium
+- `unit` روی PHP 8.1 و 8.3: نصب Composer، `composer lint` (PHP + JS + WPCS متمرکز)، `composer analyse` (PHPStan سطح ۵)، `composer test:unit`، `composer test:legacy-unit`، `composer build` و آپلود ZIP/checksum.
+- `integration` روی PHP 8.3 با MySQL 8: نصب WordPress + WooCommerce، فعال‌سازی HPOS و افزونه، اجرای تست‌های یکپارچه PHPUnit روی کتابخانه تست وردپرس، سپس ۳۰ مجموعه WP-CLI و در پایان تست مرورگر Chromium/CDP.
 
-Secrets در مخزن قرار نمی‌گیرد؛ اتصال دیتابیس CI عمومی و موقتی است.
+Secrets در مخزن قرار نمی‌گیرد؛ اتصال دیتابیس CI عمومی و موقتی است. همه این مراحل روی `push` و Pull Request به `main` اجرا می‌شوند.
 
-## ۸. افزودن تست جدید
+## ۱۱. افزودن تست جدید
 
-1. تست PHP یکپارچه را در `tests/integration/test-<name>.php` بسازید و با `require_once __DIR__ . '/bootstrap.php';` شروع کنید.
+### PHPUnit
+1. تست واحد را در `tests/phpunit/unit/<Name>Test.php` (بدون WordPress) یا تست یکپارچه را در `tests/phpunit/integration/<Name>Test.php` با ارث‌بری از `OshIntegrationTestCase` بسازید.
+2. در تست یکپارچه fixture را خودتان بسازید و در `finally` پاک کنید؛ به داده یا تنظیمات محیطی وابسته نباشید.
+3. برای هر مسیر P0 (دسترسی، پرداخت/سفارش، صف، حذف/ویرایش داده) حداقل یک تست منفی و یک تست مثبت اضافه کنید.
+
+### WP-CLI قدیمی
+1. تست PHP یکپارچه را در `omniseller-hub/tests/integration/test-<name>.php` بسازید و با `require_once __DIR__ . '/bootstrap.php';` شروع کنید.
 2. از `osh_check()` و در پایان `osh_summary()` استفاده کنید.
 3. در `finally` همه محصولات/سفارش‌ها/ردیف‌های آزمایشی را پاک کنید.
 4. نام مجموعه را به `OSH_TEST_SUITE` پیش‌فرض در `run-integration.sh` اضافه کنید.
 5. در `TEST_COVERAGE.md` ثبت کنید.
 
-## ۹. رفع اشکال
+## ۱۲. رفع اشکال
 
-- `Refusing to write to database`: نام دیتابیس باید test/qa/sandbox/ci باشد.
-- `OmniSeller Hub is not active`: افزونه را در همان نصب فعال کنید.
-- خطای اتصال دیتابیس: سرویس MariaDB/MySQL را اجرا کنید.
+- `Refusing to use database ...`: نام دیتابیس تست PHPUnit یا WP-CLI باید شامل `test/qa/sandbox/ci` باشد.
+- `Run composer install ... vendor/bin/... missing`: وابستگی‌های توسعه نصب نیستند.
+- `OmniSeller Hub is not active`: افزونه را در همان نصب دورانداختنی فعال کنید.
+- `WordPress core was not found`: مقدار `OSH_TEST_WP_CORE_DIR` را به ریشه WordPress دورانداختنی درست تنظیم کنید.
+- خطای اتصال دیتابیس: سرویس MariaDB/MySQL را اجرا و متغیرهای `OSH_TEST_DB_*` را بررسی کنید.
+- PHPStan روی برخی محیط‌های سبک خطای حافظه می‌دهد: از `composer analyse` استفاده کنید یا `--memory-limit=1G` بدهید.
 - Chromium پیدا نشد: `CHROME_BIN` را تنظیم کنید.
 - خروجی تست مرورگر: اسکریپت `cdp-smoke.mjs` گزارش JSON را به stdout می‌نویسد و در صورت شکست با کد غیرصفر خارج می‌شود.
