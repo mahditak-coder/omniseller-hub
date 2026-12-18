@@ -9,8 +9,11 @@ $mainSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
 $campaignSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-campaigns.php');
 $inventorySource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-inventory.php');
 
-// Admin pickers may show the whole catalog (owner requirement), but the catalog table itself stays paginated.
-osh_check('product pickers offer the full catalog for searchable admin forms', substr_count($mainSource, "'limit' => -1") >= 4 && str_contains($mainSource, 'data-osh-filter-select'), substr_count($mainSource, "'limit' => -1"));
+// Admin pickers load one bounded page and use AJAX search instead of the whole catalog.
+$picker = osh_method_body($mainSource, 'pickerProducts') ?? '';
+$pickerAjax = osh_method_body($mainSource, 'ajaxProductSearch') ?? '';
+osh_check('admin product pickers are bounded, paginated and keep searchable selectors', $picker !== '' && str_contains($picker, "'paginate' => true") && str_contains($mainSource, 'data-osh-filter-select') && !preg_match("/'limit'\s*=>\s*-1/", $mainSource), substr_count($mainSource, "'limit' => -1"));
+osh_check('AJAX product search verifies nonce and capability and caps results', str_contains($pickerAjax, 'check_ajax_referer') && str_contains($pickerAjax, 'current_user_can') && str_contains($pickerAjax, 'osh_admin_picker_search_limit'), $pickerAjax === '' ? 'missing' : 'ok');
 osh_check('pricing catalog table stays paginated instead of unbounded', str_contains($mainSource, "'paginate' => true") && str_contains($mainSource, 'catalog_page'), 'catalog pagination missing');
 $targets = osh_method_body($campaignSource, 'targetKeys') ?? '';
 osh_check('campaign target expansion is paginated with a page cap filter', str_contains($targets, "'paginate' => true") && str_contains($targets, 'osh_campaign_max_target_pages') && !preg_match("/'limit'\\s*=>\\s*-1/", $targets));

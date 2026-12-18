@@ -41,6 +41,11 @@ if ($mode === 'process') {
         if ($preempt !== false) {
             return $preempt;
         }
+        // Only stub and count the connector request under test. WordPress
+        // cron/async loopback requests must never be counted as Telegram sends.
+        if (!is_string($url) || !str_contains($url, '/bot')) {
+            return new WP_Error('osh_qw_ignored_http', 'Unrelated HTTP request ignored by the queue concurrency worker.');
+        }
         if ($log !== '') {
             file_put_contents($log, "request\n", FILE_APPEND | LOCK_EX);
         }
