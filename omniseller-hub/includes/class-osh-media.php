@@ -269,7 +269,7 @@ final class OSH_Media
         if ($tmp === '' || $name === '' || !is_file($tmp)) {
             return $fail('فایل موقت پیدا نشد.');
         }
-        $size = (int) (@filesize($tmp) ?: 0);
+        $size = function_exists('wp_filesize') ? (int) wp_filesize($tmp) : self::fileSize($tmp);
         $limit = $isPhoto ? self::MAX_PHOTO_BYTES : self::MAX_VIDEO_BYTES;
         if ($size <= 0) {
             return $fail('فایل خالی است.');
@@ -290,7 +290,7 @@ final class OSH_Media
                 : 'فقط ویدیوی MP4، M4V، MOV یا WEBM پذیرفته می‌شود.');
         }
         if ($isPhoto) {
-            $info = @getimagesize($tmp);
+            $info = function_exists('wp_getimagesize') ? wp_getimagesize($tmp) : self::imageSize($tmp);
             $allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG];
             if (defined('IMAGETYPE_WEBP')) {
                 $allowedTypes[] = IMAGETYPE_WEBP;
@@ -304,10 +304,54 @@ final class OSH_Media
         return ['ok' => true, 'mime' => $type, 'ext' => $ext, 'error' => ''];
     }
 
+    /** File size without emitting a warning when the file disappeared after validation. */
+    private static function fileSize(string $path): int
+    {
+        if (!is_file($path) || !is_readable($path)) {
+            return 0;
+        }
+        set_error_handler(static function (): bool {
+            return true;
+        });
+        try {
+            $size = filesize($path);
+        } finally {
+            restore_error_handler();
+        }
+        return $size === false ? 0 : (int) $size;
+    }
+
+    /** Image metadata without emitting warnings for corrupt or renamed files. */
+    private static function imageSize(string $path)
+    {
+        if (!is_file($path) || !is_readable($path)) {
+            return false;
+        }
+        set_error_handler(static function (): bool {
+            return true;
+        });
+        try {
+            $info = getimagesize($path);
+        } finally {
+            restore_error_handler();
+        }
+        return is_array($info) ? $info : false;
+    }
+
     /** Content sniffing so a renamed non-video file cannot pass extension checks. */
     public static function looksLikeVideo(string $path): bool
     {
-        $handle = @fopen($path, 'rb');
+        if (!is_file($path) || !is_readable($path)) {
+            return false;
+        }
+        set_error_handler(static function (): bool {
+            return true;
+        });
+        try {
+            $handle = fopen($path, 'rb');
+        } finally {
+            restore_error_handler();
+        }
         if (!$handle) {
             return false;
         }
