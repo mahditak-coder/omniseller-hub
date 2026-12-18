@@ -169,6 +169,27 @@ async function main() {
   check('بدون اسکرول افقی در دسکتاپ', pricing.w <= pricing.vw + 2, `${pricing.w}/${pricing.vw}`);
   const layout = await evaluate("(() => { const app = document.querySelector('.osh-app'); const head = document.querySelector('.osh-page-head'); return { display: app ? getComputedStyle(app).display : '', head: !!head, sidebar: !!document.querySelector('.osh-sidebar') }; })()");
   check('چیدمان صفحه بدون نوار کناری تکراری', layout.display === 'block' && layout.head && !layout.sidebar, JSON.stringify(layout));
+  const shellA11y = await evaluate(`(() => {
+    const skip = document.querySelector('.osh-skip-link');
+    const main = document.getElementById('osh-main-content');
+    const toggle = document.querySelector('[data-osh-theme-toggle]');
+    const subtabs = Array.from(document.querySelectorAll('.osh-subtabs a.is-active'));
+    const inlineNodes = document.querySelectorAll('.osh-main [style], .osh-main [onclick], .osh-main [onsubmit], .osh-main script').length;
+    return { skipHref: skip ? skip.getAttribute('href') : '', main: !!main, mainFocus: main ? main.getAttribute('tabindex') : '', toggle: !!toggle, pressed: toggle ? toggle.getAttribute('aria-pressed') : '', subtabs: subtabs.length, subtabCurrent: subtabs.length > 0 && subtabs.every((a) => a.getAttribute('aria-current') === 'page'), inlineNodes, bodyClass: document.body.classList.contains('osh-admin-page') };
+  })()`);
+  check('پرش به محتوا، landmark و کنترل‌های دسترسی‌پذیر', shellA11y.skipHref === '#osh-main-content' && shellA11y.main && shellA11y.mainFocus === '-1' && shellA11y.toggle && shellA11y.pressed === 'false' && shellA11y.subtabCurrent && shellA11y.inlineNodes === 0 && shellA11y.bodyClass, JSON.stringify(shellA11y));
+  const themeToggle = await evaluate(`(() => {
+    const toggle = document.querySelector('[data-osh-theme-toggle]');
+    if (!toggle) return { ok: false };
+    toggle.click();
+    const after = document.documentElement.getAttribute('data-osh-theme');
+    return { ok: true, after, pressed: toggle.getAttribute('aria-pressed'), text: toggle.textContent.trim(), stored: localStorage.getItem('oshTheme') };
+  })()`);
+  check('تغییر حالت تیره/روشن با ذخیره‌سازی و وضعیت aria', themeToggle.ok && themeToggle.after === 'dark' && themeToggle.pressed === 'true' && themeToggle.stored === 'dark' && /روشن/.test(themeToggle.text), JSON.stringify(themeToggle));
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-pricing`);
+  const themePersist = await evaluate("({ attr: document.documentElement.getAttribute('data-osh-theme'), pressed: document.querySelector('[data-osh-theme-toggle]')?.getAttribute('aria-pressed'), stored: localStorage.getItem('oshTheme') })");
+  check('حالت تیره پس از بارگذاری مجدد حفظ می‌شود', themePersist.attr === 'dark' && themePersist.pressed === 'true' && themePersist.stored === 'dark', JSON.stringify(themePersist));
+  await evaluate("document.querySelector('[data-osh-theme-toggle]').click()");
   const font = await evaluate("(async () => { await document.fonts.ready; const faces = Array.from(document.fonts).filter((f) => f.family.includes('Vazirmatn')).map((f) => f.weight); return { registered: ['400', '600', '700'].every((w) => faces.includes(w)), loaded: ['400', '600', '700'].map((w) => document.fonts.check(w + ' 16px Vazirmatn')) }; })()");
   check('سه وزن فونت محلی Vazirmatn ثبت شده است', font.registered && font.loaded.every(Boolean), JSON.stringify(font));
   await navigate(`${BASE}/wp-admin/index.php`);
@@ -253,6 +274,18 @@ async function main() {
   const inv = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
   check('صفحه موجودی بخش تخصیص را نشان می‌دهد', inv.text.includes('سهم موجودی کانال‌ها') && !/Fatal error|Warning:/.test(inv.text), inv.text.slice(0, 120));
   check('بدون اسکرول افقی در موجودی', inv.w <= inv.vw + 2, `${inv.w}/${inv.vw}`);
+  const picker = await evaluate(`(async () => {
+    const input = document.querySelector('[data-osh-filter-select="osh-inventory-product"]');
+    if (!input) return { found: false };
+    input.value = 'zzzz-no-product';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const immediate = document.querySelector('.osh-picker-status');
+    const loading = immediate ? immediate.className.includes('is-loading') : false;
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const status = document.querySelector('.osh-picker-status');
+    return { found: true, loading, cls: status ? status.className : '', text: status ? status.textContent : '', busy: document.getElementById('osh-inventory-product')?.getAttribute('aria-busy') || '' };
+  })()`);
+  check('جست‌وجوی محصول حالت لودینگ و نتیجه را نشان می‌دهد', picker.found && picker.loading && (picker.cls.includes('is-success') || picker.cls.includes('is-error')) && picker.busy === '', JSON.stringify(picker));
 
   // orders page renders with the reconciliation action
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-orders`);
@@ -283,6 +316,23 @@ async function main() {
   check('بدون اسکرول افقی در قالب‌ها', templates.w <= templates.vw + 2, `${templates.w}/${templates.vw}`);
   const templateHighlight = await evaluate("(() => { const link = document.querySelector('#adminmenu a[href*=\"page=osh-channels\"]'); const li = link ? link.closest('li') : null; const top = document.querySelector('#toplevel_page_omniseller-hub'); return { link: !!link, li: li ? li.className : '', top: top ? top.className : '' }; })()");
   check('صفحه مخفی منوی وردپرس را درست هایلایت می‌کند', templateHighlight.link && /current/.test(templateHighlight.li) && /wp-has-current-submenu/.test(templateHighlight.top), JSON.stringify(templateHighlight));
+
+  // guide search and empty state
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-guide`);
+  const guide = await evaluate(`(() => {
+    const input = document.querySelector('[data-osh-guide-search]');
+    const items = Array.from(document.querySelectorAll('.osh-guide-item'));
+    const empty = document.getElementById('osh-empty');
+    if (!input || !items.length || !empty) return { found: false };
+    input.value = 'zzzz-no-result';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const noneVisible = items.every((item) => item.hidden) && !empty.hidden;
+    input.value = 'تلگرام';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const someVisible = items.some((item) => !item.hidden) && empty.hidden;
+    return { found: true, noneVisible, someVisible };
+  })()`);
+  check('جست‌وجوی راهنما حالت نتیجه و خالی را دارد', guide.found && guide.noneVisible && guide.someVisible, JSON.stringify(guide));
 
   // first-party source capture from a landing URL (no fake click metric)
   await navigate(`${BASE}/?osh_channel=telegram&osh_campaign=7`);
