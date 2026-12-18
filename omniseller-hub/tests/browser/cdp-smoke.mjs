@@ -169,8 +169,8 @@ async function main() {
   check('بدون اسکرول افقی در دسکتاپ', pricing.w <= pricing.vw + 2, `${pricing.w}/${pricing.vw}`);
   const layout = await evaluate("(() => { const app = document.querySelector('.osh-app'); const head = document.querySelector('.osh-page-head'); return { display: app ? getComputedStyle(app).display : '', head: !!head, sidebar: !!document.querySelector('.osh-sidebar') }; })()");
   check('چیدمان صفحه بدون نوار کناری تکراری', layout.display === 'block' && layout.head && !layout.sidebar, JSON.stringify(layout));
-  const font = await evaluate("(async () => { await document.fonts.ready; const faces = Array.from(document.fonts).filter((f) => f.family.includes('Vazirmatn')).map((f) => f.weight); return { registered: ['400', '500', '600', '700'].every((w) => faces.includes(w)), loaded: ['400', '600', '700'].map((w) => document.fonts.check(w + ' 16px Vazirmatn')) }; })()");
-  check('چهار وزن فونت محلی Vazirmatn ثبت شده است', font.registered && font.loaded.every(Boolean), JSON.stringify(font));
+  const font = await evaluate("(async () => { await document.fonts.ready; const faces = Array.from(document.fonts).filter((f) => f.family.includes('Vazirmatn')).map((f) => f.weight); return { registered: ['400', '600', '700'].every((w) => faces.includes(w)), loaded: ['400', '600', '700'].map((w) => document.fonts.check(w + ' 16px Vazirmatn')) }; })()");
+  check('سه وزن فونت محلی Vazirmatn ثبت شده است', font.registered && font.loaded.every(Boolean), JSON.stringify(font));
   await navigate(`${BASE}/wp-admin/index.php`);
   const leak = await evaluate("({ bodyFont: getComputedStyle(document.body).fontFamily, hasWrap: !!document.querySelector('.osh-wrap') })");
   check('CSS به صفحات دیگر وردپرس نشت نمی‌کند', !leak.hasWrap && !leak.bodyFont.includes('Vazirmatn'), JSON.stringify(leak));

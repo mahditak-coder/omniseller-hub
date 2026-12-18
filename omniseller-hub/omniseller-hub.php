@@ -1502,7 +1502,7 @@ final class OSH_Plugin
                     <?php if (!empty($photo['present']) && empty($photo['ok'])) : ?>
                         <p class="osh-help"><span class="osh-pill danger">عکس فعلی قابل ارسال نیست</span> <?php echo esc_html((string) $photo['error']); ?></p>
                     <?php elseif (!empty($photo['ok'])) : ?>
-                        <img class="osh-preview-img" src="<?php echo esc_url((string) $photo['url']); ?>" alt="" data-osh-photo-preview>
+                        <img class="osh-preview-img" src="<?php echo esc_url((string) $photo['url']); ?>" alt="" data-osh-photo-preview loading="lazy" decoding="async">
                     <?php else : ?>
                         <p class="muted">این محصول عکس ندارد؛ پیام متنی ارسال می‌شود.</p>
                     <?php endif; ?>
@@ -1531,7 +1531,7 @@ final class OSH_Plugin
                         <span class="osh-inline">
                             <input type="hidden" id="osh-photo-id" name="photo_id" value="<?php echo esc_attr((int) ($photo['id'] ?? $product->get_image_id())); ?>">
                             <button type="button" class="button" data-osh-media-picker="osh-photo-id" data-osh-kind="image" data-osh-preview="osh-photo-preview">انتخاب از کتابخانه رسانه</button>
-                            <img id="osh-photo-preview" class="osh-media-thumb" src="<?php echo esc_url(!empty($photo['ok']) ? (string) $photo['url'] : ''); ?>" alt="" <?php echo empty($photo['ok']) ? 'hidden' : ''; ?>>
+                            <img id="osh-photo-preview" class="osh-media-thumb" src="<?php echo esc_url(!empty($photo['ok']) ? (string) $photo['url'] : ''); ?>" alt="" loading="lazy" decoding="async" <?php echo empty($photo['ok']) ? 'hidden' : ''; ?>>
                         </span>
                     </label>
                     <label>بارگذاری ویدیو جدید (MP4/M4V/MOV/WEBM، حداکثر ۵۰ مگابایت)
@@ -2427,7 +2427,7 @@ final class OSH_Plugin
                         <span class="osh-pill muted"><?php echo esc_html(OSH_Media::modeLabel((string) ($preview['mode'] ?? 'text'))); ?></span>
                         <span class="osh-pill <?php echo (int) ($preview['length'] ?? 0) <= (int) ($preview['limit'] ?? 0) ? 'ok' : 'danger'; ?>"><?php echo esc_html(number_format_i18n((int) ($preview['length'] ?? 0)) . ' / ' . number_format_i18n((int) ($preview['limit'] ?? 1024)) . ' کاراکتر'); ?></span>
                     </div>
-                    <?php if (!empty($preview['video'])) : ?><video class="osh-preview-img" src="<?php echo esc_url($preview['video']); ?>" controls preload="metadata"></video><?php elseif (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
+                    <?php if (!empty($preview['video'])) : ?><video class="osh-preview-img" src="<?php echo esc_url($preview['video']); ?>" controls preload="metadata"></video><?php elseif (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt="" loading="lazy" decoding="async"><?php endif; ?>
                     <?php if (!empty($preview['checks'])) : ?>
                         <ul class="osh-checks">
                             <?php foreach ((array) $preview['checks'] as $check) : ?>
@@ -2534,7 +2534,7 @@ final class OSH_Plugin
                 <?php if ($preview) : ?>
                     <div class="osh-preview">
                         <p><span class="osh-pill <?php echo !empty($preview['ok']) ? 'ok' : 'danger'; ?>"><?php echo !empty($preview['ok']) ? 'پیش‌نمایش آماده' : 'نیازمند اصلاح'; ?></span> <span class="osh-pill muted"><?php echo esc_html(($preview['channel'] ?? '') === 'bale' ? 'بله' : 'تلگرام'); ?></span> <span class="osh-pill muted"><?php echo esc_html(OSH_Media::modeLabel((string) ($preview['mode'] ?? 'text'))); ?></span> <span class="osh-pill <?php echo (int) ($preview['length'] ?? 0) <= (int) ($preview['limit'] ?? 0) ? 'ok' : 'danger'; ?>"><?php echo esc_html(number_format_i18n((int) ($preview['length'] ?? 0)) . ' / ' . number_format_i18n((int) ($preview['limit'] ?? 0)) . ' کاراکتر'); ?></span></p>
-                        <?php if (!empty($preview['video'])) : ?><video class="osh-preview-img" src="<?php echo esc_url($preview['video']); ?>" controls preload="metadata"></video><?php elseif (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt=""><?php endif; ?>
+                        <?php if (!empty($preview['video'])) : ?><video class="osh-preview-img" src="<?php echo esc_url($preview['video']); ?>" controls preload="metadata"></video><?php elseif (!empty($preview['image'])) : ?><img class="osh-preview-img" src="<?php echo esc_url($preview['image']); ?>" alt="" loading="lazy" decoding="async"><?php endif; ?>
                         <pre class="osh-caption"><?php echo esc_html((string) ($preview['text'] ?? '')); ?></pre>
                         <?php if (!empty($preview['warnings'])) : ?><p class="osh-help"><span class="osh-pill danger">هشدار</span> <?php echo esc_html(implode(' ', (array) $preview['warnings'])); ?></p><?php endif; ?>
                         <?php if (!empty($preview['error'])) : ?><p class="osh-help"><span class="osh-pill danger">خطا</span> <?php echo esc_html((string) $preview['error']); ?></p><?php endif; ?>
