@@ -21,7 +21,7 @@
         "test:unit": "phpunit --configuration phpunit.xml.dist",
         "test:legacy-unit": "bash bin/run-legacy-unit-tests.sh",
         "test:integration": "phpunit --configuration phpunit-integration.xml.dist",
-        "analyse": "phpstan analyse --configuration phpstan.neon.dist --memory-limit=512M",
+        "analyse": "phpstan analyse --configuration phpstan.neon.dist --memory-limit=1G",
         "pot": "php bin/build-pot.php",
         "pot:check": "php bin/build-pot.php --check",
         "build": "bash bin/build-plugin.sh",
