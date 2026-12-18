@@ -14,9 +14,9 @@ permissions:
 
 jobs:
   unit:
-    name: Lint and unit (PHP ${{ matrix.php }})
+    name: Quality, unit and build (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -26,16 +26,29 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          tools: composer:v2
           coverage: none
-      - name: PHP lint
-        run: |
-          find omniseller-hub -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Unit tests
-        run: |
-          for f in omniseller-hub/tests/test-*.php; do
-            echo "===== $f ====="
-            php "$f"
-          done
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Lint (PHP, JavaScript, focused WPCS)
+        run: composer lint
+      - name: Static analysis (PHPStan level 5)
+        run: composer analyse
+      - name: PHPUnit unit tests
+        run: composer test:unit
+      - name: Legacy dependency-free unit tests
+        run: composer test:legacy-unit
+      - name: Build runtime-only package
+        run: composer build
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: omniseller-hub-build-php-${{ matrix.php }}
+          path: |
+            build/omniseller-hub-*.zip
+            build/omniseller-hub-*.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
 
   integration:
     name: WordPress integration and browser
@@ -60,7 +73,10 @@ jobs:
         with:
           php-version: '8.3'
           extensions: mysqli, mbstring, intl, curl, gd, zip
+          tools: composer:v2
           coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
       - name: Install WP-CLI
         run: |
           curl -fsSL -o wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
@@ -92,7 +108,15 @@ jobs:
             echo "| WooCommerce | $(wp plugin get woocommerce --field=version --path=wp) |"
             echo "| HPOS | $(wp wc hpos status --path=wp 2>/dev/null | head -1) |"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Integration suites
+      - name: PHPUnit integration (WordPress test suite)
+        env:
+          OSH_TEST_WP_CORE_DIR: ${{ github.workspace }}/wp
+          OSH_TEST_DB_NAME: wordpress_test
+          OSH_TEST_DB_USER: root
+          OSH_TEST_DB_PASSWORD: root
+          OSH_TEST_DB_HOST: 127.0.0.1
+        run: composer test:integration
+      - name: Legacy integration suites
         run: |
           OSH_TEST_WP_PATH="$GITHUB_WORKSPACE/wp" \
           OSH_TEST_ALLOW_WRITE=1 \
