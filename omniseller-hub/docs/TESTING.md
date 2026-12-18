@@ -61,7 +61,7 @@ PHPStan سطح ۵ با افزونه `szepeviktor/phpstan-wordpress` و stubها�
 composer test:unit
 ```
 
-هشت کلاس پیشین و کلاس بسته‌بندی/انتشار در `tests/phpunit/unit/`:
+دوازده کلاس در `tests/phpunit/unit/`:
 
 - `PricingTest.php` — قیمت مؤثر، اولویت کمپین/کانال/پایه، specificity و tie-break قواعد.
 - `AutomationTest.php` — تصمیم قواعد و محاسبات مرتبط.
@@ -73,6 +73,8 @@ composer test:unit
 - `UiDesignSystemTest.php` — توکن‌های طراحی، حالت تیره، کامپوننت‌های خالی/لودینگ/خطا/موفقیت، قواعد RTL/ریسپانسیو/reduced-motion/forced-colors، نبود `style`/`onclick`/`onsubmit`/`<script>` inline در مارک‌آپ، قلاب‌های دسترس‌پذیری، `adminBodyClass` و رفتار موردانتظار `admin.js`.
 - `PackagingAndReleaseTest.php` (فاز ۱۰) — به‌روزبودن README حرفه‌ای و وجود بخش‌های الزامی/لینک‌های مستندات، یکسان بودن `LICENSE` در ریشه و افزونه و متن GPLv2، هم‌راستایی نسخه هدر/readme/changelog/`CHANGELOG.md` و اسکیما، اتصال `load_plugin_textdomain` و محتوای `languages/omniseller-hub.pot` و اجرای `bin/build-pot.php --check`، الزامات امنیتی اسکریپت ساخت (LICENSE/POT/حذف فایل‌های توسعه) و بررسی ساختار گردش‌کار `.github/workflows/release.yml`.
 - `I18nTest.php` (تکمیل محصول) — پوشش کامل PO/MO انگلیسی برای همه رشته‌های POT و نبود متن فارسی در ترجمه‌ها، نبود رشته ثابت فارسی خارج از gettext در PHP runtime، نبود متن فارسی در `admin.js` و اتصال زبان مستقل افزونه (`osh_locale`، `loadTranslations`، `isPluginRtl`، `OSH_L10N`).
+- `ArchitectureRefactorTest.php` (تکمیل محصول) — وجود ماژول‌های مستقل ادمین/صف، سبک‌ماندن فایل اصلی، حفظ هوک‌های چرخه عمر/اسکیما/ورودی‌های عمومی و قرارداد Connectorها.
+- `AuditMetadataTest.php` (تکمیل محصول) — برچسب ترجمه‌شده برای همه اکشن‌های Audit، وجود پاک‌سازی حساس و رویدادهای جدید کانال/وضعیت/لغو و نمای Audit.
 
 این تست‌ها به WordPress یا دیتابیس نیاز ندارند و در زمان کوتاه اجرا می‌شوند.
 
@@ -187,7 +189,7 @@ bash omniseller-hub/tests/run-integration.sh
 - وقتی نام دیتابیس `test/qa/sandbox/ci` ندارد
 - وقتی `OSH_TEST_ALLOW_WRITE=1` تنظیم نشده باشد
 
-### مجموعه‌ها (۳۰ مجموعه)
+### مجموعه‌ها (۳۱ مجموعه)
 
 | مجموعه | فایل | پوشش |
 |---|---|---|
@@ -198,6 +200,7 @@ bash omniseller-hub/tests/run-integration.sh
 | صف | `test-queue.php` | Batch/Job، Retry، Dead Letter، عدم ارسال تکراری |
 | سفارش | `test-orders.php` | کاهش یک‌باره، لغو، بازپرداخت جزئی، HPOS فعال، هم‌ترازی |
 | امنیت | `test-security.php` | Guard همه هندلرها، Nonce، نقش‌ها، اعتبارسنجی، رمز، صفحه‌بندی |
+| Audit | `test-audit.php` | پاک‌سازی توکن/رمز/Bearer/پاکت رمزنگاری‌شده، رویدادهای محصول/کانال برای انتشار/همگام‌سازی/حذف/خطا، عدم ثبت تکراری Retry، تغییر وضعیت، لغو، مسیر واقعی `processJob` و نمای Audit در گزارش‌ها |
 | فاز ۱ | `test-phase1.php` | زمان‌بندی کمپین، ویرایش/لغو، بازار و اولویت قیمت |
 | فاز ۲ | `test-phase2.php` | سفارش دستی Canonical، منبع سفارش، وضعیت کانال، موجودی و HPOS |
 | فاز ۳ | `test-phase3.php` | Operation Center، Correlation/Actor، Unknown و تطبیق دستی |
@@ -219,7 +222,7 @@ bash omniseller-hub/tests/run-integration.sh
 | حذف پیام | `test-delete-message.php` | حذف پیام تلگرام/بله، Idempotency، حذف محصول منتشرنشده بدون ارسال، retry فقط مدیر مجاز/Nonce |
 | الگوهای چندوهله‌ای | `test-remediation-ownership/misc/queries` و `test-remediation.php` | مالکیت قیمت، پاک‌سازی/مرزها، Queryهای صفحه‌بندی‌شده و رگرسیون‌های RC |
 
-ترتیب پیش‌فرض در `run-integration.sh` هر ۳۰ مجموعه را اجرا می‌کند؛ `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. در آخرین اجرای محلی این لایه **۳۰ مجموعه / ۵۹۵ بررسی / ۰ شکست** بوده است.
+ترتیب پیش‌فرض در `run-integration.sh` هر ۳۱ مجموعه را اجرا می‌کند؛ `uninstall` عمداً آخر اجرا می‌شود و در حالت پیش‌فرض هیچ جدولی را حذف نمی‌کند. در آخرین اجرای محلی این لایه **۳۱ مجموعه / ۶۱۰ بررسی / ۰ شکست** بوده است.
 
 ### نکته درباره ایمیل و HTTP در تست‌ها
 
@@ -268,7 +271,7 @@ POT با `composer pot` بازتولید و با `composer pot:check` بررسی
 فایل `.github/workflows/tests.yml`:
 
 - `unit` روی PHP 8.1 و 8.3: نصب Composer، `composer lint` (PHP + JS + WPCS متمرکز)، `composer analyse` (PHPStan سطح ۵)، `composer test:unit`، `composer test:legacy-unit`، `composer build` و آپلود ZIP/checksum.
-- `integration` روی PHP 8.3 با MySQL 8: نصب WordPress + WooCommerce، فعال‌سازی HPOS و افزونه، اجرای تست‌های یکپارچه PHPUnit روی کتابخانه تست وردپرس، سپس ۳۰ مجموعه WP-CLI و در پایان تست مرورگر Chromium/CDP.
+- `integration` روی PHP 8.3 با MySQL 8: نصب WordPress + WooCommerce، فعال‌سازی HPOS و افزونه، اجرای تست‌های یکپارچه PHPUnit روی کتابخانه تست وردپرس، سپس ۳۱ مجموعه WP-CLI و در پایان تست مرورگر Chromium/CDP.
 
 Secrets در مخزن قرار نمی‌گیرد؛ اتصال دیتابیس CI عمومی و موقتی است. همه این مراحل روی `push` و Pull Request به `main` اجرا می‌شوند.
 

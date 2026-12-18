@@ -12,6 +12,18 @@
 - `includes/class-osh-tracking.php` first-party channel attribution (UTM link, session/cookie, order meta).
 - `assets/admin.css` design system for the admin UI.
 
+## Admin and queue modules (product completion)
+- `omniseller-hub.php` is a lightweight coordinator: constants/lifecycle, schema/upgrades bootstrap, shared input/audit/crypto/guard helpers, hook registration and thin public wrappers for backward compatibility.
+- Admin rendering and handlers are split into `includes/class-osh-admin-ui.php`, `class-osh-admin-products.php`, `class-osh-admin-campaigns.php`, `class-osh-admin-reports.php`, `class-osh-admin-channels.php` and `class-osh-admin-operations.php`.
+- `includes/class-osh-queue.php` owns job enqueue/processing/retry/reconcile/recovery, channel sync queueing and resumable tasks. Connector contracts in `class-osh-connectors.php` are unchanged.
+- Every `admin_post_osh_*` handler wrapper still calls `guard()` (directly or through the guarded shared channel helper); AJAX handlers and capability checks are unchanged.
+
+## Audit trail
+- `OSH_Plugin::audit()` recursively scrubs sensitive keys (`token`, `password`, `secret`, API keys, authorization, cookies) and token/Bearer/encrypted-envelope patterns before persisting JSON details, and caps long strings.
+- Channel job outcomes add product-scoped events: `channel_published`, `channel_publish_failed`, `channel_synced`, `channel_sync_failed`, `channel_message_deleted`, `channel_message_delete_failed`, each with channel/job/product/variation/status.
+- State transitions are recorded once per real change as `channel_state_changed` (`from`/`to`), while retries wait without duplicate final-outcome rows. Queue cancellation (`job_cancelled`), crash recovery (`jobs_marked_unknown`) and product-delete unpublish queueing (`channel_unpublish_queued`) are audited too.
+- `job_processed` and `job_reconciled` retain job rows while adding channel/product/variation identifiers. Reports page renders the latest 50 audit events with translated labels, user, object and sanitized details.
+
 ## Distribution and i18n
 - Runtime package whitelist: `omniseller-hub.php`, `uninstall.php`, `readme.txt`, `LICENSE`, `includes/`, `assets/`, `languages/`. Tests, docs (`*.md`), `vendor/`, `bin/`, `dist/` and hidden files are excluded by `bin/build-plugin.sh`; the ZIP and `.sha256` are deterministic under `build/`.
 - `load_plugin_textdomain('omniseller-hub', false, dirname(plugin_basename(OSH_FILE)) . '/languages')` runs in `init()`. `bin/build-pot.php` extracts gettext calls for the `omniseller-hub` domain (menu, admin shell, shared notices, built-in guide) into `languages/omniseller-hub.pot`; `composer pot:check` enforces freshness. Most historical Persian UI strings remain hardcoded (see `docs/KNOWN_LIMITATIONS.md`).

@@ -18,13 +18,21 @@ composer install
 
 ```text
 omniseller-hub/                 # ریشه افزونه (Runtime)
-  omniseller-hub.php            # بوت‌استرپ، منوها، هندلرها، صفحات مدیریت
+  omniseller-hub.php            # هماهنگ‌کننده/بوت‌استرپ، ثابت‌ها، هوک‌ها، اسکیما، helperهای مشترک و wrapperهای عمومی
   uninstall.php                 # حذف ایمن/کامل داده‌ها
   readme.txt                    # توضیحات و changelog وردپرس
   LICENSE                       # GPL-2.0-or-later (همراه بسته Runtime)
-  includes/                     # کلاس‌های دامنه و اتصال‌ها
+  includes/                     # کلاس‌های دامنه، اتصال‌ها و ماژول‌های مستقل ادمین/صف
+    class-osh-admin-ui.php      # پوسته، منو، داشبورد، تنظیمات عمومی و راهنما
+    class-osh-admin-products.php # قیمت، رسانه، موجودی، انتخابگر و قواعد قیمت کانال
+    class-osh-admin-campaigns.php # کمپین‌ها، زمان‌بندی و نمایش فروشگاهی
+    class-osh-admin-reports.php # گزارش‌ها، تاریخچه قیمت، CSV و Audit Log
+    class-osh-admin-channels.php # اتصال کانال‌ها، قالب‌ها و پیش‌نمایش/انتشار
+    class-osh-admin-operations.php # سفارش‌ها، اتوماسیون و بررسی/تعمیر
+    class-osh-queue.php         # صف پایدار، Retry/تطبیق/بازیابی و Taskهای مرحله‌ای
   assets/                       # CSS/JS/فونت‌های محلی (OFL)
-  languages/omniseller-hub.pot  # الگوی ترجمه gettext
+  languages/omniseller-hub.pot  # الگوی ترجمه gettext (1207 رشته یکتا)
+  languages/omniseller-hub-en_US.po/.mo # ترجمه کامل انگلیسی
   docs/                         # مستندات کاربر/توسعه‌دهنده (خارج از بسته)
   tests/                        # تست‌های legacy و مرورگر (خارج از بسته)
 tests/phpunit/                  # تست‌های PHPUnit واحد و یکپارچه (خارج از بسته)
@@ -68,7 +76,9 @@ vendor/bin/php-parse --version=8.0 $files
 - **قالب‌ها:** متن ساده با allowlist متغیر؛ متغیر ناشناخته خطاست؛ محدودیت واقعی ۱۰۲۴ (کپشن) و ۴۰۹۶ (متن) اعمال می‌شود.
 - **ردیابی:** لینک محصول با UTM و `osh_channel`؛ فقط `telegram`/`bale`؛ کوکی first-party و ثبت روی سفارش؛ بدون شمارش کلیک.
 - **رابط کاربری:** بدون `style=`/`onclick=`/`onsubmit=`/`<script>` در `omniseller-hub.php`؛ توکن‌های طراحی، حالت تیره، لینک پرش، `<main>`، `aria-live` و حالت‌های خالی/لودینگ/خطا/موفقیت در `assets/admin.css` و `assets/admin.js`.
-- **i18n:** همه رشته‌های ثابت فارسی رابط (PHP، JavaScript و HTML) با `__()`/`esc_html__()`/`esc_attr__()`/`wp_kses_post(__())` و دامنه `omniseller-hub` پوشش داده شده‌اند (`1185` رشته یکتا در `languages/omniseller-hub.pot`). زبان رابط افزونه با گزینه `osh_locale` (پیش‌فرض `fa_IR`، گزینه دیگر `en_US`) و فیلتر `osh_plugin_locale` مستقل از زبان سایت انتخاب می‌شود؛ `loadTranslations()` برای فارسی از رشته‌های منبع و برای انگلیسی از `languages/omniseller-hub-en_US.mo` استفاده می‌کند و `isPluginRtl()` جهت `rtl`/`ltr` و `lang` را تعیین می‌کند. رشته‌های JavaScript از طریق `OSH_L10N` (ساخته‌شده با توابع gettext در PHP) ترجمه می‌شوند. هر رشته جدید قابل‌ترجمه باید با توابع gettext و دامنه افزونه نوشته شود تا `bin/build-pot.php` آن را استخراج کند.
+- **i18n:** همه رشته‌های ثابت فارسی رابط (PHP، JavaScript و HTML) با `__()`/`esc_html__()`/`esc_attr__()`/`wp_kses_post(__())` و دامنه `omniseller-hub` پوشش داده شده‌اند (`1207` رشته یکتا در `languages/omniseller-hub.pot`). زبان رابط افزونه با گزینه `osh_locale` (پیش‌فرض `fa_IR`، گزینه دیگر `en_US`) و فیلتر `osh_plugin_locale` مستقل از زبان سایت انتخاب می‌شود؛ `loadTranslations()` برای فارسی از رشته‌های منبع و برای انگلیسی از `languages/omniseller-hub-en_US.mo` استفاده می‌کند و `isPluginRtl()` جهت `rtl`/`ltr` و `lang` را تعیین می‌کند. رشته‌های JavaScript از طریق `OSH_L10N` (ساخته‌شده با توابع gettext در PHP) ترجمه می‌شوند. هر رشته جدید قابل‌ترجمه باید با توابع gettext و دامنه افزونه نوشته شود تا `bin/build-pot.php` آن را استخراج کند.
+
+- **Audit:** `OSH_Plugin::audit()` جزئیات حساس را حذف/ماسک می‌کند و رویدادهای نتیجه نهایی صف (`channel_published`/`channel_publish_failed`/`channel_synced`/`channel_sync_failed`/`channel_message_deleted`/`channel_message_delete_failed`)، تغییر واقعی وضعیت (`channel_state_changed`)، لغو (`job_cancelled`)، بازیابی (`jobs_marked_unknown`) و صف حذف (`channel_unpublish_queued`) با محصول/کانال ثبت می‌شوند. صفحه گزارش‌ها ۵۰ رویداد اخیر را نمایش می‌دهد. تست‌ها: `test-audit.php` و `AuditMetadataTest.php`.
 
 جزئیات بیشتر در [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
