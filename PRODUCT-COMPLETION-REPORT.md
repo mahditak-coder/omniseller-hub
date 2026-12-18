@@ -94,5 +94,5 @@
 
 ## ۷. Pull Request و کارهای باقی‌مانده
 
-- **Pull Request:** شاخه `feature/product-completion` پس از Commit و Push با `gh pr create` به `main` ارسال می‌شود؛ شماره و لینک در گزارش نهایی/خروجی PR ثبت می‌شود.
+- **Pull Request:** شاخه `feature/product-completion` با کامیت‌های `feat(i18n)`، `refactor(core)` و `docs(product)` روی GitHub Push شد و PR شماره **#2** به `main` ایجاد شد: https://github.com/mahditak-coder/omniseller-hub/pull/2 — اجرای GitHub Actions با هر سه Job (PHP 8.1، PHP 8.3 و WordPress integration/browser) PASS شد.
 - **کارهای باقی‌مانده از ساخت محصول:** تست روی Staging/Production با پشتیبان و افزونه‌های شخص ثالث؛ تست زنده کانال‌ها/SMTP/Checkout؛ ماتریس حداقل نسخه‌ها؛ بازبینی امنیتی و دسترس‌پذیری مستقل؛ بنچمارک 10k و مهاجرت HPOS↔Legacy؛ تأیید انسانی تعریف گزارش فروش؛ تکمیل زبان‌های دیگر (در صورت نیاز)؛ تصمیم مالک برای نسخه/Release بعدی.
