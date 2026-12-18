@@ -1,0 +1,241 @@
+# Copyright (C) 2026 AI Product Company
+# This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
+msgid ""
+msgstr ""
+"Project-Id-Version: OmniSeller Hub 1.15.0\n"
+"Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
+"POT-Creation-Date: 2026-12-18 00:00+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: fa_IR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Domain: omniseller-hub\n"
+
+#: omniseller-hub/omniseller-hub.php:922
+#: omniseller-hub/omniseller-hub.php:967
+#: omniseller-hub/omniseller-hub.php:1067
+msgid "خانه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:923
+#: omniseller-hub/omniseller-hub.php:968
+msgid "محصولات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:923
+#: omniseller-hub/omniseller-hub.php:1213
+msgid "محصولات و قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:923
+msgid "تخفیف‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:923
+#: omniseller-hub/omniseller-hub.php:1784
+#: omniseller-hub/omniseller-hub.php:2728
+msgid "موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:924
+#: omniseller-hub/omniseller-hub.php:969
+#: omniseller-hub/omniseller-hub.php:2108
+msgid "سفارش‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:925
+#: omniseller-hub/omniseller-hub.php:970
+#: omniseller-hub/omniseller-hub.php:2346
+msgid "کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:925
+msgid "اتصال و انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:925
+msgid "قالب پیام‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:926
+#: omniseller-hub/omniseller-hub.php:971
+#: omniseller-hub/omniseller-hub.php:5297
+msgid "گزارش‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:926
+msgid "فروش و منبع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:926
+#: omniseller-hub/omniseller-hub.php:5196
+msgid "تاریخچه قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:927
+#: omniseller-hub/omniseller-hub.php:972
+#: omniseller-hub/omniseller-hub.php:1173
+msgid "تنظیمات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:927
+msgid "عمومی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:927
+#: omniseller-hub/omniseller-hub.php:2243
+msgid "اتوماسیون"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:927
+#: omniseller-hub/omniseller-hub.php:1889
+msgid "بررسی و تعمیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1027
+msgid "دسترسی مجاز نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1038
+msgid "پرش به محتوای اصلی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1043
+msgid "جمع‌کردن همه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1043
+msgid "بازکردن همه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1043
+msgid "تغییر حالت روشن و تیره"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1043
+msgid "حالت تیره"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1043
+msgid "راهنما"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1043
+msgid "نسخه "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1046
+msgid "بخش‌های مرتبط"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1067
+msgid "خلاصه وضعیت فروشگاه و قدم‌های بعدی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1173
+msgid "تنظیمات کلی و دسترسی به ابزارهای پیشرفته"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1213
+msgid "قیمت‌گذاری گروهی با پیش‌نمایش و تاریخچه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1784
+msgid "موجودی مرکزی، رزرو و هشدار کم‌موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1889
+msgid "وضعیت ارسال‌ها، موجودی و مغایرت‌های داده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2108
+msgid "سفارش‌های ووکامرس در یک نگاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2243
+msgid "کارهای خودکار ساده برای مراقبت از فروشگاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2346
+msgid "اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2484
+msgid "قالب‌های انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2484
+msgid "متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2726
+msgid "شروع سریع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2726
+msgid "پس از نصب، از منوی OmniSeller Hub وارد داشبورد شوید. برای مدیریت محصولات، ووکامرس باید فعال باشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2727
+msgid "قیمت‌گذاری گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2727
+msgid "در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2728
+msgid "با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2729
+msgid "اتصال تلگرام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2729
+msgid "توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2730
+msgid "اتصال بله"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2730
+msgid "توکن بازو را از @botfather در بله بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. بله از همان قرارداد تلگرام استفاده می‌کند؛ انتشار و ویرایش پیام پشتیبانی می‌شود و توکن رمزنگاری ذخیره می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2731
+msgid "رفع خطاهای رایج"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2731
+msgid "اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2733
+msgid "راهنمای افزونه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2733
+msgid "مرجع دائمی آموزش و رفع مشکل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4447
+msgid "کمپین‌های تخفیف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4447
+msgid "ساخت، زمان‌بندی و مدیریت تخفیف‌های نام‌دار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5196
+msgid "همه تغییرات قیمت، کانال‌ها و تنوع‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5297
+msgid "تحلیل واقعی داده‌های فروشگاه و عملیات"
+msgstr ""

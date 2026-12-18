@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال کامل تلگرام و بله.
- * Version:     1.14.0
+ * Version:     1.15.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.14.0');
+define('OSH_VERSION', '1.15.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -49,6 +49,7 @@ final class OSH_Plugin
 
     public static function init(): void
     {
+        load_plugin_textdomain('omniseller-hub', false, dirname(plugin_basename(OSH_FILE)) . '/languages');
         if (!OSH_Upgrades::ensure()) {
             add_action('admin_notices', [OSH_Upgrades::class, 'notice']);
             return;
@@ -918,12 +919,12 @@ final class OSH_Plugin
     private static function navGroups(): array
     {
         return [
-            'omniseller-hub' => ['label' => 'خانه', 'icon' => 'dashicons-dashboard', 'pages' => ['omniseller-hub' => 'خانه']],
-            'osh-pricing' => ['label' => 'محصولات', 'icon' => 'dashicons-tag', 'pages' => ['osh-pricing' => 'محصولات و قیمت', 'osh-campaigns' => 'تخفیف‌ها', 'osh-inventory' => 'موجودی']],
-            'osh-orders' => ['label' => 'سفارش‌ها', 'icon' => 'dashicons-list-view', 'pages' => ['osh-orders' => 'سفارش‌ها']],
-            'osh-channels' => ['label' => 'کانال‌ها', 'icon' => 'dashicons-share', 'pages' => ['osh-channels' => 'اتصال و انتشار', 'osh-templates' => 'قالب پیام‌ها']],
-            'osh-reports' => ['label' => 'گزارش‌ها', 'icon' => 'dashicons-chart-area', 'pages' => ['osh-reports' => 'فروش و منبع', 'osh-history' => 'تاریخچه قیمت']],
-            'osh-settings' => ['label' => 'تنظیمات', 'icon' => 'dashicons-admin-generic', 'pages' => ['osh-settings' => 'عمومی', 'osh-automation' => 'اتوماسیون', 'osh-sync' => 'بررسی و تعمیر']],
+            'omniseller-hub' => ['label' => __('خانه', 'omniseller-hub'), 'icon' => 'dashicons-dashboard', 'pages' => ['omniseller-hub' => __('خانه', 'omniseller-hub')]],
+            'osh-pricing' => ['label' => __('محصولات', 'omniseller-hub'), 'icon' => 'dashicons-tag', 'pages' => ['osh-pricing' => __('محصولات و قیمت', 'omniseller-hub'), 'osh-campaigns' => __('تخفیف‌ها', 'omniseller-hub'), 'osh-inventory' => __('موجودی', 'omniseller-hub')]],
+            'osh-orders' => ['label' => __('سفارش‌ها', 'omniseller-hub'), 'icon' => 'dashicons-list-view', 'pages' => ['osh-orders' => __('سفارش‌ها', 'omniseller-hub')]],
+            'osh-channels' => ['label' => __('کانال‌ها', 'omniseller-hub'), 'icon' => 'dashicons-share', 'pages' => ['osh-channels' => __('اتصال و انتشار', 'omniseller-hub'), 'osh-templates' => __('قالب پیام‌ها', 'omniseller-hub')]],
+            'osh-reports' => ['label' => __('گزارش‌ها', 'omniseller-hub'), 'icon' => 'dashicons-chart-area', 'pages' => ['osh-reports' => __('فروش و منبع', 'omniseller-hub'), 'osh-history' => __('تاریخچه قیمت', 'omniseller-hub')]],
+            'osh-settings' => ['label' => __('تنظیمات', 'omniseller-hub'), 'icon' => 'dashicons-admin-generic', 'pages' => ['osh-settings' => __('عمومی', 'omniseller-hub'), 'osh-automation' => __('اتوماسیون', 'omniseller-hub'), 'osh-sync' => __('بررسی و تعمیر', 'omniseller-hub')]],
         ];
     }
 
@@ -963,12 +964,12 @@ final class OSH_Plugin
     public static function menu(): void
     {
         add_menu_page('OmniSeller Hub', 'OmniSeller Hub', self::CAP, 'omniseller-hub', [self::class, 'pageDashboard'], 'dashicons-networking', 56);
-        add_submenu_page('omniseller-hub', 'خانه', 'خانه', self::CAP, 'omniseller-hub', [self::class, 'pageDashboard']);
-        add_submenu_page('omniseller-hub', 'محصولات', 'محصولات', self::CAP, 'osh-pricing', [self::class, 'pagePricing']);
-        add_submenu_page('omniseller-hub', 'سفارش‌ها', 'سفارش‌ها', self::CAP, 'osh-orders', [self::class, 'pageOrders']);
-        add_submenu_page('omniseller-hub', 'کانال‌ها', 'کانال‌ها', self::CAP, 'osh-channels', [self::class, 'pageChannels']);
-        add_submenu_page('omniseller-hub', 'گزارش‌ها', 'گزارش‌ها', self::CAP, 'osh-reports', [self::class, 'pageReports']);
-        add_submenu_page('omniseller-hub', 'تنظیمات', 'تنظیمات', self::CAP, 'osh-settings', [self::class, 'pageSettings']);
+        add_submenu_page('omniseller-hub', __('خانه', 'omniseller-hub'), __('خانه', 'omniseller-hub'), self::CAP, 'omniseller-hub', [self::class, 'pageDashboard']);
+        add_submenu_page('omniseller-hub', __('محصولات', 'omniseller-hub'), __('محصولات', 'omniseller-hub'), self::CAP, 'osh-pricing', [self::class, 'pagePricing']);
+        add_submenu_page('omniseller-hub', __('سفارش‌ها', 'omniseller-hub'), __('سفارش‌ها', 'omniseller-hub'), self::CAP, 'osh-orders', [self::class, 'pageOrders']);
+        add_submenu_page('omniseller-hub', __('کانال‌ها', 'omniseller-hub'), __('کانال‌ها', 'omniseller-hub'), self::CAP, 'osh-channels', [self::class, 'pageChannels']);
+        add_submenu_page('omniseller-hub', __('گزارش‌ها', 'omniseller-hub'), __('گزارش‌ها', 'omniseller-hub'), self::CAP, 'osh-reports', [self::class, 'pageReports']);
+        add_submenu_page('omniseller-hub', __('تنظیمات', 'omniseller-hub'), __('تنظیمات', 'omniseller-hub'), self::CAP, 'osh-settings', [self::class, 'pageSettings']);
         $hidden = [
             'osh-inventory' => [self::class, 'pageInventory'],
             'osh-campaigns' => [self::class, 'pageCampaigns'],
@@ -1023,7 +1024,7 @@ final class OSH_Plugin
     public static function shell(string $title, string $subtitle, callable $render): void
     {
         if (!current_user_can(self::CAP)) {
-            wp_die('دسترسی مجاز نیست.', 403);
+            wp_die(esc_html__('دسترسی مجاز نیست.', 'omniseller-hub'), 403);
         }
         $groups = self::navGroups();
         $current = self::getKey('page', 'omniseller-hub');
@@ -1034,15 +1035,15 @@ final class OSH_Plugin
                 break;
             }
         }
-        echo '<a class="osh-skip-link" href="#osh-main-content">پرش به محتوای اصلی</a>';
+        echo '<a class="osh-skip-link" href="#osh-main-content">' . esc_html__('پرش به محتوای اصلی', 'omniseller-hub') . '</a>';
         echo '<div class="wrap osh-wrap osh-app" dir="rtl" lang="fa">';
         echo '<main id="osh-main-content" class="osh-main" tabindex="-1">';
         echo '<div class="osh-page-head">';
         echo '<div class="osh-page-title"><span class="osh-logo-mark" aria-hidden="true"><span class="dashicons dashicons-store"></span></span><div><h1>' . esc_html($title) . '</h1><p class="osh-sub">' . esc_html($subtitle) . '</p></div></div>';
-        echo '<div class="osh-page-tools"><span class="osh-collapse-tools" data-osh-collapse-tools hidden><button type="button" class="button button-small" data-osh-collapse-all>جمع‌کردن همه</button><button type="button" class="button button-small" data-osh-expand-all>بازکردن همه</button></span><button type="button" class="button button-small" data-osh-theme-toggle aria-pressed="false" aria-label="تغییر حالت روشن و تیره">حالت تیره</button><a class="button button-small" href="' . esc_url(admin_url('admin.php?page=osh-guide')) . '">راهنما</a><span class="osh-pill muted">نسخه ' . esc_html(OSH_VERSION) . '</span></div>';
+        echo '<div class="osh-page-tools"><span class="osh-collapse-tools" data-osh-collapse-tools hidden><button type="button" class="button button-small" data-osh-collapse-all>' . esc_html__('جمع‌کردن همه', 'omniseller-hub') . '</button><button type="button" class="button button-small" data-osh-expand-all>' . esc_html__('بازکردن همه', 'omniseller-hub') . '</button></span><button type="button" class="button button-small" data-osh-theme-toggle aria-pressed="false" aria-label="' . esc_attr__('تغییر حالت روشن و تیره', 'omniseller-hub') . '">' . esc_html__('حالت تیره', 'omniseller-hub') . '</button><a class="button button-small" href="' . esc_url(admin_url('admin.php?page=osh-guide')) . '">' . esc_html__('راهنما', 'omniseller-hub') . '</a><span class="osh-pill muted">' . esc_html__('نسخه ', 'omniseller-hub') . esc_html(OSH_VERSION) . '</span></div>';
         echo '</div>';
         if ($groupKey !== '' && count($groups[$groupKey]['pages']) > 1) {
-            echo '<nav class="osh-subtabs" aria-label="بخش‌های مرتبط">';
+            echo '<nav class="osh-subtabs" aria-label="' . esc_attr__('بخش‌های مرتبط', 'omniseller-hub') . '">';
             foreach ($groups[$groupKey]['pages'] as $slug => $label) {
                 printf(
                     '<a class="osh-subtab%s" href="%s"%s>%s</a>',
@@ -1063,7 +1064,7 @@ final class OSH_Plugin
 
     public static function pageDashboard(): void
     {
-        self::shell('خانه', 'خلاصه وضعیت فروشگاه و قدم‌های بعدی', function (): void {
+        self::shell(__('خانه', 'omniseller-hub'), __('خلاصه وضعیت فروشگاه و قدم‌های بعدی', 'omniseller-hub'), function (): void {
             global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel"><h2>ووکامرس فعال نیست</h2><p class="osh-help">برای استفاده از افزونه، ابتدا ووکامرس را نصب و فعال کنید.</p></div>';
@@ -1169,7 +1170,7 @@ final class OSH_Plugin
 
     public static function pageSettings(): void
     {
-        self::shell('تنظیمات', 'تنظیمات کلی و دسترسی به ابزارهای پیشرفته', function (): void {
+        self::shell(__('تنظیمات', 'omniseller-hub'), __('تنظیمات کلی و دسترسی به ابزارهای پیشرفته', 'omniseller-hub'), function (): void {
             $woo = self::wooActive();
             $channels = [
                 'telegram' => OSH_Connector_Registry::get('telegram'),
@@ -1209,7 +1210,7 @@ final class OSH_Plugin
 
     public static function pagePricing(): void
     {
-        self::shell('محصولات و قیمت', 'قیمت‌گذاری گروهی با پیش‌نمایش و تاریخچه', function (): void {
+        self::shell(__('محصولات و قیمت', 'omniseller-hub'), __('قیمت‌گذاری گروهی با پیش‌نمایش و تاریخچه', 'omniseller-hub'), function (): void {
             global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>';
@@ -1780,7 +1781,7 @@ final class OSH_Plugin
 
     public static function pageInventory(): void
     {
-        self::shell('موجودی', 'موجودی مرکزی، رزرو و هشدار کم‌موجودی', function (): void {
+        self::shell(__('موجودی', 'omniseller-hub'), __('موجودی مرکزی، رزرو و هشدار کم‌موجودی', 'omniseller-hub'), function (): void {
             global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>';
@@ -1885,7 +1886,7 @@ final class OSH_Plugin
 
     public static function pageSync(): void
     {
-        self::shell('بررسی و تعمیر', 'وضعیت ارسال‌ها، موجودی و مغایرت‌های داده', function (): void {
+        self::shell(__('بررسی و تعمیر', 'omniseller-hub'), __('وضعیت ارسال‌ها، موجودی و مغایرت‌های داده', 'omniseller-hub'), function (): void {
             global $wpdb;
             $jobsTable = self::table('jobs');
             $inventory = self::table('inventory');
@@ -2104,7 +2105,7 @@ final class OSH_Plugin
 
     public static function pageOrders(): void
     {
-        self::shell('سفارش‌ها', 'سفارش‌های ووکامرس در یک نگاه', function (): void {
+        self::shell(__('سفارش‌ها', 'omniseller-hub'), __('سفارش‌های ووکامرس در یک نگاه', 'omniseller-hub'), function (): void {
             global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>';
@@ -2239,7 +2240,7 @@ final class OSH_Plugin
 
     public static function pageAutomation(): void
     {
-        self::shell('اتوماسیون', 'کارهای خودکار ساده برای مراقبت از فروشگاه', function (): void {
+        self::shell(__('اتوماسیون', 'omniseller-hub'), __('کارهای خودکار ساده برای مراقبت از فروشگاه', 'omniseller-hub'), function (): void {
             global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>';
@@ -2342,7 +2343,7 @@ final class OSH_Plugin
 
     public static function pageChannels(): void
     {
-        self::shell('کانال‌ها', 'اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش', function (): void {
+        self::shell(__('کانال‌ها', 'omniseller-hub'), __('اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش', 'omniseller-hub'), function (): void {
             self::messagingPanel('telegram');
             self::messagingPanel('bale');
             $activeChannelKeys = ['woocommerce', 'telegram', 'bale']; $stateSummary = array_values(array_filter(OSH_Channel_State::summary(), static fn ($row) => in_array($row->channel_key, $activeChannelKeys, true))); $stateRows = array_values(array_filter(OSH_Channel_State::recent(25), static fn ($row) => in_array($row->channel_key, $activeChannelKeys, true))); $stateLabels = ['draft' => 'پیش‌نویس', 'queued' => 'در صف', 'published' => 'منتشرشده', 'unpublished' => 'برداشته‌شده', 'blocked' => 'مسدود (قاعده خودکار)', 'failed' => 'ناموفق', 'unknown' => 'نامشخص']; $channelLabels = ['woocommerce' => 'ووکامرس', 'telegram' => 'تلگرام', 'bale' => 'بله']; ?>
@@ -2480,7 +2481,7 @@ final class OSH_Plugin
         $channelLabels = ['' => 'مشترک (تلگرام و بله)', 'telegram' => 'فقط تلگرام', 'bale' => 'فقط بله'];
         $omitLabels = ['description' => 'توضیح کامل', 'attributes' => 'ویژگی‌ها', 'short_description' => 'توضیح کوتاه', 'hashtags' => 'هشتگ‌ها', 'campaign_name' => 'نام کمپین', 'campaign_end' => 'پایان کمپین'];
         $products = self::pickerProducts([], ['publish', 'draft', 'private']);
-        self::shell('قالب‌های انتشار', 'متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن', function () use ($editing, $body, $name, $scope, $active, $preview, $channelLabels, $omitLabels, $products): void {
+        self::shell(__('قالب‌های انتشار', 'omniseller-hub'), __('متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن', 'omniseller-hub'), function () use ($editing, $body, $name, $scope, $active, $preview, $channelLabels, $omitLabels, $products): void {
             ?>
             <section class="osh-panel">
                 <h2>قالب‌های موجود</h2>
@@ -2722,14 +2723,14 @@ final class OSH_Plugin
     public static function pageGuide(): void
     {
         $sections = [
-            ['شروع سریع', 'پس از نصب، از منوی OmniSeller Hub وارد داشبورد شوید. برای مدیریت محصولات، ووکامرس باید فعال باشد.', ['نصب', 'فروشگاه']],
-            ['قیمت‌گذاری گروهی', 'در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود.', ['قیمت', 'تخفیف']],
-            ['موجودی', 'با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است.', ['انبار', 'موجودی']],
-            ['اتصال تلگرام', 'توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود.', ['تلگرام', 'کانال']],
-            ['اتصال بله', 'توکن بازو را از @botfather در بله بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. بله از همان قرارداد تلگرام استفاده می‌کند؛ انتشار و ویرایش پیام پشتیبانی می‌شود و توکن رمزنگاری ذخیره می‌شود.', ['بله', 'کانال', 'انتشار']],
-            ['رفع خطاهای رایج', 'اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید.', ['خطا', 'پشتیبانی']]
+            [__('شروع سریع', 'omniseller-hub'), __('پس از نصب، از منوی OmniSeller Hub وارد داشبورد شوید. برای مدیریت محصولات، ووکامرس باید فعال باشد.', 'omniseller-hub'), ['نصب', 'فروشگاه']],
+            [__('قیمت‌گذاری گروهی', 'omniseller-hub'), __('در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود.', 'omniseller-hub'), ['قیمت', 'تخفیف']],
+            [__('موجودی', 'omniseller-hub'), __('با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است.', 'omniseller-hub'), ['انبار', 'موجودی']],
+            [__('اتصال تلگرام', 'omniseller-hub'), __('توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود.', 'omniseller-hub'), ['تلگرام', 'کانال']],
+            [__('اتصال بله', 'omniseller-hub'), __('توکن بازو را از @botfather در بله بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. بله از همان قرارداد تلگرام استفاده می‌کند؛ انتشار و ویرایش پیام پشتیبانی می‌شود و توکن رمزنگاری ذخیره می‌شود.', 'omniseller-hub'), ['بله', 'کانال', 'انتشار']],
+            [__('رفع خطاهای رایج', 'omniseller-hub'), __('اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید.', 'omniseller-hub'), ['خطا', 'پشتیبانی']]
         ];
-        self::shell('راهنمای افزونه', 'مرجع دائمی آموزش و رفع مشکل', function () use ($sections): void {
+        self::shell(__('راهنمای افزونه', 'omniseller-hub'), __('مرجع دائمی آموزش و رفع مشکل', 'omniseller-hub'), function () use ($sections): void {
             ?>
             <section class="osh-panel">
                 <input id="osh-search" class="osh-search" type="search" placeholder="جست‌وجو در راهنما…" aria-label="جست‌وجو در راهنما" aria-controls="osh-guide-list" data-osh-guide-search>
@@ -4443,7 +4444,7 @@ final class OSH_Plugin
     }
     public static function pageCampaigns(): void
     {
-        self::shell('کمپین‌های تخفیف', 'ساخت، زمان‌بندی و مدیریت تخفیف‌های نام‌دار', function (): void {
+        self::shell(__('کمپین‌های تخفیف', 'omniseller-hub'), __('ساخت، زمان‌بندی و مدیریت تخفیف‌های نام‌دار', 'omniseller-hub'), function (): void {
             global $wpdb;
             if (!self::wooActive()) {
                 echo '<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>';
@@ -5192,7 +5193,7 @@ final class OSH_Plugin
 
     public static function pageHistory(): void
     {
-        self::shell('تاریخچه قیمت', 'همه تغییرات قیمت، کانال‌ها و تنوع‌ها', function (): void {
+        self::shell(__('تاریخچه قیمت', 'omniseller-hub'), __('همه تغییرات قیمت، کانال‌ها و تنوع‌ها', 'omniseller-hub'), function (): void {
             global $wpdb;
             $H = self::table('price_history');
             $channel = self::getKey('channel');
@@ -5293,7 +5294,7 @@ final class OSH_Plugin
     }
     public static function pageReports(): void
     {
-        self::shell('گزارش‌ها', 'تحلیل واقعی داده‌های فروشگاه و عملیات', function (): void {
+        self::shell(__('گزارش‌ها', 'omniseller-hub'), __('تحلیل واقعی داده‌های فروشگاه و عملیات', 'omniseller-hub'), function (): void {
             global $wpdb;
             [$from, $to, $channelFilterKey, $start, $end] = self::reportFilters($_GET);
             $channelWhere = $channelFilterKey !== '' ? ' AND channel_key = %s' : '';
