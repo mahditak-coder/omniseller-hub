@@ -126,6 +126,15 @@ final class OSH_Operations
         $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM ({$union}) operations", ...$args));
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM ({$union}) operations ORDER BY created_at DESC LIMIT %d OFFSET %d", ...array_merge($args, [$perPage, $offset])));
 
+        $actorIds = [];
+        foreach ($rows as $row) {
+            if ((int) $row->actor_id > 0) {
+                $actorIds[] = (int) $row->actor_id;
+            }
+        }
+        if ($actorIds) {
+            cache_users(array_values(array_unique($actorIds)));
+        }
         foreach ($rows as $row) {
             $row->status = $row->kind === 'job'
                 ? self::normalizeJob((string) $row->raw_status)
@@ -169,6 +178,10 @@ final class OSH_Operations
             'SELECT DISTINCT actor_id FROM (SELECT actor_id FROM ' . OSH_Plugin::table('jobs') . ' UNION ALL SELECT actor_id FROM ' . OSH_Plugin::table('batches') . ') actors WHERE actor_id > 0'
         );
         $out = [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+        if ($ids) {
+            cache_users($ids);
+        }
         foreach ($ids as $id) {
             $user = get_userdata((int) $id);
             if ($user) {
