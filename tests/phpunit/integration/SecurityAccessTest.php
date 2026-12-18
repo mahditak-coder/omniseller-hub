@@ -114,4 +114,103 @@ final class SecurityAccessTest extends OshIntegrationTestCase
 
         $this->assertSame('', OSH_Plugin::decrypt('plain:' . base64_encode('old-token')));
     }
+
+    public function test_notice_sanitizes_and_escapes_query_input_and_ignores_arrays(): void
+    {
+        $oldGet = $_GET;
+        try {
+            $_GET = [
+                'osh_notice' => rawurlencode('<b>پیام تست</b>'),
+                'osh_type' => 'error',
+            ];
+            ob_start();
+            OSH_Plugin::notice();
+            $html = (string) ob_get_clean();
+            $this->assertStringContainsString('osh-notice error', $html);
+            $this->assertStringContainsString('پیام تست', $html);
+            $this->assertStringNotContainsString('<b>', $html);
+
+            $_GET = [
+                'osh_notice' => ['nested'],
+                'osh_type' => ['error'],
+            ];
+            ob_start();
+            OSH_Plugin::notice();
+            $this->assertSame('', (string) ob_get_clean());
+
+            $_GET = [
+                'osh_notice' => 'ok',
+                'osh_type' => 'error" onclick="alert(1)',
+            ];
+            ob_start();
+            OSH_Plugin::notice();
+            $html = (string) ob_get_clean();
+            $this->assertStringContainsString('osh-notice success', $html);
+            $this->assertStringNotContainsString('onclick', $html);
+        } finally {
+            $_GET = $oldGet;
+        }
+    }
+
+    public function test_report_filters_and_manual_order_reject_array_shaped_fields(): void
+    {
+        $filters = OSH_Plugin::reportFilters([
+            'from' => ['2026-01-01'],
+            'to' => new \stdClass(),
+            'channel' => ['telegram'],
+        ]);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $filters[0]);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $filters[1]);
+        $this->assertSame('', $filters[2]);
+
+        $manual = \OSH_Orders::createManual([
+            'product_id' => [123],
+            'variation_id' => [0],
+            'qty' => [1],
+            'source' => ['phone'],
+        ]);
+        $this->assertFalse((bool) $manual['ok']);
+        $this->assertArrayNotHasKey('order_id', $manual);
+    }
+
+    public function test_upload_handler_and_media_handler_reject_array_shaped_requests(): void
+    {
+        $oldFiles = $_FILES;
+        try {
+            $_FILES = [
+                'photo_upload' => [
+                    'name' => ['evil.png'],
+                    'type' => 'image/png',
+                    'tmp_name' => '/tmp/evil.png',
+                    'error' => 0,
+                    'size' => 10,
+                ],
+            ];
+            $upload = \OSH_Media::handleUpload('photo_upload', 0, 'photo');
+            $this->assertFalse((bool) $upload['ok']);
+            $this->assertNotSame('', (string) ($upload['error'] ?? ''));
+        } finally {
+            $_FILES = $oldFiles;
+        }
+
+        $nonce = wp_create_nonce('osh_save_product_media');
+        $result = $this->post([OSH_Plugin::class, 'saveProductMedia'], [
+            'osh_nonce' => $nonce,
+            'product_id' => ['1'],
+            'video_url' => ['https://example.test/v.mp4'],
+        ]);
+        $this->assertSame('error', $result['type']);
+        $this->assertStringContainsString('محصول پیدا نشد', $result['notice']);
+    }
+
+    public function test_no_unauthenticated_ajax_rest_or_webhook_surface_exists(): void
+    {
+        $source = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+        foreach (glob(OSH_DIR . 'includes/*.php') ?: [] as $file) {
+            $source .= (string) file_get_contents($file);
+        }
+        $this->assertStringNotContainsString('wp_ajax_nopriv_', $source);
+        $this->assertStringNotContainsString('register_rest_route', $source);
+        $this->assertStringNotContainsString('rest_api_init', $source);
+    }
 }

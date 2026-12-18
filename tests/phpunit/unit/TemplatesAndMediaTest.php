@@ -61,4 +61,27 @@ final class TemplatesAndMediaTest extends TestCase
         }
         $this->assertFalse(OSH_Media::looksLikeVideo('/nonexistent/osh-video-file'));
     }
+
+    public function testUploadValidationRejectsArrayShapedFileMetadata(): void
+    {
+        $base = [
+            'error' => UPLOAD_ERR_OK,
+            'tmp_name' => '/tmp/osh-upload.png',
+            'name' => 'osh-upload.png',
+            'size' => 10,
+            'type' => 'image/png',
+        ];
+        $cases = [
+            'error' => ['error' => ['x']],
+            'tmp_name' => ['tmp_name' => ['/tmp/osh-upload.png']],
+            'name' => ['name' => ['osh-upload.png']],
+            'size' => ['size' => ['10']],
+            'type' => ['type' => ['image/png']],
+        ];
+        foreach ($cases as $label => $override) {
+            $result = OSH_Media::validateUpload(array_merge($base, $override), 'photo');
+            $this->assertFalse($result['ok'], 'array-shaped ' . $label . ' must be rejected');
+            $this->assertNotSame('', $result['error']);
+        }
+    }
 }

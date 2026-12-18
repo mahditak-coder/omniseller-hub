@@ -63,6 +63,9 @@ try {
     osh_check('the campaign cookie is read as a positive integer', OSH_Tracking::campaign() === 34);
     $_COOKIE[OSH_Tracking::COOKIE] = 'torob';
     osh_check('an invalid channel cookie is never treated as telegram or bale', OSH_Tracking::source() === '');
+    $_COOKIE[OSH_Tracking::COOKIE] = ['telegram'];
+    $_COOKIE[OSH_Tracking::CAMPAIGN_COOKIE] = ['34'];
+    osh_check('array-shaped tracking cookies stay unknown', OSH_Tracking::source() === '' && OSH_Tracking::campaign() === 0);
     $_COOKIE[OSH_Tracking::COOKIE] = 'bale';
     osh_check('bale is accepted as a first-party source', OSH_Tracking::source() === 'bale');
 

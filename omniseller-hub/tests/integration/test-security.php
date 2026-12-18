@@ -49,6 +49,24 @@ osh_check('report filters sanitize channel', (bool) preg_match('/^[a-z0-9_-]*$/'
 osh_check('report filters fall back on bad dates', $filters[0] <= $filters[1] && (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters[0]));
 osh_check('legacy plaintext secrets are rejected', OSH_Plugin::decrypt('plain:' . base64_encode('old-token')) === '');
 
+// Array-shaped request fields are rejected rather than cast to strings/integers.
+$arrayFilters = OSH_Plugin::reportFilters(['from' => ['2026-01-01'], 'to' => new stdClass(), 'channel' => ['telegram']]);
+osh_check('report filters reject array-shaped dates and channel', (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $arrayFilters[0]) && (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $arrayFilters[1]) && $arrayFilters[2] === '', $arrayFilters);
+$uploadCheck = OSH_Media::validateUpload(['error' => ['x'], 'tmp_name' => '/tmp/x', 'name' => 'x.png'], 'photo');
+osh_check('upload validation rejects array-shaped file metadata', empty($uploadCheck['ok']), $uploadCheck);
+$oldGet = $_GET;
+$_GET = ['osh_notice' => rawurlencode('<b>تست</b>'), 'osh_type' => 'error'];
+ob_start();
+OSH_Plugin::notice();
+$noticeHtml = (string) ob_get_clean();
+$_GET = ['osh_notice' => ['nested'], 'osh_type' => ['error']];
+ob_start();
+OSH_Plugin::notice();
+$emptyNotice = (string) ob_get_clean();
+$_GET = $oldGet;
+osh_check('notice escapes sanitized text and ignores arrays', str_contains($noticeHtml, 'osh-notice error') && !str_contains($noticeHtml, '<b>') && str_contains($noticeHtml, 'تست') && $emptyNotice === '', [$noticeHtml, $emptyNotice]);
+osh_check('no unauthenticated AJAX, REST or webhook surface is registered', !str_contains($source, 'wp_ajax_nopriv_') && !str_contains($source, 'register_rest_route') && !str_contains($source, 'rest_api_init'));
+
 // A job can only be claimed once.
 $jobs = OSH_Plugin::table('jobs');
 $wpdb->insert($jobs, ['created_at' => current_time('mysql'), 'channel_key' => 'telegram', 'action' => 'test_claim', 'payload' => '{}', 'status' => 'pending', 'attempts' => 0, 'updated_at' => current_time('mysql')]);
