@@ -12,6 +12,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 php omniseller-hub/tests/test-release.php
+php bin/build-pot.php --check
 
 VERSION="$(php -r '$source = file_get_contents("omniseller-hub/omniseller-hub.php"); preg_match("/^\\s*\\*\\s*Version:\\s*(\\S+)/m", $source, $m); echo $m[1] ?? "";')"
 if [ -z "$VERSION" ]; then
@@ -33,7 +34,7 @@ import zipfile
 root, version, zip_path, checksum_path = sys.argv[1:5]
 plugin_dir = os.path.join(root, "omniseller-hub")
 
-required = ["omniseller-hub.php", "uninstall.php", "readme.txt"]
+required = ["omniseller-hub.php", "uninstall.php", "readme.txt", "LICENSE"]
 required_dirs = ["includes", "assets"]
 optional_dirs = ["languages"]
 
@@ -55,7 +56,7 @@ for dirname in required_dirs + optional_dirs:
         dirs.sort()
         dirs[:] = [d for d in dirs if not d.startswith(".") and d != "__pycache__"]
         for name in sorted(names):
-            if name.startswith("."):
+            if name.startswith(".") or name.endswith(".md"):
                 continue
             full = os.path.join(current, name)
             rel = os.path.relpath(full, plugin_dir).replace(os.sep, "/")
@@ -91,13 +92,23 @@ with zipfile.ZipFile(zip_path, "r") as archive:
     expected = ["omniseller-hub/" + rel for rel in files]
     if names != expected:
         raise SystemExit("Zip entry list is not deterministic or mismatched.")
-    forbidden = ("/tests/", "/docs/", "/vendor/", "/.git/", "/build/", "/dist/")
+    forbidden = ("/tests/", "/docs/", "/vendor/", "/.git/", "/build/", "/dist/", "/node_modules/")
+    required_entries = [
+        "omniseller-hub/omniseller-hub.php",
+        "omniseller-hub/uninstall.php",
+        "omniseller-hub/readme.txt",
+        "omniseller-hub/LICENSE",
+        "omniseller-hub/languages/omniseller-hub.pot",
+    ]
+    for entry in required_entries:
+        if entry not in names:
+            raise SystemExit(f"Required runtime entry missing from package: {entry}")
     for name in names:
         if not name.startswith("omniseller-hub/"):
             raise SystemExit(f"Entry escaped plugin root: {name}")
         if any(part in name for part in forbidden):
             raise SystemExit(f"Development file leaked into package: {name}")
-        if name.endswith((".zip", ".sha256", ".lock", ".neon", ".dist")):
+        if name.endswith((".zip", ".sha256", ".lock", ".neon", ".dist", ".md")):
             raise SystemExit(f"Build/development artifact leaked into package: {name}")
 
 with open(zip_path, "rb") as handle:
