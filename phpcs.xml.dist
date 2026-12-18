@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<ruleset name="OmniSeller Hub Focused">
+    <description>Focused security and quality sniffs for runtime plugin code. The full WordPress standard is intentionally not claimed clean (pre-existing legacy style/SQL/sanitization warnings); see docs/TESTING.md.</description>
+
+    <file>omniseller-hub/omniseller-hub.php</file>
+    <file>omniseller-hub/uninstall.php</file>
+    <file>omniseller-hub/includes</file>
+
+    <arg name="extensions" value="php"/>
+    <arg value="sp"/>
+
+    <rule ref="WordPress.Security.SafeRedirect"/>
+    <rule ref="WordPress.Security.PluginMenuSlug"/>
+    <rule ref="WordPress.Security.EscapeOutput"/>
+    <rule ref="WordPress.PHP.DontExtract"/>
+    <rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+        <!-- Lines 581/589 use base64 for the encrypted credential envelope, not obfuscation. -->
+        <exclude name="WordPress.PHP.DiscouragedPHPFunctions.base64Encoding"/>
+        <exclude name="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode"/>
+        <exclude name="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode"/>
+    </rule>
+    <rule ref="WordPress.PHP.StrictInArray"/>
+    <rule ref="WordPress.WP.GlobalVariablesOverride"/>
+    <rule ref="WordPress.WP.DiscouragedFunctions"/>
+    <rule ref="Generic.PHP.ForbiddenFunctions"/>
+    <rule ref="Generic.Files.LineEndings"/>
+</ruleset>
