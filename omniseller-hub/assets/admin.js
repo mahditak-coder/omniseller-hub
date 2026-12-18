@@ -1,3 +1,106 @@
+/* Theme preference (light/dark), with system default when nothing is saved. */
+(function () {
+  var root = document.documentElement;
+  var KEY = 'oshTheme';
+  var buttons = Array.from(document.querySelectorAll('[data-osh-theme-toggle]'));
+  if (!buttons.length) return;
+  var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function saved() {
+    try {
+      var value = localStorage.getItem(KEY);
+      return value === 'dark' || value === 'light' ? value : '';
+    } catch (error) {
+      return '';
+    }
+  }
+  function resolved() {
+    var explicit = saved();
+    if (explicit) return explicit;
+    return media && media.matches ? 'dark' : 'light';
+  }
+  function apply(theme) {
+    if (theme === 'dark' || theme === 'light') root.setAttribute('data-osh-theme', theme);
+    var isDark = theme === 'dark';
+    buttons.forEach(function (button) {
+      button.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      button.textContent = isDark ? 'حالت روشن' : 'حالت تیره';
+    });
+  }
+  apply(resolved());
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var next = resolved() === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(KEY, next);
+      } catch (error) {
+        /* storage can be unavailable in private mode */
+      }
+      apply(next);
+    });
+  });
+})();
+
+/* Confirmation prompts without inline event handlers. */
+(function () {
+  document.querySelectorAll('[data-osh-confirm]').forEach(function (element) {
+    var message = element.getAttribute('data-osh-confirm') || 'ادامه می‌دهید؟';
+    function ask(event) {
+      if (window.confirm(message)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    if (element.tagName === 'FORM') element.addEventListener('submit', ask);
+    else element.addEventListener('click', ask);
+  });
+})();
+
+/* Loading feedback for every admin form (the clicked submit button stays enabled so its name/value is sent). */
+(function () {
+  document.querySelectorAll('.osh-main form').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+      if (form.getAttribute('data-osh-submitting') === '1') {
+        event.preventDefault();
+        return;
+      }
+      form.setAttribute('data-osh-submitting', '1');
+      form.setAttribute('aria-busy', 'true');
+      var submitter = event.submitter || form.querySelector('button:not([type="button"])');
+      form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+        if (submitter && button !== submitter) button.disabled = true;
+      });
+      if (submitter) {
+        submitter.classList.add('is-loading');
+        var spinner = document.createElement('span');
+        spinner.className = 'osh-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
+        submitter.appendChild(spinner);
+      }
+    });
+  });
+})();
+
+/* Guide search (moved out of inline template script). */
+(function () {
+  var input = document.querySelector('[data-osh-guide-search]');
+  if (!input) return;
+  var items = Array.from(document.querySelectorAll('.osh-guide-item'));
+  var empty = document.getElementById('osh-empty');
+  function filter() {
+    var query = input.value.trim().toLowerCase();
+    var shown = 0;
+    items.forEach(function (item) {
+      var haystack = (item.getAttribute('data-tags') || '').toLowerCase();
+      var match = !query || haystack.indexOf(query) !== -1;
+      item.hidden = !match;
+      if (match) shown++;
+    });
+    if (empty) empty.hidden = shown > 0;
+    input.setAttribute('aria-expanded', shown > 0 ? 'true' : 'false');
+  }
+  input.addEventListener('input', filter);
+  filter();
+})();
+
 (function () {
   var STORAGE_KEY = 'oshSel:osh-pricing';
   var form = document.getElementById('osh-bulk-price');
@@ -94,6 +197,28 @@
         else if (!multiple) selectedValues.delete(option.value);
       });
     });
+    var status = document.createElement('span');
+    status.className = 'osh-picker-status';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    input.insertAdjacentElement('afterend', status);
+    function setStatus(kind, message) {
+      status.className = 'osh-picker-status' + (kind ? ' is-' + kind : '');
+      status.textContent = '';
+      if (kind === 'loading') {
+        status.setAttribute('aria-busy', 'true');
+        var skeleton = document.createElement('span');
+        skeleton.className = 'osh-skeleton osh-picker-skeleton';
+        skeleton.setAttribute('aria-hidden', 'true');
+        status.appendChild(skeleton);
+        var label = document.createElement('span');
+        label.textContent = 'در حال جست‌وجو…';
+        status.appendChild(label);
+      } else {
+        status.removeAttribute('aria-busy');
+        if (message) status.textContent = message;
+      }
+    }
     var timer = null;
     var requestSeq = 0;
     function render(rows) {
@@ -115,16 +240,36 @@
     input.addEventListener('input', function () {
       var query = input.value.trim();
       window.clearTimeout(timer);
+      if (query === '') {
+        requestSeq++;
+        select.removeAttribute('aria-busy');
+        setStatus('', '');
+        return;
+      }
+      setStatus('loading');
+      select.setAttribute('aria-busy', 'true');
       timer = window.setTimeout(function () {
         var seq = ++requestSeq;
         var url = window.OSH_AJAX.url + '?action=osh_product_search&nonce=' + encodeURIComponent(window.OSH_AJAX.product_nonce) + '&status=' + encodeURIComponent(select.getAttribute('data-osh-ajax-status') || 'publish') + '&term=' + encodeURIComponent(query);
         window.fetch(url, { credentials: 'same-origin' })
-          .then(function (response) { return response.json(); })
-          .then(function (payload) {
-            if (seq !== requestSeq || !payload || !payload.success || !payload.data) return;
-            render(payload.data.products || []);
+          .then(function (response) {
+            if (!response.ok) throw new Error('http');
+            return response.json();
           })
-          .catch(function () { /* keep current bounded options on network failure */ });
+          .then(function (payload) {
+            if (seq !== requestSeq) return;
+            if (!payload || !payload.success || !payload.data) throw new Error('payload');
+            var rows = payload.data.products || [];
+            render(rows);
+            setStatus('success', rows.length ? rows.length + ' محصول پیدا شد.' : 'محصولی پیدا نشد؛ گزینه‌های فعلی حفظ شد.');
+          })
+          .catch(function () {
+            if (seq !== requestSeq) return;
+            setStatus('error', 'جست‌وجو ناموفق بود؛ گزینه‌های فعلی حفظ شد.');
+          })
+          .then(function () {
+            if (seq === requestSeq) select.removeAttribute('aria-busy');
+          });
       }, 250);
     });
   });
@@ -219,8 +364,15 @@
         if (!target) return;
         var status = target.querySelector('[data-batch-status]');
         if (status) status.textContent = batch.status;
-        var bar = target.querySelector('[data-batch-progress] span');
-        if (bar) bar.style.width = batch.progress + '%';
+        var progress = target.querySelector('[data-batch-progress]');
+        if (progress) {
+          if (progress.tagName === 'PROGRESS') {
+            progress.value = batch.progress;
+          } else {
+            var fill = progress.querySelector('span');
+            if (fill) fill.style.width = batch.progress + '%';
+          }
+        }
         var counts = target.querySelector('[data-batch-counts]');
         if (counts) counts.textContent = batch.success + ' موفق · ' + batch.failed + ' ناموفق · ' + batch.total + ' کل';
       });
