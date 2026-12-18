@@ -20,7 +20,7 @@ final class OSH_Pricing
     public static function compute(float $old, string $mode, float $amount, int $round = 1000, float $min = 0.0, ?float $max = null): float
     {
         if (!in_array($mode, self::MODES, true)) {
-            throw new InvalidArgumentException('نوع تغییر قیمت نامعتبر است');
+            throw new InvalidArgumentException(esc_html__('نوع تغییر قیمت نامعتبر است', 'omniseller-hub'));
         }
         if ($old <= 0 && $mode !== 'set') {
             return 0.0;
@@ -46,13 +46,13 @@ final class OSH_Pricing
     public static function validatePrices(?float $regular, ?float $sale): array
     {
         if ($regular === null || $regular <= 0) {
-            return ['ok' => false, 'error' => 'قیمت عادی باید بزرگ‌تر از صفر باشد'];
+            return ['ok' => false, 'error' => __('قیمت عادی باید بزرگ‌تر از صفر باشد', 'omniseller-hub')];
         }
         if ($sale !== null && $sale < 0) {
-            return ['ok' => false, 'error' => 'قیمت حراج نمی‌تواند منفی باشد'];
+            return ['ok' => false, 'error' => __('قیمت حراج نمی‌تواند منفی باشد', 'omniseller-hub')];
         }
         if ($sale !== null && $sale > $regular) {
-            return ['ok' => false, 'error' => 'قیمت حراج نباید از قیمت عادی بیشتر باشد'];
+            return ['ok' => false, 'error' => __('قیمت حراج نباید از قیمت عادی بیشتر باشد', 'omniseller-hub')];
         }
         return ['ok' => true, 'error' => ''];
     }

@@ -11,14 +11,34 @@ if (!defined('ABSPATH')) {
 
 final class OSH_Orders
 {
+    /** Known internal source keys. Labels are translated by labels()/label(). */
     public const SOURCES = [
-        'website' => 'وب‌سایت',
-        'phone' => 'تلفنی',
-        'in_person' => 'حضوری',
-        'telegram' => 'تلگرام',
-        'bale' => 'بله',
-        'other' => 'سایر',
+        'website' => 'website',
+        'phone' => 'phone',
+        'in_person' => 'in_person',
+        'telegram' => 'telegram',
+        'bale' => 'bale',
+        'other' => 'other',
     ];
+
+    /** @return array<string, string> Translated order source labels. */
+    public static function labels(): array
+    {
+        return [
+            'website' => __('وب‌سایت', 'omniseller-hub'),
+            'phone' => __('تلفنی', 'omniseller-hub'),
+            'in_person' => __('حضوری', 'omniseller-hub'),
+            'telegram' => __('تلگرام', 'omniseller-hub'),
+            'bale' => __('بله', 'omniseller-hub'),
+            'other' => __('سایر', 'omniseller-hub'),
+        ];
+    }
+
+    public static function label(string $source): string
+    {
+        $labels = self::labels();
+        return $labels[$source] ?? $source;
+    }
 
     public static function source($order): string
     {
@@ -59,7 +79,7 @@ final class OSH_Orders
     public static function createManual(array $data): array
     {
         if (!function_exists('wc_create_order')) {
-            return ['ok' => false, 'error' => 'ووکامرس فعال نیست.'];
+            return ['ok' => false, 'error' => __('ووکامرس فعال نیست.', 'omniseller-hub')];
         }
         $scalar = static function (string $key, string $default = '') use ($data): string {
             if (!array_key_exists($key, $data) || !is_scalar($data[$key])) {
@@ -71,7 +91,7 @@ final class OSH_Orders
         $variationId = (int) $scalar('variation_id', '0');
         $product = wc_get_product($variationId ?: $productId);
         if (!$product || ($variationId && (int) $product->get_parent_id() !== $productId)) {
-            return ['ok' => false, 'error' => 'محصول یا Variation معتبر نیست.'];
+            return ['ok' => false, 'error' => __('محصول یا Variation معتبر نیست.', 'omniseller-hub')];
         }
         $qty = max(1, (int) $scalar('qty', '1'));
         $sourceInput = $scalar('source');
@@ -88,7 +108,7 @@ final class OSH_Orders
         }
         try {
             $order->add_product($product, $qty);
-            $order->set_billing_first_name($customer !== '' ? $customer : 'مشتری دستی');
+            $order->set_billing_first_name($customer !== '' ? $customer : __('مشتری دستی', 'omniseller-hub'));
             $order->set_billing_phone($phone);
             $order->set_created_via('omniseller-hub');
             self::setSource($order, $source);
@@ -99,14 +119,14 @@ final class OSH_Orders
             $order->save();
             // Setting a status uses WooCommerce's own stock reduction/restoration.
             if ($status !== 'pending') {
-                $order->update_status($status, 'سفارش دستی از OmniSeller Hub');
+                $order->update_status($status, __('سفارش دستی از OmniSeller Hub', 'omniseller-hub'));
             }
             return ['ok' => true, 'order_id' => $order->get_id(), 'total' => (float) $order->get_total()];
         } catch (Throwable $error) {
             if ($order->get_id()) {
                 $order->delete(true);
             }
-            return ['ok' => false, 'error' => 'ثبت سفارش ناموفق بود: ' . $error->getMessage()];
+            return ['ok' => false, 'error' => __('ثبت سفارش ناموفق بود: ', 'omniseller-hub') . $error->getMessage()];
         }
     }
 }

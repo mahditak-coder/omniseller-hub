@@ -30,7 +30,7 @@ final class OSH_Allocations
     {
         global $wpdb;
         if ($qty < 0) {
-            return ['ok' => false, 'error' => 'سهم کانال نمی‌تواند منفی باشد.'];
+            return ['ok' => false, 'error' => __('سهم کانال نمی‌تواند منفی باشد.', 'omniseller-hub')];
         }
         $table = OSH_Plugin::table(self::TABLE);
         $inventory = OSH_Plugin::table('inventory');
@@ -38,14 +38,14 @@ final class OSH_Allocations
             // One stock row serializes every allocation write for this item.
             $stock = $wpdb->get_row($wpdb->prepare("SELECT qty, reserved FROM {$inventory} WHERE product_id = %d AND variation_id = %d AND warehouse = 'main' FOR UPDATE", $productId, $variationId));
             if (!$stock) {
-                throw new RuntimeException('موجودی این مورد هنوز همگام نشده است.');
+                throw new RuntimeException(esc_html__('موجودی این مورد هنوز همگام نشده است.', 'omniseller-hub'));
             }
             $product = $variationId ? wc_get_product($variationId) : wc_get_product($productId);
             if (!$product || ($variationId && (int) $product->get_parent_id() !== $productId)) {
-                throw new RuntimeException('محصول یا Variation معتبر نیست.');
+                throw new RuntimeException(esc_html__('محصول یا Variation معتبر نیست.', 'omniseller-hub'));
             }
             if (!OSH_Connector_Registry::get($channel)) {
-                throw new RuntimeException('کانال معتبر نیست.');
+                throw new RuntimeException(esc_html__('کانال معتبر نیست.', 'omniseller-hub'));
             }
             $physical = max(0, (int) $stock->qty - (int) $stock->reserved);
             $others = (int) $wpdb->get_var($wpdb->prepare(
@@ -55,7 +55,7 @@ final class OSH_Allocations
                 $channel
             ));
             if ($qty + $others > $physical) {
-                throw new RuntimeException(esc_html(sprintf('مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود.', $qty + $others, $physical)));
+                throw new RuntimeException(esc_html(sprintf(esc_html__('مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود.', 'omniseller-hub'), $qty + $others, $physical)));
             }
             if ($wpdb->replace($table, [
                 'product_id' => $productId,
@@ -64,7 +64,7 @@ final class OSH_Allocations
                 'allocated' => $qty,
                 'updated_at' => current_time('mysql'),
             ], ['%d', '%d', '%s', '%d', '%s']) === false) {
-                throw new RuntimeException('ثبت سهم کانال ناموفق بود.');
+                throw new RuntimeException(esc_html__('ثبت سهم کانال ناموفق بود.', 'omniseller-hub'));
             }
             OSH_Plugin::audit('allocation_set', 'product', $productId, ['variation' => $variationId, 'channel' => $channel, 'allocated' => $qty, 'physical' => $physical]);
             return ['allocated' => $qty];

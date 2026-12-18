@@ -72,6 +72,7 @@ composer test:unit
 - `PerformanceMetadataTest.php` — سه وزن فونت Vazirmatn و نبود فایل Medium، صفات `loading="lazy" decoding="async"` تصاویر پیش‌نمایش و وجود ایندکس‌های عملکردی اسکیمای `1.13.0` در DDL/Upgrades.
 - `UiDesignSystemTest.php` — توکن‌های طراحی، حالت تیره، کامپوننت‌های خالی/لودینگ/خطا/موفقیت، قواعد RTL/ریسپانسیو/reduced-motion/forced-colors، نبود `style`/`onclick`/`onsubmit`/`<script>` inline در مارک‌آپ، قلاب‌های دسترس‌پذیری، `adminBodyClass` و رفتار موردانتظار `admin.js`.
 - `PackagingAndReleaseTest.php` (فاز ۱۰) — به‌روزبودن README حرفه‌ای و وجود بخش‌های الزامی/لینک‌های مستندات، یکسان بودن `LICENSE` در ریشه و افزونه و متن GPLv2، هم‌راستایی نسخه هدر/readme/changelog/`CHANGELOG.md` و اسکیما، اتصال `load_plugin_textdomain` و محتوای `languages/omniseller-hub.pot` و اجرای `bin/build-pot.php --check`، الزامات امنیتی اسکریپت ساخت (LICENSE/POT/حذف فایل‌های توسعه) و بررسی ساختار گردش‌کار `.github/workflows/release.yml`.
+- `I18nTest.php` (تکمیل محصول) — پوشش کامل PO/MO انگلیسی برای همه رشته‌های POT و نبود متن فارسی در ترجمه‌ها، نبود رشته ثابت فارسی خارج از gettext در PHP runtime، نبود متن فارسی در `admin.js` و اتصال زبان مستقل افزونه (`osh_locale`، `loadTranslations`، `isPluginRtl`، `OSH_L10N`).
 
 این تست‌ها به WordPress یا دیتابیس نیاز ندارند و در زمان کوتاه اجرا می‌شوند.
 

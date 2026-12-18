@@ -84,12 +84,12 @@ final class OSH_Reports
     public static function notificationStateLabel(string $state): string
     {
         return match ($state) {
-            'queued' => 'در صف',
-            'attempted' => 'تلاش‌شده (نتیجه نامشخص)',
-            'accepted' => 'پذیرفته‌شده توسط انتقال‌دهنده ایمیل',
-            'failed' => 'ناموفق',
-            'delivery_confirmed' => 'تحویل تأییدشده',
-            default => 'نامشخص (ثبت قدیمی)',
+            'queued' => __('در صف', 'omniseller-hub'),
+            'attempted' => __('تلاش‌شده (نتیجه نامشخص)', 'omniseller-hub'),
+            'accepted' => __('پذیرفته‌شده توسط انتقال‌دهنده ایمیل', 'omniseller-hub'),
+            'failed' => __('ناموفق', 'omniseller-hub'),
+            'delivery_confirmed' => __('تحویل تأییدشده', 'omniseller-hub'),
+            default => __('نامشخص (ثبت قدیمی)', 'omniseller-hub'),
         };
     }
 
@@ -106,11 +106,11 @@ final class OSH_Reports
     public static function historyStatusLabel(string $status): string
     {
         return match ($status) {
-            'applied' => 'اعمال‌شده',
-            'undone' => 'بازگردانده‌شده',
-            'skipped' => 'ردشده',
-            'failed' => 'ناموفق',
-            default => 'نامشخص',
+            'applied' => __('اعمال‌شده', 'omniseller-hub'),
+            'undone' => __('بازگردانده‌شده', 'omniseller-hub'),
+            'skipped' => __('ردشده', 'omniseller-hub'),
+            'failed' => __('ناموفق', 'omniseller-hub'),
+            default => __('نامشخص', 'omniseller-hub'),
         };
     }
 
@@ -127,7 +127,7 @@ final class OSH_Reports
         try {
             [$startTs, $endTs] = self::localDayBounds($from, $to, $timezone);
         } catch (InvalidArgumentException $error) {
-            $boundsError = 'بازه تاریخ گزارش نامعتبر است.';
+            $boundsError = __('بازه تاریخ گزارش نامعتبر است.', 'omniseller-hub');
         }
         $report = [
             'ok' => false,
@@ -153,7 +153,7 @@ final class OSH_Reports
             return $report;
         }
         if (!function_exists('wc_get_orders')) {
-            $report['error'] = 'ووکامرس فعال نیست.';
+            $report['error'] = __('ووکامرس فعال نیست.', 'omniseller-hub');
             return $report;
         }
 
@@ -177,7 +177,7 @@ final class OSH_Reports
                 $args['page'] = $page;
                 $result = wc_get_orders($args);
                 if (!is_object($result) || !isset($result->orders) || !is_array($result->orders)) {
-                    $report['error'] = 'پاسخ کوئری سفارش ووکامرس نامعتبر بود.';
+                    $report['error'] = __('پاسخ کوئری سفارش ووکامرس نامعتبر بود.', 'omniseller-hub');
                     return $report;
                 }
                 $report['scanned_pages'] = $page;
@@ -262,7 +262,7 @@ final class OSH_Reports
             $report['ok'] = true;
         } catch (Throwable $error) {
             $message = function_exists('sanitize_text_field') ? sanitize_text_field($error->getMessage()) : strip_tags($error->getMessage());
-            $report['error'] = 'خطا در خواندن سفارش‌ها: ' . mb_substr($message, 0, 160);
+            $report['error'] = __('خطا در خواندن سفارش‌ها: ', 'omniseller-hub') . mb_substr($message, 0, 160);
         }
         return $report;
     }
@@ -280,7 +280,7 @@ final class OSH_Reports
             self::localDayBounds($from, $to, wp_timezone());
         } catch (InvalidArgumentException $error) {
             $report['ok'] = false;
-            $report['error'] = 'بازه تاریخ گزارش نامعتبر است.';
+            $report['error'] = __('بازه تاریخ گزارش نامعتبر است.', 'omniseller-hub');
             return $report;
         }
         $rangeStart = $from . ' 00:00:00';
@@ -403,22 +403,22 @@ final class OSH_Reports
             $status = (string) $row->status;
             $reasons = [];
             if ($status !== 'running' && $fullAppliedOpen > 0) {
-                $reasons[] = 'ردیف‌های اعمال‌شده بدون وضعیت فعال';
+                $reasons[] = __('ردیف‌های اعمال‌شده بدون وضعیت فعال', 'omniseller-hub');
             }
             if ($status !== 'running' && $fullOwnedCount > 0) {
-                $reasons[] = 'مالکیت کانال باقی‌مانده';
+                $reasons[] = __('مالکیت کانال باقی‌مانده', 'omniseller-hub');
             }
             if ($fullUnknownHistory > 0) {
-                $reasons[] = 'وضعیت تاریخچه نامشخص (' . $fullUnknownHistory . ')';
+                $reasons[] = __('وضعیت تاریخچه نامشخص (', 'omniseller-hub') . $fullUnknownHistory . ')';
             }
             if (in_array($status, ['ended', 'cancelled'], true) && $fullHistoryTotal === 0 && $endDetails === null) {
-                $reasons[] = 'شاهد پایان/بازگردانی ثبت نشده';
+                $reasons[] = __('شاهد پایان/بازگردانی ثبت نشده', 'omniseller-hub');
             }
             if ($endRestoredClaim > $fullRestored) {
-                $reasons[] = 'تاریخچه با شاهد پایان همخوانی ندارد';
+                $reasons[] = __('تاریخچه با شاهد پایان همخوانی ندارد', 'omniseller-hub');
             }
             if ($applyAuditApplied !== null && $applyAuditApplied > $fullHistoryTotal) {
-                $reasons[] = 'تاریخچه اعمال ناقص است';
+                $reasons[] = __('تاریخچه اعمال ناقص است', 'omniseller-hub');
             }
             $campaigns[] = [
                 'id' => $id,

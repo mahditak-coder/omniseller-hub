@@ -84,10 +84,10 @@ final class UiDesignSystemTest extends TestCase
         $this->assertStringContainsString('<progress class="osh-progress"', $php);
         $this->assertStringContainsString('class="osh-empty', $php);
         $this->assertGreaterThanOrEqual(20, substr_count($php, 'osh-empty-row'));
-        $this->assertStringContainsString('aria-label="جست‌وجوی محصول"', $php);
-        $this->assertStringContainsString('aria-label="نتیجه ارسال"', $php);
-        $this->assertStringContainsString('aria-label="شناسه پیام"', $php);
-        $this->assertStringContainsString('aria-label="وضعیت سفارش"', $php);
+        $this->assertStringContainsString("esc_attr__('جست‌وجوی محصول', 'omniseller-hub')", $php);
+        $this->assertStringContainsString('aria-label="<?php echo esc_attr__(\'نتیجه ارسال\', \'omniseller-hub\'); ?>"', $php);
+        $this->assertStringContainsString("esc_attr__('شناسه پیام', 'omniseller-hub')", $php);
+        $this->assertStringContainsString("esc_attr__('وضعیت سفارش', 'omniseller-hub')", $php);
         $this->assertStringContainsString('data-osh-guide-search', $php);
         $this->assertStringContainsString('adminBodyClass', $php);
     }

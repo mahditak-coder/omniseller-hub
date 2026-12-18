@@ -39,7 +39,7 @@ final class OSH_Batches
                 'success' => 0, 'failed' => 0, 'message' => '', 'created_at' => $now, 'updated_at' => $now,
                 'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()), 'actor_id' => get_current_user_id()
             ], ['%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d']) === false) {
-                throw new RuntimeException('ثبت عملیات ناموفق بود.');
+                throw new RuntimeException(esc_html__('ثبت عملیات ناموفق بود.', 'omniseller-hub'));
             }
             foreach ($unique as $row) {
                 if ($wpdb->insert(OSH_Plugin::table('batch_items'), [
@@ -47,7 +47,7 @@ final class OSH_Batches
                     'variation_id' => (int) ($row['variation_id'] ?? 0), 'new_price' => (float) $row['new_price'],
                     'status' => 'pending', 'attempts' => 0, 'updated_at' => $now
                 ], ['%s', '%d', '%d', '%f', '%s', '%d', '%s']) === false) {
-                    throw new RuntimeException('ثبت ردیف عملیات ناموفق بود.');
+                    throw new RuntimeException(esc_html__('ثبت ردیف عملیات ناموفق بود.', 'omniseller-hub'));
                 }
             }
             return ['id' => $id];
@@ -175,7 +175,7 @@ final class OSH_Batches
         $batches = OSH_Plugin::table('batches');
         $items = OSH_Plugin::table('batch_items');
         if (!self::lock($id)) {
-            return ['ok' => false, 'reason' => 'این عملیات در حال اجراست یا متوقف شده است'];
+            return ['ok' => false, 'reason' => __('این عملیات در حال اجراست یا متوقف شده است', 'omniseller-hub')];
         }
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT * FROM {$items} WHERE batch_id = %s AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= %s) ORDER BY id LIMIT %d",
@@ -191,7 +191,7 @@ final class OSH_Batches
                 $outcome = self::applyItem($row, $id);
             } catch (Throwable $error) {
                 // One unexpected item failure must not abort the rest of the chunk.
-                $outcome = self::recordFailure($row, 'خطای پیش‌بینی‌نشده: ' . $error->getMessage());
+                $outcome = self::recordFailure($row, __('خطای پیش‌بینی‌نشده: ', 'omniseller-hub') . $error->getMessage());
             }
             if (!empty($outcome['ok'])) {
                 $success++;
@@ -208,7 +208,7 @@ final class OSH_Batches
         ));
         $current = self::get($id);
         if (!$current || !$counts) {
-            return ['ok' => false, 'reason' => 'عملیات پیدا نشد'];
+            return ['ok' => false, 'reason' => __('عملیات پیدا نشد', 'omniseller-hub')];
         }
         $status = in_array($current->status, ['paused', 'cancelled'], true)
             ? $current->status
@@ -240,12 +240,12 @@ final class OSH_Batches
             // Serialize against any other writer of this product's regular price.
             $wpdb->get_col($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_regular_price' FOR UPDATE", $postId));
             if ($wpdb->last_error) {
-                throw new RuntimeException('قفل قیمت محصول ممکن نشد.');
+                throw new RuntimeException(esc_html__('قفل قیمت محصول ممکن نشد.', 'omniseller-hub'));
             }
             wp_cache_delete($postId, 'post_meta');
             $item = wc_get_product($postId);
             if (!$item) {
-                throw new RuntimeException('محصول یا Variation پیدا نشد');
+                throw new RuntimeException(esc_html__('محصول یا Variation پیدا نشد', 'omniseller-hub'));
             }
             $history = OSH_Plugin::table('price_history');
             $items = OSH_Plugin::table('batch_items');
@@ -258,21 +258,21 @@ final class OSH_Batches
             if ($existing) {
                 // A previous run applied it but could not finish the bookkeeping.
                 if ($wpdb->update($items, ['status' => 'done', 'error' => null, 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%s', '%s', '%s', '%s'], ['%d']) !== 1) {
-                    throw new RuntimeException('ثبت وضعیت ردیف ناموفق بود.');
+                    throw new RuntimeException(esc_html__('ثبت وضعیت ردیف ناموفق بود.', 'omniseller-hub'));
                 }
                 return ['state' => 'recovered'];
             }
             $old = (float) $item->get_regular_price();
             $sale = $item->get_sale_price();
             if ($sale !== '' && $sale !== null && (float) $sale > $target) {
-                throw new RuntimeException('قیمت حراج فعلی بالاتر از قیمت جدید است؛ ابتدا قیمت حراج را اصلاح کنید.');
+                throw new RuntimeException(esc_html__('قیمت حراج فعلی بالاتر از قیمت جدید است؛ ابتدا قیمت حراج را اصلاح کنید.', 'omniseller-hub'));
             }
             $state = abs($old - $target) < 0.009 ? 'unchanged' : 'applied';
             if ($state === 'applied') {
                 $item->set_regular_price((string) $target);
                 $item->save();
                 if (abs((float) $item->get_regular_price() - $target) > 0.009) {
-                    throw new RuntimeException('قیمت ذخیره‌شده با هدف مطابقت ندارد.');
+                    throw new RuntimeException(esc_html__('قیمت ذخیره‌شده با هدف مطابقت ندارد.', 'omniseller-hub'));
                 }
             }
             if ($wpdb->insert($history, [
@@ -280,17 +280,17 @@ final class OSH_Batches
                 'channel_key' => 'woocommerce', 'rule_id' => 0, 'product_id' => (int) $row->product_id,
                 'variation_id' => (int) $row->variation_id, 'old_price' => $old, 'new_price' => $target, 'status' => $state
             ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']) === false) {
-                throw new RuntimeException('ثبت تاریخچه قیمت ناموفق بود.');
+                throw new RuntimeException(esc_html__('ثبت تاریخچه قیمت ناموفق بود.', 'omniseller-hub'));
             }
             if ($wpdb->update($items, ['status' => 'done', 'error' => null, 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%s', '%s', '%s', '%s'], ['%d']) !== 1) {
-                throw new RuntimeException('ثبت وضعیت ردیف ناموفق بود.');
+                throw new RuntimeException(esc_html__('ثبت وضعیت ردیف ناموفق بود.', 'omniseller-hub'));
             }
             return ['state' => $state];
         });
         if ($result['ok']) {
             return ['ok' => true];
         }
-        return self::recordFailure($row, (string) ($result['error'] ?? 'خطای نامشخص'));
+        return self::recordFailure($row, (string) ($result['error'] ?? __('خطای نامشخص', 'omniseller-hub')));
     }
 
     /** Bounded retry bookkeeping shared by handled and unexpected item errors. */
@@ -327,10 +327,10 @@ final class OSH_Batches
         $table = OSH_Plugin::table('batches');
         $row = self::get($id);
         if (!$row || !in_array($row->status, ['paused', 'failed'], true)) {
-            return ['ok' => false, 'reason' => 'این عملیات قابل ادامه نیست'];
+            return ['ok' => false, 'reason' => __('این عملیات قابل ادامه نیست', 'omniseller-hub')];
         }
         if ($wpdb->update($table, ['status' => 'pending', 'updated_at' => current_time('mysql')], ['id' => $id], ['%s', '%s'], ['%s']) !== 1) {
-            return ['ok' => false, 'reason' => 'ادامه عملیات ممکن نشد'];
+            return ['ok' => false, 'reason' => __('ادامه عملیات ممکن نشد', 'omniseller-hub')];
         }
         self::schedule($id);
         return ['ok' => true, 'batch' => $id];
@@ -368,12 +368,12 @@ final class OSH_Batches
     {
         global $wpdb;
         if (!self::get($id)) {
-            return ['ok' => false, 'error' => 'عملیات پیدا نشد'];
+            return ['ok' => false, 'error' => __('عملیات پیدا نشد', 'omniseller-hub')];
         }
         $items = OSH_Plugin::table('batch_items');
         $count = $wpdb->query($wpdb->prepare("UPDATE {$items} SET status = 'pending', attempts = 0, next_attempt_at = NULL, error = NULL, updated_at = %s WHERE batch_id = %s AND status = 'failed'", current_time('mysql'), $id));
         if (!$count) {
-            return ['ok' => false, 'error' => 'مورد ناموفقی برای تلاش مجدد نیست'];
+            return ['ok' => false, 'error' => __('مورد ناموفقی برای تلاش مجدد نیست', 'omniseller-hub')];
         }
         $wpdb->update(OSH_Plugin::table('batches'), ['status' => 'pending', 'failed' => 0, 'updated_at' => current_time('mysql')], ['id' => $id], ['%s', '%d', '%s'], ['%s']);
         self::schedule($id);
@@ -399,7 +399,7 @@ final class OSH_Batches
             }
         }
         // A request that died while building a streaming batch leaves no runnable items.
-        $wpdb->query($wpdb->prepare("UPDATE {$table} SET status = 'failed', message = %s, updated_at = %s WHERE status = 'building' AND updated_at < %s", 'ساخت دسته نیمه‌کاره ماند؛ دوباره اجرا کنید.', current_time('mysql'), $staleBefore));
+        $wpdb->query($wpdb->prepare("UPDATE {$table} SET status = 'failed', message = %s, updated_at = %s WHERE status = 'building' AND updated_at < %s", __('ساخت دسته نیمه‌کاره ماند؛ دوباره اجرا کنید.', 'omniseller-hub'), current_time('mysql'), $staleBefore));
         $rescheduled = [];
         foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM {$table} WHERE status = 'pending' AND updated_at < %s LIMIT 20", wp_date('Y-m-d H:i:s', time() - 300))) as $id) {
             self::schedule($id);

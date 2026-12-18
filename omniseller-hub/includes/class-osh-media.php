@@ -50,10 +50,10 @@ final class OSH_Media
     public static function modeLabel(string $mode): string
     {
         return [
-            'video' => 'ویدیو + کپشن',
-            'photo' => 'تصویر + کپشن',
-            'text' => 'فقط متن',
-        ][$mode] ?? 'فقط متن';
+            'video' => __('ویدیو + کپشن', 'omniseller-hub'),
+            'photo' => __('تصویر + کپشن', 'omniseller-hub'),
+            'text' => __('فقط متن', 'omniseller-hub'),
+        ][$mode] ?? __('فقط متن', 'omniseller-hub');
     }
 
     /** @return array{ok:bool, id:int, url:string, mime:string, error:string} */
@@ -61,18 +61,18 @@ final class OSH_Media
     {
         $fail = static fn (string $error): array => ['ok' => false, 'id' => $attachmentId, 'url' => '', 'mime' => '', 'error' => $error];
         if ($attachmentId < 1) {
-            return $fail('عکس محصول ثبت نشده است.');
+            return $fail(__('عکس محصول ثبت نشده است.', 'omniseller-hub'));
         }
         $post = get_post($attachmentId);
         if (!$post || $post->post_type !== 'attachment' || $post->post_status === 'trash') {
-            return $fail('فایل عکس در کتابخانه رسانه پیدا نشد.');
+            return $fail(__('فایل عکس در کتابخانه رسانه پیدا نشد.', 'omniseller-hub'));
         }
         $mime = (string) get_post_mime_type($attachmentId);
         if (str_contains(strtolower($mime), 'svg')) {
-            return $fail('عکس محصول SVG است و تلگرام/بله آن را به‌عنوان عکس نمی‌پذیرند؛ عکس JPG، PNG یا WebP جایگزین کن.');
+            return $fail(__('عکس محصول SVG است و تلگرام/بله آن را به‌عنوان عکس نمی‌پذیرند؛ عکس JPG، PNG یا WebP جایگزین کن.', 'omniseller-hub'));
         }
         if (!in_array($mime, array_values(self::PHOTO_MIMES), true)) {
-            return $fail('فرمت عکس محصول پشتیبانی نمی‌شود؛ فقط JPG، PNG یا WebP قابل ارسال است.');
+            return $fail(__('فرمت عکس محصول پشتیبانی نمی‌شود؛ فقط JPG، PNG یا WebP قابل ارسال است.', 'omniseller-hub'));
         }
         $url = (string) wp_get_attachment_image_url($attachmentId, 'large');
         if ($url === '') {
@@ -80,7 +80,7 @@ final class OSH_Media
         }
         $scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
         if ($url === '' || !in_array($scheme, ['http', 'https'], true)) {
-            return $fail('نشانی عمومی عکس محصول معتبر نیست.');
+            return $fail(__('نشانی عمومی عکس محصول معتبر نیست.', 'omniseller-hub'));
         }
         return ['ok' => true, 'id' => $attachmentId, 'url' => $url, 'mime' => $mime, 'error' => ''];
     }
@@ -93,7 +93,7 @@ final class OSH_Media
     public static function photoFor($product): array
     {
         if (!$product instanceof WC_Product) {
-            return ['ok' => false, 'id' => 0, 'url' => '', 'mime' => '', 'present' => false, 'error' => 'محصول موجود نیست.'];
+            return ['ok' => false, 'id' => 0, 'url' => '', 'mime' => '', 'present' => false, 'error' => __('محصول موجود نیست.', 'omniseller-hub')];
         }
         $imageId = (int) $product->get_image_id();
         if ($imageId < 1) {
@@ -109,20 +109,20 @@ final class OSH_Media
     {
         $fail = static fn (string $error): array => ['ok' => false, 'id' => $attachmentId, 'url' => '', 'mime' => '', 'error' => $error];
         if ($attachmentId < 1) {
-            return $fail('ویدیو انتخاب نشده است.');
+            return $fail(__('ویدیو انتخاب نشده است.', 'omniseller-hub'));
         }
         $post = get_post($attachmentId);
         if (!$post || $post->post_type !== 'attachment' || $post->post_status === 'trash') {
-            return $fail('فایل ویدیو در کتابخانه رسانه پیدا نشد.');
+            return $fail(__('فایل ویدیو در کتابخانه رسانه پیدا نشد.', 'omniseller-hub'));
         }
         $mime = (string) get_post_mime_type($attachmentId);
         if (!in_array($mime, array_values(self::VIDEO_MIMES), true)) {
-            return $fail('فرمت ویدیو پشتیبانی نمی‌شود؛ فقط MP4، M4V، MOV یا WEBM قابل ارسال است.');
+            return $fail(__('فرمت ویدیو پشتیبانی نمی‌شود؛ فقط MP4، M4V، MOV یا WEBM قابل ارسال است.', 'omniseller-hub'));
         }
         $url = (string) wp_get_attachment_url($attachmentId);
         $scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
         if ($url === '' || !in_array($scheme, ['http', 'https'], true)) {
-            return $fail('نشانی عمومی ویدیو معتبر نیست.');
+            return $fail(__('نشانی عمومی ویدیو معتبر نیست.', 'omniseller-hub'));
         }
         return ['ok' => true, 'id' => $attachmentId, 'url' => $url, 'mime' => $mime, 'error' => ''];
     }
@@ -132,20 +132,20 @@ final class OSH_Media
     {
         $url = trim($url);
         if ($url === '') {
-            return ['ok' => false, 'url' => '', 'error' => 'لینک ویدیو خالی است.'];
+            return ['ok' => false, 'url' => '', 'error' => __('لینک ویدیو خالی است.', 'omniseller-hub')];
         }
         $clean = esc_url_raw($url, ['http', 'https']);
         $parts = $clean !== '' ? wp_parse_url($clean) : false;
         if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host']) || !in_array(strtolower((string) $parts['scheme']), ['http', 'https'], true)) {
-            return ['ok' => false, 'url' => '', 'error' => 'لینک ویدیو باید با http یا https شروع شود.'];
+            return ['ok' => false, 'url' => '', 'error' => __('لینک ویدیو باید با http یا https شروع شود.', 'omniseller-hub')];
         }
         if (isset($parts['user']) || isset($parts['pass'])) {
-            return ['ok' => false, 'url' => '', 'error' => 'لینک ویدیو نباید نام کاربری یا رمز داشته باشد.'];
+            return ['ok' => false, 'url' => '', 'error' => __('لینک ویدیو نباید نام کاربری یا رمز داشته باشد.', 'omniseller-hub')];
         }
         $path = (string) ($parts['path'] ?? '');
         $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
         if (!in_array($extension, self::VIDEO_EXTENSIONS, true)) {
-            return ['ok' => false, 'url' => '', 'error' => 'لینک ویدیو باید مستقیم به فایل MP4، M4V، MOV یا WEBM ختم شود (نه صفحه یوتیوب/آپارات).'];
+            return ['ok' => false, 'url' => '', 'error' => __('لینک ویدیو باید مستقیم به فایل MP4، M4V، MOV یا WEBM ختم شود (نه صفحه یوتیوب/آپارات).', 'omniseller-hub')];
         }
         return ['ok' => true, 'url' => $clean, 'error' => ''];
     }
@@ -165,7 +165,7 @@ final class OSH_Media
     public static function videoFor($product): array
     {
         if (!$product instanceof WC_Product) {
-            return ['ok' => false, 'id' => 0, 'url' => '', 'mime' => '', 'present' => false, 'error' => 'محصول موجود نیست.'];
+            return ['ok' => false, 'id' => 0, 'url' => '', 'mime' => '', 'present' => false, 'error' => __('محصول موجود نیست.', 'omniseller-hub')];
         }
         $productId = (int) $product->get_id();
         $attachmentId = (int) get_post_meta($productId, self::META_VIDEO_ID, true);
@@ -205,10 +205,10 @@ final class OSH_Media
         }
         $warnings = [];
         if (!empty($video['present']) && empty($video['ok'])) {
-            $warnings[] = 'ویدیو قابل ارسال نیست: ' . (string) $video['error'];
+            $warnings[] = __('ویدیو قابل ارسال نیست: ', 'omniseller-hub') . (string) $video['error'];
         }
         if ($mode !== 'video' && !empty($photo['present']) && empty($photo['ok'])) {
-            $warnings[] = 'عکس محصول قابل ارسال نیست: ' . (string) $photo['error'];
+            $warnings[] = __('عکس محصول قابل ارسال نیست: ', 'omniseller-hub') . (string) $photo['error'];
         }
         $identity = 'text';
         if ($mode === 'video') {
@@ -245,37 +245,37 @@ final class OSH_Media
         $fail = static fn (string $error): array => ['ok' => false, 'mime' => '', 'ext' => '', 'error' => $error];
         foreach (['error', 'tmp_name', 'name', 'size', 'type'] as $field) {
             if (array_key_exists($field, $file) && !is_scalar($file[$field])) {
-                return $fail('فایل انتخاب‌شده معتبر نیست.');
+                return $fail(__('فایل انتخاب‌شده معتبر نیست.', 'omniseller-hub'));
             }
         }
         if (!isset($file['error'])) {
-            return $fail('فایل انتخاب‌شده معتبر نیست.');
+            return $fail(__('فایل انتخاب‌شده معتبر نیست.', 'omniseller-hub'));
         }
         $error = (int) $file['error'];
         if ($error === UPLOAD_ERR_NO_FILE) {
-            return $fail('فایلی انتخاب نشد.');
+            return $fail(__('فایلی انتخاب نشد.', 'omniseller-hub'));
         }
         if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
-            return $fail('حجم فایل از حد مجاز سرور بیشتر است.');
+            return $fail(__('حجم فایل از حد مجاز سرور بیشتر است.', 'omniseller-hub'));
         }
         if ($error === UPLOAD_ERR_PARTIAL) {
-            return $fail('فایل به‌طور کامل بارگذاری نشد؛ دوباره تلاش کن.');
+            return $fail(__('فایل به‌طور کامل بارگذاری نشد؛ دوباره تلاش کن.', 'omniseller-hub'));
         }
         if ($error !== UPLOAD_ERR_OK) {
-            return $fail('بارگذاری فایل ناموفق بود.');
+            return $fail(__('بارگذاری فایل ناموفق بود.', 'omniseller-hub'));
         }
         $tmp = (string) ($file['tmp_name'] ?? '');
         $name = wp_basename((string) ($file['name'] ?? ''));
         if ($tmp === '' || $name === '' || !is_file($tmp)) {
-            return $fail('فایل موقت پیدا نشد.');
+            return $fail(__('فایل موقت پیدا نشد.', 'omniseller-hub'));
         }
         $size = function_exists('wp_filesize') ? (int) wp_filesize($tmp) : self::fileSize($tmp);
         $limit = $isPhoto ? self::MAX_PHOTO_BYTES : self::MAX_VIDEO_BYTES;
         if ($size <= 0) {
-            return $fail('فایل خالی است.');
+            return $fail(__('فایل خالی است.', 'omniseller-hub'));
         }
         if ($size > $limit) {
-            return $fail($isPhoto ? 'حجم عکس نباید بیشتر از ۱۰ مگابایت باشد.' : 'حجم ویدیو نباید بیشتر از ۵۰ مگابایت باشد.');
+            return $fail($isPhoto ? __('حجم عکس نباید بیشتر از ۱۰ مگابایت باشد.', 'omniseller-hub') : __('حجم ویدیو نباید بیشتر از ۵۰ مگابایت باشد.', 'omniseller-hub'));
         }
         if (!function_exists('wp_check_filetype_and_ext')) {
             require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -286,8 +286,8 @@ final class OSH_Media
         $ext = (string) ($checked['ext'] ?? '');
         if ($type === '' || $ext === '' || !in_array($type, array_values($mimes), true)) {
             return $fail($isPhoto
-                ? 'فقط عکس JPG، PNG یا WebP پذیرفته می‌شود؛ SVG و سایر فرمت‌ها قابل ارسال نیستند.'
-                : 'فقط ویدیوی MP4، M4V، MOV یا WEBM پذیرفته می‌شود.');
+                ? __('فقط عکس JPG، PNG یا WebP پذیرفته می‌شود؛ SVG و سایر فرمت‌ها قابل ارسال نیستند.', 'omniseller-hub')
+                : __('فقط ویدیوی MP4، M4V، MOV یا WEBM پذیرفته می‌شود.', 'omniseller-hub'));
         }
         if ($isPhoto) {
             $info = function_exists('wp_getimagesize') ? wp_getimagesize($tmp) : self::imageSize($tmp);
@@ -296,10 +296,10 @@ final class OSH_Media
                 $allowedTypes[] = IMAGETYPE_WEBP;
             }
             if (!is_array($info) || !in_array((int) $info[2], $allowedTypes, true)) {
-                return $fail('فایل انتخاب‌شده یک عکس واقعی JPG، PNG یا WebP نیست.');
+                return $fail(__('فایل انتخاب‌شده یک عکس واقعی JPG، PNG یا WebP نیست.', 'omniseller-hub'));
             }
         } elseif (!self::looksLikeVideo($tmp)) {
-            return $fail('فایل انتخاب‌شده یک ویدیوی واقعی MP4، M4V، MOV یا WEBM نیست.');
+            return $fail(__('فایل انتخاب‌شده یک ویدیوی واقعی MP4، M4V، MOV یا WEBM نیست.', 'omniseller-hub'));
         }
         return ['ok' => true, 'mime' => $type, 'ext' => $ext, 'error' => ''];
     }
@@ -378,7 +378,7 @@ final class OSH_Media
     {
         $files = $_FILES;
         if (empty($files[$field]) || !is_array($files[$field])) {
-            return ['ok' => false, 'error' => 'فایلی انتخاب نشد.'];
+            return ['ok' => false, 'error' => __('فایلی انتخاب نشد.', 'omniseller-hub')];
         }
         $file = wp_unslash($files[$field]);
         $check = self::validateUpload($file, $kind);
@@ -395,7 +395,7 @@ final class OSH_Media
             }
         }
         if (!function_exists('media_handle_upload')) {
-            return ['ok' => false, 'error' => 'کتابخانه رسانه وردپرس در دسترس نیست.'];
+            return ['ok' => false, 'error' => __('کتابخانه رسانه وردپرس در دسترس نیست.', 'omniseller-hub')];
         }
         $mimes = $kind === 'photo' ? self::PHOTO_MIMES : self::VIDEO_MIMES;
         $attachmentId = media_handle_upload($field, $postId, [], [
@@ -404,7 +404,7 @@ final class OSH_Media
             'action' => 'osh_product_media',
         ]);
         if (is_wp_error($attachmentId)) {
-            return ['ok' => false, 'error' => 'ذخیره فایل در کتابخانه رسانه ناموفق بود: ' . sanitize_text_field(mb_substr($attachmentId->get_error_message(), 0, 160))];
+            return ['ok' => false, 'error' => __('ذخیره فایل در کتابخانه رسانه ناموفق بود: ', 'omniseller-hub') . sanitize_text_field(mb_substr($attachmentId->get_error_message(), 0, 160))];
         }
         return ['ok' => true, 'id' => (int) $attachmentId];
     }

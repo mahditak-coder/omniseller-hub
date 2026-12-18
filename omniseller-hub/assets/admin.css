@@ -502,3 +502,9 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
     .osh-wrap .osh-panel, .osh-wrap .osh-stat, .osh-wrap .osh-alert, .osh-wrap .osh-pill, .osh-wrap .osh-state, .osh-wrap .osh-empty { border: 1px solid CanvasText; }
     .osh-wrap .osh-skeleton { background: Canvas; }
 }
+
+/* ---------- English/LTR plugin locale (independent from WordPress admin locale) ---------- */
+.osh-wrap.osh-app[dir="ltr"] { font-family: var(--osh-font-family); text-align: left; }
+.osh-wrap.osh-app[dir="ltr"] .osh-page-title,
+.osh-wrap.osh-app[dir="ltr"] .osh-list,
+.osh-wrap.osh-app[dir="ltr"] .osh-checks { text-align: left; }

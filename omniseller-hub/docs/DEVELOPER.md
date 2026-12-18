@@ -68,7 +68,7 @@ vendor/bin/php-parse --version=8.0 $files
 - **قالب‌ها:** متن ساده با allowlist متغیر؛ متغیر ناشناخته خطاست؛ محدودیت واقعی ۱۰۲۴ (کپشن) و ۴۰۹۶ (متن) اعمال می‌شود.
 - **ردیابی:** لینک محصول با UTM و `osh_channel`؛ فقط `telegram`/`bale`؛ کوکی first-party و ثبت روی سفارش؛ بدون شمارش کلیک.
 - **رابط کاربری:** بدون `style=`/`onclick=`/`onsubmit=`/`<script>` در `omniseller-hub.php`؛ توکن‌های طراحی، حالت تیره، لینک پرش، `<main>`، `aria-live` و حالت‌های خالی/لودینگ/خطا/موفقیت در `assets/admin.css` و `assets/admin.js`.
-- **i18n:** `load_plugin_textdomain('omniseller-hub', false, dirname(plugin_basename(OSH_FILE)) . '/languages')` در `init()`. رشته‌های منو، پوسته مدیریت و راهنمای داخلی با `__()`/`esc_html__()`/`esc_attr__()` و دامنه `omniseller-hub` پوشش داده شده‌اند. بخش بزرگی از رشته‌های تاریخی همچنان فارسی ثابت (hardcoded) هستند و ترجمه کامل نشده‌اند؛ هر رشته جدید قابل‌ترجمه باید با توابع gettext و دامنه افزونه نوشته شود تا `bin/build-pot.php` آن را استخراج کند.
+- **i18n:** همه رشته‌های ثابت فارسی رابط (PHP، JavaScript و HTML) با `__()`/`esc_html__()`/`esc_attr__()`/`wp_kses_post(__())` و دامنه `omniseller-hub` پوشش داده شده‌اند (`1185` رشته یکتا در `languages/omniseller-hub.pot`). زبان رابط افزونه با گزینه `osh_locale` (پیش‌فرض `fa_IR`، گزینه دیگر `en_US`) و فیلتر `osh_plugin_locale` مستقل از زبان سایت انتخاب می‌شود؛ `loadTranslations()` برای فارسی از رشته‌های منبع و برای انگلیسی از `languages/omniseller-hub-en_US.mo` استفاده می‌کند و `isPluginRtl()` جهت `rtl`/`ltr` و `lang` را تعیین می‌کند. رشته‌های JavaScript از طریق `OSH_L10N` (ساخته‌شده با توابع gettext در PHP) ترجمه می‌شوند. هر رشته جدید قابل‌ترجمه باید با توابع gettext و دامنه افزونه نوشته شود تا `bin/build-pot.php` آن را استخراج کند.
 
 جزئیات بیشتر در [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
@@ -122,8 +122,8 @@ composer pot:check   # در CI/build باید up-to-date باشد
 
 - دامنه متنی: `omniseller-hub` (`Text Domain` و `Domain Path: /languages` در هدر افزونه).
 - `bin/build-pot.php` با `token_get_all` فقط فراخوانی‌های `__`, `_e`, `esc_html__`, `esc_attr__`, `esc_html_e`, `esc_attr_e` با دامنه `omniseller-hub` در `omniseller-hub.php`، `uninstall.php` و `includes/*.php` را استخراج می‌کند. ارجاع‌ها و ترتیب خروجی قطعی است.
-- پس از افزودن/تغییر رشته قابل‌ترجمه، `composer pot` را اجرا و خروجی POT را در همان Commit ثبت کنید.
-- ترجمه‌های آماده (`.po`/`.mo`) در این مخزن قرار ندارند؛ رابط پیش‌فرض فارسی است.
+- پس از افزودن/تغییر رشته قابل‌ترجمه، `composer pot` را اجرا کنید و POT، `languages/omniseller-hub-en_US.po` و `.mo` را در همان Commit به‌روز کنید.
+- ترجمه انگلیسی کامل در `languages/omniseller-hub-en_US.po` و `.mo` قرار دارد؛ زبان پیش‌فرض افزونه فارسی (`fa_IR`) است و زبان انگلیسی از «تنظیمات → عمومی» یا فیلتر `osh_plugin_locale` انتخاب می‌شود. تست `tests/phpunit/unit/I18nTest.php` کامل‌بودن ترجمه، نبود متن فارسی خارج از gettext و نبود رشته ثابت فارسی در `admin.js` را بررسی می‌کند.
 
 ## ۹. ساخت بسته Runtime
 

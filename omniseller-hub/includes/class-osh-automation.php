@@ -176,7 +176,7 @@ final class OSH_Automation
         $lock = OSH_DB::acquireLock('automation', 0);
         if ($lock === '') {
             return self::emptyTotals() + [
-                'details' => [['status' => 'skipped', 'error' => 'اجرای خودکار دیگری در حال انجام است.']],
+                'details' => [['status' => 'skipped', 'error' => __('اجرای خودکار دیگری در حال انجام است.', 'omniseller-hub')]],
                 'skipped' => true,
             ];
         }
@@ -192,7 +192,7 @@ final class OSH_Automation
     {
         global $wpdb;
         if (!function_exists('wc_get_products')) {
-            return self::emptyTotals() + ['details' => ['error' => 'ووکامرس فعال نیست']];
+            return self::emptyTotals() + ['details' => ['error' => __('ووکامرس فعال نیست', 'omniseller-hub')]];
         }
         $table = OSH_Plugin::table('rules');
         $budget = max(1, (int) apply_filters('osh_automation_request_budget', 20));
@@ -250,7 +250,7 @@ final class OSH_Automation
         }
         $totals['rules'] = $rulesSeen;
         if ($queued > 0) {
-            $totals['details'][] = ['status' => 'queued', 'rules' => $queued, 'message' => 'ادامه اجرای قواعد بزرگ در پس‌زمینه ذخیره شد.'];
+            $totals['details'][] = ['status' => 'queued', 'rules' => $queued, 'message' => __('ادامه اجرای قواعد بزرگ در پس‌زمینه ذخیره شد.', 'omniseller-hub')];
         }
         OSH_Plugin::audit('automation_run', 'rule', 0, [
             'rules' => $totals['rules'],
@@ -441,7 +441,7 @@ final class OSH_Automation
                     continue;
                 }
                 $ok = OSH_Channel_State::record($productId, 0, $channel, 'blocked', [
-                    'error' => $marker . 'توقف انتشار خودکار به دلیل موجودی کم (قاعده #' . (int) $rule->id . ')',
+                    'error' => $marker . __('توقف انتشار خودکار به دلیل موجودی کم (قاعده #', 'omniseller-hub') . (int) $rule->id . ')',
                 ]);
                 if ($ok) {
                     $state['actions']++;
@@ -462,7 +462,7 @@ final class OSH_Automation
             $recipient = sanitize_email((string) apply_filters('osh_notification_email', get_option('admin_email'), $rule, $product));
             if ($recipient === '') {
                 $state['notifications_failed']++;
-                $state['details'][] = ['rule' => (int) $rule->id, 'product' => $productId, 'stock' => $stock, 'channel' => $channel, 'status' => 'failed', 'transport_accepted' => false, 'delivery_confirmed' => false, 'recipient' => '', 'error' => 'گیرنده ایمیل معتبر تنظیم نشده است'];
+                $state['details'][] = ['rule' => (int) $rule->id, 'product' => $productId, 'stock' => $stock, 'channel' => $channel, 'status' => 'failed', 'transport_accepted' => false, 'delivery_confirmed' => false, 'recipient' => '', 'error' => __('گیرنده ایمیل معتبر تنظیم نشده است', 'omniseller-hub')];
                 OSH_Plugin::audit('automation_notify', 'product', $productId, [
                     'rule' => (int) $rule->id,
                     'stock' => $stock,
@@ -471,7 +471,7 @@ final class OSH_Automation
                     'transport_accepted' => false,
                     'delivery_confirmed' => false,
                     'status' => 'failed',
-                    'error' => 'گیرنده ایمیل معتبر تنظیم نشده است',
+                    'error' => __('گیرنده ایمیل معتبر تنظیم نشده است', 'omniseller-hub'),
                 ]);
                 continue;
             }
@@ -548,9 +548,14 @@ final class OSH_Automation
         if ($active > 0) {
             return ['status' => 'deduped', 'id' => 0];
         }
-        $subject = sprintf('[%s] هشدار موجودی: %s', wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES), $product->get_name());
+        $subject = sprintf(__('[%s] هشدار موجودی: %s', 'omniseller-hub'), wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES), $product->get_name());
         $message = sprintf(
-            "قاعده: %s\nمحصول: %s (#%d)\nکانال: %s\nموجودی فعلی: %s\nشرط: %s %d\n",
+            __('قاعده: %s
+محصول: %s (#%d)
+کانال: %s
+موجودی فعلی: %s
+شرط: %s %d
+', 'omniseller-hub'),
             $rule->name,
             $product->get_name(),
             $productId,
@@ -653,7 +658,7 @@ final class OSH_Automation
                 if (is_wp_error($mailResult)) {
                     $error = $mailResult->get_error_message();
                 } elseif (!$ok) {
-                    $error = 'wp_mail ارسال را تأیید نکرد';
+                    $error = __('wp_mail ارسال را تأیید نکرد', 'omniseller-hub');
                 }
             } catch (Throwable $exception) {
                 $ok = false;

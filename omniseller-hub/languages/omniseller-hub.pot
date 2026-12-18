@@ -15,227 +15,5191 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Domain: omniseller-hub\n"
 
-#: omniseller-hub/omniseller-hub.php:922
-#: omniseller-hub/omniseller-hub.php:967
-#: omniseller-hub/omniseller-hub.php:1067
-msgid "خانه"
+#: omniseller-hub/omniseller-hub.php:542
+#: omniseller-hub/includes/class-osh-connectors.php:63
+msgid "ووکامرس (بومی)"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:923
-#: omniseller-hub/omniseller-hub.php:968
-msgid "محصولات"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:923
-#: omniseller-hub/omniseller-hub.php:1213
-msgid "محصولات و قیمت"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:923
-msgid "تخفیف‌ها"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:923
-#: omniseller-hub/omniseller-hub.php:1784
-#: omniseller-hub/omniseller-hub.php:2728
-msgid "موجودی"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:924
-#: omniseller-hub/omniseller-hub.php:969
-#: omniseller-hub/omniseller-hub.php:2108
-msgid "سفارش‌ها"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:925
-#: omniseller-hub/omniseller-hub.php:970
-#: omniseller-hub/omniseller-hub.php:2346
-msgid "کانال‌ها"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:925
-msgid "اتصال و انتشار"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:925
-msgid "قالب پیام‌ها"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:926
-#: omniseller-hub/omniseller-hub.php:971
+#: omniseller-hub/omniseller-hub.php:542
+#: omniseller-hub/omniseller-hub.php:848
+#: omniseller-hub/omniseller-hub.php:1501
+#: omniseller-hub/omniseller-hub.php:2419
+#: omniseller-hub/omniseller-hub.php:2612
+#: omniseller-hub/omniseller-hub.php:2621
+#: omniseller-hub/omniseller-hub.php:2759
+#: omniseller-hub/omniseller-hub.php:2799
 #: omniseller-hub/omniseller-hub.php:5297
-msgid "گزارش‌ها"
+#: omniseller-hub/includes/class-osh-connectors.php:597
+#: omniseller-hub/includes/class-osh-orders.php:31
+msgid "تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:926
-msgid "فروش و منبع"
+#: omniseller-hub/omniseller-hub.php:542
+#: omniseller-hub/omniseller-hub.php:849
+#: omniseller-hub/omniseller-hub.php:1501
+#: omniseller-hub/omniseller-hub.php:2419
+#: omniseller-hub/omniseller-hub.php:2612
+#: omniseller-hub/omniseller-hub.php:2621
+#: omniseller-hub/omniseller-hub.php:2759
+#: omniseller-hub/omniseller-hub.php:2800
+#: omniseller-hub/omniseller-hub.php:5297
+#: omniseller-hub/includes/class-osh-connectors.php:622
+#: omniseller-hub/includes/class-osh-orders.php:32
+msgid "بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:926
-#: omniseller-hub/omniseller-hub.php:5196
-msgid "تاریخچه قیمت"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:927
-#: omniseller-hub/omniseller-hub.php:972
-#: omniseller-hub/omniseller-hub.php:1173
-msgid "تنظیمات"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:927
-msgid "عمومی"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:927
-#: omniseller-hub/omniseller-hub.php:2243
-msgid "اتوماسیون"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:927
-#: omniseller-hub/omniseller-hub.php:1889
-msgid "بررسی و تعمیر"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:1027
+#: omniseller-hub/omniseller-hub.php:812
+#: omniseller-hub/omniseller-hub.php:1090
 msgid "دسترسی مجاز نیست."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1038
-msgid "پرش به محتوای اصلی"
+#: omniseller-hub/omniseller-hub.php:841
+msgid "تنظیمات عمومی ذخیره شد."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1043
-msgid "جمع‌کردن همه"
+#: omniseller-hub/omniseller-hub.php:850
+#: omniseller-hub/includes/class-osh-orders.php:28
+msgid "وب‌سایت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1043
-msgid "بازکردن همه"
+#: omniseller-hub/omniseller-hub.php:851
+msgid "قیمت بازار (حذف‌شده)"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1043
-msgid "تغییر حالت روشن و تیره"
+#: omniseller-hub/omniseller-hub.php:859
+msgid "ذخیره زمان‌بندی اتوماسیون"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1043
+#: omniseller-hub/omniseller-hub.php:860
+msgid "اقدام عملیات گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:861
+msgid "تلاش مجدد عملیات گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:862
+msgid "تلاش مجدد کمپین مسدود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:863
+msgid "اعمال کمپین جامانده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:864
+msgid "پایان کمپین جامانده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:865
+msgid "انقضای کمپین جامانده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:866
+msgid "حذف کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:867
+msgid "نادیده‌گرفتن پایان کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:868
+msgid "زمان‌بندی پایان کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:869
+msgid "خطای کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:870
+#: omniseller-hub/omniseller-hub.php:4635
+msgid "ذخیره کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:871
+msgid "نادیده‌گرفتن شروع کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:872
+msgid "شروع کمپین زمان‌بندی‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:873
+msgid "بازگردانی قیمت کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:874
+msgid "حذف قاعده قیمت کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:875
+msgid "ذخیره قاعده قیمت کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:876
+msgid "اعمال قواعد قیمت کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:877
+#: omniseller-hub/omniseller-hub.php:1273
+msgid "ذخیره تنظیمات عمومی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:878
+msgid "بازگردانی دسته قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:879
+msgid "تعدیل موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:880
+#: omniseller-hub/omniseller-hub.php:956
+msgid "همگام‌سازی موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:881
+msgid "پردازش ارسال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:882
+msgid "تطبیق ارسال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:883
+msgid "تلاش مجدد ارسال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:884
+#: omniseller-hub/omniseller-hub.php:2266
+msgid "ثبت سفارش دستی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:885
+msgid "هم‌ترازی موجودی سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:886
+msgid "بازپرداخت سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:887
+msgid "آزادسازی رزرو سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:888
+msgid "تسویه موجودی سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:889
+msgid "تغییر وضعیت سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:890
+msgid "بازگردانی موجودی سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:891
+msgid "خروجی تاریخچه قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:892
+msgid "اعمال قیمت گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:893
+msgid "بازگردانی قیمت گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:894
+msgid "حذف قاعده خودکار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:895
+msgid "ذخیره قاعده خودکار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:896
+msgid "فعال یا غیرفعال کردن قاعده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:897
+msgid "تلاش مجدد ارسال‌های ناموفق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:898
+msgid "بازیابی عملیات متوقف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:899
+msgid "اصلاح مغایرت داده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:900
+msgid "تعیین قالب پیش‌فرض"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:901
+msgid "حذف قالب"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:902
+msgid "کپی قالب"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:903
+#: omniseller-hub/omniseller-hub.php:2615
+msgid "ذخیره قالب"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:904
+msgid "ذخیره متن دعوت به خرید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:905
+#: omniseller-hub/omniseller-hub.php:2592
+msgid "بازیابی قالب‌های پیش‌فرض"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:906
+msgid "حذف سهم کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:907
+#: omniseller-hub/omniseller-hub.php:1912
+msgid "ثبت سهم کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:908
+msgid "مسدودسازی خودکار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:909
+msgid "اعلان ایمیل خودکار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:910
+msgid "اجرای قواعد خودکار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:911
+msgid "رفع مسدودی خودکار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:912
+msgid "اعمال کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:913
+#: omniseller-hub/omniseller-hub.php:2552
+msgid "پایان کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:914
+msgid "خطای همگام‌سازی موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:916
+msgid "فعالیت سیستم"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:923
+#: omniseller-hub/omniseller-hub.php:936
+#: omniseller-hub/omniseller-hub.php:1352
+#: omniseller-hub/omniseller-hub.php:2018
+#: omniseller-hub/omniseller-hub.php:2419
+#: omniseller-hub/includes/class-osh-operations.php:18
+#: omniseller-hub/includes/class-osh-reports.php:87
+msgid "در صف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:924
+msgid "در حال ارسال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:925
+#: omniseller-hub/omniseller-hub.php:5550
+#: omniseller-hub/includes/class-osh-operations.php:20
+msgid "موفق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:926
+#: omniseller-hub/omniseller-hub.php:941
+#: omniseller-hub/omniseller-hub.php:1352
+#: omniseller-hub/omniseller-hub.php:2018
+#: omniseller-hub/omniseller-hub.php:2391
+#: omniseller-hub/omniseller-hub.php:2419
+#: omniseller-hub/omniseller-hub.php:5477
+#: omniseller-hub/omniseller-hub.php:5502
+#: omniseller-hub/omniseller-hub.php:5550
+#: omniseller-hub/omniseller-hub.php:5556
+#: omniseller-hub/includes/class-osh-operations.php:22
+#: omniseller-hub/includes/class-osh-reports.php:90
+#: omniseller-hub/includes/class-osh-reports.php:112
+msgid "ناموفق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:927
+#: omniseller-hub/omniseller-hub.php:1352
+#: omniseller-hub/omniseller-hub.php:1392
+#: omniseller-hub/omniseller-hub.php:2018
+#: omniseller-hub/omniseller-hub.php:2419
+#: omniseller-hub/omniseller-hub.php:5450
+#: omniseller-hub/includes/class-osh-connectors.php:202
+#: omniseller-hub/includes/class-osh-operations.php:23
+#: omniseller-hub/includes/class-osh-reports.php:113
+msgid "نامشخص"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:928
+#: omniseller-hub/omniseller-hub.php:940
+#: omniseller-hub/omniseller-hub.php:4571
+#: omniseller-hub/omniseller-hub.php:5394
+#: omniseller-hub/includes/class-osh-operations.php:24
+msgid "لغوشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:937
+#: omniseller-hub/includes/class-osh-operations.php:19
+msgid "در حال اجرا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:938
+#: omniseller-hub/includes/class-osh-operations.php:25
+msgid "متوقف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:939
+msgid "کامل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:949
+msgid "انتشار محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:950
+msgid "برداشتن پیام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:951
+msgid "به‌روزرسانی محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:952
+#: omniseller-hub/omniseller-hub.php:953
+msgid "ارسال قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:954
+#: omniseller-hub/omniseller-hub.php:955
+msgid "ارسال موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:957
+msgid "آزمایشی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:964
+msgid "قیمت گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:964
+msgid "موجودی گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:964
+#: omniseller-hub/omniseller-hub.php:2080
+#: omniseller-hub/omniseller-hub.php:5520
+#: omniseller-hub/omniseller-hub.php:5549
+msgid "عملیات گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:971
+#: omniseller-hub/omniseller-hub.php:1016
+#: omniseller-hub/omniseller-hub.php:1131
+msgid "خانه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:972
+#: omniseller-hub/omniseller-hub.php:1017
+#: omniseller-hub/omniseller-hub.php:1225
+#: omniseller-hub/omniseller-hub.php:4682
+msgid "محصولات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:972
+#: omniseller-hub/omniseller-hub.php:1283
+msgid "محصولات و قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:972
+msgid "تخفیف‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:972
+#: omniseller-hub/omniseller-hub.php:1458
+#: omniseller-hub/omniseller-hub.php:1464
+#: omniseller-hub/omniseller-hub.php:1854
+#: omniseller-hub/omniseller-hub.php:1915
+#: omniseller-hub/omniseller-hub.php:1920
+#: omniseller-hub/omniseller-hub.php:1925
+#: omniseller-hub/omniseller-hub.php:1948
+#: omniseller-hub/omniseller-hub.php:2273
+#: omniseller-hub/omniseller-hub.php:2367
+#: omniseller-hub/omniseller-hub.php:2798
+msgid "موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:973
+#: omniseller-hub/omniseller-hub.php:1018
+#: omniseller-hub/omniseller-hub.php:2178
+#: omniseller-hub/omniseller-hub.php:5429
+#: omniseller-hub/omniseller-hub.php:5447
+msgid "سفارش‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:974
+#: omniseller-hub/omniseller-hub.php:1019
+#: omniseller-hub/omniseller-hub.php:1226
+#: omniseller-hub/omniseller-hub.php:1464
+#: omniseller-hub/omniseller-hub.php:2416
+#: omniseller-hub/omniseller-hub.php:2627
+#: omniseller-hub/omniseller-hub.php:4619
+msgid "کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:974
+msgid "اتصال و انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:974
+msgid "قالب پیام‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:975
+#: omniseller-hub/omniseller-hub.php:1020
+#: omniseller-hub/omniseller-hub.php:1227
+#: omniseller-hub/omniseller-hub.php:5367
+msgid "گزارش‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:975
+#: omniseller-hub/omniseller-hub.php:5405
+msgid "فروش و منبع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:975
+#: omniseller-hub/omniseller-hub.php:5266
+msgid "تاریخچه قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:976
+#: omniseller-hub/omniseller-hub.php:1021
+#: omniseller-hub/omniseller-hub.php:1237
+msgid "تنظیمات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:976
+#: omniseller-hub/omniseller-hub.php:3514
+msgid "عمومی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:976
+#: omniseller-hub/omniseller-hub.php:1254
+#: omniseller-hub/omniseller-hub.php:2313
+msgid "اتوماسیون"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:976
+#: omniseller-hub/omniseller-hub.php:1255
+#: omniseller-hub/omniseller-hub.php:1959
+msgid "بررسی و تعمیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1051
+msgid "حالت روشن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1052
+#: omniseller-hub/omniseller-hub.php:1107
 msgid "حالت تیره"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1043
+#: omniseller-hub/omniseller-hub.php:1053
+msgid "ادامه می‌دهید؟"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1054
+msgid "%d مورد انتخاب شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1055
+msgid "در حال جست‌وجو…"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1056
+msgid "%d محصول پیدا شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1057
+msgid "محصولی پیدا نشد؛ گزینه‌های فعلی حفظ شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1058
+msgid "جست‌وجو ناموفق بود؛ گزینه‌های فعلی حفظ شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1059
+msgid "شناسه فایل در کتابخانه رسانه را وارد کن:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1060
+msgid "انتخاب ویدیو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1061
+msgid "انتخاب عکس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1062
+msgid "%1$d موفق · %2$d ناموفق · %3$d کل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1071
+msgid "<div class=\"notice notice-error\"><p><strong>OmniSeller Hub:</strong> ووکامرس فعال نیست. مدیریت محصول، قیمت، موجودی و سفارش نیازمند نصب و فعال‌سازی WooCommerce است.</p></div>"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1101
+msgid "پرش به محتوای اصلی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1107
+msgid "جمع‌کردن همه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1107
+msgid "بازکردن همه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1107
+msgid "تغییر حالت روشن و تیره"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1107
+#: omniseller-hub/omniseller-hub.php:1256
+#: omniseller-hub/omniseller-hub.php:1576
 msgid "راهنما"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1043
+#: omniseller-hub/omniseller-hub.php:1107
 msgid "نسخه "
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1046
+#: omniseller-hub/omniseller-hub.php:1110
 msgid "بخش‌های مرتبط"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1067
+#: omniseller-hub/omniseller-hub.php:1131
 msgid "خلاصه وضعیت فروشگاه و قدم‌های بعدی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1173
+#: omniseller-hub/omniseller-hub.php:1134
+msgid "<div class=\"osh-panel\"><h2>ووکامرس فعال نیست</h2><p class=\"osh-help\">برای استفاده از افزونه، ابتدا ووکامرس را نصب و فعال کنید.</p></div>"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1168
+msgid "ارسال ناموفق کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1171
+#: omniseller-hub/omniseller-hub.php:2012
+msgid "مغایرت موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1174
+#: omniseller-hub/omniseller-hub.php:2041
+msgid "کمپین مسدود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1179
+msgid "اتصال تلگرام تأیید شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1179
+#: omniseller-hub/omniseller-hub.php:1180
+msgid "تنظیم اتصال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1180
+msgid "اتصال بله تأیید شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1181
+msgid "قالب پیام فعال وجود دارد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1181
+msgid "مدیریت قالب‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1182
+msgid "حداقل یک محصول منتشر شده است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1182
+msgid "مدیریت محصولات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1186
+msgid "محصولات منتشرشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1186
+msgid "در ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1187
+msgid "کانال‌های آماده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1187
+#: omniseller-hub/omniseller-hub.php:1484
+#: omniseller-hub/omniseller-hub.php:2114
+#: omniseller-hub/omniseller-hub.php:5398
+msgid "از"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1187
+#: omniseller-hub/omniseller-hub.php:1381
+#: omniseller-hub/omniseller-hub.php:1390
+#: omniseller-hub/omniseller-hub.php:1501
+#: omniseller-hub/omniseller-hub.php:1511
+#: omniseller-hub/omniseller-hub.php:1537
+#: omniseller-hub/omniseller-hub.php:1909
+#: omniseller-hub/omniseller-hub.php:1933
+#: omniseller-hub/omniseller-hub.php:2018
+#: omniseller-hub/omniseller-hub.php:2361
+#: omniseller-hub/omniseller-hub.php:2427
+#: omniseller-hub/omniseller-hub.php:2559
+#: omniseller-hub/omniseller-hub.php:2799
+#: omniseller-hub/omniseller-hub.php:2800
+#: omniseller-hub/omniseller-hub.php:4644
+#: omniseller-hub/omniseller-hub.php:4662
+#: omniseller-hub/omniseller-hub.php:4682
+#: omniseller-hub/omniseller-hub.php:5295
+#: omniseller-hub/omniseller-hub.php:5311
+#: omniseller-hub/omniseller-hub.php:5400
+#: omniseller-hub/omniseller-hub.php:5455
+#: omniseller-hub/omniseller-hub.php:5533
+#: omniseller-hub/omniseller-hub.php:5540
+#: omniseller-hub/omniseller-hub.php:5564
+#: omniseller-hub/omniseller-hub.php:5570
+msgid "کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1188
+msgid "عملیات در صف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1188
+#: omniseller-hub/omniseller-hub.php:2042
+#: omniseller-hub/omniseller-hub.php:5477
+#: omniseller-hub/omniseller-hub.php:5490
+msgid "نیازمند بررسی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1189
+msgid "محصولات ناموجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1189
+msgid "در فروشگاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1193
+msgid "نیازمند توجه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1203
+msgid "همه‌چیز عادی است؛ موردی برای بررسی وجود ندارد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1209
+msgid "راه‌اندازی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1223
+msgid "دسترسی سریع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1237
 msgid "تنظیمات کلی و دسترسی به ابزارهای پیشرفته"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1213
+#: omniseller-hub/omniseller-hub.php:1245
+msgid "وضعیت فروشگاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1247
+msgid "ووکامرس:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1247
+#: omniseller-hub/omniseller-hub.php:2372
+#: omniseller-hub/omniseller-hub.php:2571
+#: omniseller-hub/omniseller-hub.php:4571
+#: omniseller-hub/omniseller-hub.php:5394
+msgid "فعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1247
+msgid "فعال نیست"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1250
+msgid "آماده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1250
+msgid "تنظیم نشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1260
+msgid "حذف داده هنگام حذف افزونه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1261
+msgid "غیرفعال‌سازی افزونه داده‌های فروشگاه را حذف نمی‌کند. حذف کامل جدول‌ها و تنظیمات فقط هنگام حذف افزونه و تنها اگر گزینه زیر را صریحاً فعال کنید انجام می‌شود. پیش از فعال‌کردن این گزینه از پایگاه داده پشتیبان کامل بگیرید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1265
+msgid "زبان رابط افزونه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1267
+msgid "فارسی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1270
+msgid "زبان رابط افزونه مستقل از زبان پیش‌فرض سایت است و فقط بر متن‌های خود افزونه اثر می‌گذارد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1271
+msgid "حذف کامل داده‌های افزونه هنگام حذف افزونه (غیرقابل بازگشت)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1283
 msgid "قیمت‌گذاری گروهی با پیش‌نمایش و تاریخچه"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1784
-msgid "موجودی مرکزی، رزرو و هشدار کم‌موجودی"
+#: omniseller-hub/omniseller-hub.php:1286
+#: omniseller-hub/omniseller-hub.php:1857
+#: omniseller-hub/omniseller-hub.php:2181
+#: omniseller-hub/omniseller-hub.php:2316
+#: omniseller-hub/omniseller-hub.php:4520
+msgid "<div class=\"osh-panel\"><div class=\"osh-state is-warning\"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1889
-msgid "وضعیت ارسال‌ها، موجودی و مغایرت‌های داده"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2108
-msgid "سفارش‌های ووکامرس در یک نگاه"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2243
-msgid "کارهای خودکار ساده برای مراقبت از فروشگاه"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2346
-msgid "اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2484
-msgid "قالب‌های انتشار"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2484
-msgid "متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2726
-msgid "شروع سریع"
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2726
-msgid "پس از نصب، از منوی OmniSeller Hub وارد داشبورد شوید. برای مدیریت محصولات، ووکامرس باید فعال باشد."
-msgstr ""
-
-#: omniseller-hub/omniseller-hub.php:2727
+#: omniseller-hub/omniseller-hub.php:1296
+#: omniseller-hub/omniseller-hub.php:2797
 msgid "قیمت‌گذاری گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2727
+#: omniseller-hub/omniseller-hub.php:1297
+msgid "دسته‌بندی را انتخاب کن یا از جدول پایین چند محصول را تیک بزن. هیچ قیمتی تا گرفتن پیش‌نمایش و تأیید نهایی تغییر نمی‌کند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1302
+#: omniseller-hub/omniseller-hub.php:1457
+#: omniseller-hub/omniseller-hub.php:1502
+#: omniseller-hub/omniseller-hub.php:2350
+#: omniseller-hub/omniseller-hub.php:3514
+msgid "دسته‌بندی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1302
+#: omniseller-hub/omniseller-hub.php:1502
+#: omniseller-hub/omniseller-hub.php:2350
+msgid "همه محصولات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1303
+msgid "نوع تغییر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1303
+#: omniseller-hub/omniseller-hub.php:1503
+msgid "درصدی (+/-)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1303
+#: omniseller-hub/omniseller-hub.php:1503
+msgid "مبلغ ثابت (+/-)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1303
+msgid "تعیین مستقیم قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1304
+#: omniseller-hub/omniseller-hub.php:1504
+#: omniseller-hub/omniseller-hub.php:1511
+#: omniseller-hub/omniseller-hub.php:2352
+#: omniseller-hub/omniseller-hub.php:4605
+msgid "مقدار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1305
+#: omniseller-hub/omniseller-hub.php:1505
+#: omniseller-hub/omniseller-hub.php:4606
+msgid "گردکردن به"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1308
+#: omniseller-hub/omniseller-hub.php:4634
+msgid "پیش‌نمایش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1309
+msgid "تغییر قیمت‌ها اعمال شود؟"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1309
+msgid "اعمال تغییرات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1311
+msgid "پاک کردن انتخاب"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1313
+msgid "اگر محصولی را تیک بزنی، فقط همان محصولات تغییر می‌کنند و انتخاب دسته نادیده گرفته می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1318
+msgid "پیش‌نمایش ("
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1318
+msgid "محصول)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1320
+msgid "این پیش‌نمایش با این تنظیمات ساخته شده:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1320
+#: omniseller-hub/omniseller-hub.php:1514
+#: omniseller-hub/omniseller-hub.php:4604
+msgid "درصدی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1320
+#: omniseller-hub/omniseller-hub.php:4604
+msgid "مبلغ ثابت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1320
+msgid " · گردکردن "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1320
+msgid ". اگر مقدار فرم را تغییر دادی، دوباره پیش‌نمایش بگیر."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1322
+#: omniseller-hub/omniseller-hub.php:1464
+#: omniseller-hub/omniseller-hub.php:1894
+#: omniseller-hub/omniseller-hub.php:1907
+#: omniseller-hub/omniseller-hub.php:1920
+#: omniseller-hub/omniseller-hub.php:1925
+#: omniseller-hub/omniseller-hub.php:1933
+#: omniseller-hub/omniseller-hub.php:1948
+#: omniseller-hub/omniseller-hub.php:2052
+#: omniseller-hub/omniseller-hub.php:2058
+#: omniseller-hub/omniseller-hub.php:2260
+#: omniseller-hub/omniseller-hub.php:2396
+#: omniseller-hub/omniseller-hub.php:2427
+#: omniseller-hub/omniseller-hub.php:3514
+#: omniseller-hub/omniseller-hub.php:4662
+#: omniseller-hub/omniseller-hub.php:5311
+msgid "محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1322
+msgid "قیمت فعلی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1322
+msgid "قیمت جدید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1330
+msgid "↩ بازگردانی آخرین تغییر قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1339
+#: omniseller-hub/omniseller-hub.php:1652
+msgid "محصول پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1352
+#: omniseller-hub/omniseller-hub.php:1476
+#: omniseller-hub/omniseller-hub.php:2419
+#: omniseller-hub/omniseller-hub.php:4571
+#: omniseller-hub/omniseller-hub.php:5394
+msgid "پیش‌نویس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1352
+#: omniseller-hub/omniseller-hub.php:1476
+#: omniseller-hub/omniseller-hub.php:2419
+msgid "منتشرشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1352
+#: omniseller-hub/omniseller-hub.php:2419
+msgid "برداشته‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1352
+#: omniseller-hub/omniseller-hub.php:2419
+msgid "مسدود (قاعده خودکار)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1355
+#: omniseller-hub/omniseller-hub.php:2091
+msgid "ارسال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1358
+#: omniseller-hub/omniseller-hub.php:2091
+msgid "گروهی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1364
+msgid "جزئیات محصول:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1365
+msgid "ویرایش در ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1365
+msgid "بستن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1369
+msgid "قیمت پایه و موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1371
+msgid "قیمت عادی:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1372
+msgid "قیمت حراج:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1373
+msgid "موجودی:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1374
+msgid "وضعیت:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1376
+msgid "کمپین فعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1377
+msgid "کمپین فعالی این محصول را پوشش نمی‌دهد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1380
+msgid "وضعیت انتشار کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1381
+#: omniseller-hub/omniseller-hub.php:1395
+#: omniseller-hub/omniseller-hub.php:1464
+#: omniseller-hub/omniseller-hub.php:1933
+#: omniseller-hub/omniseller-hub.php:2036
+#: omniseller-hub/omniseller-hub.php:2081
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:2263
+#: omniseller-hub/omniseller-hub.php:2273
+#: omniseller-hub/omniseller-hub.php:2396
+#: omniseller-hub/omniseller-hub.php:2427
+#: omniseller-hub/omniseller-hub.php:2559
+#: omniseller-hub/omniseller-hub.php:4644
+#: omniseller-hub/omniseller-hub.php:4662
+#: omniseller-hub/omniseller-hub.php:4682
+#: omniseller-hub/omniseller-hub.php:5301
+#: omniseller-hub/omniseller-hub.php:5311
+#: omniseller-hub/omniseller-hub.php:5477
+#: omniseller-hub/omniseller-hub.php:5540
+#: omniseller-hub/omniseller-hub.php:5550
+#: omniseller-hub/omniseller-hub.php:5564
+msgid "وضعیت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1381
+#: omniseller-hub/omniseller-hub.php:1395
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:5556
+#: omniseller-hub/omniseller-hub.php:5570
+msgid "شناسه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1381
+#: omniseller-hub/omniseller-hub.php:2427
+msgid "آخرین تأیید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1382
+msgid "هنوز در کانالی منتشر نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1388
+msgid "قیمت کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1389
+#: omniseller-hub/omniseller-hub.php:5477
+msgid "کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1389
+#: omniseller-hub/omniseller-hub.php:2396
+msgid "قاعده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1389
+msgid "دستی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1390
+#: omniseller-hub/omniseller-hub.php:1933
+#: omniseller-hub/omniseller-hub.php:2052
+#: omniseller-hub/omniseller-hub.php:4662
+#: omniseller-hub/omniseller-hub.php:5311
+msgid "تنوع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1390
+#: omniseller-hub/omniseller-hub.php:1464
+#: omniseller-hub/omniseller-hub.php:1925
+#: omniseller-hub/omniseller-hub.php:2797
+msgid "قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1390
+msgid "مالکیت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1390
+msgid "آخرین به‌روزرسانی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1391
+msgid "قیمت کانالی ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1394
+msgid "عملیات این محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1395
+#: omniseller-hub/omniseller-hub.php:1459
+#: omniseller-hub/omniseller-hub.php:1503
+#: omniseller-hub/omniseller-hub.php:1511
+#: omniseller-hub/omniseller-hub.php:2080
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:2559
+msgid "نوع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1395
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:5570
+msgid "تلاش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1395
+#: omniseller-hub/omniseller-hub.php:1948
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:2396
+#: omniseller-hub/omniseller-hub.php:4662
+#: omniseller-hub/omniseller-hub.php:5311
+msgid "زمان"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1395
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:2396
+#: omniseller-hub/omniseller-hub.php:2625
+#: omniseller-hub/omniseller-hub.php:2801
+#: omniseller-hub/omniseller-hub.php:5570
+msgid "خطا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1396
+msgid "عملیاتی برای این محصول ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1453
+msgid "کاتالوگ محصولات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1456
+msgid "جستجوی نام یا SKU"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1456
+msgid "نام محصول یا SKU دقیق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1457
+msgid "همه دسته‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1458
+#: omniseller-hub/omniseller-hub.php:1459
+#: omniseller-hub/omniseller-hub.php:1514
+#: omniseller-hub/omniseller-hub.php:2080
+#: omniseller-hub/omniseller-hub.php:2081
+#: omniseller-hub/omniseller-hub.php:2082
+msgid "همه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1458
+#: omniseller-hub/omniseller-hub.php:1474
+#: omniseller-hub/includes/class-osh-templates.php:525
+msgid "موجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1458
+#: omniseller-hub/omniseller-hub.php:1474
+#: omniseller-hub/includes/class-osh-templates.php:525
+msgid "ناموجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1458
+#: omniseller-hub/omniseller-hub.php:1474
+msgid "پیش‌سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1459
+msgid "ساده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1459
+msgid "متغیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1460
+#: omniseller-hub/omniseller-hub.php:4695
+msgid "اعمال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1461
+#: omniseller-hub/omniseller-hub.php:5309
+msgid "پاک کردن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1464
+msgid "انتخاب همه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1464
+msgid "دسته‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1464
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:2353
+#: omniseller-hub/omniseller-hub.php:2361
+#: omniseller-hub/omniseller-hub.php:5570
+msgid "اقدام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1466
+msgid "محصولی با این فیلتر پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1469
+msgid "انتخاب "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1470
+msgid " تنوع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1472
+#: omniseller-hub/omniseller-hub.php:1580
+#: omniseller-hub/omniseller-hub.php:2626
+#: omniseller-hub/omniseller-hub.php:3322
+#: omniseller-hub/omniseller-hub.php:4689
+#: omniseller-hub/omniseller-hub.php:4692
+#: omniseller-hub/omniseller-hub.php:5490
+#: omniseller-hub/includes/class-osh-templates.php:389
+#: omniseller-hub/includes/class-osh-templates.php:432
+#: omniseller-hub/includes/class-osh-templates.php:527
+#: omniseller-hub/includes/class-osh-templates.php:602
+#: omniseller-hub/includes/class-osh-templates.php:633
+msgid "، "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1476
+msgid "در انتظار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1476
+msgid "خصوصی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1477
+#: omniseller-hub/omniseller-hub.php:2580
+#: omniseller-hub/omniseller-hub.php:4700
+msgid "ویرایش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1477
+#: omniseller-hub/omniseller-hub.php:2102
+#: omniseller-hub/omniseller-hub.php:5557
+msgid "جزئیات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1484
+msgid "محصول · صفحه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1485
+#: omniseller-hub/omniseller-hub.php:2115
+msgid "قبلی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1486
+#: omniseller-hub/omniseller-hub.php:2116
+msgid "بعدی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1493
+msgid "ابزار پیشرفته: قیمت اختصاصی هر کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1495
+msgid "قیمت اختصاصی هر کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1496
+msgid "مثلاً تلگرام ۵٪ گران‌تر از سایت. پس از ذخیره قاعده، «اعمال همه قواعد» را بزن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1501
+#: omniseller-hub/omniseller-hub.php:2052
+#: omniseller-hub/omniseller-hub.php:2419
+#: omniseller-hub/omniseller-hub.php:5297
+msgid "ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1503
+msgid "تعیین قیمت مستقیم"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1506
+msgid "محصول خاص (اختیاری)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1507
+#: omniseller-hub/omniseller-hub.php:1511
+msgid "اولویت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1509
+msgid "ذخیره قاعده کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1511
+msgid "دسته"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1511
+msgid "گرد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1512
+#: omniseller-hub/omniseller-hub.php:2362
+msgid "قاعده‌ای ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1514
+msgid "ثابت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1514
+msgid "مستقیم"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1515
+#: omniseller-hub/omniseller-hub.php:1943
+#: omniseller-hub/omniseller-hub.php:2373
+#: omniseller-hub/omniseller-hub.php:2583
+#: omniseller-hub/omniseller-hub.php:4704
+msgid "حذف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1521
+msgid "اعمال همه قواعد روی قیمت کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1527
+msgid "↩ بازگردانی آخرین تغییر قیمت کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1533
+msgid "پیش‌نمایش قواعد کانال (با دلیل انتخاب)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1537
+#: omniseller-hub/omniseller-hub.php:4644
+msgid "مورد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1537
+#: omniseller-hub/omniseller-hub.php:4644
+msgid "قیمت پایه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1537
+msgid "قیمت نهایی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1537
+msgid "قانون برنده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1564
+msgid "عکس و ویدیوی محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1566
+msgid "هر پیام کانال یکی از این حالت‌ها را دارد:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1567
+#: omniseller-hub/includes/class-osh-media.php:53
+msgid "ویدیو + کپشن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1568
+#: omniseller-hub/includes/class-osh-media.php:54
+msgid "تصویر + کپشن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1569
+#: omniseller-hub/includes/class-osh-media.php:55
+#: omniseller-hub/includes/class-osh-media.php:56
+msgid "فقط متن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1569
+msgid ".\n                حالت فعلی این محصول:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1570
+msgid ".\n                عکس فقط JPG، PNG یا WebP و ویدیو فقط MP4/M4V/MOV/WEBM یا لینک مستقیم فایل است؛ SVG و لینک صفحه (مثل یوتیوب) پذیرفته نمی‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1574
+msgid "هشدار رسانه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1577
+msgid "با ویرایش کپشن، عکس یا ویدیوی پیام قبلی عوض نمی‌شود؛ برای تغییر رسانه، اول پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1579
+msgid "این محصول در"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1581
+msgid "منتشر شده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1586
+msgid "عکس محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1588
+msgid "عکس فعلی قابل ارسال نیست"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1592
+msgid "این محصول عکس ندارد؛ پیام متنی ارسال می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1596
+msgid "ویدیو محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1598
+msgid "ویدیوی فعلی قابل ارسال نیست"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1601
+msgid "ویدیو در پیام کانال بر عکس اولویت دارد؛ برای ارسال عکس، ابتدا ویدیو را حذف کن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1603
+msgid "ویدیویی برای این محصول ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1612
+msgid "بارگذاری عکس جدید (JPG، PNG یا WebP، حداکثر ۱۰ مگابایت)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1615
+msgid "یا انتخاب عکس از کتابخانه رسانه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1618
+#: omniseller-hub/omniseller-hub.php:1631
+msgid "انتخاب از کتابخانه رسانه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1622
+msgid "بارگذاری ویدیو جدید (MP4/M4V/MOV/WEBM، حداکثر ۵۰ مگابایت)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1625
+msgid "یا لینک مستقیم فایل ویدیو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1628
+msgid "یا انتخاب ویدیو از کتابخانه رسانه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1636
+msgid "حذف عکس محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1637
+msgid "حذف ویدیو محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1639
+msgid "ذخیره عکس و ویدیو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1669
+#: omniseller-hub/omniseller-hub.php:1707
+msgid "اجازه بارگذاری فایل در کتابخانه رسانه را نداری."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1673
+msgid "بارگذاری عکس ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1711
+msgid "بارگذاری ویدیو ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1778
+msgid "عکس/ویدیوی محصول ذخیره شد (حالت فعلی پیام: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1779
+msgid "تغییری در عکس یا ویدیوی محصول ثبت نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1826
+#: omniseller-hub/omniseller-hub.php:4476
+msgid "دسترسی مجاز نیست"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1854
+msgid "موجودی مرکزی، رزرو و هشدار کم‌موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1868
+msgid "افتتاحیه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1868
+msgid "همگام‌سازی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1868
+msgid "تغییر ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1868
+msgid "اصلاح مغایرت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1868
+msgid "تعدیل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1868
+#: omniseller-hub/omniseller-hub.php:1915
+#: omniseller-hub/omniseller-hub.php:1920
+#: omniseller-hub/omniseller-hub.php:1948
+#: omniseller-hub/omniseller-hub.php:2285
+msgid "رزرو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1868
+msgid "آزادسازی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1879
+msgid "همگام‌سازی موجودی از ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1883
+#: omniseller-hub/omniseller-hub.php:1886
+#: omniseller-hub/omniseller-hub.php:1896
+#: omniseller-hub/omniseller-hub.php:1915
+#: omniseller-hub/omniseller-hub.php:1920
+#: omniseller-hub/omniseller-hub.php:1948
+#: omniseller-hub/omniseller-hub.php:2058
+#: omniseller-hub/omniseller-hub.php:2798
+msgid "انبار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1883
+msgid "همه انبارها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1884
+msgid "فیلتر انبار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1886
+msgid "آینه موجودی ووکامرس است و فقط از طریق موجودی محصول در ووکامرس تغییر می‌کند. انبارهای دیگر مستقل‌اند و تعدیل آن‌ها در دفتر گردش ثبت می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1888
+msgid "ابزار پیشرفته: تعدیل انبار، سهم کانال و دفتر گردش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1892
+#: omniseller-hub/omniseller-hub.php:1905
+#: omniseller-hub/omniseller-hub.php:2255
+#: omniseller-hub/omniseller-hub.php:2498
+#: omniseller-hub/omniseller-hub.php:4615
+msgid "جست‌وجوی محصول…"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1892
+#: omniseller-hub/omniseller-hub.php:1905
+#: omniseller-hub/omniseller-hub.php:2255
+#: omniseller-hub/omniseller-hub.php:2498
+#: omniseller-hub/omniseller-hub.php:4615
+msgid "جست‌وجوی محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1895
+#: omniseller-hub/omniseller-hub.php:1908
+#: omniseller-hub/omniseller-hub.php:2261
+msgid "شناسه تنوع (اختیاری)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1897
+msgid "تغییر تعداد (+/-)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1898
+msgid "دلیل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1898
+msgid "مثلاً ورود خرید جدید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1900
+msgid "تعدیل موجودی انبار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1910
+msgid "سهم موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1915
+msgid "خلاصه انبارها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1915
+#: omniseller-hub/omniseller-hub.php:1933
+msgid "قابل فروش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1919
+msgid "موجودی مرکزی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1921
+msgid "هنوز همگام‌سازی نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1924
+msgid "کم‌موجودها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1930
+msgid "سهم موجودی کانال‌ها و گردش اخیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1931
+msgid "سهم موجودی کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1932
+msgid "اگر برای یک مورد سهمی ثبت نشده باشد، محدودیتی اعمال نمی‌شود. سهم صفر آن کانال را از انتشار باز می‌دارد و مجموع سهم‌ها نمی‌تواند از موجودی قابل فروش بیشتر شود. کاهش موجودی بعدی می‌تواند سهم‌ها را بیش از موجودی کند؛ این حالت در مرکز همگام‌سازی گزارش می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1933
+msgid "سهم"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1934
+msgid "سهمی ثبت نشده است؛ همه کانال‌ها بدون محدودیت‌اند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1941
+#: omniseller-hub/omniseller-hub.php:2054
+msgid "بدون ردیف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1942
+msgid "بیش از موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1942
+msgid "سازگار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1947
+msgid "گردش اخیر موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1948
+msgid "رویداد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1949
+msgid "هنوز حرکتی ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:1959
+msgid "وضعیت ارسال‌ها، موجودی و مغایرت‌های داده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2003
+msgid "اتصال واقعی برای این کانال پیاده‌سازی نشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2010
+msgid "ارسال در صف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2010
+msgid "در انتظار یا جاری"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2011
+msgid "ارسال نیازمند بررسی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2011
+msgid "ناموفق یا نامشخص"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2012
+msgid "انبار اصلی با ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2013
+msgid "مغایرت رزرو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2013
+msgid "شمارنده با رزروهای فعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2017
+msgid "سلامت کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2018
+msgid "وضعیت واقعی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2018
+msgid "آخرین رویداد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2018
+msgid "قیمت کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2031
+msgid "وضعیت «تأییدشده» تلگرام فقط از آزمایش اتصال موفق با همین توکن و مقصد گرفته می‌شود؛ تغییر توکن/مقصد یا شکست آزمایش، تأیید قبلی را باطل می‌کند. وجود توکن به معنی اتصال سالم نیست و تلگرام تا آزمایش موفق API تأییدنشده می‌ماند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2035
+msgid "مغایرت‌های داده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2036
+msgid "بررسی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2036
+#: omniseller-hub/omniseller-hub.php:2262
+#: omniseller-hub/omniseller-hub.php:5533
+#: omniseller-hub/omniseller-hub.php:5540
+#: omniseller-hub/omniseller-hub.php:5550
+#: omniseller-hub/omniseller-hub.php:5564
+msgid "تعداد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2036
+msgid "توضیح"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2037
+msgid "موجودی انبار اصلی با ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2037
+#: omniseller-hub/omniseller-hub.php:2038
+#: omniseller-hub/omniseller-hub.php:2043
+#: omniseller-hub/omniseller-hub.php:2511
+#: omniseller-hub/omniseller-hub.php:2621
+msgid "نیازمند اصلاح"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2037
+#: omniseller-hub/omniseller-hub.php:2038
+#: omniseller-hub/omniseller-hub.php:2040
+#: omniseller-hub/omniseller-hub.php:2041
+#: omniseller-hub/omniseller-hub.php:2042
+#: omniseller-hub/omniseller-hub.php:2043
+msgid "هم‌تراز"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2037
+msgid "جدول موجودی باید آینه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2037
+msgid "ووکامرس باشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2038
+msgid "شمارنده رزرو با رزروهای فعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2038
+msgid "جمع ردیف‌های رزروشده باید با ستون رزرو هر انبار برابر باشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2039
+msgid "ارسال‌های گیرکرده (بیش از ۱۵ دقیقه)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2039
+#: omniseller-hub/omniseller-hub.php:2044
+msgid "بررسی شود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2039
+msgid "وضعیت ارسال چنین کاری نامشخص است و خودکار دوباره ارسال نمی‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2040
+msgid "عملیات گروهی گیرکرده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2040
+msgid "نیازمند بازیابی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2040
+msgid "پس از ۱۵ دقیقه قفل کارگر مرده قابل بازیابی است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2041
+msgid "در انتظار رفع تداخل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2041
+msgid "پس از پایان کمپین متداخل خودکار دوباره تلاش می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2042
+msgid "قیمت کانال نامعتبر یا محصول‌ی‌حذف‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2042
+msgid "قیمت صفر/منفی یا ردیفی که محصولش دیگر وجود ندارد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2043
+msgid "تخصیص کانال بیش از موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2043
+msgid "مجموع سهم کانال‌ها از موجودی قابل فروش بیشتر است؛ در صفحه موجودی اصلاح کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2044
+msgid "خطای آخرین هم‌ترازی ارتقا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2044
+msgid "بدون خطا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2044
+msgid "مغایرت داده‌ای مانع ثبت نسخه پایگاه داده نمی‌شود، اما باید با «اصلاح مغایرت» رفع شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2049
+msgid "نمونه ردیف‌های مشکل‌دار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2051
+msgid "نمونه مغایرت موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2052
+msgid "افزونه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2053
+#: omniseller-hub/omniseller-hub.php:2059
+msgid "مغایرتی نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2057
+msgid "نمونه مغایرت رزرو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2058
+msgid "شمارنده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2058
+msgid "رزروهای فعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2067
+msgid "اقدامات امن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2069
+msgid "اصلاح مغایرت موجودی و رزرو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2070
+msgid "تلاش مجدد تا ۲۰ ارسال ناموفق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2071
+msgid "بازیابی کارگرهای متوقف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2073
+msgid "اصلاح مغایرت فقط ردیف‌های متفاوت را تغییر می‌دهد و هر تغییر در دفتر گردش ثبت می‌شود. تلاش مجدد ارسال، پیش از بررسی کانال می‌تواند پیام تکراری بسازد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2077
+msgid "عملیات اخیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2080
+msgid "ارسال کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2082
+#: omniseller-hub/omniseller-hub.php:2086
+msgid "بازیگر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2083
+#: omniseller-hub/omniseller-hub.php:2086
+msgid "شناسه پیگیری"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2084
+#: omniseller-hub/omniseller-hub.php:5308
+msgid "فیلتر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2086
+msgid "عنوان"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2086
+#: omniseller-hub/omniseller-hub.php:2094
+msgid "پیشرفت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2087
+msgid "عملیاتی با این فیلتر نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2104
+#: omniseller-hub/omniseller-hub.php:5571
+msgid "تلاش مجدد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2106
+msgid "نتیجه ارسال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2106
+msgid "ارسال شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2106
+msgid "ارسال نشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2106
+#: omniseller-hub/omniseller-hub.php:2427
+msgid "شناسه پیام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2106
+#: omniseller-hub/omniseller-hub.php:2361
+msgid "تطبیق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2114
+msgid "عملیات · صفحه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2128
+#: omniseller-hub/omniseller-hub.php:4237
+#: omniseller-hub/omniseller-hub.php:4771
+#: omniseller-hub/omniseller-hub.php:5391
+#: omniseller-hub/omniseller-hub.php:6032
+#: omniseller-hub/omniseller-hub.php:6121
+#: omniseller-hub/includes/class-osh-connectors.php:81
+#: omniseller-hub/includes/class-osh-orders.php:82
+#: omniseller-hub/includes/class-osh-reports.php:156
+msgid "ووکامرس فعال نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2132
+msgid "هم‌ترازی: %d قیمت موجودی، %d رزرو اصلاح شد؛ %d خطا."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2145
+msgid "%d ارسال برای تلاش مجدد در صف قرار گرفت."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2145
+msgid "ارسال ناموفقی برای تلاش مجدد نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2166
+msgid "بازیابی: %d عملیات گروهی، %d زمان‌بندی مجدد و %d ارسال. برای ارسال‌های نامشخص، وضعیت پیام را در کانال بررسی کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2178
+msgid "سفارش‌های ووکامرس در یک نگاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2233
+msgid "\">همه</a>"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2243
+msgid "منبع سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2243
+msgid "همه منابع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2244
+msgid "فیلتر منبع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2248
+msgid "ثبت سفارش تلفنی یا حضوری"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2250
+msgid "ثبت سفارش دستی (تلفنی/حضوری)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2251
+msgid "این فرم یک سفارش واقعی ووکامرس می‌سازد. با وضعیت «در حال انجام» موجودی دقیقاً از چرخه خود ووکامرس کم می‌شود، نه به‌صورت موازی."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2257
+#: omniseller-hub/omniseller-hub.php:2273
+#: omniseller-hub/omniseller-hub.php:5447
+msgid "منبع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2257
+#: omniseller-hub/includes/class-osh-orders.php:29
+msgid "تلفنی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2257
+#: omniseller-hub/includes/class-osh-orders.php:30
+msgid "حضوری"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2257
+#: omniseller-hub/includes/class-osh-orders.php:33
+msgid "سایر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2258
+msgid "نام مشتری"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2259
+msgid "تلفن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2263
+msgid "در انتظار پرداخت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2263
+msgid "در حال انجام (کاهش موجودی)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2263
+msgid "تکمیل‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2264
+msgid "یادداشت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2273
+msgid "شماره"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2273
+msgid "تاریخ"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2273
+msgid "مشتری"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2273
+msgid "مبلغ"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2273
+msgid "اقلام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2275
+msgid "سفارشی با این فیلتر پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2280
+msgid "مهمان"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2283
+msgid "بازپرداخت:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2285
+msgid "کاهش‌یافته"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2285
+msgid "کاهش‌نیافته"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2291
+msgid "وضعیت سفارش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2292
+msgid "تغییر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2298
+msgid "هم‌ترازی موجودی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2305
+msgid "هم‌ترازی، موجودی هر قلم را از ووکامرس می‌خواند و رزروهای مصرف‌شده همان سفارش را آزاد می‌کند؛ قیمت‌ها را تغییر نمی‌دهد. بازپرداخت‌ها از پنل ووکامرس انجام می‌شود و در تاریخچه عملیات ثبت می‌شوند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2313
+msgid "کارهای خودکار ساده برای مراقبت از فروشگاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2325
+msgid "زمان‌بندی اجرای خودکار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2326
+msgid "اجرای بعدی:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2326
+msgid "زمان‌بندی نشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2331
+msgid "فاصله اجرا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2332
+msgid "خاموش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2333
+msgid "هر ساعت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2334
+msgid "هر ۱۲ ساعت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2335
+msgid "روزانه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2338
+msgid "ذخیره زمان‌بندی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2340
+msgid "اجرا فقط وقتی سرور وردپرس فعال است انجام می‌شود؛ زمان‌بند ووکامرس وظایف را از دست نمی‌دهد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2343
+msgid "قاعده جدید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2348
+msgid "نام قاعده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2348
+msgid "مثلاً توقف تلگرام برای کالای کم‌موجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2349
+msgid "کانال هدف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2351
+#: omniseller-hub/omniseller-hub.php:2361
+msgid "شرط"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2351
+msgid "موجودی کمتر یا مساوی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2351
+msgid "موجودی دقیقاً"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2353
+msgid "توقف انتشار در کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2353
+msgid "ارسال ایمیل هشدار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2355
+msgid "ذخیره قاعده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2357
+msgid "توضیح بیشتر درباره این قاعده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2357
+msgid "«توقف انتشار در کانال» فقط انتشار همان محصول در آن کانال را متوقف می‌کند و قیمت، مالکیت کمپین و تاریخچه را تغییر نمی‌دهد. «ارسال ایمیل هشدار» به مدیر فروشگاه ایمیل می‌فرستد؛ موفقیت ارسال فقط یعنی سرویس ایمیل آن را پذیرفته و رسیدن به صندوق ورودی تضمین نمی‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2360
+msgid "قواعد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2361
+#: omniseller-hub/omniseller-hub.php:2559
+#: omniseller-hub/omniseller-hub.php:4682
+msgid "نام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2361
+msgid "آخرین اجرا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2365
+#: omniseller-hub/omniseller-hub.php:2372
+#: omniseller-hub/omniseller-hub.php:2571
+msgid "غیرفعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2368
+msgid "توقف انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2368
+msgid "ایمیل هشدار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2381
+msgid "اجرای همه قواعد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2385
+msgid "آخرین اعلان‌های ایمیل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2386
+msgid "«پذیرفته‌شده توسط انتقال‌دهنده ایمیل» تضمین رسیدن به صندوق ورودی نیست؛ فقط یعنی سرویس ایمیل ارسال را قبول کرده است. «تحویل تأییدشده» فقط با شاهد تحویل واقعی ثبت می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2387
+msgid "وضعیت‌های ایمیل چه معنایی دارند؟"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2387
+msgid "«پذیرفته‌شده» فقط یعنی سرویس ایمیل ارسال را قبول کرده و تضمین رسیدن به صندوق ورودی نیست. «تحویل تأییدشده» فقط با شاهد تحویل واقعی ثبت می‌شود. این نسخه صف پایدار اعلان ایمیل ندارد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2390
+#: omniseller-hub/omniseller-hub.php:5501
+msgid "پذیرفته‌شده توسط انتقال‌دهنده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2390
+#: omniseller-hub/omniseller-hub.php:5501
+msgid "تحویل تأیید نشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2391
+msgid "خطای ارسال ایمیل یا گیرنده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2392
+msgid "تلاش‌شده / در صف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2392
+#: omniseller-hub/omniseller-hub.php:5500
+msgid "در صف:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2392
+#: omniseller-hub/omniseller-hub.php:5500
+msgid "· تلاش‌شده:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2393
+#: omniseller-hub/omniseller-hub.php:5503
+#: omniseller-hub/includes/class-osh-reports.php:91
+msgid "تحویل تأییدشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2393
+msgid "فقط با شاهد تحویل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2395
+msgid "شمارنده‌ها از"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2395
+msgid "رکورد اخیر محاسبه شده‌اند؛ «نامشخص (ثبت قدیمی)»:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2396
+msgid "گیرنده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2397
+msgid "هنوز اعلانی تلاش نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2416
+msgid "اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2421
+msgid "وضعیت محصول در کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2422
+msgid "«تغییر پس از انتشار» یعنی قیمت یا موجودی محصول پس از آخرین انتشار موفق عوض شده و پیام کانال قدیمی است؛ به معنی ارسال خودکار نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2424
+msgid "هنوز وضعیتی ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2427
+msgid "تغییر پس از انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2428
+msgid "هنوز محصولی در کانال ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2436
+msgid "<span class=\"osh-pill muted\">محتوا تغییر کرده (قیمت/موجودی/رسانه)</span>"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2465
+msgid "توکن ربات را از <strong>@BotFather</strong> در تلگرام بگیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2466
+msgid "توکن بازوی بله را از <strong>@botfather</strong> در بله بگیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2469
+msgid "اتصال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2470
+msgid "و وارد کن. توکن رمزنگاری‌شده و فقط برای مدیر فروشگاه قابل مشاهده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2470
+msgid "توکن ذخیره شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2470
+msgid "بدون توکن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2471
+msgid "«آزمایش اتصال و دسترسی کانال» فقط اعتبار توکن و اجازه انتشار ربات در مقصد را بررسی می‌کند و به معنی ارسال پیام آزمایشی نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2472
+msgid "راهنمای گام‌به‌گام اتصال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2474
+msgid "در"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2474
+msgid "تلگرام، ربات <strong>@BotFather</strong>"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2474
+msgid "بله، ربات <strong>@botfather</strong>"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2474
+msgid "یک ربات بساز و توکن بگیر."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2475
+msgid "همان ربات را در کانال یا گروه مقصد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2475
+msgid "ادمین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2475
+msgid "کن تا اجازه انتشار داشته باشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2476
+msgid "توکن و نشانی کانال مقصد (مثلاً"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2476
+msgid ") را همین‌جا ذخیره کن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2477
+msgid "دکمه «آزمایش اتصال و دسترسی کانال» را بزن. این آزمایش به معنی ارسال پیام آزمایشی نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2484
+msgid "توکن ربات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2484
+msgid "ذخیره شده؛ برای تغییر وارد کن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2485
+msgid "کانال یا گروه مقصد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2485
+msgid "@mychannel یا -100..."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2486
+msgid "رفتار محصول ناموجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2486
+msgid "پیام به‌روزرسانی شود و «ناموجود» نشان دهد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2486
+msgid "پیام از کانال برداشته شود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2488
+msgid "ذخیره اتصال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2491
+msgid "آزمایش اتصال و دسترسی کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2492
+msgid "مدیریت قالب‌های انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2500
+msgid "محصول برای انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2501
+msgid "قالب این پیام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2501
+msgid "قالب پیش‌فرض کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2503
+msgid "پیش‌نمایش و بررسی آمادگی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2506
+msgid "برای پیش‌نمایش، حداقل یک محصول منتشرشده لازم است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2511
+#: omniseller-hub/omniseller-hub.php:3340
+#: omniseller-hub/omniseller-hub.php:3392
+msgid "آماده انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2513
+#: omniseller-hub/omniseller-hub.php:2621
+msgid " کاراکتر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2523
+#: omniseller-hub/omniseller-hub.php:2624
+msgid "هشدار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2529
+msgid "متن نهایی (قابل ویرایش برای همین ارسال)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2530
+msgid "این متن برای همین محصول ذخیره شود (قالب اصلی تغییر نمی‌کند)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2531
+msgid "ارسال این پیام به"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2551
+msgid "مشترک (تلگرام و بله)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2551
+msgid "فقط تلگرام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2551
+msgid "فقط بله"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2552
+msgid "توضیح کامل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2552
+msgid "ویژگی‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2552
+msgid "توضیح کوتاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2552
+msgid "هشتگ‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2552
+#: omniseller-hub/omniseller-hub.php:4602
+msgid "نام کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2554
+msgid "قالب‌های انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2554
+msgid "متن پیام تلگرام و بله را یک‌بار حرفه‌ای بساز و برای هر محصول بازاستفاده کن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2557
+msgid "قالب‌های موجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2558
+msgid "قالب‌های پیش‌فرض سیستمی حذف نمی‌شوند و همیشه قابل بازیابی‌اند. قالب شخصی را می‌توانید بسازید، کپی کنید یا حذف کنید. حذف قالب، پیام‌های قبلاً منتشرشده و اطلاعات محصول را تغییر نمی‌دهد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2559
+msgid "پیش‌فرض"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2559
+#: omniseller-hub/omniseller-hub.php:5311
+msgid "عملیات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2570
+msgid "سیستمی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2570
+msgid "شخصی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2574
+msgid "✓ پیش‌فرض تلگرام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2574
+msgid "پیش‌فرض تلگرام"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2575
+msgid "✓ پیش‌فرض بله"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2575
+msgid "پیش‌فرض بله"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2581
+msgid "کپی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2583
+msgid "این قالب شخصی حذف شود؟ پیام‌های منتشرشده تغییری نمی‌کنند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2591
+msgid "قالب جدید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2592
+msgid "همه قالب‌های سیستمی به متن اولیه بازگردند؟ قالب‌های شخصی حذف نمی‌شوند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2597
+msgid "ویرایش قالب: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2597
+msgid "ساخت قالب جدید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2598
+msgid "فقط متن ساده پذیرفته می‌شود؛ HTML، جاوااسکریپت، شورت‌کد و PHP اجرا نمی‌شوند. متغیرها از اطلاعات واقعی همان محصول پر می‌شوند و خطی که مقدارش خالی است حذف می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2604
+msgid "نام قالب"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2605
+msgid "محدوده کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2606
+msgid "قالب فعال باشد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2608
+msgid "متن قالب"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2609
+msgid "جست‌وجوی محصول نمونه…"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2609
+msgid "جست‌وجوی محصول نمونه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2611
+msgid "محصول نمونه برای پیش‌نمایش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2612
+msgid "کانال پیش‌نمایش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2616
+msgid "پیش‌نمایش با محصول انتخاب‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2621
+msgid "پیش‌نمایش آماده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2626
+msgid "برای رعایت محدودیت طول، این بخش‌ها حذف شدند:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2627
+msgid "این پیش‌نمایش هیچ پیامی ارسال نمی‌کند. برای انتشار واقعی از صفحه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2627
+#: omniseller-hub/omniseller-hub.php:2636
+msgid "استفاده کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2633
+msgid "متغیرهای قابل استفاده و متن دعوت به خرید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2635
+msgid "متغیرهای قابل استفاده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2636
+msgid "متغیر ناشناخته باعث توقف انتشار می‌شود تا پیام خراب ارسال نشود. برای ویژگی خاص از شکل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2643
+msgid "متن دعوت به خرید (متغیر {cta})"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2643
+#: omniseller-hub/omniseller-hub.php:2774
+#: omniseller-hub/includes/class-osh-templates.php:532
+msgid "برای مشاهده جزئیات و ثبت سفارش، وارد سایت شوید:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2644
+msgid "ذخیره متن دعوت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2660
+msgid "محدوده کانال نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2674
+#: omniseller-hub/includes/class-osh-templates.php:261
+msgid "ذخیره قالب ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2678
+msgid "قالب ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2697
+msgid "کانال پیش‌نمایش نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2701
+msgid "محصول نمونه پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2722
+#: omniseller-hub/omniseller-hub.php:4861
+msgid "پیش‌نمایش آماده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2722
+msgid "پیش‌نمایش نیازمند اصلاح است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2731
+msgid "حذف قالب ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2734
+msgid "قالب شخصی حذف شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2743
+msgid "کپی قالب ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2746
+msgid "نسخه شخصی قالب ساخته شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2756
+msgid "تعیین قالب پیش‌فرض ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2759
+msgid "قالب پیش‌فرض "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2759
+msgid " به‌روزرسانی شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2767
+msgid "قالب‌های سیستمی به متن اولیه بازگشتند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2776
+msgid "متن دعوت به خرید ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2796
+msgid "شروع سریع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2796
+msgid "پس از نصب، از منوی OmniSeller Hub وارد داشبورد شوید. برای مدیریت محصولات، ووکامرس باید فعال باشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2796
+msgid "نصب"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2796
+msgid "فروشگاه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2797
 msgid "در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2728
+#: omniseller-hub/omniseller-hub.php:2797
+#: omniseller-hub/omniseller-hub.php:4682
+msgid "تخفیف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2798
 msgid "با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2729
+#: omniseller-hub/omniseller-hub.php:2799
 msgid "اتصال تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2729
+#: omniseller-hub/omniseller-hub.php:2799
 msgid "توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2730
+#: omniseller-hub/omniseller-hub.php:2800
 msgid "اتصال بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2730
+#: omniseller-hub/omniseller-hub.php:2800
 msgid "توکن بازو را از @botfather در بله بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. بله از همان قرارداد تلگرام استفاده می‌کند؛ انتشار و ویرایش پیام پشتیبانی می‌شود و توکن رمزنگاری ذخیره می‌شود."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2731
+#: omniseller-hub/omniseller-hub.php:2800
+msgid "انتشار"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2801
 msgid "رفع خطاهای رایج"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2731
+#: omniseller-hub/omniseller-hub.php:2801
 msgid "اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2733
+#: omniseller-hub/omniseller-hub.php:2801
+msgid "پشتیبانی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2803
 msgid "راهنمای افزونه"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:2733
+#: omniseller-hub/omniseller-hub.php:2803
 msgid "مرجع دائمی آموزش و رفع مشکل"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:4447
+#: omniseller-hub/omniseller-hub.php:2806
+msgid "جست‌وجو در راهنما…"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2806
+msgid "جست‌وجو در راهنما"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2816
+msgid "نتیجه‌ای پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2816
+msgid "عبارت دیگری را امتحان کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2945
+msgid "اقدام ناشناخته: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2949
+msgid "ارسال این کانال مشغول است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:2981
+#: omniseller-hub/omniseller-hub.php:4066
+#: omniseller-hub/includes/class-osh-batches.php:293
+msgid "خطای نامشخص"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3057
+msgid "برای این آیتم کار فعال دیگری در صف است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3059
+msgid "ارسال ناموفقی با این شناسه پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3071
+msgid "ارسال برای تلاش مجدد در صف قرار گرفت."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3086
+msgid "فقط ارسال‌های نامشخص قابل تطبیق‌اند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3091
+msgid "تأیید دستی: ارسال نشد. "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3098
+msgid "ثبت تطبیق ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3107
+msgid "تأیید دستی: ارسال نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3122
+msgid "تطبیق ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3122
+msgid "نتیجه ارسال تطبیق داده شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3136
+msgid "کارگر ارسال قطع شد؛ وضعیت ارسال نامشخص است. با بررسی کانال تطبیق دهید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3258
+msgid "محصول وجود ندارد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3261
+msgid "محصول در وضعیت «"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3261
+msgid "» است و فقط محصول منتشرشده قابل انتشار است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3264
+msgid "لینک مستقیم محصول معتبر نیست"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3267
+msgid "محصول ناموجود است؛ ابتدا موجودی را ثبت کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3271
+msgid "انتشار در این کانال توسط قاعده خودکار مسدود شده است؛ قیمت‌ها حفظ شده‌اند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3276
+msgid "سهم موجودی این کانال صفر است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3279
+msgid "سهم این کانال از موجودی قابل فروش بیشتر است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3288
+msgid "هیچ تنوعی قیمت کانال ندارد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3292
+msgid "قیمت تنوع نامعتبر است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3319
+msgid "سهم هیچ تنوعی برای این کانال باقی نمانده است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3322
+msgid "سهم تنوع "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3322
+msgid " از موجودی قابل فروش بیشتر است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3329
+msgid "%d تنوع قیمت معتبر دارند"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3334
+msgid "قیمت کانال تنظیم نشده است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3334
+msgid "قیمت کانال نامعتبر است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3349
+msgid "قالب پیام لینک مستقیم محصول ندارد؛ هر پیام باید به صفحه محصول وصل شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3351
+msgid "قالب آماده است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3357
+msgid "قالب پیام معتبر نیست: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3357
+msgid "متن خالی است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3369
+msgid "محصول پیدا نشد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3376
+msgid "ویدیو محصول + کپشن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3377
+msgid "تصویر محصول (JPG/PNG/WebP) + کپشن"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3378
+msgid "بدون عکس یا ویدیوی قابل ارسال؛ پیام متنی ارسال می‌شود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3381
+msgid "وضعیت محصول: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3382
+#: omniseller-hub/omniseller-hub.php:3956
+#: omniseller-hub/omniseller-hub.php:3964
+msgid "قیمت کانال تنظیم نشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3382
+msgid "قیمت کانال: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3383
+msgid "موجودی: موجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3383
+msgid "موجودی: ناموجود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3384
+msgid "لینک مستقیم محصول"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3385
+msgid "رسانه پیام: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3390
+msgid "قالب پیام ("
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3390
+msgid " کاراکتر · "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3390
+msgid "قالب پیام: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3408
+msgid "نوع کار ناشناخته است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3438
+#: omniseller-hub/omniseller-hub.php:3819
+#: omniseller-hub/includes/class-osh-automation.php:195
+msgid "ووکامرس فعال نیست"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3512
+msgid "قانون #%d (%s، اولویت %d)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3520
+msgid "کمپین فعال مالک قیمت این کانال است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3858
+msgid "ثبت کار پس‌زمینه ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3918
+#: omniseller-hub/omniseller-hub.php:6061
+msgid "ثبت کار بازگردانی ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3936
+msgid "دسته‌ای برای بازگردانی وجود ندارد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3941
+msgid "بازگردانی کانال: %d مورد برگشت، %d مورد رد شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3960
+msgid " تا "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:3984
+#: omniseller-hub/omniseller-hub.php:4795
+#: omniseller-hub/omniseller-hub.php:5702
+msgid "محصول انتخاب‌شده پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4013
+msgid "پیش‌نمایش پیام آماده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4013
+msgid "پیش‌نمایش آماده است، اما چند مورد باید اصلاح شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4045
+msgid "تنظیمات "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4045
+msgid " ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4063
+msgid "کانکتور "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4063
+msgid " ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4066
+msgid "اتصال "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4066
+msgid " تأیید شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4066
+msgid " ناموفق: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4192
+msgid "توکن یا کانال مقصد "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4192
+msgid " تنظیم نشده است (غیرفعال)."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4195
+msgid "محصولی برای انتشار پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4200
+msgid "متن نهایی لینک خرید ندارد؛ انتشار متوقف شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4204
+#: omniseller-hub/omniseller-hub.php:4209
+msgid "انتشار انجام نشد: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4209
+msgid "متن نهایی معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4230
+msgid "انتشار محصول در "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4230
+msgid " در صف قرار گرفت (شناسه "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4243
+#: omniseller-hub/omniseller-hub.php:4307
+msgid "مقدار تغییر قیمت نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4271
+msgid "پیش‌نمایش %d مورد آماده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4276
+msgid "اول پیش‌نمایش همین تنظیمات را بگیر و بعد اعمال کن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4281
+msgid "موردی برای اعمال نبود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4293
+msgid "%d مورد در صف اعمال قرار گرفت (دسته %s)."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4336
+msgid "ثبت عملیات گروهی ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4386
+msgid "قیمت حراج بالاتر از قیمت جدید است"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4420
+msgid "تغییری برای اعمال نبود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4432
+#: omniseller-hub/omniseller-hub.php:5698
+msgid "دسته‌بندی انتخاب‌شده نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4436
+msgid "دسته‌بندی انتخاب‌شده وجود ندارد یا از نوع دسته محصول نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4487
+msgid "تلاش مجدد ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4487
+msgid "%d مورد برای تلاش مجدد در صف قرار گرفت."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4496
+msgid "عملیات پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4501
+msgid "عملیات متوقف شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4504
+msgid "ادامه ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4504
+msgid "عملیات ادامه می‌یابد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4507
+msgid "عملیات لغو شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4510
+msgid "بازگردانی: %d برگشت، %d رد شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4517
 msgid "کمپین‌های تخفیف"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:4447
+#: omniseller-hub/omniseller-hub.php:4517
 msgid "ساخت، زمان‌بندی و مدیریت تخفیف‌های نام‌دار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:5196
+#: omniseller-hub/omniseller-hub.php:4571
+#: omniseller-hub/omniseller-hub.php:5394
+msgid "زمان‌بندی‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4571
+#: omniseller-hub/omniseller-hub.php:5394
+msgid "مسدود (تداخل)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4571
+#: omniseller-hub/omniseller-hub.php:5394
+msgid "پایان‌یافته"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4589
+msgid "ویرایش کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4589
+msgid "کمپین جدید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4595
+msgid "۱. نام و تخفیف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4596
+msgid "۲. محصولات و کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4597
+msgid "۳. زمان و تأیید"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4600
+msgid "نام و مقدار تخفیف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4602
+msgid "مثلاً بلک فرایدی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4603
+msgid "توضیحات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4604
+msgid "نوع تخفیف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4604
+msgid "قیمت فروش مستقیم"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4608
+#: omniseller-hub/omniseller-hub.php:4621
+msgid "مرحله بعد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4611
+msgid "محصولات و کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4613
+msgid "دسته‌بندی (اختیاری)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4613
+msgid "بدون دسته"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4617
+msgid "محصولات (چندتایی)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4618
+msgid "تنوع‌های خاص (اختیاری؛ اگر انتخاب شوند فقط همان‌ها مشمول‌اند)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4621
+#: omniseller-hub/omniseller-hub.php:4633
+msgid "مرحله قبل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4624
+msgid "زمان و گزینه‌های نمایش"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4626
+msgid "شروع"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4627
+msgid "پایان"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4628
+msgid "نمایش برچسب کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4629
+msgid "نمایش قیمت قبلی خط‌خورده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4630
+msgid "بازنویسی قیمت‌های کانال متعلق به قاعده/دستی (پیش‌فرض: حفظ مالکیت)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4642
+msgid "پیش‌نمایش کمپین «"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4643
+msgid "فقط نمایش است؛ هیچ قیمتی تغییر نکرده. برای اعمال، از جدول پایین دکمه «اعمال» را بزن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4644
+msgid "قیمت کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4644
+msgid "قیمت قبلی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4646
+msgid "<span class=\"osh-pill ok\">قابل اعمال</span>"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4660
+msgid "تاریخچه کمپین «"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4661
+msgid "قیمت قبل/بعد هر محصول و تنوع در هر کانال. بازگردانی امن فقط با دکمه «پایان و بازگردانی» در فهرست کمپین‌ها انجام می‌شود. نبود تاریخچه به معنی بازگردانی موفق نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4662
+#: omniseller-hub/omniseller-hub.php:5311
+msgid "قیمت قبل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4662
+#: omniseller-hub/omniseller-hub.php:5311
+msgid "قیمت بعد"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4663
+msgid "تاریخچه‌ای برای این کمپین ثبت نشده است؛ این وضعیت شاهد بازگردانی موفق نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4680
+msgid "کمپین‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4681
+msgid "سیاست عدم انباشت: دو کمپین که هم‌زمان روی یک محصول/تنوع و کانال مشترک اثر بگذارند اعمال نمی‌شوند. کمپین دسته‌محور هم در این بررسی شمرده می‌شود. پیش‌فرض مالکیت: قیمت‌های کانال متعلق به قاعده یا تنظیم دستی حفظ و در پیش‌نمایش/اجرا «ردشده» گزارش می‌شوند؛ بازنویسی فقط با تیک صریح همین کمپین انجام می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4682
+#: omniseller-hub/omniseller-hub.php:5477
+msgid "بازه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4682
+#: omniseller-hub/omniseller-hub.php:4692
+msgid "تداخل"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4682
+msgid "اقدامات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4683
+msgid "کمپینی ساخته نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4687
+#: omniseller-hub/omniseller-hub.php:5399
+#: omniseller-hub/omniseller-hub.php:5483
+#: omniseller-hub/omniseller-hub.php:5515
+msgid "تا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4688
+msgid "٪"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4688
+msgid " تومان"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4688
+msgid "قیمت "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4689
+msgid "مالکیت غیرکمپینی:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4689
+msgid "بازنویسی صریح"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4689
+msgid "حفظ"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4697
+msgid "پایان و بازگردانی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4698
+msgid "لغو"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4701
+msgid "تاریخچه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4715
+msgid "%s کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4721
+msgid "تقویم ۳۰ روز آینده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4722
+msgid "روز"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4722
+msgid "کمپین‌های فعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4723
+msgid "کمپینی در ۳۰ روز آینده زمان‌بندی نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4740
+#: omniseller-hub/omniseller-hub.php:4746
+#: omniseller-hub/omniseller-hub.php:4750
+msgid "شناسه تنوع نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4755
+msgid "تنوع انتخاب‌شده متعلق به محصول والد نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4776
+msgid "مقدار تخفیف باید عددی متناهی باشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4816
+msgid "حداقل یک محصول یا یک دسته‌بندی انتخاب کن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4822
+msgid "کمپین برای ویرایش پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4825
+msgid "کمپین در حال اجراست؛ اول آن را پایان بده."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4831
+msgid "ذخیره کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4837
+msgid "ثبت کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4843
+msgid "به‌روزرسانی محصولات کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4847
+msgid "ذخیره محصولات کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4852
+msgid "ذخیره تنوع‌های کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4863
+msgid "کمپین ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4937
+#: omniseller-hub/omniseller-hub.php:5006
+#: omniseller-hub/includes/class-osh-campaigns.php:447
+msgid "کمپین پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4940
+msgid "کمپین پایان‌یافته یا لغوشده دوباره اعمال نمی‌شود؛ ویرایش و ذخیره آن را به پیش‌نویس برمی‌گرداند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4946
+#: omniseller-hub/includes/class-osh-campaigns.php:642
+msgid "تاریخ شروع یا پایان کمپین معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4949
+msgid "این کمپین در حال اجراست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4954
+msgid "این کمپین از قبل اعمال شده است؛ اول آن را پایان بده یا بازگردانی کن."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4961
+#: omniseller-hub/includes/class-osh-campaigns.php:648
+msgid "زمان پایان کمپین گذشته است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4966
+msgid "زمان‌بندی انجام نشد: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4970
+msgid "کمپین تا زمان شروع زمان‌بندی شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4977
+#: omniseller-hub/omniseller-hub.php:4978
+msgid "اعمال ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4982
+msgid "اعمال: %d قیمت تغییر کرد؛ %d مورد رد شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4993
+#: omniseller-hub/omniseller-hub.php:4994
+msgid "پایان کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:4996
+msgid "کمپین پایان یافت: %d قیمت بازگردانده شد، %d مورد رد شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5013
+msgid "حذف انتخاب‌های کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5016
+msgid "حذف کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5020
+msgid "کمپین حذف شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5067
+msgid "اعمال خودکار کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5132
+msgid "پایان خودکار کمپین ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5158
+#: omniseller-hub/omniseller-hub.php:5174
+#: omniseller-hub/omniseller-hub.php:5184
+msgid "اعمال زمان‌بندی‌شده ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5198
+#: omniseller-hub/omniseller-hub.php:5215
+#: omniseller-hub/omniseller-hub.php:5226
+msgid "پایان زمان‌بندی‌شده ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5266
 msgid "همه تغییرات قیمت، کانال‌ها و تنوع‌ها"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:5297
+#: omniseller-hub/omniseller-hub.php:5296
+#: omniseller-hub/omniseller-hub.php:5400
+msgid "همه کانال‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5302
+msgid "همه وضعیت‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5303
+#: omniseller-hub/includes/class-osh-reports.php:109
+msgid "اعمال‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5303
+msgid "بازگردانده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5303
+#: omniseller-hub/omniseller-hub.php:5477
+#: omniseller-hub/includes/class-osh-reports.php:111
+msgid "ردشده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5307
+msgid "شناسه عملیات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5312
+msgid "ردیفی با این فیلتر پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5326
+msgid "بازگردانی دسته"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5328
+msgid "بازگردانی کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5330
+msgid "از صفحه کمپین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5340
+msgid "%s ردیف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5352
+msgid "شناسه دسته نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5359
+msgid "این دسته از صفحه کمپین‌ها بازگردانی می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5363
+msgid "بازگردانی %s: %d برگشت، %d رد شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5367
 msgid "تحلیل واقعی داده‌های فروشگاه و عملیات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5401
+msgid "اعمال فیلتر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5406
+msgid "کمپین و اعلان"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5407
+msgid "قیمت و خروجی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5411
+msgid "گزارش فروش ووکامرس (منبع رسمی)"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5412
+msgid "مبنای تاریخ: تاریخ ایجاد سفارش به وقت سایت ("
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5412
+msgid ") از"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5412
+msgid "۰۰:۰۰:۰۰ تا پایان"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5412
+msgid ". وضعیت‌های شامل: در حال انجام، تکمیل‌شده، بازپرداخت‌شده (سفارش‌های کاملاً بازپرداخت‌شده حذف نمی‌شوند). خارج از گزارش: در انتظار پرداخت، در انتظار بررسی، ناموفق، لغوشده، پیش‌نویس و زباله. فروش ناخالص مجموع مبلغ اصلی سفارش‌ها، بازپرداخت مجموع بازپرداخت‌های ثبت‌شده روی همان سفارش‌ها تا لحظه گزارش، و فروش خالص = ناخالص − بازپرداخت است. سود، حاشیه و ارزش انبار محاسبه نمی‌شود. انتساب کانال فقط از فیلد منبعِ ثبت‌شده روی خود سفارش خوانده می‌شود و سفارش بدون منبع در ستون «نامشخص» می‌ماند؛ هیچ منبعی حدس زده نمی‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5414
+msgid "گزارش فروش در دسترس نیست."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5417
+msgid "گزارش ناقص"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5417
+msgid "تعداد سفارش‌های بازه از سقف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5417
+msgid "بیشتر است؛ اعداد فقط تا سقف پیمایش‌شده‌اند و نباید به‌عنوان کل بازه تفسیر شوند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5420
+msgid "سفارش واجد شرایطی در این بازه پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5424
+msgid "تعداد سفارش‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5424
+msgid "سفارش canonical ووکامرس"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5426
+msgid "فروش ناخالص ("
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5426
+msgid "پیش از بازپرداخت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5429
+#: omniseller-hub/omniseller-hub.php:5447
+msgid "ارز"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5429
+#: omniseller-hub/omniseller-hub.php:5447
+msgid "فروش ناخالص"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5429
+#: omniseller-hub/omniseller-hub.php:5447
+msgid "بازپرداخت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5429
+#: omniseller-hub/omniseller-hub.php:5447
+msgid "فروش خالص"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5441
+msgid "صفحات پیمایش‌شده:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5441
+msgid "از حداکثر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5441
+msgid "(هر صفحه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5441
+msgid "سفارش)."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5442
+msgid "فروش به تفکیک منبع ورود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5443
+msgid "منبع فقط وقتی به تلگرام یا بله نسبت داده می‌شود که مشتری از لینک ردیابی‌شده همان کانال وارد شود و همان‌جا سفارش دهد. سفارش بدون نشانگر کانال در ردیف «نامشخص» می‌ماند و هیچ کانالی حدس زده نمی‌شود. این اعداد «سفارش منتسب‌شده» هستند، نه تعداد کلیک یا بازدید؛ کلیک سنجیده نمی‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5445
+msgid "در این بازه سفارش واجد شرایطی برای تفکیک منبع وجود ندارد؛ سفارش بدون نشانگر کانال در صورت وجود با عنوان «نامشخص» نمایش داده می‌شود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5474
+msgid "چرخه کمپین‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5475
+msgid "کمپین‌های دارای بازه مشترک با بازه گزارش. «اعمال‌شده فعال» ردیف‌های applied، «بازگردانده‌شده» فقط ردیف‌های undone با شاهد صریح، «ردشده» ردیف‌های skipped، «ردشده هنگام اعمال» از Audit اعمال، و «ناموفق» فقط خطاهای ثبت‌شده است. پایان یا لغو بدون شاهد بازگردانی هرگز موفق گزارش نمی‌شود و در ستون «نیازمند بررسی» با علت مشخص می‌آید. ستون‌های رویداد برای کانال انتخابی فیلتر می‌شوند، اما ستون «نیازمند بررسی» همیشه کل کمپین را در همه کانال‌ها می‌سنجد تا خطای یک کانال پنهان نماند. خطاهای Audit سطح کمپین کانال ندارند و در فیلتر کانال نیز شمرده می‌شوند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5476
+msgid "فهرست محدود"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5476
+msgid "فقط"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5476
+msgid "کمپین اول نمایش داده شده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5477
+msgid "اعمال‌شده فعال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5477
+#: omniseller-hub/includes/class-osh-reports.php:110
+msgid "بازگردانده‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5477
+msgid "ردشده هنگام اعمال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5477
+msgid "مالکیت کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5478
+msgid "کمپینی در این بازه پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5490
+msgid "شفاف"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5497
+msgid "خلاصه وضعیت اعلان‌ها"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5498
+msgid "تفکیک واقعی «در صف»، «تلاش‌شده»، «پذیرفته‌شده توسط انتقال‌دهنده ایمیل»، «ناموفق» و «تحویل تأییدشده» بر پایه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5498
+msgid "رکورد اخیر. اعلان‌های ایمیل این نسخه همگام‌اند و صف پایدار ندارند؛ ارسال موفق فقط به معنی پذیرش سرویس ایمیل است و رسیدن به صندوق گیرنده را ثابت نمی‌کند."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5500
+msgid "در صف / تلاش‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5502
+msgid "خطای ثبت‌شده"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5503
+msgid "شاهد تحویل واقعی"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5505
+msgid "رکوردهای نامشخص قدیمی:"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5505
+msgid "· نمای کامل در"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5505
+msgid "صفحه اتوماسیون"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5515
+msgid "خروجی CSV تاریخچه قیمت ("
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5518
+msgid "تغییرات قیمت بازه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5518
+msgid "در تاریخچه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5519
+msgid "کانال‌های دارای قیمت"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5519
+msgid "ردیف قیمت کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5520
+msgid "تاریخچه عملیات"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5521
+msgid "ارسال‌های ناموفق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5521
+msgid "ارسال ناموفق"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5526
+msgid "قیمت‌های کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5527
+msgid "نمودار تعداد قیمت هر کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5528
+msgid "هنوز قیمت کانالی ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5533
+msgid "کمترین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5533
+msgid "میانگین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5533
+msgid "بیشترین"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5539
+msgid "تغییرات قیمت در بازه"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5541
+msgid "تغییری ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5551
+msgid "عملیاتی ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5555
+msgid "عملیات دارای خطا"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5563
+msgid "ارسال‌های کانال"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5565
+msgid "ارسالی ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5569
+msgid "خطاهای اخیر"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5682
+#: omniseller-hub/includes/class-osh-templates.php:340
+msgid "کانال نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5688
+msgid "مقدار قاعده کانال نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5716
+msgid "ثبت قاعده کانال ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5719
+msgid "قاعده کانال ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5728
+msgid "قاعده کانال پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5732
+msgid "قاعده کانال پیدا نشد یا قبلاً حذف شده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5735
+#: omniseller-hub/omniseller-hub.php:5986
+msgid "قاعده حذف شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5743
+msgid "پیش‌نمایش %d ردیف کانال آماده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5750
+msgid "%d قیمت کانال از %d قاعده به‌روزرسانی شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5795
+msgid "ثبت سفارش ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5798
+msgid "سفارش دستی #%d ثبت شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5835
+msgid "سفارش پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5872
+msgid "هم‌ترازی با خطا: "
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5873
+msgid "هم‌ترازی: %d قلم بررسی و %d رزرو آزاد شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5884
+msgid "سفارش یا وضعیت نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5886
+msgid "تغییر از OmniSeller Hub"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5888
+msgid "وضعیت سفارش به‌روزرسانی شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5915
+msgid "زمان‌بندی اتوماسیون ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5929
+msgid "کانال هدف قاعده نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5933
+msgid "نام قاعده لازم است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5944
+msgid "مقدار شرط نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5948
+msgid "مقدار شرط باید عددی باشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5962
+msgid "ثبت قاعده ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5965
+msgid "قاعده ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5974
+#: omniseller-hub/omniseller-hub.php:5996
+msgid "قاعده پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5978
+msgid "قاعده پیدا نشد یا قبلاً حذف شده است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:5983
+msgid "حذف قاعده ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6000
+msgid "تغییر وضعیت قاعده ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6006
+msgid "وضعیت قاعده تغییر کرد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6014
+msgid "اجرای خودکار دیگری در حال انجام است. لطفاً بعداً دوباره تلاش کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6016
+msgid "%d قاعده اجرا شد؛ %d اقدام انجام شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6019
+msgid " %d ایمیل توسط انتقال‌دهنده پذیرفته شد (تحویل به صندوق تأیید نشده)؛ %d ایمیل ناموفق بود؛ %d اعلان تکراری سرکوب شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6036
+msgid "عملیاتی برای بازگردانی وجود ندارد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6040
+msgid "عملیات در حال اجراست؛ پس از پایان دوباره تلاش کنید."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6048
+msgid "بازگردانی: %d مورد برگشت، %d مورد رد شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6083
+msgid "محصول نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6086
+msgid "مقدار تغییر صفر است."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6092
+msgid "تعدیل ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6095
+msgid "انبار %s: %d → %d"
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6107
+msgid "ثبت سهم ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6107
+msgid "سهم کانال: %d."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6114
+msgid "سهم کانال حذف شد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6114
+msgid "سهم کانال پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6125
+msgid "موجودی %d محصول در %d صفحه بررسی شد؛ %d ردیف مطابق ووکامرس شد (رزروها حفظ شدند)."
+msgstr ""
+
+#: omniseller-hub/omniseller-hub.php:6127
+msgid " %d مورد ناموفق بود؛ جزئیات در تاریخچه عملیات ثبت شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-allocations.php:33
+msgid "سهم کانال نمی‌تواند منفی باشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-allocations.php:41
+msgid "موجودی این مورد هنوز همگام نشده است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-allocations.php:45
+#: omniseller-hub/includes/class-osh-orders.php:94
+msgid "محصول یا Variation معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-allocations.php:48
+msgid "کانال معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-allocations.php:58
+msgid "مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-allocations.php:67
+msgid "ثبت سهم کانال ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-automation.php:179
+msgid "اجرای خودکار دیگری در حال انجام است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-automation.php:253
+msgid "ادامه اجرای قواعد بزرگ در پس‌زمینه ذخیره شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-automation.php:444
+msgid "توقف انتشار خودکار به دلیل موجودی کم (قاعده #"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-automation.php:465
+#: omniseller-hub/includes/class-osh-automation.php:474
+msgid "گیرنده ایمیل معتبر تنظیم نشده است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-automation.php:551
+msgid "[%s] هشدار موجودی: %s"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-automation.php:553
+msgid "قاعده: %s\nمحصول: %s (#%d)\nکانال: %s\nموجودی فعلی: %s\nشرط: %s %d\n"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-automation.php:661
+msgid "wp_mail ارسال را تأیید نکرد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:42
+msgid "ثبت عملیات ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:50
+msgid "ثبت ردیف عملیات ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:178
+msgid "این عملیات در حال اجراست یا متوقف شده است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:194
+msgid "خطای پیش‌بینی‌نشده: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:211
+#: omniseller-hub/includes/class-osh-batches.php:371
+msgid "عملیات پیدا نشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:243
+msgid "قفل قیمت محصول ممکن نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:248
+msgid "محصول یا Variation پیدا نشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:261
+#: omniseller-hub/includes/class-osh-batches.php:286
+msgid "ثبت وضعیت ردیف ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:268
+msgid "قیمت حراج فعلی بالاتر از قیمت جدید است؛ ابتدا قیمت حراج را اصلاح کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:275
+msgid "قیمت ذخیره‌شده با هدف مطابقت ندارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:283
+msgid "ثبت تاریخچه قیمت ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:330
+msgid "این عملیات قابل ادامه نیست"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:333
+msgid "ادامه عملیات ممکن نشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:376
+msgid "مورد ناموفقی برای تلاش مجدد نیست"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-batches.php:402
+msgid "ساخت دسته نیمه‌کاره ماند؛ دوباره اجرا کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:62
+msgid "قیمت کانال متعلق به کمپین #"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:62
+msgid " است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:65
+msgid "قیمت کانال مالکیت مشخصی ندارد؛ سیاست کمپین حفظ مالکیت است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:70
+msgid "قاعده #"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:70
+msgid "تنظیم دستی"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:71
+msgid "قیمت کانال متعلق به "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:71
+msgid " است؛ سیاست کمپین حفظ مالکیت است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:92
+msgid "نام کمپین لازم است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:97
+msgid "تاریخ شروع و پایان معتبر لازم است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:99
+msgid "پایان کمپین باید بعد از شروع باشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:102
+msgid "نوع تخفیف نامعتبر است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:106
+msgid "مقدار تخفیف باید عددی متناهی و مثبت باشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:109
+msgid "تخفیف درصدی بیش از ۹۵٪ مجاز نیست"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:112
+msgid "حداقل یک کانال انتخاب کن"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:271
+msgid "محصول از قبل قیمت حراج دارد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:377
+msgid "با کمپین «%s» (#%d) در %d مورد تداخل دارد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:450
+msgid "کمپین فعال را اول پایان بده یا بازگردانی کن."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:453
+msgid "این کمپین تاریخچه اعمال‌شده یا مالکیت کانال دارد؛ اول آن را پایان بده یا بازگردانی کن."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:482
+#: omniseller-hub/includes/class-osh-campaigns.php:957
+msgid "عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:489
+#: omniseller-hub/includes/class-osh-campaigns.php:928
+msgid "اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:630
+#: omniseller-hub/includes/class-osh-campaigns.php:992
+msgid "کمپین پیدا نشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:635
+msgid "وضعیت کمپین اجازه اعمال ندارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:651
+msgid "کمپین هنوز به زمان شروع نرسیده است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaigns.php:964
+msgid "پایان کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:40
+msgid "کانال تنظیم نشده است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:45
+msgid "تست اتصال برای این کانال پیاده‌سازی نشده است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:50
+msgid "اقدام پشتیبانی نمی‌شود: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:74
+msgid "فعال؛ منبع موجودی اصلی"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:74
+msgid "ووکامرس غیرفعال است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:80
+msgid "ووکامرس فعال است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:159
+msgid "تنظیم‌نشده (توکن یا مقصد نیست)"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:162
+msgid "اتصال تأییدشده با آزمایش اتصال در "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:163
+msgid "توکن و مقصد تأییدشده در "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:163
+msgid "؛ مجوز ارسال کانال هنوز تأیید نشده"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:164
+msgid "تنظیم‌شده؛ تأیید اتصال (توکن و دسترسی کانال) برای این تنظیمات ثبت نشده یا معتبر نیست"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:181
+#: omniseller-hub/includes/class-osh-connectors.php:185
+msgid "توکن "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:181
+msgid " موجود نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:185
+msgid " معتبر نیست: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:190
+msgid "پاسخ getMe شناسه ربات معتبر نداشت."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:193
+msgid "توکن معتبر است، اما شناسه کانال/گروه مقصد تنظیم نشده است؛ دسترسی کانال تأیید نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:197
+msgid "دسترسی به کانال/گروه مقصد تأیید نشد: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:200
+msgid "کانال/گروه مقصد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:202
+msgid "مقصد انتخاب‌شده کانال یا گروه نیست (نوع: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:208
+msgid "دسترسی ربات به کانال/گروه «"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:208
+msgid "» تأیید نشد: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:225
+msgid "وضعیت ربات نامشخص است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:225
+msgid "وضعیت ربات: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:227
+msgid "؛ can_post_messages=false"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:229
+msgid "؛ ربات باید مدیر کانال با اجازه ارسال باشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:231
+msgid "؛ ارسال پیام برای ربات محدود شده است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:233
+msgid "ربات به انتشار در «"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:233
+msgid "» دسترسی ندارد ("
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:246
+msgid "اتصال %s تأیید شد: توکن ربات%s معتبر است و ربات دسترسی انتشار در «%s» را دارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:252
+msgid "توکن %s معتبر است و مقصد «%s» شناسایی شد؛ این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد، بنابراین مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:275
+msgid "توکن موجود نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:292
+msgid "پاسخ خالی یا نامعتبر"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:314
+#: omniseller-hub/includes/class-osh-connectors.php:389
+msgid "توکن، کانال یا محصول موجود نیست"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:318
+msgid "محصول آماده انتشار نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:392
+msgid "ابتدا محصول را منتشر کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:421
+msgid "رسانه پیام منتشرشده ("
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:421
+msgid ") با رسانه فعلی محصول ("
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:421
+msgid ") یکی نیست. ویرایش کپشن عکس یا ویدیو را عوض نمی‌کند؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:430
+msgid "عکس یا ویدیوی محصول بعد از انتشار عوض شده است. ویرایش کپشن رسانه پیام قبلی را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:459
+msgid "پیام منتشرشده یا اتصال کانال برای برداشتن پیام موجود نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:551
+msgid "پاسخ رد شد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:562
+msgid "HTTP 200 پاسخ خالی یا نامعتبر؛ نتیجه ارسال نامشخص است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-connectors.php:576
+msgid "پاسخ خالی یا نامعتبر از کانال؛ نتیجه ارسال نامشخص است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-db.php:61
+msgid "شروع تراکنش پایگاه داده ممکن نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-db.php:66
+msgid "تأیید تراکنش پایگاه داده ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-db.php:71
+msgid "خطای پایگاه داده."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:29
+msgid "خواندن موجودی ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:49
+msgid "اطلاعات رزرو نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:63
+msgid "خواندن رزرو ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:68
+msgid "موجودی این محصول همگام نشده است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:75
+msgid "موجودی کافی نیست: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:85
+#: omniseller-hub/includes/class-osh-inventory.php:298
+msgid "به‌روزرسانی موجودی ناموفق بود"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:108
+msgid "ثبت رزرو ناموفق بود"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:130
+#: omniseller-hub/includes/class-osh-inventory.php:488
+msgid "خواندن رزروها ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:136
+msgid "مغایرت رزرو و موجودی انبار؛ آزادسازی متوقف شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:141
+msgid "آزادسازی رزرو ناموفق بود"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:160
+msgid "شناسه سفارش نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:181
+msgid "خواندن رزرو سفارش ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:194
+msgid "مغایرت رزرو و موجودی انبار."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:198
+msgid "به‌روزرسانی رزرو ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:204
+msgid "ثبت آزادسازی رزرو ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:206
+msgid "آزادسازی بازپرداخت"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:221
+msgid "این مورد مدیریت موجودی مستقل ووکامرس ندارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:239
+msgid "ثبت گردش موجودی ناموفق بود"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:266
+msgid "موجودی عدد صحیح و یکتای ووکامرس پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:295
+msgid "ثبت موجودی ناموفق بود"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:372
+msgid "شناسه محصول، انبار یا تعداد معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:375
+msgid "موجودی انبار اصلی از ووکامرس پیروی می‌کند؛ از موجودی محصول در ووکامرس استفاده کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:383
+#: omniseller-hub/includes/class-osh-inventory.php:405
+msgid "تغییر موجودی اثری ندارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:386
+msgid "موجودی جدید از تعداد رزروشده کمتر است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:399
+msgid "این محصول یا تنوع، مدیریت موجودی مستقل ووکامرس ندارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:411
+msgid "ذخیره موجودی در ووکامرس ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:496
+msgid "اصلاح شمارنده رزرو ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:64
+msgid "عکس محصول ثبت نشده است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:68
+msgid "فایل عکس در کتابخانه رسانه پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:72
+msgid "عکس محصول SVG است و تلگرام/بله آن را به‌عنوان عکس نمی‌پذیرند؛ عکس JPG، PNG یا WebP جایگزین کن."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:75
+msgid "فرمت عکس محصول پشتیبانی نمی‌شود؛ فقط JPG، PNG یا WebP قابل ارسال است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:83
+msgid "نشانی عمومی عکس محصول معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:96
+#: omniseller-hub/includes/class-osh-media.php:168
+#: omniseller-hub/includes/class-osh-templates.php:454
+msgid "محصول موجود نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:112
+msgid "ویدیو انتخاب نشده است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:116
+msgid "فایل ویدیو در کتابخانه رسانه پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:120
+msgid "فرمت ویدیو پشتیبانی نمی‌شود؛ فقط MP4، M4V، MOV یا WEBM قابل ارسال است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:125
+msgid "نشانی عمومی ویدیو معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:135
+msgid "لینک ویدیو خالی است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:140
+msgid "لینک ویدیو باید با http یا https شروع شود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:143
+msgid "لینک ویدیو نباید نام کاربری یا رمز داشته باشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:148
+msgid "لینک ویدیو باید مستقیم به فایل MP4، M4V، MOV یا WEBM ختم شود (نه صفحه یوتیوب/آپارات)."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:208
+msgid "ویدیو قابل ارسال نیست: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:211
+msgid "عکس محصول قابل ارسال نیست: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:248
+#: omniseller-hub/includes/class-osh-media.php:252
+msgid "فایل انتخاب‌شده معتبر نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:256
+#: omniseller-hub/includes/class-osh-media.php:381
+msgid "فایلی انتخاب نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:259
+msgid "حجم فایل از حد مجاز سرور بیشتر است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:262
+msgid "فایل به‌طور کامل بارگذاری نشد؛ دوباره تلاش کن."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:265
+msgid "بارگذاری فایل ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:270
+msgid "فایل موقت پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:275
+msgid "فایل خالی است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:278
+msgid "حجم عکس نباید بیشتر از ۱۰ مگابایت باشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:278
+msgid "حجم ویدیو نباید بیشتر از ۵۰ مگابایت باشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:289
+msgid "فقط عکس JPG، PNG یا WebP پذیرفته می‌شود؛ SVG و سایر فرمت‌ها قابل ارسال نیستند."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:290
+msgid "فقط ویدیوی MP4، M4V، MOV یا WEBM پذیرفته می‌شود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:299
+msgid "فایل انتخاب‌شده یک عکس واقعی JPG، PNG یا WebP نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:302
+msgid "فایل انتخاب‌شده یک ویدیوی واقعی MP4، M4V، MOV یا WEBM نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:398
+msgid "کتابخانه رسانه وردپرس در دسترس نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-media.php:407
+msgid "ذخیره فایل در کتابخانه رسانه ناموفق بود: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-operations.php:21
+msgid "بخشی موفق"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-orders.php:111
+msgid "مشتری دستی"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-orders.php:122
+msgid "سفارش دستی از OmniSeller Hub"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-orders.php:129
+msgid "ثبت سفارش ناموفق بود: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-pricing.php:23
+msgid "نوع تغییر قیمت نامعتبر است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-pricing.php:49
+msgid "قیمت عادی باید بزرگ‌تر از صفر باشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-pricing.php:52
+msgid "قیمت حراج نمی‌تواند منفی باشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-pricing.php:55
+msgid "قیمت حراج نباید از قیمت عادی بیشتر باشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:88
+msgid "تلاش‌شده (نتیجه نامشخص)"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:89
+msgid "پذیرفته‌شده توسط انتقال‌دهنده ایمیل"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:92
+msgid "نامشخص (ثبت قدیمی)"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:130
+#: omniseller-hub/includes/class-osh-reports.php:283
+msgid "بازه تاریخ گزارش نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:180
+msgid "پاسخ کوئری سفارش ووکامرس نامعتبر بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:265
+msgid "خطا در خواندن سفارش‌ها: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:406
+msgid "ردیف‌های اعمال‌شده بدون وضعیت فعال"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:409
+msgid "مالکیت کانال باقی‌مانده"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:412
+msgid "وضعیت تاریخچه نامشخص ("
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:415
+msgid "شاهد پایان/بازگردانی ثبت نشده"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:418
+msgid "تاریخچه با شاهد پایان همخوانی ندارد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-reports.php:421
+msgid "تاریخچه اعمال ناقص است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-tasks.php:123
+msgid "این کار در حال اجراست یا تمام شده است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-tasks.php:127
+msgid "کار پیدا نشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:28
+msgid "عنوان محصول"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:29
+msgid "توضیح کوتاه محصول"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:30
+msgid "توضیح کامل محصول"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:31
+msgid "قیمت نهایی کانال (هرگز از قیمت ووکامرس جایگزین نمی‌شود)"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:32
+msgid "قیمت پیش از تخفیف، فقط اگر تخفیف معتبر باشد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:33
+msgid "درصد تخفیف معتبر"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:34
+msgid "وضعیت موجودی"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:35
+msgid "کد کالا (SKU)"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:36
+msgid "دسته‌بندی‌ها"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:37
+msgid "برند، در صورت ثبت‌شدن"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:38
+msgid "همه ویژگی‌های ثبت‌شده محصول"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:39
+msgid "یک ویژگی مشخص؛ مثال: {attribute:pa_size}"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:40
+msgid "لینک مستقیم صفحه محصول همراه ردیابی منبع"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:41
+msgid "نام فروشگاه"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:42
+msgid "متن دعوت به خرید"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:43
+msgid "هشتگ دسته‌بندی و برند"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:44
+msgid "نام کمپین فعال مرتبط"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:45
+msgid "تاریخ پایان کمپین فعال"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:54
+msgid "معرفی استاندارد محصول"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:55
+msgid "✨ {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n🔗 {link}\n\n{hashtags}"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:70
+msgid "معرفی محصول جدید"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:71
+msgid "🆕 تازه رسید: {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n{attributes}\n\n{cta}\n🔗 {link}\n\n{hashtags}"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:85
+msgid "معرفی محصول تخفیف‌دار یا کمپینی"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:86
+msgid "🔥 پیشنهاد ویژه: {title}\n\n{short_description}\n\n💳 قیمت با تخفیف: {price}\n🏷 قیمت قبلی: {regular_price}\n📉 تخفیف: {discount_percent}٪\n📦 وضعیت: {stock_status}\n🎯 کمپین: {campaign_name}\n⏳ پایان: {campaign_end}\n\n{cta}\n🔗 {link}\n\n{hashtags}"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:103
+msgid "معرفی کوتاه و تبلیغاتی"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:209
+msgid "قالب انتخاب‌شده برای این کانال معتبر یا فعال نیست؛ قالب پیش‌فرض استفاده شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:217
+msgid "قالب ذخیره‌شده این محصول معتبر نیست؛ قالب پیش‌فرض کانال استفاده شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:221
+msgid "هیچ قالب فعالی برای این کانال پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:236
+msgid "نام قالب الزامی است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:239
+msgid "متن قالب خالی است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:242
+msgid "متن قالب بیش از حد مجاز ("
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:242
+msgid " کاراکتر) است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:245
+msgid "کانال قالب نامعتبر است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:251
+#: omniseller-hub/includes/class-osh-templates.php:289
+#: omniseller-hub/includes/class-osh-templates.php:308
+msgid "قالب پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:278
+msgid "ساخت قالب ناموفق بود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:292
+msgid "قالب پیش‌فرض سیستمی حذف نمی‌شود؛ می‌توانید آن را ویرایش یا به حالت اولیه بازگردانید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:311
+msgid " (کپی)"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:344
+msgid "قالب پیدا نشد یا غیرفعال است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:347
+msgid "این قالب برای کانال دیگری ساخته شده است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:379
+msgid "قالب یا محصول برای ساخت پیام موجود نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:389
+msgid "متغیر ناشناخته: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:432
+msgid "متغیرهای ناشناخته در قالب: "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:437
+msgid "قالب پس از حذف داده‌های خالی، متنی برای انتشار ندارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:446
+msgid "متن پیام از محدودیت "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:446
+msgid " کاراکتری این کانال بیشتر است؛ قالب را کوتاه‌تر کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:472
+msgid "متن دستی خالی است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:473
+msgid "متن دستی لینک محصول ندارد؛ انتشار متوقف شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:473
+msgid "متن دستی از محدودیت "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:473
+msgid " کاراکتر بیشتر است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:502
+msgid "قیمت کانال برای این محصول تنظیم نشده است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-templates.php:784
+msgid "/\\s*[·|،,]+$/u"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:69
+msgid "نسخه پایگاه داده جدیدتر است. نسخه سازگار افزونه را نصب کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:71
+msgid "ارتقای پایگاه داده اُمنی‌سلر کامل نشده و عملیات افزونه متوقف است. دسترسی ساخت و تغییر جدول، موتور InnoDB و کلیدهای تکراری را بررسی کنید. پس از یک دقیقه صفحه را دوباره باز کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:222
+msgid "به‌روزرسانی: نتیجه مبهم بود و نیازمند تطبیق دستی است"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:312
+msgid "ردیف تکراری صف در ارتقا لغو شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:18
+msgid "فروردین"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:19
+msgid "اردیبهشت"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:20
+msgid "خرداد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:21
+msgid "تیر"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:22
+msgid "مرداد"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:23
+msgid "شهریور"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:24
+msgid "مهر"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:25
+msgid "آبان"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:26
+msgid "آذر"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:27
+msgid "دی"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:28
+msgid "بهمن"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:29
+msgid "اسفند"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۰"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۱"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۲"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۳"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۴"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۵"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۶"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۷"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۸"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-utils.php:62
+msgid "۹"
 msgstr ""

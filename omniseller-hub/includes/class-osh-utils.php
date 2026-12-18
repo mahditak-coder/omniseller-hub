@@ -11,7 +11,24 @@ if (!defined('ABSPATH') && !defined('OSH_TESTING')) {
 
 final class OSH_Utils
 {
-    public const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+    /** @return string[] Jalali month names for the current plugin locale. */
+    public static function months(): array
+    {
+        return [
+            __('فروردین', 'omniseller-hub'),
+            __('اردیبهشت', 'omniseller-hub'),
+            __('خرداد', 'omniseller-hub'),
+            __('تیر', 'omniseller-hub'),
+            __('مرداد', 'omniseller-hub'),
+            __('شهریور', 'omniseller-hub'),
+            __('مهر', 'omniseller-hub'),
+            __('آبان', 'omniseller-hub'),
+            __('آذر', 'omniseller-hub'),
+            __('دی', 'omniseller-hub'),
+            __('بهمن', 'omniseller-hub'),
+            __('اسفند', 'omniseller-hub'),
+        ];
+    }
 
     /** Gregorian to Jalali. Returns [year, month, day]. */
     public static function toJalali(int $year, int $month, int $day): array
@@ -42,7 +59,7 @@ final class OSH_Utils
 
     public static function faDigits(string $value): string
     {
-        return str_replace(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'], $value);
+        return str_replace(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], [__('۰', 'omniseller-hub'), __('۱', 'omniseller-hub'), __('۲', 'omniseller-hub'), __('۳', 'omniseller-hub'), __('۴', 'omniseller-hub'), __('۵', 'omniseller-hub'), __('۶', 'omniseller-hub'), __('۷', 'omniseller-hub'), __('۸', 'omniseller-hub'), __('۹', 'omniseller-hub')], $value);
     }
 
     /**
@@ -132,7 +149,7 @@ final class OSH_Utils
             }
         }
         [$year, $month, $day] = self::toJalali((int) $date->format('Y'), (int) $date->format('n'), (int) $date->format('j'));
-        $text = self::faDigits($day . ' ' . self::MONTHS[$month - 1] . ' ' . $year);
+        $text = self::faDigits($day . ' ' . self::months()[$month - 1] . ' ' . $year);
         if ($withTime) {
             $text .= ' · ' . self::faDigits($date->format('H:i'));
         }

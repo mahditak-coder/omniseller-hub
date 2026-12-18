@@ -23,7 +23,8 @@
     var isDark = theme === 'dark';
     buttons.forEach(function (button) {
       button.setAttribute('aria-pressed', isDark ? 'true' : 'false');
-      button.textContent = isDark ? 'حالت روشن' : 'حالت تیره';
+      var l10n = window.OSH_L10N || {};
+      button.textContent = isDark ? (l10n.light || 'Light') : (l10n.dark || 'Dark');
     });
   }
   apply(resolved());
@@ -43,7 +44,8 @@
 /* Confirmation prompts without inline event handlers. */
 (function () {
   document.querySelectorAll('[data-osh-confirm]').forEach(function (element) {
-    var message = element.getAttribute('data-osh-confirm') || 'ادامه می‌دهید؟';
+    var l10n = window.OSH_L10N || {};
+    var message = element.getAttribute('data-osh-confirm') || l10n.confirmDefault || 'Continue?';
     function ask(event) {
       if (window.confirm(message)) return;
       event.preventDefault();
@@ -118,7 +120,8 @@
     } catch (error) {
       /* storage can be unavailable in private mode */
     }
-    if (counter) counter.textContent = selected.size + ' مورد انتخاب شده';
+    var l10n = window.OSH_L10N || {};
+    if (counter) counter.textContent = (l10n.selected || '%d selected').replace('%d', String(selected.size));
   }
   boxes.forEach(function (box) {
     if (selected.has(box.value)) box.checked = true;
@@ -212,7 +215,8 @@
         skeleton.setAttribute('aria-hidden', 'true');
         status.appendChild(skeleton);
         var label = document.createElement('span');
-        label.textContent = 'در حال جست‌وجو…';
+        var l10n = window.OSH_L10N || {};
+        label.textContent = l10n.searching || 'Searching…';
         status.appendChild(label);
       } else {
         status.removeAttribute('aria-busy');
@@ -261,11 +265,13 @@
             if (!payload || !payload.success || !payload.data) throw new Error('payload');
             var rows = payload.data.products || [];
             render(rows);
-            setStatus('success', rows.length ? rows.length + ' محصول پیدا شد.' : 'محصولی پیدا نشد؛ گزینه‌های فعلی حفظ شد.');
+            var l10n = window.OSH_L10N || {};
+            setStatus('success', rows.length ? (l10n.searchFound || '%d products found.').replace('%d', String(rows.length)) : (l10n.searchEmpty || 'No products found; current options were kept.'));
           })
           .catch(function () {
             if (seq !== requestSeq) return;
-            setStatus('error', 'جست‌وجو ناموفق بود؛ گزینه‌های فعلی حفظ شد.');
+            var l10n = window.OSH_L10N || {};
+            setStatus('error', l10n.searchError || 'Search failed; current options were kept.');
           })
           .then(function () {
             if (seq === requestSeq) select.removeAttribute('aria-busy');
@@ -324,12 +330,14 @@
       var target = document.getElementById(button.getAttribute('data-osh-media-picker'));
       if (!target) return;
       if (!window.wp || !window.wp.media) {
-        var typed = window.prompt('شناسه فایل در کتابخانه رسانه را وارد کن:');
+        var l10n = window.OSH_L10N || {};
+        var typed = window.prompt(l10n.mediaPrompt || 'Enter the media library file ID:');
         if (typed && /^\d+$/.test(typed)) target.value = typed;
         return;
       }
       var kind = button.getAttribute('data-osh-kind') === 'video' ? 'video' : 'image';
-      var frame = window.wp.media({ title: kind === 'video' ? 'انتخاب ویدیو' : 'انتخاب عکس', library: { type: kind }, multiple: false });
+      var l10n = window.OSH_L10N || {};
+      var frame = window.wp.media({ title: kind === 'video' ? (l10n.chooseVideo || 'Choose video') : (l10n.choosePhoto || 'Choose photo'), library: { type: kind }, multiple: false });
       frame.on('select', function () {
         var attachment = frame.state().get('selection').first().toJSON();
         if (!attachment || !attachment.id) return;
@@ -374,7 +382,7 @@
           }
         }
         var counts = target.querySelector('[data-batch-counts]');
-        if (counts) counts.textContent = batch.success + ' موفق · ' + batch.failed + ' ناموفق · ' + batch.total + ' کل';
+        if (counts) counts.textContent = (window.OSH_L10N && window.OSH_L10N.batchSummary ? window.OSH_L10N.batchSummary : '%1$d succeeded · %2$d failed · %3$d total').replace('%1$d', String(batch.success)).replace('%2$d', String(batch.failed)).replace('%3$d', String(batch.total));
       });
       var stamp = document.getElementById('osh-live-stamp');
       if (stamp) stamp.textContent = json.data.time;
