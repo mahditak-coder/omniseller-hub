@@ -1,0 +1,15 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+    bootstrapFiles:
+        - tests/phpstan-bootstrap.php
+    level: 5
+    paths:
+        - omniseller-hub
+    excludePaths:
+        - omniseller-hub/tests/*
+    scanFiles:
+        - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+        - vendor/php-stubs/woocommerce-stubs/woocommerce-packages-stubs.php
+    treatPhpDocTypesAsCertain: false
