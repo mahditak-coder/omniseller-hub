@@ -4243,7 +4243,8 @@ final class OSH_Plugin
             return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => $categoryCheck['error']];
         }
 
-        $args = ['limit' => 100, 'page' => 1, 'return' => 'objects', 'status' => 'publish', 'paginate' => true];
+        // Stable ID ordering keeps preview pages and applied rows deterministic.
+        $args = ['limit' => 100, 'page' => 1, 'return' => 'objects', 'status' => 'publish', 'paginate' => true, 'orderby' => 'ID', 'order' => 'ASC'];
         if ($category) {
             $args['category'] = [$categoryCheck['slug']];
         }
@@ -4267,10 +4268,22 @@ final class OSH_Plugin
             $args['page'] = $page;
             $result = wc_get_products($args);
             $pagePending = [];
-            foreach ($result->products as $product) {
+            $pageProducts = is_object($result) && isset($result->products) ? (array) $result->products : [];
+            $pageIds = array_map(static fn ($product) => (int) $product->get_id(), $pageProducts);
+            $children = OSH_Utils::variationChildren($pageIds);
+            $variationIds = [];
+            foreach ($pageProducts as $product) {
+                if ($product->is_type('variable')) {
+                    foreach ($children[$product->get_id()] ?? [] as $variationId) {
+                        $variationIds[] = $variationId;
+                    }
+                }
+            }
+            OSH_Utils::primeProductCaches($variationIds);
+            foreach ($pageProducts as $product) {
                 $targets = [];
                 if ($product->is_type('variable')) {
-                    foreach ($product->get_children() as $variationId) {
+                    foreach ($children[$product->get_id()] ?? [] as $variationId) {
                         $variation = wc_get_product($variationId);
                         if ($variation) {
                             $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
@@ -4300,13 +4313,21 @@ final class OSH_Plugin
                         $delta = OSH_Pricing::deltaPercent($old, $new);
                         $rows[] = ['id' => $parentId, 'variation_id' => $variationId, 'name' => $label, 'old' => $old, 'new' => $new, 'delta' => $delta, 'skip' => $skip];
                     } elseif (!$truncated) {
+                        // One valid row beyond the preview cap is enough to prove
+                        // truncation; a dry-run preview stops scanning the catalog here.
                         $truncated = true;
+                        if ($dryRun) {
+                            break 2;
+                        }
                     }
                     if ($dryRun || $skip !== '' || abs($new - $old) < 0.009) {
                         continue;
                     }
                     $pagePending[] = ['product_id' => $parentId, 'variation_id' => $variationId, 'new_price' => $new];
                 }
+            }
+            if ($dryRun && $truncated) {
+                break;
             }
             if (!$dryRun && $pagePending) {
                 $queued += OSH_Batches::append($batchId, $pagePending);
