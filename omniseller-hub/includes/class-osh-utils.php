@@ -46,6 +46,49 @@ final class OSH_Utils
     }
 
     /**
+     * Prime WordPress post, meta and term caches for a bounded ID list.
+     * WooCommerce then builds product objects without one query per item.
+     *
+     * @param int[] $ids
+     */
+    public static function primeProductCaches(array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        foreach (array_chunk($ids, 500) as $chunk) {
+            _prime_post_caches($chunk, true, true);
+        }
+    }
+
+    /**
+     * Variation children for a bounded page of products in one query.
+     * Mirrors WooCommerce read_children(): publish/private variations only,
+     * ordered by menu_order then ID.
+     *
+     * @param int[] $productIds
+     * @return array<int, int[]>
+     */
+    public static function variationChildren(array $productIds): array
+    {
+        global $wpdb;
+        $productIds = array_values(array_unique(array_filter(array_map('intval', $productIds))));
+        $out = [];
+        foreach (array_chunk($productIds, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT ID, post_parent FROM {$wpdb->posts}
+                 WHERE post_type = 'product_variation' AND post_status IN ('publish','private')
+                   AND post_parent IN ({$placeholders})
+                 ORDER BY menu_order ASC, ID ASC",
+                ...$chunk
+            )) ?: [];
+            foreach ($rows as $row) {
+                $out[(int) $row->post_parent][] = (int) $row->ID;
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Site-local MySQL datetime to a Unix timestamp.
      * WordPress stores local dates in these columns, so plain strtotime()
      * would interpret them as UTC.

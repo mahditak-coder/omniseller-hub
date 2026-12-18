@@ -144,7 +144,9 @@ final class OSH_Campaigns
             }
         }
         $productIds = array_values(array_unique(array_merge(array_keys($parents), array_keys($specific))));
-        $args = ['limit' => 100, 'page' => 1, 'return' => 'ids', 'status' => 'publish', 'paginate' => true];
+        // A deterministic order keeps page boundaries stable; without it a large
+        // catalog can repeat or skip products across pages and miss conflicts.
+        $args = ['limit' => 100, 'page' => 1, 'return' => 'ids', 'status' => 'publish', 'paginate' => true, 'orderby' => 'ID', 'order' => 'ASC'];
         if ((int) $campaign->category_id) {
             $term = get_term((int) $campaign->category_id, 'product_cat');
             if (!$term || is_wp_error($term)) {
@@ -165,6 +167,7 @@ final class OSH_Campaigns
             $result = wc_get_products($args);
             $productPage = is_object($result) && isset($result->products) ? (array) $result->products : (is_array($result) ? $result : []);
             $totalPages = is_object($result) && isset($result->max_num_pages) ? max(1, (int) $result->max_num_pages) : 1;
+            $children = OSH_Utils::variationChildren(array_map('intval', $productPage));
             foreach ($productPage as $productId) {
                 $productId = (int) $productId;
                 if (!empty($specific[$productId])) {
@@ -174,11 +177,8 @@ final class OSH_Campaigns
                     continue;
                 }
                 $keys[$productId . ':0'] = [$productId, 0];
-                $product = wc_get_product($productId);
-                if ($product && $product->is_type('variable')) {
-                    foreach ($product->get_children() as $variationId) {
-                        $keys[$productId . ':' . (int) $variationId] = [$productId, (int) $variationId];
-                    }
+                foreach ($children[$productId] ?? [] as $variationId) {
+                    $keys[$productId . ':' . $variationId] = [$productId, $variationId];
                 }
             }
             $page++;
@@ -190,7 +190,16 @@ final class OSH_Campaigns
     public static function targets(object $campaign): array
     {
         $targets = [];
-        foreach (self::targetKeys($campaign) as [$productId, $variationId]) {
+        $keys = self::targetKeys($campaign);
+        $prime = [];
+        foreach ($keys as [$productId, $variationId]) {
+            $prime[] = $variationId ?: $productId;
+            if ($variationId) {
+                $prime[] = $productId;
+            }
+        }
+        OSH_Utils::primeProductCaches($prime);
+        foreach ($keys as [$productId, $variationId]) {
             $item = wc_get_product($variationId ?: $productId);
             if (!$item) {
                 continue;
@@ -228,7 +237,17 @@ final class OSH_Campaigns
         do {
             $page = self::chunkTargetProductIds($campaign, $cursor, $pageSize);
             $cursor = (int) $page['cursor'];
-            foreach (self::expandTargetKeys($campaign, $page['ids']) as [$productId, $variationId]) {
+            $keys = self::expandTargetKeys($campaign, $page['ids']);
+            $priceMap = self::channelPriceMap($page['ids'], $channels);
+            $prime = [];
+            foreach ($keys as [$productId, $variationId]) {
+                $prime[] = $variationId ?: $productId;
+                if ($variationId) {
+                    $prime[] = $productId;
+                }
+            }
+            OSH_Utils::primeProductCaches($prime);
+            foreach ($keys as [$productId, $variationId]) {
                 $item = wc_get_product($variationId ?: $productId);
                 if (!$item) {
                     continue;
@@ -252,7 +271,7 @@ final class OSH_Campaigns
                             $skip = 'محصول از قبل قیمت حراج دارد';
                         }
                     } else {
-                        $existingRow = OSH_Plugin::channelPriceRow($productId, $channel, $variationId);
+                        $existingRow = $priceMap[$productId . ':' . $variationId . ':' . $channel] ?? null;
                         $existing = $existingRow ? (float) $existingRow->price : null;
                         if ($existing === null || $existing <= 0) {
                             continue; // never fall back to the WooCommerce price for a channel
@@ -276,6 +295,36 @@ final class OSH_Campaigns
             }
         } while (true);
         return $rows;
+    }
+
+    /**
+     * Channel price rows for one bounded product page, keyed by product:variation:channel.
+     *
+     * @param int[] $productIds
+     * @param string[] $channels
+     * @return array<string, object>
+     */
+    private static function channelPriceMap(array $productIds, array $channels): array
+    {
+        global $wpdb;
+        $channels = array_values(array_filter($channels, static fn ($channel) => $channel !== 'woocommerce'));
+        $productIds = array_values(array_unique(array_filter(array_map('intval', $productIds))));
+        if (!$productIds || !$channels) {
+            return [];
+        }
+        $map = [];
+        $channelPlaceholders = implode(',', array_fill(0, count($channels), '%s'));
+        foreach (array_chunk($productIds, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+            $rows = $wpdb->get_results($wpdb->prepare(
+                'SELECT * FROM ' . OSH_Plugin::table('channel_prices') . " WHERE product_id IN ({$placeholders}) AND channel_key IN ({$channelPlaceholders})",
+                ...array_merge($chunk, $channels)
+            )) ?: [];
+            foreach ($rows as $row) {
+                $map[(int) $row->product_id . ':' . (int) $row->variation_id . ':' . (string) $row->channel_key] = $row;
+            }
+        }
+        return $map;
     }
 
     /** Do two campaigns overlap in time and share at least one channel? */
@@ -529,6 +578,7 @@ final class OSH_Campaigns
             }
         }
         $keys = [];
+        $children = OSH_Utils::variationChildren($productIds);
         foreach ($productIds as $productId) {
             if (!empty($specific[$productId])) {
                 foreach (array_unique($specific[$productId]) as $variationId) {
@@ -537,11 +587,8 @@ final class OSH_Campaigns
                 continue;
             }
             $keys[] = [(int) $productId, 0];
-            $product = wc_get_product((int) $productId);
-            if ($product && $product->is_type('variable')) {
-                foreach ($product->get_children() as $variationId) {
-                    $keys[] = [(int) $productId, (int) $variationId];
-                }
+            foreach ($children[(int) $productId] ?? [] as $variationId) {
+                $keys[] = [(int) $productId, (int) $variationId];
             }
         }
         return $keys;
@@ -659,7 +706,16 @@ final class OSH_Campaigns
                     break;
                 }
                 $journal = self::journalFor($campaignId, $page['ids']);
-                foreach (self::expandTargetKeys($campaign, $page['ids']) as [$productId, $variationId]) {
+                $keys = self::expandTargetKeys($campaign, $page['ids']);
+                $prime = [];
+                foreach ($keys as [$productId, $variationId]) {
+                    $prime[] = $variationId ?: $productId;
+                    if ($variationId) {
+                        $prime[] = $productId;
+                    }
+                }
+                OSH_Utils::primeProductCaches($prime);
+                foreach ($keys as [$productId, $variationId]) {
                     $item = wc_get_product($variationId ?: $productId);
                     if (!$item) {
                         continue;
