@@ -130,8 +130,8 @@ foreach ($csvCases as $raw => $expected) {
     }
 }
 osh_check('CSV cells neutralize spreadsheet formula prefixes without altering normal values', $csvOk, array_map([OSH_Plugin::class, 'csvSafeCell'], array_keys($csvCases)));
-$mainSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
-osh_check('price history CSV export maps every cell through formula neutralization', str_contains($mainSource, "array_map([self::class, 'csvSafeCell'], array_values(\$row))"));
+$reportsSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-reports.php');
+osh_check('price history CSV export maps every cell through formula neutralization', str_contains($reportsSource, "array_map([self::class, 'csvSafeCell'], array_values(\$row))"));
 
 
 // CD-10: deactivation clears plugin schedules/transients without touching store data.

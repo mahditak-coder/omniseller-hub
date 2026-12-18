@@ -44,7 +44,7 @@ echo "PHP: $(php -r 'echo PHP_VERSION;')"
 echo "WordPress: $(wp_run core version 2>/dev/null)"
 echo "WooCommerce: $(wp_run plugin get woocommerce --field=version 2>/dev/null || echo 'not installed')"
 
-SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b phase4-scale remediation remediation-automation automation-concurrency remediation-ownership remediation-misc remediation-queries bale templates media tracking completion reservations allocations queue queue-concurrency delete-message orders security uninstall"}
+SUITES=${OSH_TEST_SUITE:-"activation upgrade phase1 phase2 phase3 phase4 phase5 phase6 phase7a phase7b phase4-scale remediation remediation-automation automation-concurrency remediation-ownership remediation-misc remediation-queries bale templates media tracking completion reservations allocations queue queue-concurrency delete-message orders security audit uninstall"}
 failures=0
 for suite in $SUITES; do
     echo

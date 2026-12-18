@@ -147,6 +147,9 @@ final class I18nTest extends TestCase
         $root = $this->pluginRoot();
         $js = (string) file_get_contents($root . '/assets/admin.js');
         $main = (string) file_get_contents($root . '/omniseller-hub.php');
+        foreach (glob($root . '/includes/*.php') ?: [] as $moduleFile) {
+            $main .= "\n" . (string) file_get_contents($moduleFile);
+        }
 
         $this->assertDoesNotMatchRegularExpression('/[\x{0600}-\x{06FF}]/u', $js, 'admin.js must not hardcode Persian UI strings');
         $this->assertStringContainsString('OSH_L10N', $js);
@@ -156,6 +159,6 @@ final class I18nTest extends TestCase
         $this->assertStringContainsString("'languages/omniseller-hub-' . \$locale . '.mo'", $main);
         $this->assertStringContainsString("wp_localize_script('osh-admin-js', 'OSH_L10N'", $main);
         $this->assertStringContainsString('osh_plugin_locale', $main);
-        $this->assertStringContainsString("dir=\"' . (self::isPluginRtl() ? 'rtl' : 'ltr')", $main);
+        $this->assertStringContainsString("dir=\"' . (OSH_Plugin::isPluginRtl() ? 'rtl' : 'ltr')", $main);
     }
 }

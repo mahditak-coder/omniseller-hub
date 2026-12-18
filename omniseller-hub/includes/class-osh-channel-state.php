@@ -39,16 +39,27 @@ final class OSH_Channel_State
         if ($state === 'published') {
             $data['last_confirmed_at'] = current_time('mysql');
         }
+        $previousState = $existing ? (string) $existing->state : '';
         if ($existing) {
-            return $wpdb->update($table, $data, ['id' => (int) $existing->id]) !== false;
+            $saved = $wpdb->update($table, $data, ['id' => (int) $existing->id]) !== false;
+        } else {
+            $data += [
+                'product_id' => $productId,
+                'variation_id' => $variationId,
+                'channel_key' => $channel,
+                'created_at' => current_time('mysql'),
+            ];
+            $saved = $wpdb->insert($table, $data) !== false;
         }
-        $data += [
-            'product_id' => $productId,
-            'variation_id' => $variationId,
-            'channel_key' => $channel,
-            'created_at' => current_time('mysql'),
-        ];
-        return $wpdb->insert($table, $data) !== false;
+        if ($saved && $previousState !== $state && class_exists('OSH_Plugin')) {
+            OSH_Plugin::audit('channel_state_changed', 'product', $productId, [
+                'channel' => $channel,
+                'variation_id' => $variationId,
+                'from' => $previousState !== '' ? $previousState : 'none',
+                'to' => $state,
+            ]);
+        }
+        return $saved;
     }
 
     public static function get(int $productId, int $variationId, string $channel): ?object

@@ -9,7 +9,8 @@ $suffix = wp_generate_password(6, false);
 $productIds = [];
 $termIds = [];
 $oldOption = get_option('osh_delete_data_on_uninstall', null);
-$source = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+$source = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-products.php');
+$campaignSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-campaigns.php');
 
 try {
     $productA = osh_make_product(['name' => 'OSH Completion A ' . $suffix, 'regular_price' => 100000, 'stock' => 4]);
@@ -150,7 +151,7 @@ try {
         $variationResults[$label] = !empty($parsed['ok']) || $parsed['pairs'] !== [];
     }
     osh_check('malformed or foreign variation selections are rejected without pairs', !in_array(true, $variationResults, true), $variationResults);
-    $saveCampaignBody = osh_method_body($source, 'saveCampaign') ?? '';
+    $saveCampaignBody = osh_method_body($campaignSource, 'saveCampaign') ?? '';
     osh_check('campaign save verifies existing edited row, category validity and database writes', str_contains($saveCampaignBody, 'if (!$existing)') && str_contains($saveCampaignBody, 'validatePriceCategory') && str_contains($saveCampaignBody, '=== false') && str_contains($saveCampaignBody, 'parseCampaignVariations'), '');
 
     // 5. Uninstall opt-in settings live on the settings page.
@@ -249,7 +250,7 @@ try {
         $dupRows = $dupCampaign ? $wpdb->get_results($wpdb->prepare("SELECT product_id, variation_id FROM {$campaignProductsTable} WHERE campaign_id = %d ORDER BY variation_id", (int) $dupCampaign->id)) : [];
         osh_check('duplicate variation pair input is deduplicated and saves without partial failure', ($dupVariationCampaign['type'] ?? '') === 'success' && $dupCampaign && count($dupRows) === 2 && (int) $dupRows[1]->variation_id === $variationId, [$dupVariationCampaign, $dupRows]);
 
-        $deleteCampaignBody = osh_method_body($source, 'deleteCampaignHandler') ?? '';
+        $deleteCampaignBody = osh_method_body($campaignSource, 'deleteCampaignHandler') ?? '';
         osh_check('remaining admin write handlers verify database writes before reporting success', str_contains($deleteCampaignBody, "!== 1") && str_contains($saveCampaignBody, '=== false'), '');
 
         if ($savedCampaign) {
