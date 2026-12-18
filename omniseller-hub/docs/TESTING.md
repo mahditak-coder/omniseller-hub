@@ -256,6 +256,8 @@ composer build
 
 تست‌ها، مستندات (`*.md` داخل پوشه‌های Runtime هم حذف می‌شوند)، `vendor/`، `bin/`، فایل‌های توسعه و آرشیوهای قدیمی در بسته نیستند. ZIP با تاریخ ثابت و ترتیب مرتب ساخته می‌شود و اسکریپت یکتایی ترتیب، نبود فایل توسعه، سلامت آرشیو، وجود فایل‌های الزامی (از جمله `LICENSE` و `languages/omniseller-hub.pot`) و checksum را بررسی می‌کند؛ فایل `build/omniseller-hub-<version>.zip.sha256` هم نوشته می‌شود. آرشیوهای تاریخی `dist/omniseller-hub-1.10.0.zip` و `dist/omniseller-hub-1.11.0.zip` خوانده یا بازنویسی نمی‌شوند.
 
+نصب واقعی بسته `build/omniseller-hub-1.15.0.zip` از فرم «افزونه‌ها → افزودن → بارگذاری» در مدیریت وردپرس روی نصب دورانداختنی `runtime/ci-repro` با Chromium/CDP آزمایش شد: وردپرس نصب و فعال‌سازی را با موفقیت انجام داد، ۳۰ فایل نصب‌شده دقیقاً با ZIP یکسان بودند (SHA-256)، نسخه 1.15.0/DB 1.13.0 و ۲۱ جدول/۴ قالب/۳ کانال برقرار بود، و browser smoke (۵۶/۵۶) و WP-CLI (۳۰ مجموعه/۶۰۰ بررسی) روی بسته نصب‌شده PASS شدند. نصب روی Staging/Production مالک همچنان **NOT TESTED** است (جزئیات در `TEST_COVERAGE.md` و `PHASE-10-REPORT.md`).
+
 POT با `composer pot` بازتولید و با `composer pot:check` بررسی می‌شود؛ دامنه متنی `omniseller-hub` است و رشته‌های منو/پوسته/راهنمای داخلی (۵۲ رشته) را پوشش می‌دهد. ترجمه کامل سایر رشته‌های تاریخی و `.po/.mo` همچنان وجود ندارد (جزئیات در `KNOWN_LIMITATIONS.md`).
 
 روش و اعداد بنچمارک Before/After فاز ۸ در `docs/PERFORMANCE.md` ثبت شده است؛ بنچمارک روی Fixture محلی است و جایگزین اندازه‌گیری Production نیست.

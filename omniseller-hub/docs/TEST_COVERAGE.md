@@ -21,6 +21,7 @@
 | مجموعه‌های WP-CLI (قدیمی، HPOS فعال) | `run-integration.sh` | **PASS — ۳۰ مجموعه، ۶۰۰ بررسی، ۰ شکست** |
 | Browser Chromium/CDP | `cdp-smoke.mjs` | **PASS — ۵۶/۵۶ بررسی** (۱ گروه شرطی SKIP: کاتالوگ کمتر از دو صفحه)، بدون خطای PHP/JS/شبکه |
 | ساخت بسته Runtime | `bash bin/build-plugin.sh` | **PASS — `build/omniseller-hub-1.15.0.zip`، ۳۰ فایل Runtime، ۳۴۷٬۰۴۱ بایت، SHA-256: `a92f3d30bd111d887b166bbc2954652e1d248b256876f411bab41d30da2edfe9`** |
+| نصب واقعی ZIP از فرم مدیریت وردپرس | Chromium/CDP روی `runtime/ci-repro` (`plugin-install.php?tab=upload`) | **PASS — پیام نصب و فعال‌سازی موفق، ۳۰ فایل نصب‌شده با SHA-256 یکسان با ZIP، نسخه 1.15.0/DB 1.13.0، ۲۱ جدول، ۴ قالب، ۳ کانال، بدون خطای کنسول/شبکه؛ browser smoke ۵۶/۵۶ و WP-CLI ۳۰/۶۰۰/۰ روی بسته نصب‌شده PASS** (نصب روی Staging/Production مالک NOT TESTED) |
 | گردش‌کار انتشار GitHub Actions | `.github/workflows/release.yml` | **NOT TESTED — Tag/Push/Release انجام نشد؛ ساختار فقط توسط تست واحد بررسی شد** |
 
 ### ماتریس پوشش فاز ۱۰
@@ -31,7 +32,7 @@
 | مجوز | `PackagingAndReleaseTest.php` + بررسی ZIP | PASS — متن GPLv2 یکسان در `LICENSE` و `omniseller-hub/LICENSE`، `License: GPLv2 or later` در `readme.txt`، `GPL-2.0-or-later` در `composer.json`، حضور `omniseller-hub/LICENSE` در ZIP |
 | نسخه و تغییرات | `PackagingAndReleaseTest.php` + `test-release.php` | PASS — تطابق هدر/`OSH_VERSION`/`Stable tag`/Changelog/`Upgrade Notice`/`CHANGELOG.md` و نسخه اسکیما `1.13.0` ≤ نسخه افزونه |
 | i18n و POT | `PackagingAndReleaseTest.php` + `bin/build-pot.php --check` | PASS برای بارگذاری Text Domain و ۵۲ رشته استخراج‌شده (منو/پوسته/لینک پرش/تم/جمع‌کردن/بخش‌های راهنما)؛ ترجمه کامل همه رشته‌های تاریخی و فایل‌های `.po`/`.mo` وجود ندارد و **NOT TESTED** برای ترجمه واقعی |
-| ساخت بسته قطعی و بهداشت بسته | `bash bin/build-plugin.sh` | PASS — ZIP قابل‌تکرار با ۳۰ فایل، checksum، بررسی `testzip()`، حضور `LICENSE` و `languages/omniseller-hub.pot`، نبود `tests/`/`docs/`/`vendor/`/`dist/`/`build/`/`*.md`/`*.zip`/`*.sha256`؛ خروجی `assets/fonts/README.md` حذف شد. نصب واقعی ZIP از فرم مدیریت وردپرس **NOT TESTED** |
+| ساخت بسته قطعی و بهداشت بسته | `bash bin/build-plugin.sh` + نصب واقعی از مدیریت وردپرس | PASS — ZIP قابل‌تکرار با ۳۰ فایل، checksum، بررسی `testzip()`، حضور `LICENSE` و `languages/omniseller-hub.pot`، نبود `tests/`/`docs/`/`vendor/`/`dist/`/`build/`/`*.md`/`*.zip`/`*.sha256`؛ خروجی `assets/fonts/README.md` حذف شد. بارگذاری واقعی همان ZIP از فرم «افزونه‌ها → افزودن → بارگذاری» در Chromium/CDP روی نصب دورانداختنی **PASS** شد (۳۰ فایل یکسان، فعال‌سازی موفق، ۲۱ جدول/۴ قالب/۳ کانال، browser ۵۶/۵۶ و WP-CLI ۳۰/۶۰۰/۰)؛ نصب روی Staging/Production مالک **NOT TESTED** |
 | گردش‌کار انتشار | `PackagingAndReleaseTest.php` | PASS ایستا — تریگر تگ `v*`/`workflow_dispatch`، تطابق نسخه، `composer check`، بررسی checksum/ZIP/memberها و `gh release create`؛ اجرای واقعی GitHub Actions **NOT TESTED** |
 | مستندات کاربر/توسعه‌دهنده | `PackagingAndReleaseTest.php` | PASS — پوشش موضوعات الزامی `USER-GUIDE.md` و `DEVELOPER.md` و ذکر صریح موارد `NOT TESTED` |
 | حفظ رفتار محصول و تست‌های قبلی | همه لایه‌های بالا | PASS — منطق محصول/UI/عملکرد بدون تغییر؛ تست‌های فاز ۱ تا ۹ و assertهای ثابت همگی سبز ماندند؛ `dist/` و گزارش‌های تاریخی و `SECURITY_AUDIT.md` دست‌نخورده |
