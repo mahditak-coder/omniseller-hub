@@ -17,7 +17,7 @@
 
 ## ۲. پیش‌نیازها
 
-- PHP 8.1 یا بالاتر برای ابزارهای توسعه و PHPUnit 10.5 (کد افزونه برای PHP 8.0 اعلام شده اما اجرای واقعی روی PHP 8.0 در این محیط **NOT TESTED** است؛ CI روی PHP 8.1 و 8.3 اجرا می‌شود).
+- PHP 8.1 یا بالاتر برای ابزارهای توسعه و PHPUnit 10.5 (کد افزونه برای PHP 8.0 اعلام شده، PHPStan با `phpVersion: 80000` اجرا می‌شود و نحو فایل‌ها با Parser حالت PHP 8.0 بررسی می‌شود؛ اما اجرای واقعی افزونه روی PHP 8.0 در این محیط **NOT TESTED** است و CI روی PHP 8.1 و 8.3 اجرا می‌شود).
 - Composer 2 برای نصب وابستگی‌های توسعه (`composer install`؛ پوشه `vendor/` در گیت نیست).
 - WP-CLI (`wp`) برای مجموعه‌های یکپارچه قدیمی و آماده‌سازی محیط.
 - WordPress 6.0+ و WooCommerce 8.0+ (حداقل نسخه‌ها **NOT TESTED**؛ اجرای محلی روی WordPress 7.2 و WooCommerce 11.3.2 بوده است).
@@ -51,7 +51,7 @@ composer lint
 composer analyse
 ```
 
-PHPStan سطح ۵ با افزونه `szepeviktor/phpstan-wordpress` و stubهای WooCommerce اجرا می‌شود. در این محیط باید حافظه را صریح داد؛ اسکریپت Composer این کار را انجام می‌دهد. نتیجه مبنای فعلی: بدون خطا. هیچ baseline یا `@phpstan-ignore` برای دور زدن خطا استفاده نشده است.
+PHPStan سطح ۵ با افزونه `szepeviktor/phpstan-wordpress` و stubهای WooCommerce اجرا می‌شود. در این محیط باید حافظه را صریح داد؛ اسکریپت Composer این کار را انجام می‌دهد. `phpstan.neon.dist` هدف `phpVersion: 80000` (PHP 8.0) را اعمال می‌کند. نتیجه مبنای فعلی: بدون خطا. هیچ baseline یا `@phpstan-ignore` برای دور زدن خطا استفاده نشده است.
 
 ## ۵. تست‌های واحد
 
@@ -61,13 +61,14 @@ PHPStan سطح ۵ با افزونه `szepeviktor/phpstan-wordpress` و stubها�
 composer test:unit
 ```
 
-پنج کلاس در `tests/phpunit/unit/`:
+شش کلاس در `tests/phpunit/unit/`:
 
 - `PricingTest.php` — قیمت مؤثر، اولویت کمپین/کانال/پایه، specificity و tie-break قواعد.
 - `AutomationTest.php` — تصمیم قواعد و محاسبات مرتبط.
 - `ReportsTest.php` — نگاشت صادقانه وضعیت اعلان و گزارش.
 - `UtilsTest.php` — تاریخ جلالی، منطقه زمانی سایت، ارقام فارسی و تبدیل زمان محلی.
 - `TemplatesAndMediaTest.php` — اعتبارسنجی/رندر قالب و قواعد رسانه.
+- `CompatibilityTargetsTest.php` — اهداف اعلام‌شده PHP 8.0/WordPress 6.0/WooCommerce 8.0، هدف PHP 8.0 در PHPStan و نبود فراخوانی‌های فایل‌سیستم با `@` در اعتبارسنجی رسانه.
 
 این تست‌ها به WordPress یا دیتابیس نیاز ندارند و در زمان کوتاه اجرا می‌شوند.
 
@@ -126,8 +127,9 @@ php -d memory_limit=512M vendor/bin/phpunit --configuration phpunit-integration.
 | `InventoryOrdersTest.php` | رزرو idempotent و آزادسازی جزئی/کامل، کاهش موجودی سفارش پرداخت‌شده یک‌بار، بازگردانی با لغو، آزادسازی hold با بازپرداخت جزئی و reconcile hold اصلی |
 | `PricingValidationTest.php` | رد مقدار/دسته‌بندی نامعتبر قیمت، الزام پیش‌نمایش منطبق و اعمال batch با به‌روزرسانی قیمت/تاریخچه |
 | `AutomationNotificationsTest.php` | Soft-block با حفظ قیمت/مالکیت و عدم انتشار، آزادسازی با بازیابی موجودی، بدون تکرار، dedupe/cooldown اعلان، وضعیت صادقانه `accepted`/`transport_accepted=true`/`delivery_confirmed=false`، شمارش جداگانه خطا و retry تا terminal failed |
+| `CompatibilityReliabilityTest.php` | اعلام سازگاری HPOS، ساخت سفارش Canonical با منبع در HPOS/Legacy، گزارش فروش Canonical، فیلتر منبع صفحه سفارش‌ها بدون هشدار، خطای انتقال/Timeout/قطع اتصال/پاسخ خالی یا نامعتبر HTTP 200 به‌عنوان `unknown` بدون ارسال مجدد، Envelope معتبر `ok:false` با کد 400/500/429، `Retry-After` بدنه/هدر عددی/آرایه‌ای، Redact توکن و متن خطای امن UTF-8 |
 
-هر تست fixture خود را می‌سازد و در `finally` پاک می‌کند تا روی نصب دارای داده باقی‌مانده هم قابل اجرا باشد.
+هر تست fixture خود را می‌سازد و در `finally` پاک می‌کند تا روی نصب دارای داده باقی‌مانده هم قابل اجرا باشد. وضعیت HPOS/Legacy از تنظیمات همان دیتابیس دورانداختنی خوانده می‌شود؛ تست‌های سفارش/گزارش/صفحه سفارش برای هر دو حالت نوشته شده‌اند. در آخرین اجرای محلی، PHPUnit روی ذخیره‌سازی Legacy اجرا شد و مجموعه‌های WP-CLI پایین روی HPOS فعال PASS شدند؛ برای پوشش هر دو حالت باید دیتابیس PHPUnit را نیز یک‌بار در هر حالت اجرا کرد.
 
 ## ۷. تست‌های یکپارچه قدیمی با WP-CLI
 

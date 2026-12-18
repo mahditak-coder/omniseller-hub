@@ -1,6 +1,45 @@
 # پوشش تست OmniSeller Hub
 
 
+## به‌روزرسانی فاز ۷ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.12.0)
+
+فاز ۷ سازگاری و پایداری را تکمیل کرد: اهداف PHP 8.0/WordPress 6.0/WooCommerce 8.0 در PHPStan اعمال شد، هشدارهای فایل‌سیستم در اعتبارسنجی رسانه حذف شد، `meta_query` ناسازگار WooCommerce 9.2+ از صفحه سفارش‌ها برداشته شد و حالت‌های خطای شبکه/پاسخ خالی/API تعریف و تست شدند. بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.
+
+### نتیجه اجرای محلی فاز ۷
+
+محیط: Termux، PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB محلی، نصب دورانداختنی `runtime/ci-repro`.
+
+| لایه | دستور | نتیجه |
+|---|---|---|
+| Lint PHP + JS + PHPCS متمرکز | `bash bin/lint.sh` | **PASS** |
+| تحلیل ایستا PHPStan سطح ۵ با هدف PHP 8.0 | `vendor/bin/phpstan analyse --configuration=phpstan.neon.dist` | **PASS — ۰ خطا** (هشدار بارگذاری افزونه turbo فقط مربوط به محیط Termux است) |
+| بررسی نحو PHP 8.0 همه فایل‌های PHP افزونه/تست | `vendor/bin/php-parse --version=8.0` | **PASS — ۷۶ فایل، ۰ خطا** |
+| PHPUnit واحد | `vendor/bin/phpunit --configuration phpunit.xml.dist` | **PASS — ۲۴ تست، ۱۹۴ assertion** |
+| تست واحد قدیمی بدون وابستگی | `bash bin/run-legacy-unit-tests.sh` | **PASS — ۵ فایل، ۰ شکست** |
+| PHPUnit یکپارچه با کتابخانه تست WordPress (ذخیره‌سازی Legacy) | `vendor/bin/phpunit --configuration phpunit-integration.xml.dist` | **PASS — ۲۵ تست، ۳۵۴ assertion** |
+| مجموعه‌های WP-CLI (قدیمی، HPOS فعال) | `run-integration.sh` | **PASS — ۳۰ مجموعه، ۶۰۰ بررسی، ۰ شکست** |
+| بررسی صفحه سفارش‌ها/منبع در هر دو حالت | `wp eval-file` روی HPOS فعال و Legacy | **PASS در هر دو حالت — بدون هشدار؛ ذخیره متادیتا در HPOS فقط از CRUD** |
+| ساخت بسته Runtime | `bash bin/build-plugin.sh` | **PASS — `build/omniseller-hub-1.12.0.zip`، ۳۰ فایل Runtime، ۳۸۱۶۴۱ بایت، SHA-256: `a3c53ec5d93a0a7fb860c95f577cb33666bda812e841bda5549579b47469dbc6`** |
+| اجرای تازه Browser/CDP | `cdp-smoke.mjs` | **BLOCKED/NOT TESTED در این محیط** — هارنس محلی CDP/headless با `ERR_CONNECTION_REFUSED`؛ تغییر UI در فاز ۷ انجام نشد |
+| CI روی Pull Request | `.github/workflows/tests.yml` | **NOT TESTED پس از این تغییرات** — push انجام نشده است |
+
+### ماتریس پوشش فاز ۷
+
+| حوزه | تست | وضعیت |
+|---|---|---|
+| اهداف سازگاری | `CompatibilityTargetsTest.php` | PASS — اهداف اعلام‌شده، `phpVersion: 80000` و نبود فراخوانی‌های `@filesize/@getimagesize/@fopen` در رسانه |
+| HPOS/Legacy و گزارش | `CompatibilityReliabilityTest.php` + `test-orders.php` + `test-tracking.php` + `test-phase7b.php` | PASS محلی در Legacy و HPOS؛ مهاجرت داده و نسخه‌های قدیمی WooCommerce NOT TESTED |
+| حالت‌های خطای شبکه/API | `CompatibilityReliabilityTest.php` + `test-phase7a.php` + `test-queue.php` | PASS با HTTP جعلی: `WP_Error`/Timeout/قطع اتصال/پاسخ خالی/JSON نامعتبر/HTTP 0,408,5xx → `unknown` بدون Retry؛ Envelope `ok:false` با 400/429/500، `Retry-After` بدنه/هدر عددی/آرایه‌ای، Redact توکن، متن امن UTF-8؛ API واقعی NOT TESTED/BLOCKED |
+| هشدارهای فایل‌سیستم | `TemplatesAndMediaTest.php` + `test-media.php` + `CompatibilityTargetsTest.php` | PASS؛ هشدار/DEPRECATION فعلی PHP/وردپرس محلی دیده نشد؛ افزونه‌های شخص ثالث و PHP/WordPress قدیمی‌تر NOT TESTED |
+
+### محدودیت‌های فاز ۷ (صادقانه)
+
+- اجرای واقعی روی حداقل نسخه‌های PHP 8.0، WordPress 6.0 و WooCommerce 8.0 و همچنین WooCommerce 9.x **NOT TESTED** است؛ فقط تحلیل ایستا/Parser PHP 8.0 و اجرای محلی PHP 8.5.13/WP 7.2/WC 11.3.2 انجام شد.
+- ارسال واقعی تلگرام/بله، Rate Limit واقعی، SMTP واقعی، Checkout/پرداخت واقعی و هشدارهای افزونه‌های شخص ثالث **NOT TESTED/BLOCKED** است.
+- صفحه سفارش‌ها با فیلتر منبع حداکثر ۱۰۰۰ سفارش اخیر را در ۱۰ صفحه اسکن می‌کند؛ داده واقعی بیش از این سقف و عملکرد آن روی حجم بالا NOT TESTED است.
+- مهاجرت HPOS↔Legacy، Uninstall روی Production، مرورگرهای غیر Chromium، دسترس‌پذیری کامل و اجرای واقعی GitHub Actions **NOT TESTED** است.
+
+
 ## به‌روزرسانی فاز ۵ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.12.0)
 
 فاز ۵ ساختار تست را استاندارد کرد: PHPUnit واحد و یکپارچه با `wp-phpunit/wp-phpunit` در کنار مجموعه‌های قدیمی بدون وابستگی و WP-CLI اضافه شد، PHPStan سطح ۵ و PHPCS با مجموعه متمرکز فعال شد، CI کامل (`lint + analyse + unit + integration + build`) اضافه شد و بسته Runtime قطعی با checksum ساخته می‌شود. بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.
