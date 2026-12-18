@@ -62,11 +62,15 @@ final class OSH_Tracking
         if (is_admin() || wp_doing_ajax()) {
             return;
         }
-        $channel = isset($_GET['osh_channel']) ? sanitize_key(wp_unslash((string) $_GET['osh_channel'])) : '';
+        $channel = isset($_GET['osh_channel']) && is_scalar($_GET['osh_channel'])
+            ? sanitize_key(wp_unslash((string) $_GET['osh_channel']))
+            : '';
         if (!in_array($channel, self::channels(), true)) {
             return;
         }
-        $campaign = isset($_GET['osh_campaign']) ? absint($_GET['osh_campaign']) : 0;
+        $campaign = isset($_GET['osh_campaign']) && is_scalar($_GET['osh_campaign'])
+            ? absint(wp_unslash((string) $_GET['osh_campaign']))
+            : 0;
         if (function_exists('WC') && WC()->session) {
             WC()->session->set(self::SESSION_KEY, $channel);
             if ($campaign > 0) {
@@ -86,7 +90,7 @@ final class OSH_Tracking
         if (function_exists('WC') && WC()->session) {
             $channel = (string) WC()->session->get(self::SESSION_KEY, '');
         }
-        if ($channel === '' && isset($_COOKIE[self::COOKIE])) {
+        if ($channel === '' && isset($_COOKIE[self::COOKIE]) && is_scalar($_COOKIE[self::COOKIE])) {
             $channel = sanitize_key(wp_unslash((string) $_COOKIE[self::COOKIE]));
         }
         return in_array($channel, self::channels(), true) ? $channel : '';
@@ -98,8 +102,8 @@ final class OSH_Tracking
         if (function_exists('WC') && WC()->session) {
             $campaign = (int) WC()->session->get(self::CAMPAIGN_SESSION_KEY, 0);
         }
-        if ($campaign < 1 && isset($_COOKIE[self::CAMPAIGN_COOKIE])) {
-            $campaign = absint($_COOKIE[self::CAMPAIGN_COOKIE]);
+        if ($campaign < 1 && isset($_COOKIE[self::CAMPAIGN_COOKIE]) && is_scalar($_COOKIE[self::CAMPAIGN_COOKIE])) {
+            $campaign = absint(wp_unslash((string) $_COOKIE[self::CAMPAIGN_COOKIE]));
         }
         return $campaign > 0 ? $campaign : 0;
     }

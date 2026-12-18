@@ -547,6 +547,137 @@ final class OSH_Plugin
         return $wpdb->prefix . 'osh_' . $name;
     }
 
+    /** Reads a scalar request value with WordPress slashes removed; array-shaped input never leaks through. */
+    private static function scalarInput(array $source, string $key, string $default = ''): string
+    {
+        if (!array_key_exists($key, $source) || !is_scalar($source[$key])) {
+            return $default;
+        }
+        return (string) wp_unslash((string) $source[$key]);
+    }
+
+    private static function arrayInput(array $source, string $key): array
+    {
+        return array_key_exists($key, $source) && is_array($source[$key]) ? $source[$key] : [];
+    }
+
+    private static function hasInput(array $source, string $key): bool
+    {
+        return array_key_exists($key, $source) && is_scalar($source[$key]);
+    }
+
+    private static function getInput(string $key, string $default = ''): string
+    {
+        return self::scalarInput($_GET, $key, $default);
+    }
+
+    private static function postInput(string $key, string $default = ''): string
+    {
+        return self::scalarInput($_POST, $key, $default);
+    }
+
+    private static function getText(string $key, string $default = ''): string
+    {
+        return sanitize_text_field(self::getInput($key, $default));
+    }
+
+    private static function postText(string $key, string $default = ''): string
+    {
+        return sanitize_text_field(self::postInput($key, $default));
+    }
+
+    private static function getKey(string $key, string $default = ''): string
+    {
+        return sanitize_key(self::getInput($key, $default));
+    }
+
+    private static function postKey(string $key, string $default = ''): string
+    {
+        return sanitize_key(self::postInput($key, $default));
+    }
+
+    private static function getInt(string $key, int $default = 0): int
+    {
+        return (int) self::getInput($key, (string) $default);
+    }
+
+    private static function postInt(string $key, int $default = 0): int
+    {
+        return (int) self::postInput($key, (string) $default);
+    }
+
+    /** Rejects array-shaped numeric input instead of silently substituting a valid default. */
+    private static function postFiniteNumber(string $key, float $default = 0.0): ?float
+    {
+        if (!array_key_exists($key, $_POST)) {
+            return is_finite($default) ? $default : null;
+        }
+        return self::parseFiniteNumber(self::postInput($key));
+    }
+
+    private static function getAbsint(string $key, int $default = 0): int
+    {
+        return absint(self::getInput($key, (string) $default));
+    }
+
+    private static function postAbsint(string $key, int $default = 0): int
+    {
+        return absint(self::postInput($key, (string) $default));
+    }
+
+    private static function postArray(string $key): array
+    {
+        return self::arrayInput($_POST, $key);
+    }
+
+    private static function postHas(string $key): bool
+    {
+        return self::hasInput($_POST, $key);
+    }
+
+    private static function postBool(string $key): bool
+    {
+        return (bool) self::postInput($key);
+    }
+
+    private static function hasUpload(string $field): bool
+    {
+        $files = $_FILES;
+        if (!isset($files[$field]) || !is_array($files[$field])) {
+            return false;
+        }
+        $upload = wp_unslash($files[$field]);
+        $error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
+        if (!is_scalar($error)) {
+            return true;
+        }
+        return (int) $error !== UPLOAD_ERR_NO_FILE;
+    }
+
+    /** @return int[] */
+    private static function postIdList(string $key): array
+    {
+        $ids = [];
+        foreach (self::postArray($key) as $raw) {
+            if (is_scalar($raw)) {
+                $ids[] = (int) $raw;
+            }
+        }
+        return $ids;
+    }
+
+    /** @return string[] */
+    private static function postKeyList(string $key): array
+    {
+        $keys = [];
+        foreach (self::postArray($key) as $raw) {
+            if (is_scalar($raw)) {
+                $keys[] = sanitize_key((string) $raw);
+            }
+        }
+        return $keys;
+    }
+
     public static function audit(string $action, string $objectType = '', int $objectId = 0, array $details = []): void
     {
         global $wpdb;
@@ -654,7 +785,7 @@ final class OSH_Plugin
     public static function saveGeneral(): void
     {
         self::guard('osh_nonce', 'osh_save_general');
-        update_option('osh_delete_data_on_uninstall', isset($_POST['delete_data']) ? 'yes' : 'no', false);
+        update_option('osh_delete_data_on_uninstall', self::postHas('delete_data') ? 'yes' : 'no', false);
         self::audit('general_saved', 'settings', 0, ['delete_data_on_uninstall' => get_option('osh_delete_data_on_uninstall')]);
         self::redirect('osh-settings', 'تنظیمات عمومی ذخیره شد.');
     }
@@ -799,7 +930,7 @@ final class OSH_Plugin
 
     public static function menuParent($parentFile)
     {
-        $page = sanitize_key(wp_unslash($_GET['page'] ?? ''));
+        $page = self::getKey('page');
         foreach (self::navGroups() as $group) {
             if (isset($group['pages'][$page])) {
                 return 'omniseller-hub';
@@ -810,7 +941,7 @@ final class OSH_Plugin
 
     public static function menuSubmenu($submenuFile)
     {
-        $page = sanitize_key(wp_unslash($_GET['page'] ?? ''));
+        $page = self::getKey('page');
         foreach (self::navGroups() as $group) {
             if (isset($group['pages'][$page])) {
                 return (string) array_key_first($group['pages']);
@@ -868,11 +999,13 @@ final class OSH_Plugin
 
     public static function notice(): void
     {
-        if (empty($_GET['osh_notice'])) {
+        $rawNotice = self::getInput('osh_notice');
+        if ($rawNotice === '') {
             return;
         }
-        $type = ($_GET['osh_type'] ?? 'success') === 'error' ? 'error' : 'success';
-        printf('<div class="osh-notice %s">%s</div>', esc_attr($type), esc_html(rawurldecode((string) $_GET['osh_notice'])));
+        $type = self::getInput('osh_type', 'success') === 'error' ? 'error' : 'success';
+        $notice = sanitize_text_field(rawurldecode($rawNotice));
+        printf('<div class="osh-notice %s">%s</div>', esc_attr($type), esc_html($notice));
     }
 
     public static function shell(string $title, string $subtitle, callable $render): void
@@ -881,7 +1014,7 @@ final class OSH_Plugin
             wp_die('دسترسی مجاز نیست.', 403);
         }
         $groups = self::navGroups();
-        $current = sanitize_key(wp_unslash($_GET['page'] ?? 'omniseller-hub'));
+        $current = self::getKey('page', 'omniseller-hub');
         $groupKey = '';
         foreach ($groups as $key => $group) {
             if (isset($group['pages'][$current])) {
@@ -1068,7 +1201,7 @@ final class OSH_Plugin
                 echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
                 return;
             }
-            if (!empty($_GET['product_id'])) {
+            if (self::getInput('product_id') !== '' && self::getInput('product_id') !== '0') {
                 wp_enqueue_media();
             }
             $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true]);
@@ -1114,7 +1247,7 @@ final class OSH_Plugin
             <?php endif; ?>
 
             <?php
-            $workspaceId = (int) ($_GET['product_id'] ?? 0);
+            $workspaceId = self::getInt('product_id', 0);
             if ($workspaceId) :
                 $workspaceProduct = wc_get_product($workspaceId);
                 if (!$workspaceProduct) : ?>
@@ -1184,11 +1317,11 @@ final class OSH_Plugin
             ?>
 
             <?php
-            $catalogQ = sanitize_text_field(wp_unslash($_GET['catalog_q'] ?? ''));
-            $catalogCat = (int) ($_GET['catalog_cat'] ?? 0);
-            $catalogStock = sanitize_key(wp_unslash($_GET['catalog_stock'] ?? ''));
-            $catalogType = sanitize_key(wp_unslash($_GET['catalog_type'] ?? ''));
-            $catalogPage = max(1, (int) ($_GET['catalog_page'] ?? 1));
+            $catalogQ = self::getText('catalog_q');
+            $catalogCat = self::getInt('catalog_cat', 0);
+            $catalogStock = self::getKey('catalog_stock');
+            $catalogType = self::getKey('catalog_type');
+            $catalogPage = max(1, self::getInt('catalog_page', 1));
             $catalogArgs = ['limit' => 20, 'page' => $catalogPage, 'return' => 'objects', 'status' => 'publish', 'paginate' => true, 'orderby' => 'ID', 'order' => 'DESC'];
             if ($catalogQ !== '') {
                 $catalogArgs['s'] = $catalogQ;
@@ -1420,7 +1553,7 @@ final class OSH_Plugin
     public static function saveProductMedia(): void
     {
         self::guard('osh_nonce', 'osh_save_product_media');
-        $productId = absint($_POST['product_id'] ?? 0);
+        $productId = self::postAbsint('product_id', 0);
         $product = wc_get_product($productId);
         if (!$product) {
             self::redirect('osh-pricing', 'محصول پیدا نشد.', 'error');
@@ -1431,13 +1564,12 @@ final class OSH_Plugin
         $uploadedIds = [];
 
         // ---- plan photo (no product change yet) ----
-        if (!empty($_POST['remove_photo'])) {
+        if (self::postBool('remove_photo')) {
             if ((int) $product->get_image_id() > 0) {
                 $photoPlan = ['action' => 'removed', 'id' => 0];
             }
         } else {
-            $uploadedPhoto = isset($_FILES['photo_upload']) && is_array($_FILES['photo_upload'])
-                && (int) ($_FILES['photo_upload']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            $uploadedPhoto = self::hasUpload('photo_upload');
             $newPhotoId = 0;
             if ($uploadedPhoto) {
                 if (!current_user_can('upload_files')) {
@@ -1452,7 +1584,7 @@ final class OSH_Plugin
                     }
                 }
             } else {
-                $picked = absint($_POST['photo_id'] ?? 0);
+                $picked = self::postAbsint('photo_id', 0);
                 if ($picked > 0 && $picked !== (int) $product->get_image_id()) {
                     $newPhotoId = $picked;
                 }
@@ -1470,14 +1602,13 @@ final class OSH_Plugin
         // ---- plan video (no meta change yet) ----
         $existingUrl = trim((string) get_post_meta($productId, OSH_Media::META_VIDEO_URL, true));
         $existingId = (int) get_post_meta($productId, OSH_Media::META_VIDEO_ID, true);
-        if (!empty($_POST['remove_video'])) {
+        if (self::postBool('remove_video')) {
             if ($existingUrl !== '' || $existingId > 0) {
                 $videoPlan = ['action' => 'removed', 'id' => 0, 'url' => ''];
             }
         } else {
-            $uploadedVideo = isset($_FILES['video_upload']) && is_array($_FILES['video_upload'])
-                && (int) ($_FILES['video_upload']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-            $urlInput = trim((string) wp_unslash($_POST['video_url'] ?? ''));
+            $uploadedVideo = self::hasUpload('video_upload');
+            $urlInput = trim(self::postInput('video_url'));
             if ($uploadedVideo) {
                 if (!current_user_can('upload_files')) {
                     $errors[] = 'اجازه بارگذاری فایل در کتابخانه رسانه را نداری.';
@@ -1499,7 +1630,7 @@ final class OSH_Plugin
                     $videoPlan = ['action' => 'updated', 'id' => 0, 'url' => (string) $checked['url']];
                 }
             } elseif ($urlInput === '' || $urlInput === $existingUrl) {
-                $picked = absint($_POST['video_id'] ?? 0);
+                $picked = self::postAbsint('video_id', 0);
                 if ($picked > 0 && $picked !== $existingId) {
                     $check = OSH_Media::videoAttachment($picked);
                     if (empty($check['ok'])) {
@@ -1604,8 +1735,8 @@ final class OSH_Plugin
         if (!self::wooActive()) {
             wp_send_json_success(['products' => []]);
         }
-        $term = sanitize_text_field(wp_unslash($_GET['term'] ?? ''));
-        $status = sanitize_key(wp_unslash($_GET['status'] ?? 'publish'));
+        $term = self::getText('term');
+        $status = self::getKey('status', 'publish');
         $statuses = $status === 'any' ? ['publish', 'draft', 'private'] : ['publish'];
         $limit = max(1, min(50, (int) apply_filters('osh_admin_picker_search_limit', 30)));
         $result = wc_get_products([
@@ -1633,7 +1764,7 @@ final class OSH_Plugin
                 echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
                 return;
             }
-            $warehouse = sanitize_key(wp_unslash($_GET['warehouse'] ?? ''));
+            $warehouse = self::getKey('warehouse');
             $rows = $warehouse
                 ? $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::table('inventory') . ' WHERE warehouse = %s ORDER BY updated_at DESC LIMIT 50', $warehouse))
                 : $wpdb->get_results('SELECT * FROM ' . self::table('inventory') . ' ORDER BY updated_at DESC LIMIT 50');
@@ -1752,11 +1883,11 @@ final class OSH_Plugin
             $holdMismatchCount = (int) $wpdb->get_var("SELECT COUNT(*) {$holdJoin}");
             $holdMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.warehouse, i.reserved, COALESCE(r.qty, 0) holds {$holdJoin} LIMIT 10");
 
-            $opKind = sanitize_key(wp_unslash($_GET['op_kind'] ?? ''));
-            $opStatus = sanitize_key(wp_unslash($_GET['op_status'] ?? ''));
-            $opActor = (int) ($_GET['op_actor'] ?? 0);
-            $opCorrelation = sanitize_text_field(wp_unslash($_GET['op_correlation'] ?? ''));
-            $opPage = max(1, (int) ($_GET['op_page'] ?? 1));
+            $opKind = self::getKey('op_kind');
+            $opStatus = self::getKey('op_status');
+            $opActor = self::getInt('op_actor', 0);
+            $opCorrelation = self::getText('op_correlation');
+            $opPage = max(1, self::getInt('op_page', 1));
             $operations = OSH_Operations::list(['kind' => $opKind, 'status' => $opStatus, 'actor' => $opActor, 'correlation' => $opCorrelation], 20, $opPage);
             $actorOptions = OSH_Operations::actors();
 
@@ -1957,8 +2088,8 @@ final class OSH_Plugin
                 echo '<div class="osh-panel">برای این بخش ووکامرس لازم است.</div>';
                 return;
             }
-            $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
-            $source = sanitize_key(wp_unslash($_GET['source'] ?? ''));
+            $status = self::getKey('status');
+            $source = self::getKey('source');
             $args = ['limit' => 30, 'orderby' => 'date', 'order' => 'DESC', 'paginate' => true];
             if ($status !== '') {
                 $args['status'] = $status;
@@ -2287,7 +2418,7 @@ final class OSH_Plugin
 
     public static function pageTemplates(): void
     {
-        $editId = isset($_GET['edit']) ? absint($_GET['edit']) : 0;
+        $editId = self::getAbsint('edit');
         $editing = $editId > 0 ? OSH_Templates::get($editId) : null;
         $defaults = OSH_Templates::defaults();
         $body = $editing ? (string) $editing->body : ($defaults['standard']['body'] ?? '');
@@ -2399,15 +2530,15 @@ final class OSH_Plugin
     public static function saveTemplateHandler(): void
     {
         self::guard('osh_nonce', 'osh_save_template');
-        $id = absint($_POST['id'] ?? 0);
-        $name = sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? '')));
-        $body = OSH_Templates::sanitizeBody((string) ($_POST['body'] ?? ''));
-        $channel = sanitize_key((string) ($_POST['channel_key'] ?? ''));
+        $id = self::postAbsint('id', 0);
+        $name = self::postText('name');
+        $body = OSH_Templates::sanitizeBody(self::postInput('body'));
+        $channel = self::postKey('channel_key', '');
         if (!in_array($channel, ['', 'telegram', 'bale'], true)) {
             self::redirect('osh-templates', 'محدوده کانال نامعتبر است.', 'error', $id ? ['edit' => $id] : []);
         }
-        if (($_POST['phase'] ?? 'save') === 'preview') {
-            self::storeTemplatePreview($id, $name, $body, absint($_POST['product_id'] ?? 0), sanitize_key((string) ($_POST['preview_channel'] ?? 'telegram')));
+        if (self::postInput('phase', 'save') === 'preview') {
+            self::storeTemplatePreview($id, $name, $body, self::postAbsint('product_id', 0), self::postKey('preview_channel', 'telegram'));
         }
         $existing = $id > 0 ? OSH_Templates::get($id) : null;
         $result = OSH_Templates::save([
@@ -2415,7 +2546,7 @@ final class OSH_Plugin
             'name' => $name,
             'channel_key' => $existing && (int) $existing->is_system === 1 ? '' : $channel,
             'body' => $body,
-            'is_active' => !empty($_POST['is_active']),
+            'is_active' => self::postBool('is_active'),
         ]);
         if (empty($result['ok'])) {
             self::redirect('osh-templates', (string) ($result['error'] ?? 'ذخیره قالب ناموفق بود.'), 'error', $id ? ['edit' => $id] : []);
@@ -2430,11 +2561,11 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_preview_template');
         self::storeTemplatePreview(
-            absint($_POST['id'] ?? 0),
-            sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? ''))),
-            OSH_Templates::sanitizeBody((string) ($_POST['body'] ?? '')),
-            absint($_POST['product_id'] ?? 0),
-            sanitize_key((string) ($_POST['preview_channel'] ?? 'telegram'))
+            self::postAbsint('id', 0),
+            self::postText('name'),
+            OSH_Templates::sanitizeBody(self::postInput('body')),
+            self::postAbsint('product_id', 0),
+            self::postKey('preview_channel', 'telegram')
         );
     }
 
@@ -2472,7 +2603,7 @@ final class OSH_Plugin
     public static function deleteTemplateHandler(): void
     {
         self::guard('osh_nonce', 'osh_delete_template');
-        $id = absint($_POST['id'] ?? 0);
+        $id = self::postAbsint('id', 0);
         $result = OSH_Templates::delete($id);
         if (empty($result['ok'])) {
             self::redirect('osh-templates', (string) ($result['error'] ?? 'حذف قالب ناموفق بود.'), 'error');
@@ -2484,7 +2615,7 @@ final class OSH_Plugin
     public static function duplicateTemplateHandler(): void
     {
         self::guard('osh_nonce', 'osh_duplicate_template');
-        $id = absint($_POST['id'] ?? 0);
+        $id = self::postAbsint('id', 0);
         $result = OSH_Templates::duplicate($id);
         if (empty($result['ok'])) {
             self::redirect('osh-templates', (string) ($result['error'] ?? 'کپی قالب ناموفق بود.'), 'error');
@@ -2496,8 +2627,8 @@ final class OSH_Plugin
     public static function setTemplateDefaultHandler(): void
     {
         self::guard('osh_nonce', 'osh_set_template_default');
-        $id = absint($_POST['id'] ?? 0);
-        $channel = sanitize_key((string) ($_POST['channel'] ?? ''));
+        $id = self::postAbsint('id', 0);
+        $channel = self::postKey('channel', '');
         $result = OSH_Templates::setDefault($id, $channel);
         if (empty($result['ok'])) {
             self::redirect('osh-templates', (string) ($result['error'] ?? 'تعیین قالب پیش‌فرض ناموفق بود.'), 'error');
@@ -2517,7 +2648,7 @@ final class OSH_Plugin
     public static function saveTemplateSettings(): void
     {
         self::guard('osh_nonce', 'osh_save_template_settings');
-        $cta = sanitize_text_field(wp_unslash((string) ($_POST['cta'] ?? '')));
+        $cta = self::postText('cta');
         update_option('osh_template_cta', $cta !== '' ? $cta : 'برای مشاهده جزئیات و ثبت سفارش، وارد سایت شوید:', false);
         self::audit('template_settings_saved', 'template', 0);
         self::redirect('osh-templates', 'متن دعوت به خرید ذخیره شد.');
@@ -2829,7 +2960,7 @@ final class OSH_Plugin
     public static function retryJobHandler(): void
     {
         self::guard('osh_nonce', 'osh_retry_job');
-        $id = (int) ($_POST['job_id'] ?? 0);
+        $id = self::postInt('job_id', 0);
         $result = self::retryJob($id);
         self::audit('job_retried', 'job', $id, $result);
         self::redirect('osh-reports', empty($result['ok']) ? $result['error'] : 'ارسال برای تلاش مجدد در صف قرار گرفت.', empty($result['ok']) ? 'error' : 'success');
@@ -2878,10 +3009,10 @@ final class OSH_Plugin
     public static function reconcileJobHandler(): void
     {
         self::guard('osh_nonce', 'osh_reconcile_job');
-        $id = (int) ($_POST['job_id'] ?? 0);
-        $outcome = ($_POST['outcome'] ?? '') === 'sent' ? 'sent' : 'not_sent';
-        $remoteId = sanitize_text_field(wp_unslash($_POST['remote_id'] ?? ''));
-        $note = sanitize_text_field(wp_unslash($_POST['note'] ?? ''));
+        $id = self::postInt('job_id', 0);
+        $outcome = self::postInput('outcome') === 'sent' ? 'sent' : 'not_sent';
+        $remoteId = self::postText('remote_id');
+        $note = self::postText('note');
         $result = self::reconcileJob($id, $outcome, $remoteId, $note);
         self::redirect('osh-sync', empty($result['ok']) ? ($result['error'] ?? 'تطبیق ناموفق بود.') : 'نتیجه ارسال تطبیق داده شد.', empty($result['ok']) ? 'error' : 'success');
     }
@@ -3743,11 +3874,11 @@ final class OSH_Plugin
     private static function previewMessaging(string $key): void
     {
         self::guard('osh_nonce', 'osh_preview_' . $key);
-        $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
+        $product = wc_get_product(self::postInt('product_id', 0));
         if (!$product) {
             self::redirect('osh-channels', 'محصول انتخاب‌شده پیدا نشد.', 'error');
         }
-        $templateId = absint($_POST['template_id'] ?? 0);
+        $templateId = self::postAbsint('template_id', 0);
         $render = OSH_Templates::renderForProduct($product, $key, $templateId);
         $checks = self::readiness($product->get_id(), $key);
         $ready = !empty($render['ok']);
@@ -3795,12 +3926,12 @@ final class OSH_Plugin
         self::guard('osh_nonce', 'osh_save_' . $key);
         $existing = self::channel($key);
         $settings = $existing ? (json_decode((string) $existing->settings, true) ?: []) : [];
-        $token = sanitize_text_field(wp_unslash($_POST['token'] ?? ''));
+        $token = self::postText('token');
         if ($token !== '') {
             $settings['token'] = self::encrypt($token);
         }
-        $settings['chat_id'] = sanitize_text_field(wp_unslash($_POST['chat_id'] ?? ''));
-        $stockAction = sanitize_key((string) ($_POST['stock_action'] ?? 'update'));
+        $settings['chat_id'] = self::postText('chat_id');
+        $stockAction = self::postKey('stock_action', 'update');
         $settings['stock_action'] = in_array($stockAction, ['update', 'unpublish'], true) ? $stockAction : 'update';
         // A changed token or destination invalidates earlier verification proof.
         delete_option('osh_' . $key . '_verification');
@@ -3951,15 +4082,15 @@ final class OSH_Plugin
         $connector = OSH_Connector_Registry::get($key);
         $label = $connector ? $connector->label() : $key;
         $status = $connector ? $connector->status() : ['configured' => false];
-        $product = wc_get_product((int) ($_POST['product_id'] ?? 0));
+        $product = wc_get_product(self::postInt('product_id', 0));
         if (empty($status['configured'])) {
             self::redirect('osh-channels', 'توکن یا کانال مقصد ' . $label . ' تنظیم نشده است (غیرفعال).', 'error');
         }
         if (!$product) {
             self::redirect('osh-channels', 'محصولی برای انتشار پیدا نشد.', 'error');
         }
-        $templateId = absint($_POST['template_id'] ?? 0);
-        $caption = OSH_Templates::sanitizeBody((string) ($_POST['caption'] ?? ''));
+        $templateId = self::postAbsint('template_id', 0);
+        $caption = OSH_Templates::sanitizeBody(self::postInput('caption'));
         if ($caption !== '' && !preg_match('#https?://#iu', $caption)) {
             self::redirect('osh-channels', 'متن نهایی لینک خرید ندارد؛ انتشار متوقف شد.', 'error');
         }
@@ -3973,15 +4104,15 @@ final class OSH_Plugin
                 self::redirect('osh-channels', 'انتشار انجام نشد: ' . (string) ($rendered['error'] ?? 'متن نهایی معتبر نیست.'), 'error');
             }
         }
-        if (!empty($_POST['save_override']) && $caption !== '') {
+        if (self::postBool('save_override') && $caption !== '') {
             update_post_meta($product->get_id(), '_osh_caption_' . $key, $caption);
-        } elseif (isset($_POST['save_override'])) {
+        } elseif (self::postHas('save_override')) {
             // Unchecked means "this text is for this send only"; revert to the template.
             delete_post_meta($product->get_id(), '_osh_caption_' . $key);
         }
         if ($templateId > 0) {
             update_post_meta($product->get_id(), '_osh_template_' . $key, $templateId);
-        } elseif (isset($_POST['template_id'])) {
+        } elseif (self::postHas('template_id')) {
             delete_post_meta($product->get_id(), '_osh_template_' . $key);
         }
         $payload = ['product_id' => $product->get_id(), 'template_id' => $templateId];
@@ -4000,15 +4131,16 @@ final class OSH_Plugin
         if (!self::wooActive()) {
             self::redirect('osh-pricing', 'ووکامرس فعال نیست.', 'error');
         }
-        $mode = ($_POST['mode'] ?? 'percent') === 'fixed' ? 'fixed' : (($_POST['mode'] ?? '') === 'set' ? 'set' : 'percent');
-        $amountValue = self::parseFiniteNumber($_POST['amount'] ?? 0);
+        $modeRaw = self::postInput('mode', 'percent');
+        $mode = $modeRaw === 'fixed' ? 'fixed' : ($modeRaw === 'set' ? 'set' : 'percent');
+        $amountValue = self::postFiniteNumber('amount');
         if ($amountValue === null) {
             self::redirect('osh-pricing', 'مقدار تغییر قیمت نامعتبر است.', 'error');
         }
         $amount = $mode === 'percent' ? max(-95, min(500, $amountValue)) : max(-1.0e12, min(1.0e12, $amountValue));
-        $round = max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000)));
-        $category = (int) ($_POST['category'] ?? 0);
-        $selected = array_values(array_unique(array_map('intval', (array) ($_POST['products'] ?? []))));
+        $round = max(1, min(1_000_000, self::postInt('round', 1000)));
+        $category = self::postInt('category', 0);
+        $selected = array_values(array_unique(self::postIdList('products')));
         if ($selected) {
             // Selected products win over the category so the single form stays predictable.
             $category = 0;
@@ -4017,7 +4149,7 @@ final class OSH_Plugin
         if (!$categoryCheck['ok']) {
             self::redirect('osh-pricing', $categoryCheck['error'], 'error');
         }
-        $phase = ($_POST['phase'] ?? 'preview') === 'apply' ? 'apply' : 'preview';
+        $phase = self::postInput('phase', 'preview') === 'apply' ? 'apply' : 'preview';
         $options = ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'productIds' => $selected];
         $signature = md5((string) wp_json_encode(['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'products' => $selected]));
 
@@ -4223,7 +4355,7 @@ final class OSH_Plugin
     public static function batchRetryHandler(): void
     {
         self::guard('osh_nonce', 'osh_batch_retry');
-        $id = sanitize_text_field(wp_unslash($_POST['batch_id'] ?? ''));
+        $id = self::postText('batch_id');
         $result = OSH_Batches::retryFailed($id);
         self::audit('batch_retry', 'batch', 0, ['batch' => $id, 'result' => $result]);
         self::redirect('osh-pricing', empty($result['ok']) ? ($result['error'] ?? 'تلاش مجدد ناموفق بود.') : sprintf('%d مورد برای تلاش مجدد در صف قرار گرفت.', $result['retried']));
@@ -4232,8 +4364,8 @@ final class OSH_Plugin
     public static function batchAction(): void
     {
         self::guard('osh_nonce', 'osh_batch_action');
-        $id = sanitize_text_field(wp_unslash($_POST['batch_id'] ?? ''));
-        $mode = sanitize_key($_POST['mode'] ?? '');
+        $id = self::postText('batch_id');
+        $mode = self::postKey('mode');
         if (!OSH_Batches::get($id)) {
             self::redirect('osh-pricing', 'عملیات پیدا نشد.', 'error');
         }
@@ -4263,13 +4395,13 @@ final class OSH_Plugin
                 return;
             }
             $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true]);
-            $editId = (int) ($_GET['campaign_id'] ?? 0);
+            $editId = self::getInt('campaign_id', 0);
             $editing = $editId ? $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $editId)) : null;
             $editingProducts = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT product_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d', $editing->id))) : [];
             $editingChannels = $editing ? array_map('trim', explode(',', (string) $editing->channels)) : ['woocommerce'];
             $editingVariations = $editing ? array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT variation_id FROM ' . self::table('campaign_products') . ' WHERE campaign_id = %d AND variation_id > 0', $editing->id))) : [];
             $products = self::pickerProducts($editingProducts);
-            $campaignPage = max(1, (int) ($_GET['campaign_page'] ?? 1));
+            $campaignPage = max(1, self::getInt('campaign_page', 1));
             $campaignPageSize = max(1, min(200, (int) apply_filters('osh_campaign_list_page_size', 50)));
             $campaignTotal = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('campaigns'));
             $campaignPages = max(1, (int) ceil($campaignTotal / $campaignPageSize));
@@ -4392,7 +4524,7 @@ final class OSH_Plugin
             <?php endif; ?>
 
             <?php
-            $historyId = (int) ($_GET['history_id'] ?? 0);
+            $historyId = self::getInt('history_id', 0);
             if ($historyId) :
                 $historyCampaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $historyId));
                 $historyCampaignLike = $wpdb->esc_like('cmp_') . '%';
@@ -4512,26 +4644,26 @@ final class OSH_Plugin
         if (!self::wooActive()) {
             self::redirect('osh-campaigns', 'ووکامرس فعال نیست.', 'error');
         }
-        $id = (int) ($_POST['campaign_id'] ?? 0);
-        $amountValue = self::parseFiniteNumber($_POST['amount'] ?? 0);
+        $id = self::postInt('campaign_id', 0);
+        $amountValue = self::postFiniteNumber('amount');
         if ($amountValue === null) {
             self::redirect('osh-campaigns', 'مقدار تخفیف باید عددی متناهی باشد.', 'error');
         }
         $data = [
-            'name' => sanitize_text_field(wp_unslash($_POST['name'] ?? '')),
-            'description' => sanitize_text_field(wp_unslash($_POST['description'] ?? '')),
-            'start_at' => str_replace('T', ' ', sanitize_text_field(wp_unslash($_POST['start_at'] ?? ''))),
-            'end_at' => str_replace('T', ' ', sanitize_text_field(wp_unslash($_POST['end_at'] ?? ''))),
-            'type' => sanitize_key(wp_unslash($_POST['type'] ?? 'percent')),
+            'name' => self::postText('name'),
+            'description' => self::postText('description'),
+            'start_at' => str_replace('T', ' ', self::postText('start_at')),
+            'end_at' => str_replace('T', ' ', self::postText('end_at')),
+            'type' => self::postKey('type', 'percent'),
             'amount' => $amountValue,
-            'round_to' => max(1, min(1_000_000, (int) ($_POST['round_to'] ?? 1000))),
-            'channels' => implode(',', array_values(array_intersect(['woocommerce', 'telegram', 'bale'], array_map('sanitize_key', (array) ($_POST['channels'] ?? []))))),
-            'category_id' => (int) ($_POST['category'] ?? 0),
-            'show_label' => isset($_POST['show_label']) ? 1 : 0,
-            'show_strikethrough' => isset($_POST['show_strikethrough']) ? 1 : 0
+            'round_to' => max(1, min(1_000_000, self::postInt('round_to', 1000))),
+            'channels' => implode(',', array_values(array_intersect(['woocommerce', 'telegram', 'bale'], self::postKeyList('channels')))),
+            'category_id' => self::postInt('category'),
+            'show_label' => self::postHas('show_label') ? 1 : 0,
+            'show_strikethrough' => self::postHas('show_strikethrough') ? 1 : 0
         ];
         $productIds = [];
-        foreach ((array) ($_POST['products'] ?? []) as $rawProductId) {
+        foreach (self::postArray('products') as $rawProductId) {
             $productId = is_scalar($rawProductId) ? (int) $rawProductId : 0;
             if ($productId <= 0 || !wc_get_product($productId)) {
                 self::redirect('osh-campaigns', 'محصول انتخاب‌شده پیدا نشد.', 'error');
@@ -4539,7 +4671,7 @@ final class OSH_Plugin
             $productIds[] = $productId;
         }
         $productIds = array_values(array_unique($productIds));
-        $variationCheck = self::parseCampaignVariations($_POST['variations'] ?? []);
+        $variationCheck = self::parseCampaignVariations(self::postArray('variations'));
         if (!$variationCheck['ok']) {
             self::redirect('osh-campaigns', $variationCheck['error'], 'error');
         }
@@ -4580,7 +4712,7 @@ final class OSH_Plugin
             }
             $id = (int) $wpdb->insert_id;
         }
-        OSH_Campaigns::setOwnershipPolicy($id, isset($_POST['overwrite_owned']) ? 'overwrite' : 'skip');
+        OSH_Campaigns::setOwnershipPolicy($id, self::postHas('overwrite_owned') ? 'overwrite' : 'skip');
         if ($wpdb->delete(self::table('campaign_products'), ['campaign_id' => $id], ['%d']) === false) {
             self::redirect('osh-campaigns', 'به‌روزرسانی محصولات کمپین ناموفق بود.', 'error');
         }
@@ -4597,7 +4729,7 @@ final class OSH_Plugin
         OSH_Campaigns::flushTargetCache();
         self::audit('campaign_saved', 'campaign', $id, ['name' => $data['name'], 'products' => count($productIds), 'variations' => count($variationPairs), 'channels' => $data['channels']]);
         self::rescheduleCampaign($id);
-        if (($_POST['phase'] ?? 'save') === 'preview') {
+        if (self::postInput('phase', 'save') === 'preview') {
             $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
             set_transient('osh_campaign_preview_' . get_current_user_id(), ['campaign' => $campaign, 'rows' => OSH_Campaigns::preview($campaign)], 10 * MINUTE_IN_SECONDS);
             self::redirect('osh-campaigns', 'پیش‌نمایش آماده است.');
@@ -4673,7 +4805,7 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_apply_campaign');
         global $wpdb;
-        $id = (int) ($_POST['campaign_id'] ?? 0);
+        $id = self::postInt('campaign_id', 0);
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
         if (!$campaign) {
             self::redirect('osh-campaigns', 'کمپین پیدا نشد.', 'error');
@@ -4727,8 +4859,8 @@ final class OSH_Plugin
     public static function endCampaignHandler(): void
     {
         self::guard('osh_nonce', 'osh_end_campaign');
-        $id = (int) ($_POST['campaign_id'] ?? 0);
-        $status = ($_POST['mode'] ?? 'ended') === 'cancelled' ? 'cancelled' : 'ended';
+        $id = self::postInt('campaign_id', 0);
+        $status = self::postInput('mode', 'ended') === 'cancelled' ? 'cancelled' : 'ended';
         $result = OSH_Campaigns::end($id, $status);
         self::rescheduleCampaign($id);
         if (empty($result['ok'])) {
@@ -4742,7 +4874,7 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_delete_campaign');
         global $wpdb;
-        $id = (int) ($_POST['campaign_id'] ?? 0);
+        $id = self::postInt('campaign_id', 0);
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('campaigns') . ' WHERE id = %d', $id));
         if (!$campaign) {
             self::redirect('osh-campaigns', 'کمپین پیدا نشد.', 'error');
@@ -5008,10 +5140,10 @@ final class OSH_Plugin
         self::shell('تاریخچه قیمت', 'همه تغییرات قیمت، کانال‌ها و تنوع‌ها', function (): void {
             global $wpdb;
             $H = self::table('price_history');
-            $channel = sanitize_key(wp_unslash($_GET['channel'] ?? ''));
-            $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
-            $batch = sanitize_text_field(wp_unslash($_GET['batch'] ?? ''));
-            $paged = max(1, (int) ($_GET['paged'] ?? 1));
+            $channel = self::getKey('channel');
+            $status = self::getKey('status');
+            $batch = self::getText('batch');
+            $paged = max(1, self::getInt('paged', 1));
             $perPage = 40;
             $where = '1=1';
             $params = [];
@@ -5089,7 +5221,7 @@ final class OSH_Plugin
     public static function undoBatchHandler(): void
     {
         self::guard('osh_nonce', 'osh_undo_batch');
-        $batchId = sanitize_text_field(wp_unslash($_POST['batch_id'] ?? ''));
+        $batchId = self::postText('batch_id');
         if ($batchId === '') {
             self::redirect('osh-history', 'شناسه دسته نامعتبر است.', 'error');
         }
@@ -5323,6 +5455,9 @@ final class OSH_Plugin
     public static function reportFilters(array $input): array
     {
         $date = static function ($value): string {
+            if (!is_scalar($value)) {
+                return '';
+            }
             $value = sanitize_text_field(wp_unslash((string) $value));
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
                 return '';
@@ -5346,7 +5481,8 @@ final class OSH_Plugin
         if ($fromDate && $toDate && (int) $fromDate->diff($toDate)->days > 366) {
             $from = $toDate->modify('-366 days')->format('Y-m-d');
         }
-        $channel = sanitize_key((string) ($input['channel'] ?? ''));
+        $channelInput = $input['channel'] ?? '';
+        $channel = is_scalar($channelInput) ? sanitize_key(wp_unslash((string) $channelInput)) : '';
         return [$from, $to, $channel, $from . ' 00:00:00', $to . ' 23:59:59'];
     }
 
@@ -5415,17 +5551,18 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_save_channel_rule');
         global $wpdb;
-        $channel = sanitize_key(wp_unslash($_POST['channel'] ?? ''));
+        $channel = self::postKey('channel');
         if (!in_array($channel, ['telegram', 'bale', 'woocommerce'], true)) {
             self::redirect('osh-pricing', 'کانال نامعتبر است.', 'error');
         }
-        $mode = in_array($_POST['mode'] ?? '', ['percent', 'fixed', 'set'], true) ? $_POST['mode'] : 'percent';
-        $amountValue = self::parseFiniteNumber($_POST['amount'] ?? 0);
+        $modeRaw = self::postInput('mode');
+        $mode = in_array($modeRaw, ['percent', 'fixed', 'set'], true) ? $modeRaw : 'percent';
+        $amountValue = self::postFiniteNumber('amount');
         if ($amountValue === null) {
             self::redirect('osh-pricing', 'مقدار قاعده کانال نامعتبر است.', 'error');
         }
         $amount = $mode === 'percent' ? max(-95, min(500, $amountValue)) : max(-1.0e12, min(1.0e12, $amountValue));
-        $categoryId = (int) ($_POST['category'] ?? 0);
+        $categoryId = self::postInt('category', 0);
         if ($categoryId > 0) {
             $categoryCheck = self::validatePriceCategory($categoryId);
             if (!$categoryCheck['ok']) {
@@ -5434,7 +5571,7 @@ final class OSH_Plugin
         } elseif ($categoryId < 0) {
             self::redirect('osh-pricing', 'دسته‌بندی انتخاب‌شده نامعتبر است.', 'error');
         }
-        $productId = max(0, (int) ($_POST['product'] ?? 0));
+        $productId = max(0, self::postInt('product', 0));
         if ($productId > 0 && (!function_exists('wc_get_product') || !wc_get_product($productId))) {
             self::redirect('osh-pricing', 'محصول انتخاب‌شده پیدا نشد.', 'error');
         }
@@ -5442,10 +5579,10 @@ final class OSH_Plugin
             'channel_key' => $channel,
             'category_id' => $categoryId,
             'product_id' => $productId,
-            'priority' => max(0, min(1000, (int) ($_POST['priority'] ?? 10))),
+            'priority' => max(0, min(1000, self::postInt('priority', 10))),
             'mode' => $mode,
             'amount' => $amount,
-            'round_to' => max(1, min(1_000_000, (int) ($_POST['round'] ?? 1000))),
+            'round_to' => max(1, min(1_000_000, self::postInt('round', 1000))),
             'active' => 1,
             'created_at' => current_time('mysql')
         ]);
@@ -5460,7 +5597,7 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_delete_channel_rule');
         global $wpdb;
-        $id = (int) ($_POST['rule_id'] ?? 0);
+        $id = self::postInt('rule_id', 0);
         if ($id <= 0) {
             self::redirect('osh-pricing', 'قاعده کانال پیدا نشد.', 'error');
         }
@@ -5601,7 +5738,7 @@ final class OSH_Plugin
     public static function reconcileOrderHandler(): void
     {
         self::guard('osh_nonce', 'osh_reconcile_order');
-        $orderId = (int) ($_POST['order_id'] ?? 0);
+        $orderId = self::postInt('order_id', 0);
         $result = self::reconcileOrder($orderId);
         self::redirect(
             'osh-orders',
@@ -5615,8 +5752,8 @@ final class OSH_Plugin
     public static function updateOrder(): void
     {
         self::guard('osh_nonce', 'osh_update_order');
-        $order = wc_get_order((int) ($_POST['order_id'] ?? 0));
-        $status = sanitize_key(wp_unslash($_POST['status'] ?? ''));
+        $order = wc_get_order(self::postInt('order_id', 0));
+        $status = self::postKey('status');
         if (!$order || !array_key_exists('wc-' . $status, wc_get_order_statuses())) {
             self::redirect('osh-orders', 'سفارش یا وضعیت نامعتبر است.', 'error');
         }
@@ -5642,7 +5779,7 @@ final class OSH_Plugin
     public static function saveAutomationSchedule(): void
     {
         self::guard('osh_nonce', 'osh_save_automation_schedule');
-        $interval = sanitize_key(wp_unslash($_POST['interval'] ?? 'off'));
+        $interval = self::postKey('interval', 'off');
         if (!in_array($interval, ['off', 'hourly', 'twicedaily', 'daily'], true)) {
             $interval = 'off';
         }
@@ -5656,26 +5793,28 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_save_rule');
         global $wpdb;
-        $operator = in_array($_POST['operator'] ?? '', OSH_Automation::OPERATORS, true) ? $_POST['operator'] : 'lte';
-        $ruleAction = in_array($_POST['rule_action'] ?? '', OSH_Automation::ACTIONS, true) ? $_POST['rule_action'] : 'notify';
-        $channelKey = sanitize_key(wp_unslash($_POST['channel'] ?? ''));
+        $operatorInput = self::postInput('operator');
+        $operator = in_array($operatorInput, OSH_Automation::OPERATORS, true) ? $operatorInput : 'lte';
+        $actionInput = self::postInput('rule_action');
+        $ruleAction = in_array($actionInput, OSH_Automation::ACTIONS, true) ? $actionInput : 'notify';
+        $channelKey = self::postKey('channel');
         $validChannels = array_map(static fn ($row) => (string) $row->channel_key, OSH_Automation::channels());
         if (!in_array($channelKey, $validChannels, true)) {
             self::redirect('osh-automation', 'کانال هدف قاعده نامعتبر است.', 'error');
         }
-        $name = sanitize_text_field(wp_unslash($_POST['name'] ?? ''));
+        $name = self::postText('name');
         if (trim($name) === '') {
             self::redirect('osh-automation', 'نام قاعده لازم است.', 'error');
         }
-        $categoryId = (int) ($_POST['category'] ?? 0);
+        $categoryId = self::postInt('category', 0);
         if ($categoryId !== 0) {
             $categoryCheck = self::validatePriceCategory($categoryId);
             if (!$categoryCheck['ok']) {
                 self::redirect('osh-automation', $categoryCheck['error'], 'error');
             }
         }
-        $thresholdRaw = $_POST['threshold'] ?? '';
-        if (!is_scalar($thresholdRaw)) {
+        $thresholdRaw = self::postInput('threshold');
+        if ($thresholdRaw === '' || !self::postHas('threshold')) {
             self::redirect('osh-automation', 'مقدار شرط نامعتبر است.', 'error');
         }
         $thresholdText = trim((string) $thresholdRaw);
@@ -5704,7 +5843,7 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_delete_rule');
         global $wpdb;
-        $id = (int) ($_POST['rule_id'] ?? 0);
+        $id = self::postInt('rule_id', 0);
         if ($id <= 0) {
             self::redirect('osh-automation', 'قاعده پیدا نشد.', 'error');
         }
@@ -5725,7 +5864,7 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_toggle_rule');
         global $wpdb;
-        $id = (int) ($_POST['rule_id'] ?? 0);
+        $id = self::postInt('rule_id', 0);
         $rule = $id > 0 ? $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table('rules') . ' WHERE id = %d', $id)) : null;
         if (!$rule) {
             self::redirect('osh-automation', 'قاعده پیدا نشد.', 'error');
@@ -5809,11 +5948,11 @@ final class OSH_Plugin
     public static function adjustInventory(): void
     {
         self::guard('osh_nonce', 'osh_adjust_inventory');
-        $productId = (int) ($_POST['product_id'] ?? 0);
-        $variationId = (int) ($_POST['variation_id'] ?? 0);
-        $warehouse = sanitize_key(wp_unslash($_POST['warehouse'] ?? 'main')) ?: 'main';
-        $delta = (int) ($_POST['delta'] ?? 0);
-        $reason = sanitize_text_field(wp_unslash($_POST['reason'] ?? ''));
+        $productId = self::postInt('product_id', 0);
+        $variationId = self::postInt('variation_id', 0);
+        $warehouse = self::postKey('warehouse', 'main') ?: 'main';
+        $delta = self::postInt('delta', 0);
+        $reason = self::postText('reason');
         if (!$productId || !wc_get_product($productId)) {
             self::redirect('osh-inventory', 'محصول نامعتبر است.', 'error');
         }
@@ -5834,10 +5973,10 @@ final class OSH_Plugin
     {
         self::guard('osh_nonce', 'osh_set_allocation');
         $result = OSH_Allocations::set(
-            (int) ($_POST['product_id'] ?? 0),
-            (int) ($_POST['variation_id'] ?? 0),
-            sanitize_key(wp_unslash($_POST['channel'] ?? '')),
-            (int) ($_POST['allocated'] ?? 0)
+            self::postInt('product_id', 0),
+            self::postInt('variation_id', 0),
+            self::postKey('channel'),
+            self::postInt('allocated', 0)
         );
         self::redirect('osh-inventory', empty($result['ok']) ? ($result['error'] ?? 'ثبت سهم ناموفق بود.') : sprintf('سهم کانال: %d.', $result['allocated']), empty($result['ok']) ? 'error' : 'success');
     }
@@ -5845,7 +5984,7 @@ final class OSH_Plugin
     public static function deleteAllocationHandler(): void
     {
         self::guard('osh_nonce', 'osh_delete_allocation');
-        $removed = OSH_Allocations::remove((int) ($_POST['allocation_id'] ?? 0));
+        $removed = OSH_Allocations::remove(self::postInt('allocation_id', 0));
         self::redirect('osh-inventory', $removed ? 'سهم کانال حذف شد.' : 'سهم کانال پیدا نشد.', $removed ? 'success' : 'error');
     }
 

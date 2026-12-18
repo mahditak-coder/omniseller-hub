@@ -61,18 +61,26 @@ final class OSH_Orders
         if (!function_exists('wc_create_order')) {
             return ['ok' => false, 'error' => 'ووکامرس فعال نیست.'];
         }
-        $productId = (int) ($data['product_id'] ?? 0);
-        $variationId = (int) ($data['variation_id'] ?? 0);
+        $scalar = static function (string $key, string $default = '') use ($data): string {
+            if (!array_key_exists($key, $data) || !is_scalar($data[$key])) {
+                return $default;
+            }
+            return (string) $data[$key];
+        };
+        $productId = (int) $scalar('product_id', '0');
+        $variationId = (int) $scalar('variation_id', '0');
         $product = wc_get_product($variationId ?: $productId);
         if (!$product || ($variationId && (int) $product->get_parent_id() !== $productId)) {
             return ['ok' => false, 'error' => 'محصول یا Variation معتبر نیست.'];
         }
-        $qty = max(1, (int) ($data['qty'] ?? 1));
-        $source = array_key_exists((string) ($data['source'] ?? ''), self::SOURCES) ? (string) $data['source'] : 'phone';
-        $status = in_array($data['status'] ?? 'pending', ['pending', 'on-hold', 'processing', 'completed'], true) ? (string) $data['status'] : 'pending';
-        $customer = sanitize_text_field(wp_unslash((string) ($data['customer'] ?? '')));
-        $phone = sanitize_text_field(wp_unslash((string) ($data['phone'] ?? '')));
-        $note = sanitize_text_field(wp_unslash((string) ($data['note'] ?? '')));
+        $qty = max(1, (int) $scalar('qty', '1'));
+        $sourceInput = $scalar('source');
+        $source = array_key_exists($sourceInput, self::SOURCES) ? $sourceInput : 'phone';
+        $statusInput = $scalar('status', 'pending');
+        $status = in_array($statusInput, ['pending', 'on-hold', 'processing', 'completed'], true) ? $statusInput : 'pending';
+        $customer = sanitize_text_field(wp_unslash($scalar('customer')));
+        $phone = sanitize_text_field(wp_unslash($scalar('phone')));
+        $note = sanitize_text_field(wp_unslash($scalar('note')));
 
         $order = wc_create_order(['status' => 'pending']);
         if (is_wp_error($order)) {
