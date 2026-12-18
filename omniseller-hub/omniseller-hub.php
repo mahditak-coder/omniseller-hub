@@ -2095,10 +2095,39 @@ final class OSH_Plugin
                 $args['status'] = $status;
             }
             if ($source !== '' && isset(OSH_Orders::SOURCES[$source])) {
-                $args['meta_query'] = [['key' => '_osh_order_source', 'value' => $source, 'compare' => '=']];
+                // WooCommerce 9.2+ rejects meta_query on the legacy CPT order
+                // datastore, and older versions silently ignore it. Scan a
+                // bounded set of canonical orders instead so HPOS and legacy
+                // both filter by the stored order source through CRUD meta.
+                $matches = [];
+                $pageSize = 100;
+                $maxScanPages = 10;
+                for ($page = 1; $page <= $maxScanPages && count($matches) < 30; $page++) {
+                    $scanArgs = $args;
+                    $scanArgs['limit'] = $pageSize;
+                    $scanArgs['page'] = $page;
+                    $scan = wc_get_orders($scanArgs);
+                    $scanOrders = is_object($scan) && isset($scan->orders) && is_array($scan->orders) ? $scan->orders : [];
+                    foreach ($scanOrders as $scanOrder) {
+                        if ($scanOrder instanceof WC_Order && OSH_Orders::source($scanOrder) === $source) {
+                            $matches[] = $scanOrder;
+                            if (count($matches) >= 30) {
+                                break;
+                            }
+                        }
+                    }
+                    if (count($scanOrders) < $pageSize) {
+                        break;
+                    }
+                    if (isset($scan->max_num_pages) && $page >= (int) $scan->max_num_pages) {
+                        break;
+                    }
+                }
+                $result = (object) ['orders' => $matches, 'max_num_pages' => 1, 'total' => count($matches)];
+            } else {
+                $result = wc_get_orders($args);
             }
             $manualProducts = self::pickerProducts();
-            $result = wc_get_orders($args);
             $holdMap = [];
             if ($result->orders) {
                 $orderIds = array_map(static fn ($order) => (int) $order->get_id(), $result->orders);
