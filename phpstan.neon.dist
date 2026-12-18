@@ -5,6 +5,7 @@ parameters:
     bootstrapFiles:
         - tests/phpstan-bootstrap.php
     level: 5
+    phpVersion: 80000
     paths:
         - omniseller-hub
     excludePaths:
