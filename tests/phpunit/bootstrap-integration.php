@@ -101,6 +101,12 @@ tests_add_filter('muplugins_loaded', static function () use ($wcPluginFile, $plu
         require_once $wcPluginFile;
     }
     require_once $pluginFile;
+    // WooCommerce normally grants manage_woocommerce on activation; WP's test
+    // installer creates a fresh administrator role, so mirror that grant here.
+    $adminRole = get_role('administrator');
+    if ($adminRole && !$adminRole->has_cap(\OSH_Plugin::CAP)) {
+        $adminRole->add_cap(\OSH_Plugin::CAP);
+    }
 });
 
 require $testsDir . '/includes/bootstrap.php';
