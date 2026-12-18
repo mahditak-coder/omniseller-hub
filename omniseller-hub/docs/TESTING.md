@@ -61,7 +61,7 @@ PHPStan سطح ۵ با افزونه `szepeviktor/phpstan-wordpress` و stubها�
 composer test:unit
 ```
 
-هشت کلاس در `tests/phpunit/unit/`:
+هشت کلاس پیشین و کلاس بسته‌بندی/انتشار در `tests/phpunit/unit/`:
 
 - `PricingTest.php` — قیمت مؤثر، اولویت کمپین/کانال/پایه، specificity و tie-break قواعد.
 - `AutomationTest.php` — تصمیم قواعد و محاسبات مرتبط.
@@ -71,6 +71,7 @@ composer test:unit
 - `CompatibilityTargetsTest.php` — اهداف اعلام‌شده PHP 8.0/WordPress 6.0/WooCommerce 8.0، هدف PHP 8.0 در PHPStan و نبود فراخوانی‌های فایل‌سیستم با `@` در اعتبارسنجی رسانه.
 - `PerformanceMetadataTest.php` — سه وزن فونت Vazirmatn و نبود فایل Medium، صفات `loading="lazy" decoding="async"` تصاویر پیش‌نمایش و وجود ایندکس‌های عملکردی اسکیمای `1.13.0` در DDL/Upgrades.
 - `UiDesignSystemTest.php` — توکن‌های طراحی، حالت تیره، کامپوننت‌های خالی/لودینگ/خطا/موفقیت، قواعد RTL/ریسپانسیو/reduced-motion/forced-colors، نبود `style`/`onclick`/`onsubmit`/`<script>` inline در مارک‌آپ، قلاب‌های دسترس‌پذیری، `adminBodyClass` و رفتار موردانتظار `admin.js`.
+- `PackagingAndReleaseTest.php` (فاز ۱۰) — به‌روزبودن README حرفه‌ای و وجود بخش‌های الزامی/لینک‌های مستندات، یکسان بودن `LICENSE` در ریشه و افزونه و متن GPLv2، هم‌راستایی نسخه هدر/readme/changelog/`CHANGELOG.md` و اسکیما، اتصال `load_plugin_textdomain` و محتوای `languages/omniseller-hub.pot` و اجرای `bin/build-pot.php --check`، الزامات امنیتی اسکریپت ساخت (LICENSE/POT/حذف فایل‌های توسعه) و بررسی ساختار گردش‌کار `.github/workflows/release.yml`.
 
 این تست‌ها به WordPress یا دیتابیس نیاز ندارند و در زمان کوتاه اجرا می‌شوند.
 
@@ -246,14 +247,16 @@ node omniseller-hub/tests/browser/cdp-smoke.mjs http://127.0.0.1:8097
 composer build
 ```
 
-`bin/build-plugin.sh` ابتدا `test-release.php` را اجرا می‌کند تا نسخه هدر، `OSH_VERSION`، `readme.txt` و نسخه اسکیما هم‌راستا باشند، سپس فقط فایل‌های Runtime را در `build/omniseller-hub-<version>.zip` می‌سازد:
+`bin/build-plugin.sh` ابتدا `test-release.php` را اجرا می‌کند تا نسخه هدر، `OSH_VERSION`، `readme.txt`، changelog و نسخه اسکیما هم‌راستا باشند و سپس با `bin/build-pot.php --check` به‌روزبودن POT را بررسی می‌کند؛ آن‌گاه فقط فایل‌های Runtime را در `build/omniseller-hub-<version>.zip` می‌سازد:
 
-- `omniseller-hub.php`، `uninstall.php`، `readme.txt`
+- `omniseller-hub.php`، `uninstall.php`، `readme.txt`، `LICENSE`
 - `includes/`
 - `assets/`
-- `languages/` اگر موجود باشد
+- `languages/` (شامل `omniseller-hub.pot`)
 
-تست‌ها، مستندات، `vendor/`، فایل‌های توسعه و آرشیوهای قدیمی در بسته نیستند. ZIP با تاریخ ثابت و ترتیب مرتب ساخته می‌شود و اسکریپت یکتایی ترتیب، نبود فایل توسعه، سلامت آرشیو و checksum را بررسی می‌کند؛ فایل `build/omniseller-hub-<version>.zip.sha256` هم نوشته می‌شود. آرشیوهای تاریخی `dist/omniseller-hub-1.10.0.zip` و `dist/omniseller-hub-1.11.0.zip` خوانده یا بازنویسی نمی‌شوند.
+تست‌ها، مستندات (`*.md` داخل پوشه‌های Runtime هم حذف می‌شوند)، `vendor/`، `bin/`، فایل‌های توسعه و آرشیوهای قدیمی در بسته نیستند. ZIP با تاریخ ثابت و ترتیب مرتب ساخته می‌شود و اسکریپت یکتایی ترتیب، نبود فایل توسعه، سلامت آرشیو، وجود فایل‌های الزامی (از جمله `LICENSE` و `languages/omniseller-hub.pot`) و checksum را بررسی می‌کند؛ فایل `build/omniseller-hub-<version>.zip.sha256` هم نوشته می‌شود. آرشیوهای تاریخی `dist/omniseller-hub-1.10.0.zip` و `dist/omniseller-hub-1.11.0.zip` خوانده یا بازنویسی نمی‌شوند.
+
+POT با `composer pot` بازتولید و با `composer pot:check` بررسی می‌شود؛ دامنه متنی `omniseller-hub` است و رشته‌های منو/پوسته/راهنمای داخلی (۵۲ رشته) را پوشش می‌دهد. ترجمه کامل سایر رشته‌های تاریخی و `.po/.mo` همچنان وجود ندارد (جزئیات در `KNOWN_LIMITATIONS.md`).
 
 روش و اعداد بنچمارک Before/After فاز ۸ در `docs/PERFORMANCE.md` ثبت شده است؛ بنچمارک روی Fixture محلی است و جایگزین اندازه‌گیری Production نیست.
 
@@ -265,6 +268,8 @@ composer build
 - `integration` روی PHP 8.3 با MySQL 8: نصب WordPress + WooCommerce، فعال‌سازی HPOS و افزونه، اجرای تست‌های یکپارچه PHPUnit روی کتابخانه تست وردپرس، سپس ۳۰ مجموعه WP-CLI و در پایان تست مرورگر Chromium/CDP.
 
 Secrets در مخزن قرار نمی‌گیرد؛ اتصال دیتابیس CI عمومی و موقتی است. همه این مراحل روی `push` و Pull Request به `main` اجرا می‌شوند.
+
+فایل `.github/workflows/release.yml` (فاز ۱۰) برای Push تگ‌های `v*` یا `workflow_dispatch` با ورودی نسخه: تطابق نسخه تگ/ورودی با هدر افزونه را بررسی می‌کند، `composer check` را اجرا می‌کند، ZIP و checksum را با `sha256sum -c`/`unzip -t` و بررسی فهرست فایل‌ها (الزام LICENSE/POT و نبود مسیرهای توسعه) اعتبارسنجی می‌کند و با `gh release create` GitHub Release را همراه ZIP و `.sha256` منتشر می‌کند. این گردش‌کار در این محیط محلی اجرا نشده و **NOT TESTED** است.
 
 ## ۱۱. افزودن تست جدید
 

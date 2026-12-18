@@ -1,6 +1,43 @@
 # پوشش تست OmniSeller Hub
 
 
+## به‌روزرسانی فاز ۱۰ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.15.0)
+
+فاز ۱۰ بسته‌بندی آماده فروش را کامل کرد: README حرفه‌ای فارسی، `CHANGELOG.md`، مجوز کامل GPLv2 در ریشه و افزونه، راهنمای کاربر و راهنمای توسعه‌دهنده/انتشار، زیرساخت i18n با `load_plugin_textdomain` و قالب `languages/omniseller-hub.pot` (۵۲ رشته) همراه با اسکریپت قطعی تولید/بررسی، اسکریپت ساخت ZIP قطعی با الزام `LICENSE` و POT و حذف فایل‌های توسعه/مستندات از بسته، گردش‌کار `.github/workflows/release.yml`، و تست واحد `PackagingAndReleaseTest.php`. نسخه افزونه به `1.15.0` رسید؛ اسکیمای دیتابیس روی `1.13.0` بدون تغییر ماند و منطق قیمت‌گذاری/موجودی/صف/کانال/گزارش تغییر نکرد.
+
+### نتیجه اجرای محلی فاز ۱۰
+
+محیط: Termux، PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB محلی، نصب دورانداختنی `runtime/ci-repro` و سایت محلی `http://127.0.0.1:8097`.
+
+| لایه | دستور | نتیجه |
+|---|---|---|
+| Lint PHP + JS + PHPCS متمرکز | `bash bin/lint.sh` | **PASS — ۲۰/۲۰** |
+| تحلیل ایستا PHPStan سطح ۵ با هدف PHP 8.0 | `vendor/bin/phpstan analyse --configuration=phpstan.neon.dist` | **PASS — ۰ خطا** (هشدار بارگذاری افزونه turbo فقط محیط Termux است) |
+| بررسی نحو PHP 8.0 همه فایل‌های PHP افزونه/تست | `vendor/bin/php-parse --version=8.0` | **PASS — ۸۱ فایل، ۰ خطا** |
+| بررسی POT | `php bin/build-pot.php --check` | **PASS — ۵۲ رشته، فایل به‌روز** |
+| PHPUnit واحد | `vendor/bin/phpunit --configuration phpunit.xml.dist` | **PASS — ۴۲ تست، ۵۲۳ assertion** |
+| تست واحد قدیمی بدون وابستگی | `bash bin/run-legacy-unit-tests.sh` | **PASS — ۵ فایل، ۹۵ بررسی، ۰ شکست** |
+| PHPUnit یکپارچه با کتابخانه تست WordPress | `vendor/bin/phpunit --configuration phpunit-integration.xml.dist` | **PASS — ۳۱ تست، ۴۰۳ assertion** |
+| مجموعه‌های WP-CLI (قدیمی، HPOS فعال) | `run-integration.sh` | **PASS — ۳۰ مجموعه، ۶۰۰ بررسی، ۰ شکست** |
+| Browser Chromium/CDP | `cdp-smoke.mjs` | **PASS — ۵۶/۵۶ بررسی** (۱ گروه شرطی SKIP: کاتالوگ کمتر از دو صفحه)، بدون خطای PHP/JS/شبکه |
+| ساخت بسته Runtime | `bash bin/build-plugin.sh` | **PASS — `build/omniseller-hub-1.15.0.zip`، ۳۰ فایل Runtime، ۳۴۷٬۰۴۱ بایت، SHA-256: `a92f3d30bd111d887b166bbc2954652e1d248b256876f411bab41d30da2edfe9`** |
+| گردش‌کار انتشار GitHub Actions | `.github/workflows/release.yml` | **NOT TESTED — Tag/Push/Release انجام نشد؛ ساختار فقط توسط تست واحد بررسی شد** |
+
+### ماتریس پوشش فاز ۱۰
+
+| حوزه | تست | وضعیت |
+|---|---|---|
+| README حرفه‌ای و لینک‌ها | `PackagingAndReleaseTest.php` | PASS — بخش‌های معرفی/امکانات/پیش‌نیازها/نصب/پیکربندی/عیب‌یابی/سوالات متداول/مجوز و وجود همه فایل‌های لینک‌شده |
+| مجوز | `PackagingAndReleaseTest.php` + بررسی ZIP | PASS — متن GPLv2 یکسان در `LICENSE` و `omniseller-hub/LICENSE`، `License: GPLv2 or later` در `readme.txt`، `GPL-2.0-or-later` در `composer.json`، حضور `omniseller-hub/LICENSE` در ZIP |
+| نسخه و تغییرات | `PackagingAndReleaseTest.php` + `test-release.php` | PASS — تطابق هدر/`OSH_VERSION`/`Stable tag`/Changelog/`Upgrade Notice`/`CHANGELOG.md` و نسخه اسکیما `1.13.0` ≤ نسخه افزونه |
+| i18n و POT | `PackagingAndReleaseTest.php` + `bin/build-pot.php --check` | PASS برای بارگذاری Text Domain و ۵۲ رشته استخراج‌شده (منو/پوسته/لینک پرش/تم/جمع‌کردن/بخش‌های راهنما)؛ ترجمه کامل همه رشته‌های تاریخی و فایل‌های `.po`/`.mo` وجود ندارد و **NOT TESTED** برای ترجمه واقعی |
+| ساخت بسته قطعی و بهداشت بسته | `bash bin/build-plugin.sh` | PASS — ZIP قابل‌تکرار با ۳۰ فایل، checksum، بررسی `testzip()`، حضور `LICENSE` و `languages/omniseller-hub.pot`، نبود `tests/`/`docs/`/`vendor/`/`dist/`/`build/`/`*.md`/`*.zip`/`*.sha256`؛ خروجی `assets/fonts/README.md` حذف شد. نصب واقعی ZIP از فرم مدیریت وردپرس **NOT TESTED** |
+| گردش‌کار انتشار | `PackagingAndReleaseTest.php` | PASS ایستا — تریگر تگ `v*`/`workflow_dispatch`، تطابق نسخه، `composer check`، بررسی checksum/ZIP/memberها و `gh release create`؛ اجرای واقعی GitHub Actions **NOT TESTED** |
+| مستندات کاربر/توسعه‌دهنده | `PackagingAndReleaseTest.php` | PASS — پوشش موضوعات الزامی `USER-GUIDE.md` و `DEVELOPER.md` و ذکر صریح موارد `NOT TESTED` |
+| حفظ رفتار محصول و تست‌های قبلی | همه لایه‌های بالا | PASS — منطق محصول/UI/عملکرد بدون تغییر؛ تست‌های فاز ۱ تا ۹ و assertهای ثابت همگی سبز ماندند؛ `dist/` و گزارش‌های تاریخی و `SECURITY_AUDIT.md` دست‌نخورده |
+
+بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.
+
 ## به‌روزرسانی فاز ۹ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.14.0)
 
 فاز ۹ رابط کاربری را یکدست کرد: توکن‌های طراحی و کامپوننت‌های مشترک در `assets/admin.css`، حذف کامل `style=`/`onclick=`/`onsubmit=`/`<script>` inline از `omniseller-hub.php`، حالت تیره با `prefers-color-scheme` و انتخاب دستی ذخیره‌شده، RTL منطقی و ریسپانسیو دسکتاپ/تبلت/موبایل، حالت‌های خالی/لودینگ/خطا/موفقیت، و بهبود دسترس‌پذیری. گزارش کامل و ۱۲ اسکرین‌شات قبل/بعد در `docs/UI-REVIEW.md` و `docs/ui-screenshots/` ثبت شده‌اند. اسکیمای دیتابیس روی `1.13.0` ثابت ماند چون تغییر فاز فقط UI است.
