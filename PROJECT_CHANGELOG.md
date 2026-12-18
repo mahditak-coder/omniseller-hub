@@ -2,6 +2,27 @@
 
 All notable changes made during the completion mission are recorded here with commit/branch/evidence references. Historical Phase 0–7B/RC remediation history remains in `docs/IMPLEMENTATION-LOG.md` and git history.
 
+## 2026-12-18 — Phases 8–10 (performance, UI, sale-ready packaging) + real WP admin ZIP verification
+
+### Scope and commits (local `main`, not pushed)
+- Phase 8 commits: `3685dd8` (perf assets), `4822284` (performance tests), `6c144b8` (performance docs); schema `1.13.0` adds composite indexes, removes unused font weight 500 and lazy-loads preview images; `docs/PERFORMANCE.md` records Before/After query numbers.
+- Phase 9 commits: `c7adde8` (design tokens/dark mode/state components), `2223bb6` (accessible admin markup/handlers), `1abea17` (UI unit/integration/browser tests), `f8905a2` (UI review/screenshots); `docs/UI-REVIEW.md` + 12 before/after screenshots.
+- Phase 10 commits: `c900559` GPLv2 license, `32374bf` textdomain/POT/version 1.15.0 metadata, `d14375a` hardened deterministic package builder + `.github/workflows/release.yml`, `1f88c15` README/CHANGELOG/user and developer guides, `bf00308` packaging tests, coverage docs and `PHASE-10-REPORT.md`.
+- Follow-up (this session, local commits): documented and verified real WordPress admin ZIP installation + refreshed stale status/roadmap/test-matrix/changelog/decision docs and added `THINKTANK.md`. No Push/Tag/Release/Deploy/live send/production data change.
+
+### Verification executed (local disposable `runtime/ci-repro`, PHP 8.5.13 / WP 7.2 / WC 11.3.2)
+- `bash bin/lint.sh`: PASS 20/20; PHPStan level 5 (PHP 8.0 target): 0 errors; PHP 8.0 parser: 81 files, 0 errors; `php bin/build-pot.php --check`: 52 strings up to date.
+- PHPUnit unit: 42 tests / 523 assertions PASS; legacy unit: 5 files / 95 checks, 0 failures; PHPUnit integration: 31 tests / 403 assertions PASS.
+- WP-CLI integration: 30 suites / 600 checks / 0 failures PASS (run twice: before and after installing from the ZIP).
+- Browser Chromium/CDP: 56/56 PASS (+1 conditional skip: catalog <2 pages), 0 console errors, 0 network failures (also re-run on package installed from ZIP).
+- Build: `bash bin/build-plugin.sh` -> `build/omniseller-hub-1.15.0.zip` (30 runtime files, 347,041 bytes, SHA-256 `a92f3d30bd111d887b166bbc2954652e1d248b256876f411bab41d30da2edfe9`), includes LICENSE + POT, excludes tests/docs/vendor/dist/build/*.md/artifacts; historical `dist/` untouched.
+- Real WP admin install: deactivated/moved aside plugin on disposable site, logged in via Chromium/CDP, opened `plugin-install.php?tab=upload`, selected the ZIP, WordPress displayed "Plugin installed successfully.", clicked "Activate Plugin" -> "Plugin activated.", all 30 installed files matched ZIP SHA-256 with no extra/missing files, active 1.15.0 / DB 1.13.0 / 21 tables / 4 templates / 3 channels, pricing page rendered without PHP errors and existing audit data preserved.
+- `composer check` as a single command was unavailable locally (no `composer` binary in Termux); equivalent individual commands above all passed. GitHub Actions / release workflow NOT TESTED after Phase 10 (no push/tag/release).
+- Remaining external gates unchanged: Staging/Production install with backup and third-party plugins, live Telegram/Bale, real SMTP, real checkout/payment, min PHP/WP/WC runtime matrix, real-host cron/Action Scheduler, independent security review, full WCAG AA/non-Chromium browsers, 10k benchmark, real legacy upgrade fixtures, HPOS↔legacy migration, sales-report accounting sign-off, full i18n (`.po/.mo` + remaining historical strings).
+
+### Documentation
+- Added `THINKTANK.md` (six-role review + final verdict); refreshed `PHASE-10-REPORT.md`, `omniseller-hub/docs/TEST_COVERAGE.md`, `TESTING.md`, `KNOWN_LIMITATIONS.md`, `docs/PROJECT-STATUS.md`, `docs/PROJECT-ROADMAP.md`, `PROJECT_COMPLETION_STATUS.md`, `PROJECT_TEST_MATRIX.md`, `PROJECT_BACKLOG.md`, `PROJECT_DECISIONS.md` and this changelog.
+
 ## 2026-12-16 — Session 1 start
 
 - Verified repository state and GitHub remote branch `remediation/rc-audit-2026-12-15` at `329b702622129b3f955536429f5c6cb65e7753b1`; code commit `aa524475c0436f7f21b4d3c4aee3ad6bb6dfd56c`.

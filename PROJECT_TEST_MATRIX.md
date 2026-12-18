@@ -1,6 +1,30 @@
 # OmniSeller Hub — Test Matrix
 
-Last updated: 2026-12-17 (session 6 — product photo/video management, Telegram SVG publish fix, plugin 1.11.0)
+Last updated: 2026-12-18 (plugin 1.15.0 — Phase 10 packaging + real WordPress admin ZIP install verification)
+
+## Current verified baseline — 2026-12-18 / plugin 1.15.0
+
+| Layer | Tooling | Result | Evidence / notes |
+|---|---|---|---|
+| Lint | `bash bin/lint.sh` | **PASS — 20/20** | PHP syntax, JS/MJS syntax and focused PHPCS rules |
+| Static analysis | PHPStan level 5 (PHP target 8.0) | **PASS — 0 errors** | Termux turbo extension warning is environmental only |
+| PHP 8.0 syntax parser | `vendor/bin/php-parse --version=8.0` | **PASS — 81 files, 0 errors** | Plugin/tests PHP files |
+| POT | `php bin/build-pot.php --check` | **PASS — 52 strings, up to date** | Domain `omniseller-hub`; partial i18n limitation documented |
+| PHPUnit unit | `vendor/bin/phpunit --configuration phpunit.xml.dist` | **PASS — 42 tests, 523 assertions** | Includes `PackagingAndReleaseTest` |
+| Legacy unit | `bash bin/run-legacy-unit-tests.sh` | **PASS — 5 files, 95 checks, 0 failures** | Release/pricing/automation/reports/utils |
+| PHPUnit integration | `vendor/bin/phpunit --configuration phpunit-integration.xml.dist` | **PASS — 31 tests, 403 assertions** | PHP 8.5.13 / WP 7.2 / WC 11.3.2 / `osh_phpunit_test` |
+| WP-CLI integration | `run-integration.sh` | **PASS — 30 suites, 600 checks, 0 failures** | Run on `runtime/ci-repro` (HPOS enabled), then re-run on the package installed from the ZIP |
+| Browser Chromium/CDP | `cdp-smoke.mjs` | **PASS — 56/56** (+1 conditional skip) | 0 console errors, 0 network failures; re-run on installed ZIP |
+| Build package | `bash bin/build-plugin.sh` | **PASS** | `build/omniseller-hub-1.15.0.zip`: 30 files, 347,041 bytes, SHA-256 `a92f3d30bd111d887b166bbc2954652e1d248b256876f411bab41d30da2edfe9`; deterministic, LICENSE + POT required, dev/docs/tests excluded |
+| Real WP admin ZIP install | Chromium/CDP `plugin-install.php?tab=upload` on `runtime/ci-repro` | **PASS** | Uploaded `omniseller-hub-1.15.0.zip`, installed + activated via UI, 30 installed files SHA-256-identical to ZIP, active 1.15.0 / DB 1.13.0, 21 tables, 4 templates, 3 channels, 0 console/network errors |
+| GitHub Actions / release workflow | `.github/workflows/tests.yml`, `release.yml` | **NOT TESTED after Phase 10** | No push/tag/release performed; release workflow structure covered by unit test only |
+| External/production gates | live Telegram/Bale, SMTP, checkout, host cron, min versions, independent pentest, non-Chromium/a11y, 10k benchmark, real legacy fixtures, HPOS↔legacy migration, production uninstall | **BLOCKED / NOT TESTED** | Documented in `PHASE-10-REPORT.md` and `KNOWN_LIMITATIONS.md`; same as current release gates |
+
+The historical matrix below is retained as a 2026-12-16/17 session ledger (plugins 1.9.0–1.11.0) and must not be read as current version status.
+
+## Historical matrix — sessions through 2026-12-17 (plugins 1.9.0–1.11.0)
+
+Last updated then: 2026-12-17 (session 6 — product photo/video management, Telegram SVG publish fix, plugin 1.11.0)
 
 ## Environments
 

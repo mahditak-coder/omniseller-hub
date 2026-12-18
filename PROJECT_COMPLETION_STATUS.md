@@ -1,13 +1,24 @@
 # OmniSeller Hub — Completion Status
 
-Last updated: 2026-12-17 (session 6 — product photo/video management + Telegram SVG publish fix)
-Branch: `feature/torob-removal-bale-support`
-Baseline: `0418209c0d6a69eb3d81c7835ce2845af6d05495`
-Plugin version: `1.11.0` (migrations `1.10.0 => removeRetiredChannel`, `1.11.0 => publishTemplates`)
+Last updated: 2026-12-18 (Phase 10 — sale-ready packaging and real WordPress admin ZIP install verification)
+Branch: `main`
+Plugin version: `1.15.0` (schema `1.13.0`)
+Baseline: `bf00308` (Phase 10 commits `c900559`..`bf00308`) plus local follow-up ZIP-install verification/status documentation commits
 
-## Mission phase
+## Current status (Phases 0–10)
 
-Phase E — Owner-requested storefront capabilities implemented on the same dedicated branch: the retired marketplace channel remains fully removed; Telegram + Bale are the only messengers; editable publication templates with real-data preview, exact product links with first-party source attribution, honest order-source reporting, published-message sync and product photo/video management are in place. Locally verified and packaged as 1.11.0. **Not merged, tagged, released, deployed, or claimed fully production-certified.**
+- Phases 0–10 are complete in the local workspace: performance (Phase 8), UI/UX design system (Phase 9) and sale-ready packaging/documentation/i18n/release workflow (Phase 10) are all committed on `main`.
+- Plugin version `1.15.0`; database schema remains `1.13.0`; Telegram and Bale are the only messaging channels and the retired marketplace channel remains removed.
+- Local verification (2026-12-18): lint 20/20 PASS, PHPStan 0 errors, PHP 8.0 parser 81 files PASS, POT 52 strings up to date, PHPUnit unit 42 tests/523 assertions PASS, legacy unit 5 files/95 checks PASS, PHPUnit integration 31 tests/403 assertions PASS, WP-CLI 30 suites/600 checks/0 failures PASS, Chromium/CDP 56/56 PASS (+1 conditional skip), deterministic build PASS.
+- Real WordPress admin upload of `build/omniseller-hub-1.15.0.zip` on disposable `runtime/ci-repro`: upload page selected the ZIP, WordPress reported "Plugin installed successfully.", activation succeeded, all 30 installed files matched the ZIP SHA-256 exactly, plugin active at `1.15.0` / DB `1.13.0`, 21 `wp_osh_*` tables, 4 system templates, channels `bale,telegram,woocommerce`, and browser smoke (56/56) + WP-CLI suites (30/600/0) passed on the installed package.
+- Artifact (local, not published): `build/omniseller-hub-1.15.0.zip` — 30 runtime files, 347,041 bytes, SHA-256 `a92f3d30bd111d887b166bbc2954652e1d248b256876f411bab41d30da2edfe9`; checksum sidecar `build/omniseller-hub-1.15.0.zip.sha256`. Historical `dist/` archives were not touched.
+- **No push, tag, release, deploy, live channel/email send, or production data change was performed.** Release workflow and GitHub Actions after Phase 10 remain NOT TESTED/BLOCKED pending explicit owner authorization.
+- Remaining gates and honest limitations are recorded in `PHASE-10-REPORT.md`, `omniseller-hub/docs/KNOWN_LIMITATIONS.md`, `docs/PROJECT-STATUS.md` and `THINKTANK.md`. Key open gates: Staging/Production install with backup and third-party plugins, live Telegram/Bale, real SMTP, real checkout/payment, minimum PHP/WP/WC runtime matrix, real-host cron/Action Scheduler, independent security review, full WCAG AA/non-Chromium browsers, 10k benchmark, real legacy upgrade fixtures, HPOS↔legacy data migration, sales-report accounting definition sign-off, and full i18n (`.po/.mo` + remaining historical strings).
+- Phase 10 commits: `c900559` license, `32374bf` i18n/1.15.0 metadata, `d14375a` build/release workflow, `1f88c15` docs, `bf00308` tests/report; earlier Phase 8–9 commits `3685dd8`..`f8905a2` are on the same branch.
+
+## Historical session snapshot — 2026-12-17 (plugin 1.11.0; superseded by 1.15.0)
+
+The sections below are preserved as the 2026-12-17 session ledger and must not be read as current version/status claims.
 
 ## Verified baseline
 

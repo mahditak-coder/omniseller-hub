@@ -1,78 +1,47 @@
 # وضعیت پروژه OmniSeller Hub
 
-آخرین به‌روزرسانی: ۱۵ دسامبر ۲۰۲۶ (پس از Remediation ممیزی RC)
+آخرین به‌روزرسانی: ۱۸ دسامبر ۲۰۲۶ (پس از فاز ۱۰ و تست نصب واقعی ZIP از مدیریت وردپرس)
 
 | مورد | مقدار |
 |---|---|
-| فاز جاری | **Phase 7B — Reports, Campaign Lifecycle & Notification Truthfulness** |
-| وضعیت | **IMPLEMENTED برای Scope 7B؛ آماده بازبینی و پذیرش انسانی؛ Phase 8 آغاز نشده** |
-| نسخه | 1.9.0 (بدون تغییر نسخه/Schema؛ بدون جدول، ستون، Backfill یا Migration جدید) |
-| شاخه جاری | `remediation/rc-audit-2026-12-15` (مبنا: `c70bf08`؛ شاخه Phase 7B تاریخی) |
-| آخرین Commit کد | `aa52447` (Remediation RC؛ Commit مستندات پس از آن) |
-| آخرین تست موفق | واحد ۱۰۷/۱۰۷ (۵ فایل) · یکپارچه ۳۸۲/۳۸۲ (۲۲ مجموعه) · PHP lint ۴۴ فایل · CI این شاخه NOT RUN · مرورگر پس از اصلاحات NOT RERUN |
-| سند مرجع | `docs/MASTER-ARCHITECTURE-IMPLEMENTATION-PLAN.md` |
+| فاز جاری | **Phase 10 — بسته‌بندی آماده فروش (تکمیل‌شده در محدوده محلی)** |
+| وضعیت | فازهای ۱ تا ۱۰ کامل؛ نسخه `1.15.0` آماده تست/پذیرش مالک؛ Push/Tag/Release/Deploy انجام نشده |
+| نسخه | `1.15.0` / اسکیمای دیتابیس `1.13.0` |
+| شاخه جاری | `main` |
+| کامیت مبنای فاز ۱۰ | `c900559` تا `bf00308` (پنج کامیت فاز ۱۰؛ به‌علاوه کامیت مستندات پیگیری نصب ZIP) |
+| آخرین تست موفق | lint ۲۰/۲۰، PHPStan ۰ خطا، Parser PHP 8.0 روی ۸۱ فایل، unit ۴۲ تست/۵۲۳ assertion، integration PHPUnit ۳۱ تست/۴۰۳ assertion، legacy unit ۹۵ بررسی/۰ شکست، WP-CLI ۳۰ مجموعه/۶۰۰ بررسی/۰ شکست، Chromium/CDP ۵۶/۵۶ (+۱ Skip شرطی)، نصب واقعی ZIP از مدیریت وردپرس PASS |
+| بسته Runtime | `build/omniseller-hub-1.15.0.zip` — ۳۰ فایل، ۳۴۷٬۰۴۱ بایت، SHA-256: `a92f3d30bd111d887b166bbc2954652e1d248b256876f411bab41d30da2edfe9` |
+| اسناد مرجع | `PHASE-10-REPORT.md`، `omniseller-hub/docs/TEST_COVERAGE.md`، `docs/PERFORMANCE.md`، `docs/UI-REVIEW.md`، `THINKTANK.md` |
 
-## وضعیت فازها
+## وضعیت فازهای مسیر فعلی
 
-| فاز | وضعیت | توضیح |
+| فاز | وضعیت | شاهد/توضیح |
 |---|---|---|
-| Phase 0 | COMPLETE | ممیزی انجام شد؛ بدون تغییر Production |
-| Phase 1 | PARTIALLY COMPLETE (تأییدشده) | قفل موازی Batch به Phase 3 منتقل شد |
-| Phase 2 | COMPLETE (Scope درخواستی) | حذف تخصیص/چند انبار باز است |
-| Phase 3 | COMPLETE (Scope درخواستی) | ادغام فیزیکی صف و Batch موازی واگذار شد |
-| Phase 4 | COMPLETE (Scope درخواستی) | Telegram sync با HTTP جعلی؛ Bale فقط امکان‌سنجی؛ LIVE BLOCKED |
-| Phase 5 | COMPLETE (Scope درخواستی) | یک مورد Schema به ADR-009 منتقل شد |
-| Phase 6 | COMPLETE (تأییدشده) | Workspace محصول، انتخاب بین صفحات و کمپین Variation |
-| Phase 7A | ACCEPTED (Scope درخواستی) | خطای مبهم HTTP، تست دسترسی تلگرام، مالکیت صریح قیمت کانال، پایان کمپین، اعلان واقعی؛ محدودیت‌ها/Release Gateها مستند و باز |
-| Phase 7B | **ACCEPTED — Baseline تاریخی** | گزارش فروش Canonical WooCommerce، شفافیت چرخه کمپین و وضعیت صادقانه اعلان‌ها |
-| Remediation RC | **اصلاحات انجام شده ولی هنوز آماده انتشار نیست** | رفع CD-01..CD-12 روی شاخه `remediation/rc-audit-2026-12-15`؛ Release Gateها باز |
-| Phase 7C / Phase 8 | NOT_STARTED | Phase 8 نیازمند پذیرش صریح 7B و تصمیم محصول جداگانه |
+| Phase 0 | COMPLETE (تاریخی) | ممیزی اولیه؛ `AUDIT.md` |
+| Phase 1–7A | COMPLETE / ACCEPTED (Scope درخواستی، تاریخی) | گزارش‌های تاریخی `docs/PHASE-*-REPORT.md` دست‌نخورده‌اند |
+| Phase 7B | ACCEPTED (Baseline تاریخی) | `docs/PHASE-7B-REPORT.md` |
+| Remediation RC | انجام‌شده (تاریخی) | `docs/RC-REMEDIATION-2026-12-15.md` |
+| Phase 8 — عملکرد و مقیاس | **COMPLETE** | `docs/PERFORMANCE.md`، تست‌های `PerformanceTest`/`PerformanceMetadataTest`، ایندکس‌ها و Lazy Load |
+| Phase 9 — UI/UX | **COMPLETE** | `docs/UI-REVIEW.md`، ۱۲ اسکرین‌شات، `UiDesignSystemTest`/`UiRenderingTest` و `PHASE-9-REPORT.md` |
+| Phase 10 — بسته‌بندی آماده فروش | **COMPLETE در محدوده محلی** | `PHASE-10-REPORT.md`؛ README/CHANGELOG/LICENSE/راهنماها/POT/ساخت بسته/گردش‌کار انتشار/تست نصب واقعی ZIP |
+| آینده (قابلیت‌های محصولی خارج از v1) | NOT_STARTED | نیازمند تصمیم و مجوز جداگانه مالک؛ بدون شروع خودکار |
 
-## تغییرات Remediation RC (۱۵ دسامبر ۲۰۲۶)
+## وضعیت تحویل و تست بسته (۱۸ دسامبر ۲۰۲۶)
 
-- **کمپین‌ها:** سریال‌سازی Apply/End با Advisory Lock و ژورنال قابل‌ازسرگیری، Catch-up و بستن خودکار کمپین منقضی، محافظت حذف، و سیاست مالکیت پیش‌فرض `skip` با Opt-in صریح `overwrite` و Audit کامل.
-- **اتوماسیون:** `block_channel` به Soft-block وضعیت کانال با حفظ قیمت/مالکیت/تاریخچه تبدیل شد؛ پیمایش محصولات صفحه‌بندی‌شده؛ Cooldown اعلان و شمارنده‌های تفکیک‌شده.
-- **Torob:** صفحه منسوخ/خارج از v1، Endpoint پیش‌فرض 410 و فقط با Opt-in + کلید ذخیره‌شده (هدر ترجیحی)، Rate Limit، کش گذرا، بدون نوشتن پایدار روی GET، حفظ کامل داده‌ها.
-- **سایر:** اصلاح `jdate` با Timezone سایت؛ تأیید تلگرام با Fingerprint و Redaction کامل توکن؛ خنثی‌سازی CSV؛ پاک‌سازی Deactivation/Uninstall اختیاری؛ صفحه‌بندی Reconcile و حذف Queryهای `limit=-1`؛ بدون تغییر نسخه/Schema.
-- **شواهد:** `docs/RC-REMEDIATION-2026-12-15.md`؛ lint ۴۴ فایل PASS، واحد ۱۰۷/۱۰۷، یکپارچه ۲۲ مجموعه/۳۸۲ بررسی PASS؛ CI/مرورگر این شاخه اجرا نشده و Release Gateهای باز در گزارش فهرست شده‌اند.
+- `build/omniseller-hub-1.15.0.zip` ساخته و بررسی شد: ZIP سالم، ۳۰ فایل Runtime، بدون تست/مستندات/vendor/dist/build و شامل `LICENSE` و `languages/omniseller-hub.pot`.
+- نصب واقعی همان ZIP از مسیر «افزونه‌ها → افزودن → بارگذاری» در مدیریت وردپرس روی نصب دورانداختنی `runtime/ci-repro` با Chromium/CDP انجام شد: پیام نصب و فعال‌سازی موفق، ۳۰ فایل نصب‌شده با SHA-256 یکسان با ZIP، نسخه `1.15.0`، اسکیمای `1.13.0`، ۲۱ جدول، ۴ قالب و ۳ کانال.
+- روی بسته نصب‌شده: تست مرورگر ۵۶/۵۶ PASS و مجموعه‌های WP-CLI ۳۰ مجموعه/۶۰۰ بررسی/۰ شکست PASS شدند.
+- هیچ Push، Tag، Release، Deploy، ارسال زنده به کانال/ایمیل یا تغییر داده Production انجام نشد؛ `dist/` و گزارش‌های تاریخی و `SECURITY_AUDIT.md` دست‌نخورده‌اند.
 
-## تغییرات Phase 7B
+## Release Gates باز (مانع اعلام نسخه تجاری/Production)
 
-- **گزارش فروش WooCommerce:** سرویس فقط‌خواندنی `OSH_Reports::salesReport()` با `wc_get_orders()` و CRUD/Data-Store API، سازگار با HPOS (بدون SQL مستقیم روی جدول سفارش)، مرز روز محلی سایت تبدیل‌شده به UTC، وضعیت‌های شامل `processing/completed/refunded` و خارج از گزارش `pending/on-hold/failed/cancelled/draft/trash/custom`، تفکیک صریح ناخالص/بازپرداخت/خالص، گروه‌بندی ارزی بدون تبدیل، صفحه‌بندی ۱۰۰×۱۰۰ با سقف ۱۰٬۰۰۰ سفارش و پرچم «گزارش ناقص».
-- **چرخه کمپین:** گزارش بر پایه وضعیت صریح کمپین، تاریخچه قیمت مرتبط با `rule_id`/`cmp_%`، مالکیت `owner_type='campaign'` و Audit `campaign_applied`/`campaign_ended`/`campaign_failed`. نمایش applied/undone/skipped/failed/مالکیت و وضعیت «نیازمند بررسی» با علت صریح؛ هرگز نتیجه بازگردانی از نبود تاریخچه استنتاج نمی‌شود. شکست‌های اعمال/پایان (دستی، زمان‌بندی و Catch-up) Audit می‌شوند.
-- **اعلان‌ها:** ثبت پایدار `attempted` پیش از `wp_mail`، به‌روزرسانی به `accepted` فقط با خروجی `true`، ثبت `failed` با خطای پاک‌سازی‌شده؛ تفکیک `queued/attempted/accepted/failed/delivery_confirmed/unknown` در گزارش و UI. رکوردهای قدیمی `sent`/`delivered` فقط «پذیرفته‌شده توسط انتقال‌دهنده» و رکوردهای بدون وضعیت «نامشخص» هستند؛ `delivery_confirmed` فقط با شاهد صریح. صف پایدار، Retry خودکار یا ادعای تحویل واقعی وجود ندارد.
-- **دسترسی و پاک‌سازی:** محافظت `manage_woocommerce` در `shell()` و صفحه گزارش‌ها، اعتبارسنجی سخت‌گیرانه تاریخ تقویمی و سقف ۳۶۶ روز، Prepared SQL، Escape خروجی‌ها، بدون PII مشتری و بدون Endpoint عمومی جدید.
-- **بدون سود/حاشیه/ارزش انبار و بدون فروش کانال:** گزارش فروش فقط Canonical WooCommerce است؛ فیلتر کانال روی بخش فروش اعمال نمی‌شود و این موضوع در UI اعلام شده است. هیچ Schema/Migration/Backfill جدیدی اضافه نشد.
+1. **اجرای واقعی GitHub Actions/Release:** Push، CI روی GitHub، Tag `v1.15.0`، اجرای `.github/workflows/release.yml` و `gh release create` **NOT TESTED/BLOCKED** (نیازمند مجوز صریح مالک).
+2. **نصب روی Staging/Production مالک:** نصب واقعی ZIP فقط روی نصب دورانداختنی محلی PASS شد؛ Staging/Production با داده واقعی، پشتیبان‌گیری و افزونه‌های شخص ثالث **NOT TESTED**.
+3. **سرویس‌های زنده:** ارسال واقعی تلگرام/بله، آپلود واقعی رسانه، Rate Limit، SMTP/صندوق ورودی واقعی و Checkout/پرداخت واقعی **BLOCKED/NOT TESTED**.
+4. **حداقل نسخه‌ها:** اجرای واقعی PHP 8.0 / WordPress 6.0 / WooCommerce 8.0 و ماتریس کامل نسخه‌ها **NOT TESTED**.
+5. **زیرساخت واقعی:** Cron/Action Scheduler روی هاست واقعی، مجوزها/TLS/WAF/سخت‌سازی دیتابیس، مهاجرت HPOS↔Legacy و Uninstall روی Production **NOT TESTED**.
+6. **کیفیت بیرونی:** بازبینی امنیتی مستقل/Pentest، بازبینی کامل WCAG AA با صفحه‌خوان، مرورگرهای غیر Chromium و بنچمارک ۱۰٬۰۰۰ محصول/سفارش **NOT TESTED**.
+7. **تصمیم/تأیید انسانی:** تعریف گزارش فروش (RG-14)، تکمیل چندزبانه i18n (فعلاً ۵۲ رشته منو/پوسته/راهنما در POT؛ بدون `.po/.mo` و ترجمه واقعی) و مجوز نهایی انتشار/فروش **OPEN**.
+8. **مستندات/فرایند:** بازبینی مستقل WordPress.org/حقوقی و تأیید فروش تجاری انجام نشده است.
 
-## تغییرات ایمنی Phase 7A (حفظ‌شده)
-
-- HTTP 5xx و Timeout مبهم در اولین تلاش `unknown` می‌شوند، Retry خودکار ندارند و تا تطبیق دستی مانع ارسال تکراری می‌شوند.
-- آزمایش اتصال تلگرام علاوه بر توکن، `getChat` و `getChatMember` را بررسی می‌کند و دسترسی انتشار ربات به کانال/گروه را تأیید یا رد می‌کند؛ پیام آزمایشی نمی‌فرستد.
-- مالکیت قیمت کانال با ستون‌های `owner_type`/`owner_id` صریح شد؛ Backfill فقط ردیف‌های قدیمی بدون مالکیت را با احتیاط دسته‌بندی می‌کند.
-- پایان کمپین قیمت کانال را بر اساس مالکیت صریح بازمحاسبه یا بازگردانی می‌کند و تغییر بیرونی قیمت را بازنویسی نمی‌کند.
-- اقدام «ارسال ایمیل هشدار» واقعاً `wp_mail` را صدا می‌زند؛ در 7B معنای ثبت به‌صورت `attempted`/`accepted`/`failed` صریح شد و موفقیت `wp_mail` تحویل به صندوق ورودی تلقی نمی‌شود.
-
-## Release Gates باز (مانع اعلام نسخه تجاری)
-
-1. **HPOS غیرفعال:** NOT TESTED — Release Gate اجباری طبق ADR-011؛ گزارش فروش و مجموعه‌های محلی فقط با HPOS فعال PASS هستند.
-2. **بازبینی امنیتی مستقل:** NOT TESTED.
-3. **بنچمارک ۱۰٬۰۰۰ محصول و ۱۰٬۰۰۰ سفارش:** NOT TESTED — کران Queryها تست شده اما بار/زمان واقعی سقف گزارش فروش و هزینه `get_total_refunded()` سنجیده نشده است.
-4. **Fixtureهای واقعی ارتقا از نسخه‌های منتشرشده قبلی:** شبیه‌سازی محلی PASS؛ بسته‌های واقعی نسخه‌های قدیمی NOT TESTED.
-5. **قابلیت اتکای Action Scheduler روی میزبان واقعی:** NOT TESTED.
-6. **آزمون زنده Connectorها:** تلگرام LIVE BLOCKED (بدون توکن/دسترسی مجاز)؛ بله فقط Feasibility؛ Torob خارج از Scope و پذیرش بازارگاه NOT TESTED.
-7. **تحویل واقعی ایمیل به صندوق ورودی:** `wp_mail` با Mock تست شده؛ ارسال/اینباکس واقعی NOT TESTED. وضعیت «تحویل تأییدشده» بدون شاهد واقعی ادعا نمی‌شود.
-8. **PHPCS/WPCS:** ابزار نصب نیست؛ NOT TESTED.
-9. **سایر:** حذف واقعی Uninstall، مرورگرهای غیر Chromium، Checkout/پرداخت واقعی و محدودیت نرخ فید تاریخی NOT TESTED.
-
-## ریسک‌های اصلی
-
-- گزارش فروش در سقف ۱۰٬۰۰۰ سفارش ناقص علامت می‌خورد و اعداد کل بازه نیستند؛ بازپرداخت به سفارش مبدأ در بازه ایجاد سفارش نسبت داده می‌شود.
-- تطبیق دستی Jobهای `unknown` نیازمند بررسی واقعی کانال است؛ Retry خودکار عمداً وجود ندارد.
-- Backfill مالکیت قیمت کانال برای ردیف‌های قدیمی مبهم محافظه‌کارانه آن‌ها را `manual` می‌کند؛ ممکن است نیاز به بازبینی اپراتور داشته باشد.
-- کمپین‌های قدیمی با شاهد ناقص محافظه‌کارانه «نیازمند بررسی» می‌شوند؛ خطاهای Audit سطح کمپین کانال ندارند.
-- اعمال قوانین کانال همچنان Inline است و آیتم‌به‌آیتم در Operation Center دیده نمی‌شود (ADR-009 پذیرفته‌شده اما اجرای آن مجاز نیست).
-- اعلان ایمیل صف/Retry مستقل و رسید تحویل ندارد؛ فقط پذیرش انتقال‌دهنده ثبت می‌شود و تحویل واقعی تضمینی نیست.
-- گزارش سود/ارزش انبار و دریافت سفارش کانال وجود ندارد و طبق ADR-010 خارج از Scope است؛ بدون Attribution قابل اتکا فروش کانال گزارش نمی‌شود.
-- چند انبار/تخصیص کانال و Torob فقط حفظ داده/Deprecation آینده؛ قابلیت جدید ندارند.
-
-جزئیات: `docs/RC-REMEDIATION-2026-12-15.md`، `docs/PHASE-7B-REPORT.md`، `docs/PHASE-7A-REPORT.md` و `omniseller-hub/docs/KNOWN_LIMITATIONS.md`.
+جزئیات کامل: `PHASE-10-REPORT.md`، `omniseller-hub/docs/KNOWN_LIMITATIONS.md`، `THINKTANK.md`. سابقه تاریخی فازهای ۷A/7B و Remediation در `docs/PHASE-7A-REPORT.md`، `docs/PHASE-7B-REPORT.md` و `docs/RC-REMEDIATION-2026-12-15.md` حفظ شده است.

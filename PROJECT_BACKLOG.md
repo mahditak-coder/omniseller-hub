@@ -3,6 +3,14 @@
 Legend: `OPEN / IN_PROGRESS / FIXED / VERIFIED / BLOCKED / NOT_APPLICABLE`.
 Completion requires verification evidence (code + tests + run), not just implementation.
 
+## Current status update — 2026-12-18 (Phases 8–10, plugin 1.15.0)
+
+- Phases 8 (performance/scale), 9 (UI/design system) and 10 (sale-ready packaging/documentation/i18n/release workflow) are complete and committed locally on `main`; schema remains `1.13.0`.
+- Local verification: lint 20/20, PHPStan 0 errors, PHP 8.0 parser 81 files, POT 52 strings, unit 42 tests/523 assertions, legacy unit 95 checks, PHPUnit integration 31 tests/403 assertions, WP-CLI 30 suites/600 checks, Chromium/CDP 56/56 (+1 skip), deterministic build PASS.
+- Real WordPress admin ZIP install of `build/omniseller-hub-1.15.0.zip` on disposable `runtime/ci-repro` PASS: UI upload, install, activate, 30 files SHA-256-identical, active 1.15.0 / DB 1.13.0, 21 tables, 4 templates, 3 channels, browser 56/56 and WP-CLI 30/600/0 on installed package.
+- No push/tag/release/deploy/live send/production data change occurred. Remaining external gates are summarized in `docs/PROJECT-STATUS.md`, `PHASE-10-REPORT.md` and `THINKTANK.md`.
+- The findings/disposition tables below are the historical RC/completion ledger (verified through plugin 1.11.0 and earlier sessions) and are retained for traceability.
+
 ## Prior audit findings — independent verification disposition
 
 All prior RC findings were independently re-checked against current source and tests and are disposed below.
