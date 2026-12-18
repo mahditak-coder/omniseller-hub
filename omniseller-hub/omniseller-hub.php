@@ -1348,10 +1348,18 @@ final class OSH_Plugin
             }
             $catalog = wc_get_products($catalogArgs);
             $catalogChannelCounts = [];
+            $catalogVariationCounts = [];
+            $catalogCategoryNames = [];
             if ($catalog->products) {
                 $catalogIds = array_map(static fn ($catalogItem) => (int) $catalogItem->get_id(), $catalog->products);
                 foreach ($wpdb->get_results('SELECT product_id, COUNT(*) n FROM ' . self::table('channel_prices') . ' WHERE product_id IN (' . implode(',', $catalogIds) . ') GROUP BY product_id') as $priceCountRow) {
                     $catalogChannelCounts[(int) $priceCountRow->product_id] = (int) $priceCountRow->n;
+                }
+                $catalogVariationCounts = array_map('count', OSH_Utils::variationChildren($catalogIds));
+                update_object_term_cache($catalogIds, 'product');
+                foreach ($catalogIds as $catalogId) {
+                    $terms = get_the_terms($catalogId, 'product_cat');
+                    $catalogCategoryNames[$catalogId] = is_array($terms) ? array_values(array_filter(array_map(static fn ($term) => (string) $term->name, $terms))) : [];
                 }
             }
             $catalogBase = add_query_arg(array_filter(['page' => 'osh-pricing', 'catalog_q' => $catalogQ, 'catalog_cat' => $catalogCat ?: null, 'catalog_stock' => $catalogStock, 'catalog_type' => $catalogType]), admin_url('admin.php'));
@@ -1371,10 +1379,10 @@ final class OSH_Plugin
                     <thead><tr><th><input type="checkbox" data-osh-select-all="osh-bulk-price" aria-label="انتخاب همه"></th><th>محصول</th><th>SKU</th><th>دسته‌ها</th><th>قیمت</th><th>موجودی</th><th>کانال‌ها</th><th>وضعیت</th><th>اقدام</th></tr></thead>
                     <tbody>
                     <?php if (!$catalog->products) : ?><tr><td colspan="9" class="muted">محصولی با این فیلتر پیدا نشد.</td></tr><?php endif; ?>
-                    <?php foreach ($catalog->products as $catalogProduct) : $catalogCats = wp_get_post_terms($catalogProduct->get_id(), 'product_cat', ['fields' => 'names']); ?>
+                    <?php foreach ($catalog->products as $catalogProduct) : $catalogCats = $catalogCategoryNames[$catalogProduct->get_id()] ?? []; ?>
                         <tr>
                             <td><input type="checkbox" name="products[]" value="<?php echo esc_attr($catalogProduct->get_id()); ?>" form="osh-bulk-price" aria-label="<?php echo esc_attr('انتخاب ' . $catalogProduct->get_name()); ?>"></td>
-                            <td><a href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html($catalogProduct->get_name()); ?></a><small class="muted">#<?php echo esc_html($catalogProduct->get_id()); ?><?php echo $catalogProduct->is_type('variable') ? ' · ' . esc_html(count($catalogProduct->get_children())) . ' تنوع' : ''; ?></small></td>
+                            <td><a href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html($catalogProduct->get_name()); ?></a><small class="muted">#<?php echo esc_html($catalogProduct->get_id()); ?><?php echo $catalogProduct->is_type('variable') ? ' · ' . esc_html((int) ($catalogVariationCounts[$catalogProduct->get_id()] ?? 0)) . ' تنوع' : ''; ?></small></td>
                             <td><?php echo esc_html($catalogProduct->get_sku() ?: '—'); ?></td>
                             <td><?php echo esc_html($catalogCats ? implode('، ', array_slice($catalogCats, 0, 3)) : '—'); ?></td>
                             <td><?php echo wp_kses_post($catalogProduct->get_price_html()); ?></td>
