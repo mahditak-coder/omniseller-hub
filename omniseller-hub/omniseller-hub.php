@@ -2873,7 +2873,7 @@ final class OSH_Plugin
                 $finalStatus = $retry ? 'pending' : ($ambiguous ? 'unknown' : 'failed');
                 $update = [
                     'status' => $finalStatus,
-                    'error' => substr((string) ($result['error'] ?? 'خطای نامشخص'), 0, 300),
+                    'error' => mb_substr((string) ($result['error'] ?? 'خطای نامشخص'), 0, 300),
                     'next_attempt_at' => $retry ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
                     'updated_at' => current_time('mysql')
                 ];
@@ -2983,7 +2983,7 @@ final class OSH_Plugin
         $sent = $outcome === 'sent';
         $updated = $wpdb->update($table, [
             'status' => $sent ? 'done' : 'failed',
-            'error' => $sent ? null : 'تأیید دستی: ارسال نشد. ' . substr($note, 0, 180),
+            'error' => $sent ? null : 'تأیید دستی: ارسال نشد. ' . mb_substr($note, 0, 180),
             'external_id' => $sent ? substr($remoteId, 0, 190) : '',
             'active_dedupe_key' => null,
             'next_attempt_at' => null,

@@ -306,7 +306,7 @@ final class OSH_Batches
             'attempts' => $attempts,
             'status' => $retry ? 'pending' : 'failed',
             'next_attempt_at' => $retry ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
-            'error' => substr($message, 0, 300),
+            'error' => mb_substr($message, 0, 300),
             'updated_at' => current_time('mysql')
         ], ['id' => (int) $row->id], ['%d', '%s', '%s', '%s', '%s'], ['%d']);
         return ['ok' => false, 'retry' => $retry, 'error' => $message];
