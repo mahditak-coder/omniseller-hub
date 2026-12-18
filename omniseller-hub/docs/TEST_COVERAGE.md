@@ -1,6 +1,40 @@
 # پوشش تست OmniSeller Hub
 
 
+## به‌روزرسانی فاز ۹ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.14.0)
+
+فاز ۹ رابط کاربری را یکدست کرد: توکن‌های طراحی و کامپوننت‌های مشترک در `assets/admin.css`، حذف کامل `style=`/`onclick=`/`onsubmit=`/`<script>` inline از `omniseller-hub.php`، حالت تیره با `prefers-color-scheme` و انتخاب دستی ذخیره‌شده، RTL منطقی و ریسپانسیو دسکتاپ/تبلت/موبایل، حالت‌های خالی/لودینگ/خطا/موفقیت، و بهبود دسترس‌پذیری. گزارش کامل و ۱۲ اسکرین‌شات قبل/بعد در `docs/UI-REVIEW.md` و `docs/ui-screenshots/` ثبت شده‌اند. اسکیمای دیتابیس روی `1.13.0` ثابت ماند چون تغییر فاز فقط UI است.
+
+### نتیجه اجرای محلی فاز ۹
+
+محیط: Termux، PHP 8.5.13، WordPress 7.2، WooCommerce 11.3.2، MariaDB محلی، نصب دورانداختنی `runtime/ci-repro` و سایت محلی `http://127.0.0.1:8097`.
+
+| لایه | دستور | نتیجه |
+|---|---|---|
+| Lint PHP + JS + PHPCS متمرکز | `bash bin/lint.sh` | **PASS — ۲۰/۲۰** |
+| تحلیل ایستا PHPStan سطح ۵ با هدف PHP 8.0 | `vendor/bin/phpstan analyse --configuration=phpstan.neon.dist` | **PASS — ۰ خطا** (هشدار بارگذاری افزونه turbo فقط مربوط به محیط Termux است) |
+| بررسی نحو PHP 8.0 همه فایل‌های PHP افزونه/تست | `vendor/bin/php-parse --version=8.0` | **PASS — ۸۰ فایل، ۰ خطا** |
+| PHPUnit واحد | `vendor/bin/phpunit --configuration phpunit.xml.dist` | **PASS — ۳۳ تست، ۲۹۶ assertion** |
+| تست واحد قدیمی بدون وابستگی | `bash bin/run-legacy-unit-tests.sh` | **PASS — ۵ فایل، ۰ شکست** |
+| PHPUnit یکپارچه با کتابخانه تست WordPress | `vendor/bin/phpunit --configuration phpunit-integration.xml.dist` | **PASS — ۳۱ تست، ۴۰۳ assertion** |
+| مجموعه‌های WP-CLI (قدیمی، HPOS فعال) | `run-integration.sh` | **PASS — ۳۰ مجموعه، ۶۰۰ بررسی، ۰ شکست** |
+| Browser Chromium/CDP | `cdp-smoke.mjs` | **PASS — ۵۶/۵۶ بررسی** (۱ گروه شرطی SKIP: کاتالوگ کمتر از دو صفحه)، بدون خطای PHP/JS/شبکه |
+| اسکرین‌شات قبل/بعد | `capture-ui.mjs` | **PASS — ۱۲ تصویر** (۶ قبل، ۶ بعد: دسکتاپ داشبورد/قیمت/همگام‌سازی/گزارش، موبایل قیمت، تیره داشبورد) |
+| ساخت بسته Runtime | `bash bin/build-plugin.sh` | **PASS — `build/omniseller-hub-1.14.0.zip`، ۲۹ فایل Runtime، ۳۳۷۲۳۴ بایت، SHA-256: `bed64c1a5eb564cfba9a71ead2bf3445501d004914526810dedf0e7482beb25e`** |
+| CI روی Pull Request | `.github/workflows/tests.yml` | **NOT TESTED پس از این تغییرات** — push انجام نشده است |
+
+### ماتریس پوشش فاز ۹
+
+| حوزه | تست | وضعیت |
+|---|---|---|
+| توکن‌ها، حالت تیره، کامپوننت‌های حالت و RTL/ریسپانسیو | `tests/phpunit/unit/UiDesignSystemTest.php` | PASS — وجود توکن‌ها/پالت تیره/نقاط شکست/reduced-motion/forced-colors/focus-visible؛ نبود `style`/`onclick`/`onsubmit`/`<script>` inline در PHP و بررسی نشانگرهای رفتاری `admin.js` |
+| رندر واقعی رابط و پیام‌ها | `tests/phpunit/integration/UiRenderingTest.php` | PASS — لینک پرش، `<main>`، `dir="rtl"`، دکمه تم با `aria-pressed`، حالت خالی راهنما، نقش/`aria-live` پیام‌ها و escape خروجی |
+| تعامل مرورگر | `omniseller-hub/tests/browser/cdp-smoke.mjs` | PASS — ۵۶/۵۶؛ شامل پرش به محتوا، `aria-current`، صفر بودن استایل/هندلر inline، تغییر/ماندگاری تم، جست‌وجوی راهنما و حالت خالی، و لودینگ/نتیجه انتخابگر محصول |
+| حفظ محدودیت‌های فاز ۸ | `PerformanceMetadataTest.php` + تست‌های مرورگر | PASS — سه وزن فونت Vazirmatn، نبود Medium/وزن ۵۰۰، لوگو/شعار/شعاع پنل/آمار موبایل دوستونه/بدون سرریز افقی حفظ شد |
+| بازبینی کامل WCAG AA، صفحه‌خوان، مرورگر غیر Chromium | — | **NOT TESTED** |
+
+بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.
+
 ## به‌روزرسانی فاز ۸ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.13.0)
 
 فاز ۸ عملکرد و مقیاس را تکمیل کرد: اهداف/پیش‌نمایش کمپین، پیش‌نمایش قیمت، کاتالوگ و فهرست عملیات از N+1 پاک شدند، پیش‌نمایش خشک پس از سقف ۵۰۰ ردیف متوقف می‌شود، صفحه‌بندی اهداف/پیش‌نمایش قیمت قطعی شد، ایندکس‌های ترکیبی نسخه‌دار `1.13.0` اضافه شدند، وزن ۵۰۰ بلااستفاده فونت حذف و تصاویر پیش‌نمایش Lazy شدند. اعداد Before/After در `docs/PERFORMANCE.md` ثبت شده‌اند. بخش‌های پایین‌تر سابقه مراحل قبل‌اند؛ اعداد جدول آن‌ها مربوط به تاریخ همان اجرا است.
