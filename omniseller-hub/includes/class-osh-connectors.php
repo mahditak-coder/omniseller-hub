@@ -287,7 +287,10 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         $decoded = json_decode($body, true);
         if ($code !== 200 || !is_array($decoded) || empty($decoded['ok'])) {
             $description = is_array($decoded) ? (string) ($decoded['description'] ?? '') : '';
-            return ['ok' => false, 'error' => $this->redactToken('HTTP ' . $code . ' ' . mb_substr($description !== '' ? $description : $body, 0, 160), $token)];
+            $detail = $description !== ''
+                ? $description
+                : ($body !== '' ? $this->responseSnippet($body, $token, 160) : 'پاسخ خالی یا نامعتبر');
+            return ['ok' => false, 'error' => $this->redactToken('HTTP ' . $code . ' ' . $detail, $token)];
         }
         return ['ok' => true, 'result' => is_array($decoded['result'] ?? null) ? $decoded['result'] : []];
     }
@@ -467,48 +470,115 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
     }
 
     /**
+     * Redacted, bounded body snippet safe for logs and admin notices.
+     */
+    protected function responseSnippet(string $body, string $token, int $limit = 200): string
+    {
+        $limit = max(0, $limit);
+        if ($limit === 0) {
+            return '';
+        }
+        if (function_exists('mb_substr')) {
+            $snippet = mb_substr($body, 0, $limit, 'UTF-8');
+        } elseif (preg_match('/^.{0,' . $limit . '}/us', $body, $match) === 1) {
+            $snippet = (string) $match[0];
+        } else {
+            $snippet = substr($body, 0, $limit);
+        }
+        if (function_exists('wp_check_invalid_utf8')) {
+            $snippet = (string) wp_check_invalid_utf8($snippet, true);
+        }
+        return $this->redactToken($snippet, $token);
+    }
+
+    /** Numeric Retry-After seconds from the JSON envelope or HTTP header. */
+    protected function retryAfterSeconds(array $decoded, $response): int
+    {
+        $parameters = is_array($decoded['parameters'] ?? null) ? $decoded['parameters'] : [];
+        $retryAfter = (int) ($parameters['retry_after'] ?? 0);
+        if ($retryAfter > 0) {
+            return $retryAfter;
+        }
+        $header = wp_remote_retrieve_header($response, 'retry-after');
+        if (is_array($header)) {
+            $header = reset($header);
+        }
+        $header = is_scalar($header) ? trim((string) $header) : '';
+        return $header !== '' && ctype_digit($header) ? (int) $header : 0;
+    }
+
+    /**
      * A 400 "message is not modified" while editing means the desired state
      * already exists, which is an idempotent success.
+     *
+     * An HTTP 200 without a parseable JSON envelope is ambiguous for a write:
+     * the channel may have accepted the request before the reply was lost.
+     * A valid envelope with ok:false is a definitive API rejection.
      */
     protected function classify($response, bool $editing, string $remoteId, string $remoteKind, string $kind, string $fingerprint, string $token = ''): array
     {
         if (is_wp_error($response)) {
-            $message = $this->redactToken($response->get_error_message(), $token);
-            $ambiguous = (bool) preg_match('/timed out|timeout|cURL error 28|cURL error 52|cURL error 56|empty reply|connection reset/i', $message);
-            return ['ok' => false, 'error' => $message, 'retryable' => !$ambiguous, 'ambiguous' => $ambiguous];
+            // Any transport error means no API reply was received. A write may
+            // still have reached the channel, so it stays unknown and is never
+            // resent automatically.
+            return [
+                'ok' => false,
+                'error' => $this->redactToken($response->get_error_message(), $token),
+                'retryable' => false,
+                'ambiguous' => true,
+            ];
         }
         $code = (int) wp_remote_retrieve_response_code($response);
         $body = (string) wp_remote_retrieve_body($response);
         $decoded = json_decode($body, true);
+        $data = is_array($decoded) ? $decoded : [];
         if ($code === 200) {
-            if (!is_array($decoded) || empty($decoded['ok'])) {
-                $safeBody = $this->redactToken(substr($body, 0, 200), $token);
+            if (array_key_exists('ok', $data)) {
+                if (!empty($data['ok'])) {
+                    $messageId = is_scalar($data['result']['message_id'] ?? null) ? (string) $data['result']['message_id'] : '';
+                    return [
+                        'ok' => true,
+                        'external_id' => $messageId !== '' ? $messageId : $remoteId,
+                        'remote_kind' => $kind,
+                        'fingerprint' => $fingerprint,
+                    ];
+                }
+                $errorCode = (int) ($data['error_code'] ?? 0);
+                $description = is_scalar($data['description'] ?? null) ? (string) $data['description'] : '';
+                $safeBody = $this->responseSnippet($description !== '' ? $description : $body, $token);
                 return [
                     'ok' => false,
-                    'error' => 'HTTP 200 ' . ($safeBody !== '' ? $safeBody : 'پاسخ نامعتبر'),
+                    'error' => 'HTTP 200 ' . ($safeBody !== '' ? $safeBody : 'پاسخ رد شد'),
                     'http_status' => 200,
-                    'retryable' => false,
-                    'ambiguous' => false,
+                    'retryable' => $errorCode === 429,
+                    'ambiguous' => $errorCode >= 500,
+                    'retry_after' => $this->retryAfterSeconds($data, $response),
+                    'api_error_code' => $errorCode,
                 ];
             }
+            $safeBody = $this->responseSnippet($body, $token);
             return [
-                'ok' => true,
-                'external_id' => (string) ($decoded['result']['message_id'] ?? $remoteId),
-                'remote_kind' => $kind,
-                'fingerprint' => $fingerprint,
+                'ok' => false,
+                'error' => 'HTTP 200 پاسخ خالی یا نامعتبر؛ نتیجه ارسال نامشخص است.' . ($safeBody !== '' ? ' ' . $safeBody : ''),
+                'http_status' => 200,
+                'retryable' => false,
+                'ambiguous' => true,
             ];
         }
-        if ($editing && $code === 400 && stripos((string) ($decoded['description'] ?? ''), 'message is not modified') !== false) {
+        $description = is_scalar($data['description'] ?? null) ? (string) $data['description'] : '';
+        if ($editing && $code === 400 && stripos($description, 'message is not modified') !== false) {
             return ['ok' => true, 'external_id' => $remoteId, 'remote_kind' => $remoteKind, 'fingerprint' => $fingerprint];
         }
-        $safeBody = $this->redactToken(substr($body, 0, 200), $token);
+        $safeBody = $this->responseSnippet($body, $token);
         return [
             'ok' => false,
-            'error' => 'HTTP ' . $code . ' ' . $safeBody,
+            'error' => $code === 0
+                ? 'پاسخ خالی یا نامعتبر از کانال؛ نتیجه ارسال نامشخص است.' . ($safeBody !== '' ? ' ' . $safeBody : '')
+                : 'HTTP ' . $code . ($safeBody !== '' ? ' ' . $safeBody : ''),
             'http_status' => $code,
             'retryable' => $code === 429,
-            'ambiguous' => $code >= 500,
-            'retry_after' => (int) ($decoded['parameters']['retry_after'] ?? 0),
+            'ambiguous' => $code === 0 || $code === 408 || $code >= 500,
+            'retry_after' => $this->retryAfterSeconds($data, $response),
         ];
     }
 }
