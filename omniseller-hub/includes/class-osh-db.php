@@ -58,17 +58,17 @@ final class OSH_DB
             $wpdb->suppress_errors($previous);
         }
         if ($nested === null || $wpdb->query($nested ? "SAVEPOINT $point" : 'START TRANSACTION') === false) {
-            return ['ok' => false, 'error' => 'شروع تراکنش پایگاه داده ممکن نیست.'];
+            return ['ok' => false, 'error' => __('شروع تراکنش پایگاه داده ممکن نیست.', 'omniseller-hub')];
         }
         try {
             $result = $operation();
             if ($wpdb->query($nested ? "RELEASE SAVEPOINT $point" : 'COMMIT') === false) {
-                throw new RuntimeException('تأیید تراکنش پایگاه داده ناموفق بود.');
+                throw new RuntimeException(esc_html__('تأیید تراکنش پایگاه داده ناموفق بود.', 'omniseller-hub'));
             }
             return ['ok' => true] + (is_array($result) ? $result : []);
         } catch (Throwable $error) {
             $wpdb->query($nested ? "ROLLBACK TO SAVEPOINT $point" : 'ROLLBACK');
-            return ['ok' => false, 'error' => get_class($error) === RuntimeException::class ? $error->getMessage() : 'خطای پایگاه داده.'];
+            return ['ok' => false, 'error' => get_class($error) === RuntimeException::class ? $error->getMessage() : __('خطای پایگاه داده.', 'omniseller-hub')];
         }
     }
 }

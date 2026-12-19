@@ -38,6 +38,9 @@ final class PerformanceMetadataTest extends TestCase
     public function test_admin_preview_images_are_lazy_loaded(): void
     {
         $main = (string) file_get_contents($this->pluginRoot() . '/omniseller-hub.php');
+        foreach (glob($this->pluginRoot() . '/includes/*.php') ?: [] as $moduleFile) {
+            $main .= "\n" . (string) file_get_contents($moduleFile);
+        }
 
         $this->assertGreaterThanOrEqual(4, substr_count($main, 'loading="lazy" decoding="async"'));
         $this->assertStringNotContainsString('<img class="osh-preview-img" src="<?php echo esc_url($preview[\'image\']); ?>" alt="">', $main);

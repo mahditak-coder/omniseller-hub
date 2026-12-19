@@ -4,6 +4,7 @@
  * Run: php tests/test-reports.php
  */
 define('OSH_TESTING', true);
+require __DIR__ . '/i18n-shim.php';
 require __DIR__ . '/../includes/class-osh-reports.php';
 
 $failures = 0;

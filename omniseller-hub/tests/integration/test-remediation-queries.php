@@ -5,21 +5,24 @@ osh_require_woocommerce();
 wp_set_current_user(1);
 
 global $wpdb;
-$mainSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+$mainSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-products.php');
+$uiSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-ui.php');
+$allSources = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+foreach (glob(OSH_DIR . 'includes/*.php') ?: [] as $sourceFile) { $allSources .= (string) file_get_contents($sourceFile); }
 $campaignSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-campaigns.php');
 $inventorySource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-inventory.php');
 
 // Admin pickers load one bounded page and use AJAX search instead of the whole catalog.
 $picker = osh_method_body($mainSource, 'pickerProducts') ?? '';
 $pickerAjax = osh_method_body($mainSource, 'ajaxProductSearch') ?? '';
-osh_check('admin product pickers are bounded, paginated and keep searchable selectors', $picker !== '' && str_contains($picker, "'paginate' => true") && str_contains($mainSource, 'data-osh-filter-select') && !preg_match("/'limit'\s*=>\s*-1/", $mainSource), substr_count($mainSource, "'limit' => -1"));
+osh_check('admin product pickers are bounded, paginated and keep searchable selectors', $picker !== '' && str_contains($picker, "'paginate' => true") && str_contains($allSources, 'data-osh-filter-select') && !preg_match("/'limit'\s*=>\s*-1/", $mainSource), substr_count($mainSource, "'limit' => -1"));
 osh_check('AJAX product search verifies nonce and capability and caps results', str_contains($pickerAjax, 'check_ajax_referer') && str_contains($pickerAjax, 'current_user_can') && str_contains($pickerAjax, 'osh_admin_picker_search_limit'), $pickerAjax === '' ? 'missing' : 'ok');
 osh_check('pricing catalog table stays paginated instead of unbounded', str_contains($mainSource, "'paginate' => true") && str_contains($mainSource, 'catalog_page'), 'catalog pagination missing');
 $targets = osh_method_body($campaignSource, 'targetKeys') ?? '';
 osh_check('campaign target expansion is paginated with a page cap filter', str_contains($targets, "'paginate' => true") && str_contains($targets, 'osh_campaign_max_target_pages') && !preg_match("/'limit'\\s*=>\\s*-1/", $targets));
 $reconcile = osh_method_body($inventorySource, 'reconcile') ?? '';
 osh_check('inventory reconcile paginates stock ids and reservation candidates by cursor', str_contains($reconcile, 'osh_reconcile_page_size') && substr_count($reconcile, 'LIMIT %d') >= 2 && str_contains($reconcile, 'post_id > %d') && str_contains($reconcile, 'i.id > %d') && !str_contains($reconcile, 'get_col("SELECT post_id'));
-osh_check('dashboard uses the product lookup table for out-of-stock counts with a bounded fallback', str_contains($mainSource, 'wc_product_meta_lookup') && str_contains($mainSource, 'osh_dashboard_count_max_pages'));
+osh_check('dashboard uses the product lookup table for out-of-stock counts with a bounded fallback', str_contains($uiSource, 'wc_product_meta_lookup') && str_contains($uiSource, 'osh_dashboard_count_max_pages'));
 
 $inventory = OSH_Plugin::table('inventory');
 $ledger = OSH_Plugin::table('stock_ledger');

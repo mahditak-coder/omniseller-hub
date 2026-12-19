@@ -62,6 +62,9 @@ final class UiDesignSystemTest extends TestCase
     public function test_markup_has_no_inline_styles_handlers_or_embedded_scripts(): void
     {
         $php = (string) file_get_contents($this->root() . '/omniseller-hub.php');
+        foreach (glob($this->root() . '/includes/*.php') ?: [] as $moduleFile) {
+            $php .= "\n" . (string) file_get_contents($moduleFile);
+        }
 
         $this->assertStringNotContainsString('style=', $php);
         $this->assertStringNotContainsString('onclick=', $php);
@@ -73,6 +76,9 @@ final class UiDesignSystemTest extends TestCase
     public function test_accessibility_hooks_and_shared_states_exist_in_markup(): void
     {
         $php = (string) file_get_contents($this->root() . '/omniseller-hub.php');
+        foreach (glob($this->root() . '/includes/*.php') ?: [] as $moduleFile) {
+            $php .= "\n" . (string) file_get_contents($moduleFile);
+        }
 
         $this->assertStringContainsString('class="osh-skip-link" href="#osh-main-content"', $php);
         $this->assertStringContainsString('id="osh-main-content" class="osh-main" tabindex="-1"', $php);
@@ -84,10 +90,10 @@ final class UiDesignSystemTest extends TestCase
         $this->assertStringContainsString('<progress class="osh-progress"', $php);
         $this->assertStringContainsString('class="osh-empty', $php);
         $this->assertGreaterThanOrEqual(20, substr_count($php, 'osh-empty-row'));
-        $this->assertStringContainsString('aria-label="جست‌وجوی محصول"', $php);
-        $this->assertStringContainsString('aria-label="نتیجه ارسال"', $php);
-        $this->assertStringContainsString('aria-label="شناسه پیام"', $php);
-        $this->assertStringContainsString('aria-label="وضعیت سفارش"', $php);
+        $this->assertStringContainsString("esc_attr__('جست‌وجوی محصول', 'omniseller-hub')", $php);
+        $this->assertStringContainsString('aria-label="<?php echo esc_attr__(\'نتیجه ارسال\', \'omniseller-hub\'); ?>"', $php);
+        $this->assertStringContainsString("esc_attr__('شناسه پیام', 'omniseller-hub')", $php);
+        $this->assertStringContainsString("esc_attr__('وضعیت سفارش', 'omniseller-hub')", $php);
         $this->assertStringContainsString('data-osh-guide-search', $php);
         $this->assertStringContainsString('adminBodyClass', $php);
     }

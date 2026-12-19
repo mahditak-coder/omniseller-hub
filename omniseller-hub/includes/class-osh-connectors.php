@@ -37,17 +37,17 @@ abstract class OSH_Connector_Base implements OSH_Connector_Contract
 
     public function status(): array
     {
-        return ['configured' => false, 'verified' => false, 'detail' => 'کانال تنظیم نشده است'];
+        return ['configured' => false, 'verified' => false, 'detail' => __('کانال تنظیم نشده است', 'omniseller-hub')];
     }
 
     public function test(): array
     {
-        return ['ok' => false, 'error' => 'تست اتصال برای این کانال پیاده‌سازی نشده است.'];
+        return ['ok' => false, 'error' => __('تست اتصال برای این کانال پیاده‌سازی نشده است.', 'omniseller-hub')];
     }
 
     public function deliver(string $action, array $payload): array
     {
-        return ['ok' => false, 'error' => 'اقدام پشتیبانی نمی‌شود: ' . $action, 'retryable' => false];
+        return ['ok' => false, 'error' => __('اقدام پشتیبانی نمی‌شود: ', 'omniseller-hub') . $action, 'retryable' => false];
     }
 }
 
@@ -60,7 +60,7 @@ final class OSH_WooCommerce_Connector extends OSH_Connector_Base
 
     public function label(): string
     {
-        return 'ووکامرس (بومی)';
+        return __('ووکامرس (بومی)', 'omniseller-hub');
     }
 
     public function capabilities(): array
@@ -71,14 +71,14 @@ final class OSH_WooCommerce_Connector extends OSH_Connector_Base
     public function status(): array
     {
         $ok = OSH_Plugin::wooActive();
-        return ['configured' => $ok, 'verified' => $ok, 'detail' => $ok ? 'فعال؛ منبع موجودی اصلی' : 'ووکامرس غیرفعال است'];
+        return ['configured' => $ok, 'verified' => $ok, 'detail' => $ok ? __('فعال؛ منبع موجودی اصلی', 'omniseller-hub') : __('ووکامرس غیرفعال است', 'omniseller-hub')];
     }
 
     public function test(): array
     {
         return $this->status()['verified']
-            ? ['ok' => true, 'detail' => 'ووکامرس فعال است.']
-            : ['ok' => false, 'error' => 'ووکامرس فعال نیست.'];
+            ? ['ok' => true, 'detail' => __('ووکامرس فعال است.', 'omniseller-hub')]
+            : ['ok' => false, 'error' => __('ووکامرس فعال نیست.', 'omniseller-hub')];
     }
 }
 
@@ -156,12 +156,12 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             }
         }
         $detail = !$configured
-            ? 'تنظیم‌نشده (توکن یا مقصد نیست)'
+            ? __('تنظیم‌نشده (توکن یا مقصد نیست)', 'omniseller-hub')
             : ($verified
                 ? ($accessVerified
-                    ? 'اتصال تأییدشده با آزمایش اتصال در ' . OSH_Utils::jdate(wp_date('Y-m-d H:i:s', $verifiedAt))
-                    : 'توکن و مقصد تأییدشده در ' . OSH_Utils::jdate(wp_date('Y-m-d H:i:s', $verifiedAt)) . '؛ مجوز ارسال کانال هنوز تأیید نشده')
-                : 'تنظیم‌شده؛ تأیید اتصال (توکن و دسترسی کانال) برای این تنظیمات ثبت نشده یا معتبر نیست');
+                    ? __('اتصال تأییدشده با آزمایش اتصال در ', 'omniseller-hub') . OSH_Utils::jdate(wp_date('Y-m-d H:i:s', $verifiedAt))
+                    : __('توکن و مقصد تأییدشده در ', 'omniseller-hub') . OSH_Utils::jdate(wp_date('Y-m-d H:i:s', $verifiedAt)) . __('؛ مجوز ارسال کانال هنوز تأیید نشده', 'omniseller-hub'))
+                : __('تنظیم‌شده؛ تأیید اتصال (توکن و دسترسی کانال) برای این تنظیمات ثبت نشده یا معتبر نیست', 'omniseller-hub'));
         return ['configured' => $configured, 'verified' => $verified, 'detail' => $detail];
     }
 
@@ -178,34 +178,34 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             $this->clearVerification($this->credentialFingerprint($token, $chat));
         }
         if ($token === '') {
-            return ['ok' => false, 'error' => 'توکن ' . $this->label() . ' موجود نیست.'];
+            return ['ok' => false, 'error' => __('توکن ', 'omniseller-hub') . $this->label() . __(' موجود نیست.', 'omniseller-hub')];
         }
         $bot = $this->apiGet('getMe');
         if (empty($bot['ok'])) {
-            return ['ok' => false, 'error' => 'توکن ' . $this->label() . ' معتبر نیست: ' . $bot['error']];
+            return ['ok' => false, 'error' => __('توکن ', 'omniseller-hub') . $this->label() . __(' معتبر نیست: ', 'omniseller-hub') . $bot['error']];
         }
         $botId = (int) ($bot['result']['id'] ?? 0);
         $botUsername = (string) ($bot['result']['username'] ?? '');
         if ($botId <= 0) {
-            return ['ok' => false, 'error' => 'پاسخ getMe شناسه ربات معتبر نداشت.'];
+            return ['ok' => false, 'error' => __('پاسخ getMe شناسه ربات معتبر نداشت.', 'omniseller-hub')];
         }
         if ($chat === '') {
-            return ['ok' => false, 'error' => 'توکن معتبر است، اما شناسه کانال/گروه مقصد تنظیم نشده است؛ دسترسی کانال تأیید نشد.'];
+            return ['ok' => false, 'error' => __('توکن معتبر است، اما شناسه کانال/گروه مقصد تنظیم نشده است؛ دسترسی کانال تأیید نشد.', 'omniseller-hub')];
         }
         $chatInfo = $this->apiGet('getChat', ['chat_id' => $chat]);
         if (empty($chatInfo['ok'])) {
-            return ['ok' => false, 'error' => 'دسترسی به کانال/گروه مقصد تأیید نشد: ' . $chatInfo['error']];
+            return ['ok' => false, 'error' => __('دسترسی به کانال/گروه مقصد تأیید نشد: ', 'omniseller-hub') . $chatInfo['error']];
         }
         $chatType = (string) ($chatInfo['result']['type'] ?? '');
-        $chatTitle = (string) ($chatInfo['result']['title'] ?? $chatInfo['result']['username'] ?? 'کانال/گروه مقصد');
+        $chatTitle = (string) ($chatInfo['result']['title'] ?? $chatInfo['result']['username'] ?? __('کانال/گروه مقصد', 'omniseller-hub'));
         if (!in_array($chatType, ['channel', 'supergroup', 'group'], true)) {
-            return ['ok' => false, 'error' => 'مقصد انتخاب‌شده کانال یا گروه نیست (نوع: ' . ($chatType ?: 'نامشخص') . ').'];
+            return ['ok' => false, 'error' => __('مقصد انتخاب‌شده کانال یا گروه نیست (نوع: ', 'omniseller-hub') . ($chatType ?: __('نامشخص', 'omniseller-hub')) . ').'];
         }
         $memberInfo = $this->apiGet('getChatMember', ['chat_id' => $chat, 'user_id' => $botId]);
         $accessVerified = false;
         if (empty($memberInfo['ok'])) {
             if (!$this->memberCheckUnsupported($memberInfo)) {
-                return ['ok' => false, 'error' => 'دسترسی ربات به کانال/گروه «' . $chatTitle . '» تأیید نشد: ' . $memberInfo['error']];
+                return ['ok' => false, 'error' => __('دسترسی ربات به کانال/گروه «', 'omniseller-hub') . $chatTitle . __('» تأیید نشد: ', 'omniseller-hub') . $memberInfo['error']];
             }
             // Bale documents channel/group management APIs, but a deployment may
             // not expose getChatMember. Token and destination are still proven;
@@ -222,15 +222,15 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
                     || ($status === 'restricted' && $canSend);
             }
             if (!$allowed) {
-                $reason = $status === '' ? 'وضعیت ربات نامشخص است' : 'وضعیت ربات: ' . $status;
+                $reason = $status === '' ? __('وضعیت ربات نامشخص است', 'omniseller-hub') : __('وضعیت ربات: ', 'omniseller-hub') . $status;
                 if ($chatType === 'channel' && in_array($status, ['creator', 'administrator'], true) && !$canPost) {
-                    $reason .= '؛ can_post_messages=false';
+                    $reason .= __('؛ can_post_messages=false', 'omniseller-hub');
                 } elseif ($chatType === 'channel') {
-                    $reason .= '؛ ربات باید مدیر کانال با اجازه ارسال باشد';
+                    $reason .= __('؛ ربات باید مدیر کانال با اجازه ارسال باشد', 'omniseller-hub');
                 } elseif ($status === 'restricted' && !$canSend) {
-                    $reason .= '؛ ارسال پیام برای ربات محدود شده است';
+                    $reason .= __('؛ ارسال پیام برای ربات محدود شده است', 'omniseller-hub');
                 }
-                return ['ok' => false, 'error' => 'ربات به انتشار در «' . $chatTitle . '» دسترسی ندارد (' . $reason . ').'];
+                return ['ok' => false, 'error' => __('ربات به انتشار در «', 'omniseller-hub') . $chatTitle . __('» دسترسی ندارد (', 'omniseller-hub') . $reason . ').'];
             }
             $accessVerified = true;
         }
@@ -243,13 +243,13 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             'ok' => true,
             'detail' => $accessVerified
                 ? sprintf(
-                    'اتصال %s تأیید شد: توکن ربات%s معتبر است و ربات دسترسی انتشار در «%s» را دارد.',
+                    __('اتصال %s تأیید شد: توکن ربات%s معتبر است و ربات دسترسی انتشار در «%s» را دارد.', 'omniseller-hub'),
                     $this->label(),
                     $botUsername !== '' ? ' @' . $botUsername : '',
                     $chatTitle
                 )
                 : sprintf(
-                    'توکن %s معتبر است و مقصد «%s» شناسایی شد؛ این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد، بنابراین مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود.',
+                    __('توکن %s معتبر است و مقصد «%s» شناسایی شد؛ این API بررسی مجوز ارسال (getChatMember) را ارائه نکرد، بنابراین مجوز انتشار فقط با نخستین ارسال واقعی مشخص می‌شود.', 'omniseller-hub'),
                     $this->label(),
                     $chatTitle
                 ),
@@ -272,7 +272,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
     {
         [$token] = $this->credentials();
         if ($token === '') {
-            return ['ok' => false, 'error' => 'توکن موجود نیست.'];
+            return ['ok' => false, 'error' => __('توکن موجود نیست.', 'omniseller-hub')];
         }
         $url = $this->apiBase() . '/bot' . $token . '/' . $method;
         if ($query) {
@@ -289,7 +289,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             $description = is_array($decoded) ? (string) ($decoded['description'] ?? '') : '';
             $detail = $description !== ''
                 ? $description
-                : ($body !== '' ? $this->responseSnippet($body, $token, 160) : 'پاسخ خالی یا نامعتبر');
+                : ($body !== '' ? $this->responseSnippet($body, $token, 160) : __('پاسخ خالی یا نامعتبر', 'omniseller-hub'));
             return ['ok' => false, 'error' => $this->redactToken('HTTP ' . $code . ' ' . $detail, $token)];
         }
         return ['ok' => true, 'result' => is_array($decoded['result'] ?? null) ? $decoded['result'] : []];
@@ -311,11 +311,11 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         [$token, $chat] = $this->credentials();
         $product = function_exists('wc_get_product') ? wc_get_product($productId) : null;
         if ($token === '' || $chat === '' || !$product) {
-            return ['ok' => false, 'error' => 'توکن، کانال یا محصول موجود نیست', 'retryable' => false];
+            return ['ok' => false, 'error' => __('توکن، کانال یا محصول موجود نیست', 'omniseller-hub'), 'retryable' => false];
         }
         $check = OSH_Plugin::canPublish($productId, $this->key());
         if (empty($check['ok'])) {
-            return ['ok' => false, 'error' => (string) ($check['reason'] ?? 'محصول آماده انتشار نیست.'), 'retryable' => false];
+            return ['ok' => false, 'error' => (string) ($check['reason'] ?? __('محصول آماده انتشار نیست.', 'omniseller-hub')), 'retryable' => false];
         }
         $render = OSH_Templates::renderForProduct(
             $product,
@@ -386,10 +386,10 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         $product = function_exists('wc_get_product') ? wc_get_product($productId) : null;
         $state = OSH_Channel_State::get($productId, 0, $this->key());
         if ($token === '' || $chat === '' || !$product) {
-            return ['ok' => false, 'error' => 'توکن، کانال یا محصول موجود نیست', 'retryable' => false];
+            return ['ok' => false, 'error' => __('توکن، کانال یا محصول موجود نیست', 'omniseller-hub'), 'retryable' => false];
         }
         if (!$state || (string) $state->remote_id === '') {
-            return ['ok' => false, 'error' => 'ابتدا محصول را منتشر کنید.', 'retryable' => false];
+            return ['ok' => false, 'error' => __('ابتدا محصول را منتشر کنید.', 'omniseller-hub'), 'retryable' => false];
         }
         if ($product->get_status() !== 'publish') {
             return $this->unpublish(['remote_id' => (string) $state->remote_id]);
@@ -418,7 +418,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         if ($localMode !== $kind) {
             return [
                 'ok' => false,
-                'error' => 'رسانه پیام منتشرشده (' . OSH_Media::modeLabel($kind) . ') با رسانه فعلی محصول (' . OSH_Media::modeLabel($localMode) . ') یکی نیست. ویرایش کپشن عکس یا ویدیو را عوض نمی‌کند؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن.',
+                'error' => __('رسانه پیام منتشرشده (', 'omniseller-hub') . OSH_Media::modeLabel($kind) . __(') با رسانه فعلی محصول (', 'omniseller-hub') . OSH_Media::modeLabel($localMode) . __(') یکی نیست. ویرایش کپشن عکس یا ویدیو را عوض نمی‌کند؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن.', 'omniseller-hub'),
                 'retryable' => false,
                 'media_changed' => true,
             ];
@@ -427,7 +427,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         if ($localMode !== 'text' && $remoteIdentity !== '' && $remoteIdentity !== (string) $media['identity']) {
             return [
                 'ok' => false,
-                'error' => 'عکس یا ویدیوی محصول بعد از انتشار عوض شده است. ویرایش کپشن رسانه پیام قبلی را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن.',
+                'error' => __('عکس یا ویدیوی محصول بعد از انتشار عوض شده است. ویرایش کپشن رسانه پیام قبلی را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن.', 'omniseller-hub'),
                 'retryable' => false,
                 'media_changed' => true,
             ];
@@ -456,7 +456,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         [$token, $chat] = $this->credentials();
         $remoteId = (string) ($payload['remote_id'] ?? '');
         if ($token === '' || $chat === '' || $remoteId === '') {
-            return ['ok' => false, 'error' => 'پیام منتشرشده یا اتصال کانال برای برداشتن پیام موجود نیست.', 'retryable' => false];
+            return ['ok' => false, 'error' => __('پیام منتشرشده یا اتصال کانال برای برداشتن پیام موجود نیست.', 'omniseller-hub'), 'retryable' => false];
         }
         $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/deleteMessage', [
             'timeout' => 20,
@@ -548,7 +548,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
                 $safeBody = $this->responseSnippet($description !== '' ? $description : $body, $token);
                 return [
                     'ok' => false,
-                    'error' => 'HTTP 200 ' . ($safeBody !== '' ? $safeBody : 'پاسخ رد شد'),
+                    'error' => 'HTTP 200 ' . ($safeBody !== '' ? $safeBody : __('پاسخ رد شد', 'omniseller-hub')),
                     'http_status' => 200,
                     'retryable' => $errorCode === 429,
                     'ambiguous' => $errorCode >= 500,
@@ -559,7 +559,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             $safeBody = $this->responseSnippet($body, $token);
             return [
                 'ok' => false,
-                'error' => 'HTTP 200 پاسخ خالی یا نامعتبر؛ نتیجه ارسال نامشخص است.' . ($safeBody !== '' ? ' ' . $safeBody : ''),
+                'error' => __('HTTP 200 پاسخ خالی یا نامعتبر؛ نتیجه ارسال نامشخص است.', 'omniseller-hub') . ($safeBody !== '' ? ' ' . $safeBody : ''),
                 'http_status' => 200,
                 'retryable' => false,
                 'ambiguous' => true,
@@ -573,7 +573,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         return [
             'ok' => false,
             'error' => $code === 0
-                ? 'پاسخ خالی یا نامعتبر از کانال؛ نتیجه ارسال نامشخص است.' . ($safeBody !== '' ? ' ' . $safeBody : '')
+                ? __('پاسخ خالی یا نامعتبر از کانال؛ نتیجه ارسال نامشخص است.', 'omniseller-hub') . ($safeBody !== '' ? ' ' . $safeBody : '')
                 : 'HTTP ' . $code . ($safeBody !== '' ? ' ' . $safeBody : ''),
             'http_status' => $code,
             'retryable' => $code === 429,
@@ -594,7 +594,7 @@ final class OSH_Telegram_Connector extends OSH_Messaging_Connector
 
     public function label(): string
     {
-        return 'تلگرام';
+        return __('تلگرام', 'omniseller-hub');
     }
 
     protected function apiBase(): string
@@ -619,7 +619,7 @@ final class OSH_Bale_Connector extends OSH_Messaging_Connector
 
     public function label(): string
     {
-        return 'بله';
+        return __('بله', 'omniseller-hub');
     }
 
     protected function apiBase(): string

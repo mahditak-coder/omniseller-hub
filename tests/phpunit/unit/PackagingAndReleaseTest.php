@@ -125,6 +125,9 @@ final class PackagingAndReleaseTest extends TestCase
     {
         $root = $this->pluginRoot();
         $main = (string) file_get_contents($root . '/omniseller-hub.php');
+        foreach (glob($root . '/includes/*.php') ?: [] as $moduleFile) {
+            $main .= "\n" . (string) file_get_contents($moduleFile);
+        }
         $potFile = $root . '/languages/omniseller-hub.pot';
 
         $this->assertStringContainsString('Text Domain: omniseller-hub', $main);

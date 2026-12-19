@@ -25,24 +25,24 @@ final class OSH_Templates
     public static function variables(): array
     {
         return [
-            'title' => 'عنوان محصول',
-            'short_description' => 'توضیح کوتاه محصول',
-            'description' => 'توضیح کامل محصول',
-            'price' => 'قیمت نهایی کانال (هرگز از قیمت ووکامرس جایگزین نمی‌شود)',
-            'regular_price' => 'قیمت پیش از تخفیف، فقط اگر تخفیف معتبر باشد',
-            'discount_percent' => 'درصد تخفیف معتبر',
-            'stock_status' => 'وضعیت موجودی',
-            'sku' => 'کد کالا (SKU)',
-            'categories' => 'دسته‌بندی‌ها',
-            'brand' => 'برند، در صورت ثبت‌شدن',
-            'attributes' => 'همه ویژگی‌های ثبت‌شده محصول',
-            'attribute:slug' => 'یک ویژگی مشخص؛ مثال: {attribute:pa_size}',
-            'link' => 'لینک مستقیم صفحه محصول همراه ردیابی منبع',
-            'shop_name' => 'نام فروشگاه',
-            'cta' => 'متن دعوت به خرید',
-            'hashtags' => 'هشتگ دسته‌بندی و برند',
-            'campaign_name' => 'نام کمپین فعال مرتبط',
-            'campaign_end' => 'تاریخ پایان کمپین فعال',
+            'title' => __('عنوان محصول', 'omniseller-hub'),
+            'short_description' => __('توضیح کوتاه محصول', 'omniseller-hub'),
+            'description' => __('توضیح کامل محصول', 'omniseller-hub'),
+            'price' => __('قیمت نهایی کانال (هرگز از قیمت ووکامرس جایگزین نمی‌شود)', 'omniseller-hub'),
+            'regular_price' => __('قیمت پیش از تخفیف، فقط اگر تخفیف معتبر باشد', 'omniseller-hub'),
+            'discount_percent' => __('درصد تخفیف معتبر', 'omniseller-hub'),
+            'stock_status' => __('وضعیت موجودی', 'omniseller-hub'),
+            'sku' => __('کد کالا (SKU)', 'omniseller-hub'),
+            'categories' => __('دسته‌بندی‌ها', 'omniseller-hub'),
+            'brand' => __('برند، در صورت ثبت‌شدن', 'omniseller-hub'),
+            'attributes' => __('همه ویژگی‌های ثبت‌شده محصول', 'omniseller-hub'),
+            'attribute:slug' => __('یک ویژگی مشخص؛ مثال: {attribute:pa_size}', 'omniseller-hub'),
+            'link' => __('لینک مستقیم صفحه محصول همراه ردیابی منبع', 'omniseller-hub'),
+            'shop_name' => __('نام فروشگاه', 'omniseller-hub'),
+            'cta' => __('متن دعوت به خرید', 'omniseller-hub'),
+            'hashtags' => __('هشتگ دسته‌بندی و برند', 'omniseller-hub'),
+            'campaign_name' => __('نام کمپین فعال مرتبط', 'omniseller-hub'),
+            'campaign_end' => __('تاریخ پایان کمپین فعال', 'omniseller-hub'),
         ];
     }
 
@@ -51,19 +51,56 @@ final class OSH_Templates
     {
         return [
             'standard' => [
-                'name' => 'معرفی استاندارد محصول',
-                'body' => "✨ {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n🏷 دسته: {categories}\n🔖 کد: {sku}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+                'name' => __('معرفی استاندارد محصول', 'omniseller-hub'),
+                'body' => __('✨ {title}
+
+{short_description}
+
+💳 قیمت: {price}
+📦 وضعیت: {stock_status}
+🏷 دسته: {categories}
+🔖 کد: {sku}
+
+{cta}
+🔗 {link}
+
+{hashtags}', 'omniseller-hub'),
             ],
             'new' => [
-                'name' => 'معرفی محصول جدید',
-                'body' => "🆕 تازه رسید: {title}\n\n{short_description}\n\n💳 قیمت: {price}\n📦 وضعیت: {stock_status}\n{attributes}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+                'name' => __('معرفی محصول جدید', 'omniseller-hub'),
+                'body' => __('🆕 تازه رسید: {title}
+
+{short_description}
+
+💳 قیمت: {price}
+📦 وضعیت: {stock_status}
+{attributes}
+
+{cta}
+🔗 {link}
+
+{hashtags}', 'omniseller-hub'),
             ],
             'sale' => [
-                'name' => 'معرفی محصول تخفیف‌دار یا کمپینی',
-                'body' => "🔥 پیشنهاد ویژه: {title}\n\n{short_description}\n\n💳 قیمت با تخفیف: {price}\n🏷 قیمت قبلی: {regular_price}\n📉 تخفیف: {discount_percent}٪\n📦 وضعیت: {stock_status}\n🎯 کمپین: {campaign_name}\n⏳ پایان: {campaign_end}\n\n{cta}\n🔗 {link}\n\n{hashtags}",
+                'name' => __('معرفی محصول تخفیف‌دار یا کمپینی', 'omniseller-hub'),
+                'body' => __('🔥 پیشنهاد ویژه: {title}
+
+{short_description}
+
+💳 قیمت با تخفیف: {price}
+🏷 قیمت قبلی: {regular_price}
+📉 تخفیف: {discount_percent}٪
+📦 وضعیت: {stock_status}
+🎯 کمپین: {campaign_name}
+⏳ پایان: {campaign_end}
+
+{cta}
+🔗 {link}
+
+{hashtags}', 'omniseller-hub'),
             ],
             'short' => [
-                'name' => 'معرفی کوتاه و تبلیغاتی',
+                'name' => __('معرفی کوتاه و تبلیغاتی', 'omniseller-hub'),
                 'body' => "⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}",
             ],
         ];
@@ -169,7 +206,7 @@ final class OSH_Templates
             if ($template && (int) $template->is_active === 1 && ($template->channel_key === '' || $template->channel_key === $channel)) {
                 return [$template, $warnings];
             }
-            $warnings[] = 'قالب انتخاب‌شده برای این کانال معتبر یا فعال نیست؛ قالب پیش‌فرض استفاده شد.';
+            $warnings[] = __('قالب انتخاب‌شده برای این کانال معتبر یا فعال نیست؛ قالب پیش‌فرض استفاده شد.', 'omniseller-hub');
         }
         $productTemplate = (int) get_post_meta($productId, '_osh_template_' . $channel, true);
         if ($productTemplate > 0) {
@@ -177,11 +214,11 @@ final class OSH_Templates
             if ($template && (int) $template->is_active === 1 && ($template->channel_key === '' || $template->channel_key === $channel)) {
                 return [$template, $warnings];
             }
-            $warnings[] = 'قالب ذخیره‌شده این محصول معتبر نیست؛ قالب پیش‌فرض کانال استفاده شد.';
+            $warnings[] = __('قالب ذخیره‌شده این محصول معتبر نیست؛ قالب پیش‌فرض کانال استفاده شد.', 'omniseller-hub');
         }
         $template = self::defaultFor($channel);
         if (!$template) {
-            $warnings[] = 'هیچ قالب فعالی برای این کانال پیدا نشد.';
+            $warnings[] = __('هیچ قالب فعالی برای این کانال پیدا نشد.', 'omniseller-hub');
         }
         return [$template, $warnings];
     }
@@ -196,22 +233,22 @@ final class OSH_Templates
         $body = self::sanitizeBody((string) ($data['body'] ?? ''));
         $active = !empty($data['is_active']) ? 1 : 0;
         if ($name === '') {
-            return ['ok' => false, 'error' => 'نام قالب الزامی است.'];
+            return ['ok' => false, 'error' => __('نام قالب الزامی است.', 'omniseller-hub')];
         }
         if ($body === '') {
-            return ['ok' => false, 'error' => 'متن قالب خالی است.'];
+            return ['ok' => false, 'error' => __('متن قالب خالی است.', 'omniseller-hub')];
         }
         if (mb_strlen($body) > self::MAX_BODY) {
-            return ['ok' => false, 'error' => 'متن قالب بیش از حد مجاز (' . self::MAX_BODY . ' کاراکتر) است.'];
+            return ['ok' => false, 'error' => __('متن قالب بیش از حد مجاز (', 'omniseller-hub') . self::MAX_BODY . __(' کاراکتر) است.', 'omniseller-hub')];
         }
         if ($channel !== '' && !in_array($channel, self::CHANNELS, true)) {
-            return ['ok' => false, 'error' => 'کانال قالب نامعتبر است.'];
+            return ['ok' => false, 'error' => __('کانال قالب نامعتبر است.', 'omniseller-hub')];
         }
         $now = current_time('mysql');
         if ($id > 0) {
             $existing = self::get($id);
             if (!$existing) {
-                return ['ok' => false, 'error' => 'قالب پیدا نشد.'];
+                return ['ok' => false, 'error' => __('قالب پیدا نشد.', 'omniseller-hub')];
             }
             $updated = $wpdb->update(self::table(), [
                 'name' => $name,
@@ -221,7 +258,7 @@ final class OSH_Templates
                 'updated_at' => $now,
             ], ['id' => $id], ['%s', '%s', '%s', '%d', '%s'], ['%d']);
             if ($updated === false) {
-                return ['ok' => false, 'error' => 'ذخیره قالب ناموفق بود.'];
+                return ['ok' => false, 'error' => __('ذخیره قالب ناموفق بود.', 'omniseller-hub')];
             }
             return ['ok' => true, 'id' => $id];
         }
@@ -238,7 +275,7 @@ final class OSH_Templates
             'updated_at' => $now,
         ], ['%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s']);
         if (!$inserted) {
-            return ['ok' => false, 'error' => 'ساخت قالب ناموفق بود.'];
+            return ['ok' => false, 'error' => __('ساخت قالب ناموفق بود.', 'omniseller-hub')];
         }
         return ['ok' => true, 'id' => (int) $wpdb->insert_id];
     }
@@ -249,10 +286,10 @@ final class OSH_Templates
         global $wpdb;
         $template = self::get($id);
         if (!$template) {
-            return ['ok' => false, 'error' => 'قالب پیدا نشد.'];
+            return ['ok' => false, 'error' => __('قالب پیدا نشد.', 'omniseller-hub')];
         }
         if ((int) $template->is_system === 1) {
-            return ['ok' => false, 'error' => 'قالب پیش‌فرض سیستمی حذف نمی‌شود؛ می‌توانید آن را ویرایش یا به حالت اولیه بازگردانید.'];
+            return ['ok' => false, 'error' => __('قالب پیش‌فرض سیستمی حذف نمی‌شود؛ می‌توانید آن را ویرایش یا به حالت اولیه بازگردانید.', 'omniseller-hub')];
         }
         $wpdb->delete(self::table(), ['id' => $id], ['%d']);
         foreach (self::CHANNELS as $channel) {
@@ -268,10 +305,10 @@ final class OSH_Templates
     {
         $template = self::get($id);
         if (!$template) {
-            return ['ok' => false, 'error' => 'قالب پیدا نشد.'];
+            return ['ok' => false, 'error' => __('قالب پیدا نشد.', 'omniseller-hub')];
         }
         return self::save([
-            'name' => $template->name . ' (کپی)',
+            'name' => $template->name . __(' (کپی)', 'omniseller-hub'),
             'channel_key' => $template->channel_key,
             'body' => $template->body,
             'is_active' => 1,
@@ -300,14 +337,14 @@ final class OSH_Templates
     public static function setDefault(int $id, string $channel): array
     {
         if (!in_array($channel, self::CHANNELS, true)) {
-            return ['ok' => false, 'error' => 'کانال نامعتبر است.'];
+            return ['ok' => false, 'error' => __('کانال نامعتبر است.', 'omniseller-hub')];
         }
         $template = self::get($id);
         if (!$template || (int) $template->is_active !== 1) {
-            return ['ok' => false, 'error' => 'قالب پیدا نشد یا غیرفعال است.'];
+            return ['ok' => false, 'error' => __('قالب پیدا نشد یا غیرفعال است.', 'omniseller-hub')];
         }
         if ($template->channel_key !== '' && $template->channel_key !== $channel) {
-            return ['ok' => false, 'error' => 'این قالب برای کانال دیگری ساخته شده است.'];
+            return ['ok' => false, 'error' => __('این قالب برای کانال دیگری ساخته شده است.', 'omniseller-hub')];
         }
         update_option('osh_template_default_' . $channel, $id, false);
         return ['ok' => true];
@@ -339,7 +376,7 @@ final class OSH_Templates
         $limit = (int) ($media['caption_limit'] ?? ($mode === 'text' ? self::TEXT_LIMIT : self::CAPTION_LIMIT));
         $empty = ['ok' => false, 'text' => '', 'warnings' => [], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => $limit, 'mode' => $mode, 'media' => $media];
         if (!$template || !$product instanceof WC_Product) {
-            $empty['warnings'][] = 'قالب یا محصول برای ساخت پیام موجود نیست.';
+            $empty['warnings'][] = __('قالب یا محصول برای ساخت پیام موجود نیست.', 'omniseller-hub');
             return $empty;
         }
         $omit = array_values(array_filter(array_map('strval', (array) ($options['omit'] ?? []))));
@@ -349,7 +386,7 @@ final class OSH_Templates
         $warnings = array_merge(
             $built['warnings'],
             $media ? (array) ($media['warnings'] ?? []) : [],
-            $unknown ? ['متغیر ناشناخته: ' . implode('، ', array_map(static fn ($token) => '{' . $token . '}', $unknown))] : []
+            $unknown ? [__('متغیر ناشناخته: ', 'omniseller-hub') . implode(__('، ', 'omniseller-hub'), array_map(static fn ($token) => '{' . $token . '}', $unknown))] : []
         );
         return [
             'ok' => $text !== '' && !$unknown,
@@ -392,12 +429,12 @@ final class OSH_Templates
             $last = $result;
             if (!empty($result['unknown'])) {
                 $result['ok'] = false;
-                $result['error'] = 'متغیرهای ناشناخته در قالب: ' . implode('، ', array_map(static fn ($token) => '{' . $token . '}', $result['unknown']));
+                $result['error'] = __('متغیرهای ناشناخته در قالب: ', 'omniseller-hub') . implode(__('، ', 'omniseller-hub'), array_map(static fn ($token) => '{' . $token . '}', $result['unknown']));
                 return $result;
             }
             if ((string) $result['text'] === '') {
                 $result['ok'] = false;
-                $result['error'] = 'قالب پس از حذف داده‌های خالی، متنی برای انتشار ندارد.';
+                $result['error'] = __('قالب پس از حذف داده‌های خالی، متنی برای انتشار ندارد.', 'omniseller-hub');
                 return $result;
             }
             if ($result['ok'] && $result['length'] <= $result['limit']) {
@@ -406,7 +443,7 @@ final class OSH_Templates
         }
         $result = $last ?: self::render($template, $product, $channel, $renderOptions);
         $result['ok'] = false;
-        $result['error'] = 'متن پیام از محدودیت ' . $result['limit'] . ' کاراکتری این کانال بیشتر است؛ قالب را کوتاه‌تر کنید.';
+        $result['error'] = __('متن پیام از محدودیت ', 'omniseller-hub') . $result['limit'] . __(' کاراکتری این کانال بیشتر است؛ قالب را کوتاه‌تر کنید.', 'omniseller-hub');
         return $result;
     }
 
@@ -414,7 +451,7 @@ final class OSH_Templates
     public static function renderForProduct($product, string $channel, int $templateId = 0, string $override = '', bool $useStoredCaption = true): array
     {
         if (!$product instanceof WC_Product) {
-            return ['ok' => false, 'text' => '', 'warnings' => ['محصول موجود نیست.'], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => self::CAPTION_LIMIT, 'mode' => 'text', 'media' => null, 'error' => 'محصول موجود نیست.'];
+            return ['ok' => false, 'text' => '', 'warnings' => [__('محصول موجود نیست.', 'omniseller-hub')], 'unknown' => [], 'omitted' => [], 'length' => 0, 'limit' => self::CAPTION_LIMIT, 'mode' => 'text', 'media' => null, 'error' => __('محصول موجود نیست.', 'omniseller-hub')];
         }
         $media = OSH_Media::mediaFor($product);
         $mode = (string) $media['mode'];
@@ -432,8 +469,8 @@ final class OSH_Templates
             $error = '';
             if (!$ok) {
                 $error = $text === ''
-                    ? 'متن دستی خالی است.'
-                    : (!$hasLink ? 'متن دستی لینک محصول ندارد؛ انتشار متوقف شد.' : 'متن دستی از محدودیت ' . $limit . ' کاراکتر بیشتر است.');
+                    ? __('متن دستی خالی است.', 'omniseller-hub')
+                    : (!$hasLink ? __('متن دستی لینک محصول ندارد؛ انتشار متوقف شد.', 'omniseller-hub') : __('متن دستی از محدودیت ', 'omniseller-hub') . $limit . __(' کاراکتر بیشتر است.', 'omniseller-hub'));
             }
             return [
                 'ok' => $ok,
@@ -462,7 +499,7 @@ final class OSH_Templates
         $parent = $parent instanceof WC_Product ? $parent : $product;
         $price = self::channelPrice($product, $channel);
         if ($price === null) {
-            $warnings[] = 'قیمت کانال برای این محصول تنظیم نشده است.';
+            $warnings[] = __('قیمت کانال برای این محصول تنظیم نشده است.', 'omniseller-hub');
         }
         $regular = self::regularPrice($product, $price);
         $discount = ($regular !== null && $price !== null && $regular > 0 && $price > 0 && $price < $regular)
@@ -485,14 +522,14 @@ final class OSH_Templates
             'price' => $price === null ? '' : $format($price),
             'regular_price' => $regular === null ? '' : $format($regular),
             'discount_percent' => $discount,
-            'stock_status' => $product->is_in_stock() ? 'موجود' : 'ناموجود',
+            'stock_status' => $product->is_in_stock() ? __('موجود', 'omniseller-hub') : __('ناموجود', 'omniseller-hub'),
             'sku' => trim((string) $product->get_sku()),
-            'categories' => implode('، ', $categories),
+            'categories' => implode(__('، ', 'omniseller-hub'), $categories),
             'brand' => $brand,
             'attributes' => implode("\n", $attributes),
             'link' => OSH_Tracking::link($parent, $channel, ['campaign' => $campaign ? (int) $campaign->id : 0]),
             'shop_name' => (string) get_bloginfo('name'),
-            'cta' => (string) get_option('osh_template_cta', 'برای مشاهده جزئیات و ثبت سفارش، وارد سایت شوید:'),
+            'cta' => (string) get_option('osh_template_cta', __('برای مشاهده جزئیات و ثبت سفارش، وارد سایت شوید:', 'omniseller-hub')),
             'hashtags' => $hashtags,
             'campaign_name' => $campaign ? (string) $campaign->name : '',
             'campaign_end' => $campaign ? OSH_Utils::jdate((string) $campaign->end_at, false) : '',
@@ -562,7 +599,7 @@ final class OSH_Templates
             $name = (string) $attribute->get_name();
             $values = self::attributeValues($product, $attribute);
             if ($values) {
-                $map[$name] = implode('، ', $values);
+                $map[$name] = implode(__('، ', 'omniseller-hub'), $values);
             }
         }
         foreach ($product->get_attributes() as $name => $value) {
@@ -593,7 +630,7 @@ final class OSH_Templates
                 continue;
             }
             $label = wc_attribute_label((string) $attribute->get_name(), $product);
-            $lines[] = '• ' . $label . ': ' . implode('، ', $values);
+            $lines[] = '• ' . $label . ': ' . implode(__('، ', 'omniseller-hub'), $values);
             if (count($lines) >= 6) {
                 break;
             }
@@ -744,7 +781,7 @@ final class OSH_Templates
                 }
             }
             $rendered = rtrim($rendered);
-            $rendered = preg_replace('/\s*[·|،,]+$/u', '', $rendered) ?? $rendered;
+            $rendered = preg_replace(__('/\\s*[·|،,]+$/u', 'omniseller-hub'), '', $rendered) ?? $rendered;
             $out[] = $rendered;
         }
         $text = implode("\n", $out);

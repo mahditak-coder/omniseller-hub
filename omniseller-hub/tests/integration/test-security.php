@@ -23,7 +23,8 @@ foreach ($matches as $match) {
 }
 osh_check('every admin-post handler calls guard()', $unguarded === [], $unguarded);
 
-$ajax = osh_method_body($source, 'ajaxBatchStatus') ?? '';
+$productsSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-products.php');
+$ajax = osh_method_body($productsSource, 'ajaxBatchStatus') ?? '';
 osh_check('AJAX handler verifies its nonce', str_contains($ajax, 'check_ajax_referer'));
 osh_check('AJAX handler checks the capability', str_contains($ajax, 'current_user_can'));
 
@@ -65,7 +66,9 @@ OSH_Plugin::notice();
 $emptyNotice = (string) ob_get_clean();
 $_GET = $oldGet;
 osh_check('notice escapes sanitized text and ignores arrays', str_contains($noticeHtml, 'osh-notice error') && !str_contains($noticeHtml, '<b>') && str_contains($noticeHtml, 'تست') && $emptyNotice === '', [$noticeHtml, $emptyNotice]);
-osh_check('no unauthenticated AJAX, REST or webhook surface is registered', !str_contains($source, 'wp_ajax_nopriv_') && !str_contains($source, 'register_rest_route') && !str_contains($source, 'rest_api_init'));
+$allRuntime = $source . $productsSource;
+foreach (glob(OSH_DIR . 'includes/*.php') ?: [] as $runtimeFile) { $allRuntime .= (string) file_get_contents($runtimeFile); }
+osh_check('no unauthenticated AJAX, REST or webhook surface is registered', !str_contains($allRuntime, 'wp_ajax_nopriv_') && !str_contains($allRuntime, 'register_rest_route') && !str_contains($allRuntime, 'rest_api_init'));
 
 // A job can only be claimed once.
 $jobs = OSH_Plugin::table('jobs');
@@ -79,7 +82,7 @@ $wpdb->delete($jobs, ['id' => $jobId]);
 
 // No unbounded catalog load in the paths that process products.
 foreach (['applyChannelRules', 'applyPriceBatch'] as $method) {
-    $body = osh_method_body($source, $method);
+    $body = osh_method_body($productsSource, $method);
     osh_check("{$method} is paginated", $body !== null && str_contains($body, "'paginate' => true") && !preg_match("/'limit'\s*=>\s*-1/", $body));
 }
 

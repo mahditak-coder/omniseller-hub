@@ -26,7 +26,7 @@ final class OSH_Inventory
         global $wpdb;
         $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('inventory') . ' WHERE product_id = %d AND variation_id = %d AND warehouse = %s FOR UPDATE', $productId, $variationId, $warehouse));
         if ($wpdb->last_error) {
-            throw new RuntimeException('خواندن موجودی ناموفق بود.');
+            throw new RuntimeException(esc_html__('خواندن موجودی ناموفق بود.', 'omniseller-hub'));
         }
         return $row;
     }
@@ -46,7 +46,7 @@ final class OSH_Inventory
     {
         global $wpdb;
         if ($qty < 1 || $orderId < 1 || $productId < 1 || $variationId < 0 || !preg_match('/^[a-z0-9_-]{1,64}$/D', $warehouse)) {
-            return ['ok' => false, 'error' => 'اطلاعات رزرو نامعتبر است.'];
+            return ['ok' => false, 'error' => __('اطلاعات رزرو نامعتبر است.', 'omniseller-hub')];
         }
         $inventory = OSH_Plugin::table('inventory');
         $reservations = OSH_Plugin::table('reservations');
@@ -60,19 +60,19 @@ final class OSH_Inventory
                 $warehouse
             ));
             if ($wpdb->last_error) {
-                throw new RuntimeException('خواندن رزرو ناموفق بود.');
+                throw new RuntimeException(esc_html__('خواندن رزرو ناموفق بود.', 'omniseller-hub'));
             }
             $prior = $existing && $existing->status === 'reserved' ? (int) $existing->qty : 0;
             $row = self::lockedRow($productId, $variationId, $warehouse);
             if (!$row || (int) $row->reserved < $prior) {
-                throw new RuntimeException('موجودی این محصول همگام نشده است');
+                throw new RuntimeException(esc_html__('موجودی این محصول همگام نشده است', 'omniseller-hub'));
             }
             if ($prior === $qty) {
                 return ['idempotent' => true, 'reserved' => $qty];
             }
             $available = self::available((int) $row->qty, (int) $row->reserved);
             if ($available < $qty - $prior) {
-                throw new RuntimeException('موجودی کافی نیست: ' . esc_html((string) $available));
+                throw new RuntimeException(esc_html__('موجودی کافی نیست: ', 'omniseller-hub') . esc_html((string) $available));
             }
             $updated = $wpdb->update(
                 $inventory,
@@ -82,7 +82,7 @@ final class OSH_Inventory
                 ['%d']
             );
             if ($updated === false) {
-                throw new RuntimeException('به‌روزرسانی موجودی ناموفق بود');
+                throw new RuntimeException(esc_html__('به‌روزرسانی موجودی ناموفق بود', 'omniseller-hub'));
             }
             if ($existing) {
                 // a released reservation can be reserved again for the same order
@@ -105,7 +105,7 @@ final class OSH_Inventory
                 ], ['%d', '%d', '%d', '%s', '%d', '%s', '%s']);
             }
             if ($saved === false) {
-                throw new RuntimeException('ثبت رزرو ناموفق بود');
+                throw new RuntimeException(esc_html__('ثبت رزرو ناموفق بود', 'omniseller-hub'));
             }
             self::ledger($productId, $variationId, $warehouse, 'reserve', $row->qty, $row->qty, $row->reserved, $row->reserved + $qty - $prior, $orderId);
             return ['idempotent' => false, 'reserved' => $qty];
@@ -127,18 +127,18 @@ final class OSH_Inventory
             if ($variationId !== null) { $where .= ' AND variation_id = %d'; $args[] = $variationId; }
             $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$reservations} WHERE {$where} FOR UPDATE", ...$args));
             if ($wpdb->last_error) {
-                throw new RuntimeException('خواندن رزروها ناموفق بود.');
+                throw new RuntimeException(esc_html__('خواندن رزروها ناموفق بود.', 'omniseller-hub'));
             }
             $released = 0;
             foreach ($rows as $row) {
                 $stock = self::lockedRow($row->product_id, $row->variation_id, $row->warehouse);
                 if (!$stock || $stock->reserved < $row->qty || $row->qty < 1) {
-                    throw new RuntimeException('مغایرت رزرو و موجودی انبار؛ آزادسازی متوقف شد.');
+                    throw new RuntimeException(esc_html__('مغایرت رزرو و موجودی انبار؛ آزادسازی متوقف شد.', 'omniseller-hub'));
                 }
                 $remaining = $stock->reserved - $row->qty;
                 if ($wpdb->update($inventory, ['reserved' => $remaining, 'updated_at' => current_time('mysql')], ['id' => $stock->id], ['%d', '%s'], ['%d']) !== 1 ||
                     $wpdb->update($reservations, ['status' => 'released'], ['id' => (int) $row->id], ['%s'], ['%d']) !== 1) {
-                    throw new RuntimeException('آزادسازی رزرو ناموفق بود');
+                    throw new RuntimeException(esc_html__('آزادسازی رزرو ناموفق بود', 'omniseller-hub'));
                 }
                 self::ledger($row->product_id, $row->variation_id, $row->warehouse, 'release', $stock->qty, $stock->qty, $stock->reserved, $remaining, $orderId);
                 $released++;
@@ -157,7 +157,7 @@ final class OSH_Inventory
     {
         global $wpdb;
         if ($orderId < 1) {
-            return ['ok' => false, 'error' => 'شناسه سفارش نامعتبر است.'];
+            return ['ok' => false, 'error' => __('شناسه سفارش نامعتبر است.', 'omniseller-hub')];
         }
         $inventory = OSH_Plugin::table('inventory');
         $reservations = OSH_Plugin::table('reservations');
@@ -178,7 +178,7 @@ final class OSH_Inventory
                     $variationId
                 ));
                 if ($wpdb->last_error) {
-                    throw new RuntimeException('خواندن رزرو سفارش ناموفق بود.');
+                    throw new RuntimeException(esc_html__('خواندن رزرو سفارش ناموفق بود.', 'omniseller-hub'));
                 }
                 foreach ($holds as $holdRow) {
                     if ($wanted < 1) {
@@ -191,19 +191,19 @@ final class OSH_Inventory
                     }
                     $stock = self::lockedRow($productId, $variationId, (string) $holdRow->warehouse);
                     if (!$stock || (int) $stock->reserved < $take) {
-                        throw new RuntimeException('مغایرت رزرو و موجودی انبار.');
+                        throw new RuntimeException(esc_html__('مغایرت رزرو و موجودی انبار.', 'omniseller-hub'));
                     }
                     $remaining = (int) $stock->reserved - $take;
                     if ($wpdb->update($inventory, ['reserved' => $remaining, 'updated_at' => current_time('mysql')], ['id' => (int) $stock->id], ['%d', '%s'], ['%d']) !== 1) {
-                        throw new RuntimeException('به‌روزرسانی رزرو ناموفق بود.');
+                        throw new RuntimeException(esc_html__('به‌روزرسانی رزرو ناموفق بود.', 'omniseller-hub'));
                     }
                     $update = $take === $hold
                         ? $wpdb->update($reservations, ['status' => 'released'], ['id' => (int) $holdRow->id], ['%s'], ['%d'])
                         : $wpdb->update($reservations, ['qty' => $hold - $take], ['id' => (int) $holdRow->id], ['%d'], ['%d']);
                     if ($update !== 1) {
-                        throw new RuntimeException('ثبت آزادسازی رزرو ناموفق بود.');
+                        throw new RuntimeException(esc_html__('ثبت آزادسازی رزرو ناموفق بود.', 'omniseller-hub'));
                     }
-                    self::ledger($productId, $variationId, (string) $holdRow->warehouse, 'release', (int) $stock->qty, (int) $stock->qty, (int) $stock->reserved, $remaining, $orderId, 'آزادسازی بازپرداخت');
+                    self::ledger($productId, $variationId, (string) $holdRow->warehouse, 'release', (int) $stock->qty, (int) $stock->qty, (int) $stock->reserved, $remaining, $orderId, __('آزادسازی بازپرداخت', 'omniseller-hub'));
                     $wanted -= $take;
                     $released += $take;
                 }
@@ -218,7 +218,7 @@ final class OSH_Inventory
     {
         $product = wc_get_product($variationId ?: $productId);
         if (!self::ownsStock($product)) {
-            return ['ok' => false, 'error' => 'این مورد مدیریت موجودی مستقل ووکامرس ندارد.'];
+            return ['ok' => false, 'error' => __('این مورد مدیریت موجودی مستقل ووکامرس ندارد.', 'omniseller-hub')];
         }
         return self::mirror($product, 'repair');
     }
@@ -236,7 +236,7 @@ final class OSH_Inventory
             'reason' => function_exists('mb_substr') ? mb_substr($reason, 0, 190) : substr($reason, 0, 190),
             'created_at' => current_time('mysql'),
         ], ['%d','%d','%s','%s','%d','%d','%d','%d','%d','%d','%s','%s']) === false) {
-            throw new RuntimeException('ثبت گردش موجودی ناموفق بود');
+            throw new RuntimeException(esc_html__('ثبت گردش موجودی ناموفق بود', 'omniseller-hub'));
         }
     }
 
@@ -263,7 +263,7 @@ final class OSH_Inventory
         global $wpdb;
         $values = $wpdb->get_col($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_stock' FOR UPDATE", $id));
         if (count($values) !== 1 || !is_numeric($values[0]) || (int) $values[0] != $values[0] || abs((int) $values[0]) > 2147483647) {
-            throw new RuntimeException('موجودی عدد صحیح و یکتای ووکامرس پیدا نشد.');
+            throw new RuntimeException(esc_html__('موجودی عدد صحیح و یکتای ووکامرس پیدا نشد.', 'omniseller-hub'));
         }
         return (int) $values[0];
     }
@@ -292,10 +292,10 @@ final class OSH_Inventory
         $reserved = (int) ($row->reserved ?? 0);
         if (!$row) {
             if ($wpdb->insert($table, ['product_id' => $productId, 'variation_id' => $variationId, 'warehouse' => $warehouse, 'qty' => $qty, 'reserved' => 0, 'updated_at' => current_time('mysql')], ['%d', '%d', '%s', '%d', '%d', '%s']) === false) {
-                throw new RuntimeException('ثبت موجودی ناموفق بود');
+                throw new RuntimeException(esc_html__('ثبت موجودی ناموفق بود', 'omniseller-hub'));
             }
         } elseif ($wpdb->update($table, ['qty' => $qty, 'updated_at' => current_time('mysql')], ['id' => (int) $row->id], ['%d', '%s'], ['%d']) === false) {
-            throw new RuntimeException('به‌روزرسانی موجودی ناموفق بود');
+            throw new RuntimeException(esc_html__('به‌روزرسانی موجودی ناموفق بود', 'omniseller-hub'));
         }
         self::ledger($productId, $variationId, $warehouse, $row ? $event : 'opening', $oldQty, $qty, $reserved, $reserved, 0, $reason);
         return $oldQty;
@@ -369,10 +369,10 @@ final class OSH_Inventory
     public static function adjustStock(int $productId, int $variationId, string $warehouse, int $delta, string $reason = ''): array
     {
         if ($productId < 1 || $variationId < 0 || !$delta || abs($delta) > 2147483647 || !preg_match('/^[a-z0-9_-]{1,64}$/D', $warehouse)) {
-            return ['ok' => false, 'error' => 'شناسه محصول، انبار یا تعداد معتبر نیست.'];
+            return ['ok' => false, 'error' => __('شناسه محصول، انبار یا تعداد معتبر نیست.', 'omniseller-hub')];
         }
         if ($warehouse === self::PRIMARY_WAREHOUSE) {
-            return ['ok' => false, 'error' => 'موجودی انبار اصلی از ووکامرس پیروی می‌کند؛ از موجودی محصول در ووکامرس استفاده کنید.'];
+            return ['ok' => false, 'error' => __('موجودی انبار اصلی از ووکامرس پیروی می‌کند؛ از موجودی محصول در ووکامرس استفاده کنید.', 'omniseller-hub')];
         }
         return self::transaction(static function () use ($productId, $variationId, $warehouse, $delta, $reason) {
             $row = self::lockedRow($productId, $variationId, $warehouse);
@@ -380,10 +380,10 @@ final class OSH_Inventory
             $reserved = (int) ($row->reserved ?? 0);
             $new = max(0, $old + $delta);
             if ($new === $old) {
-                throw new RuntimeException('تغییر موجودی اثری ندارد.');
+                throw new RuntimeException(esc_html__('تغییر موجودی اثری ندارد.', 'omniseller-hub'));
             }
             if ($new < $reserved) {
-                throw new RuntimeException('موجودی جدید از تعداد رزروشده کمتر است.');
+                throw new RuntimeException(esc_html__('موجودی جدید از تعداد رزروشده کمتر است.', 'omniseller-hub'));
             }
             self::writeStock($row, $productId, $variationId, $warehouse, $new, 'adjust', $reason);
             return ['old' => $old, 'new' => $new];
@@ -396,19 +396,19 @@ final class OSH_Inventory
         $id = $variationId ?: $productId;
         $product = wc_get_product($id);
         if (!self::ownsStock($product) || !$delta || abs($delta) > 2147483647) {
-            return ['ok' => false, 'error' => 'این محصول یا تنوع، مدیریت موجودی مستقل ووکامرس ندارد.'];
+            return ['ok' => false, 'error' => __('این محصول یا تنوع، مدیریت موجودی مستقل ووکامرس ندارد.', 'omniseller-hub')];
         }
         return self::transaction(static function () use ($product, $id, $productId, $variationId, $delta, $reason) {
             $old = self::lockedQty($id);
             $new = max(0, $old + $delta);
             if ($new === $old) {
-                throw new RuntimeException('تغییر موجودی اثری ندارد.');
+                throw new RuntimeException(esc_html__('تغییر موجودی اثری ندارد.', 'omniseller-hub'));
             }
             self::$adjusting[$id] = true;
             try {
                 $result = wc_update_product_stock($product, $new, 'set', true);
                 if ((int) $result !== $new) {
-                    throw new RuntimeException('ذخیره موجودی در ووکامرس ناموفق بود.');
+                    throw new RuntimeException(esc_html__('ذخیره موجودی در ووکامرس ناموفق بود.', 'omniseller-hub'));
                 }
                 $product->save();
             } finally {
@@ -485,7 +485,7 @@ final class OSH_Inventory
                         $candidate->product_id, $candidate->variation_id, $candidate->warehouse
                     ));
                     if ($wpdb->last_error) {
-                        throw new RuntimeException('خواندن رزروها ناموفق بود.');
+                        throw new RuntimeException(esc_html__('خواندن رزروها ناموفق بود.', 'omniseller-hub'));
                     }
                     $actual = array_sum(array_map('intval', wp_list_pluck($holds, 'qty')));
                     $stock = self::lockedRow((int) $candidate->product_id, (int) $candidate->variation_id, (string) $candidate->warehouse);
@@ -493,7 +493,7 @@ final class OSH_Inventory
                         continue;
                     }
                     if ($wpdb->update($inventory, ['reserved' => $actual, 'updated_at' => current_time('mysql')], ['id' => (int) $stock->id], ['%d', '%s'], ['%d']) !== 1) {
-                        throw new RuntimeException('اصلاح شمارنده رزرو ناموفق بود.');
+                        throw new RuntimeException(esc_html__('اصلاح شمارنده رزرو ناموفق بود.', 'omniseller-hub'));
                     }
                     self::ledger((int) $stock->product_id, (int) $stock->variation_id, (string) $stock->warehouse, 'repair', (int) $stock->qty, (int) $stock->qty, (int) $stock->reserved, $actual);
                     $fixed++;

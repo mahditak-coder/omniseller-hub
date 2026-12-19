@@ -91,7 +91,7 @@ final class SecurityAccessTest extends OshIntegrationTestCase
 
     public function test_ajax_status_handler_checks_nonce_and_capability(): void
     {
-        $source = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+        $source = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-products.php');
         $ajax = $this->methodBody($source, 'ajaxBatchStatus') ?? '';
         $this->assertStringContainsString('check_ajax_referer', $ajax);
         $this->assertStringContainsString('current_user_can', $ajax);

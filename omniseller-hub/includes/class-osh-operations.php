@@ -11,16 +11,20 @@ if (!defined('ABSPATH')) {
 
 final class OSH_Operations
 {
-    public const STATUSES = [
-        'queued' => 'در صف',
-        'running' => 'در حال اجرا',
-        'succeeded' => 'موفق',
-        'partial' => 'بخشی موفق',
-        'failed' => 'ناموفق',
-        'unknown' => 'نامشخص',
-        'cancelled' => 'لغوشده',
-        'paused' => 'متوقف',
-    ];
+    /** @return array<string, string> Translated operation status labels. */
+    public static function statuses(): array
+    {
+        return [
+            'queued' => __('در صف', 'omniseller-hub'),
+            'running' => __('در حال اجرا', 'omniseller-hub'),
+            'succeeded' => __('موفق', 'omniseller-hub'),
+            'partial' => __('بخشی موفق', 'omniseller-hub'),
+            'failed' => __('ناموفق', 'omniseller-hub'),
+            'unknown' => __('نامشخص', 'omniseller-hub'),
+            'cancelled' => __('لغوشده', 'omniseller-hub'),
+            'paused' => __('متوقف', 'omniseller-hub'),
+        ];
+    }
 
     public static function normalizeJob(string $status): string
     {

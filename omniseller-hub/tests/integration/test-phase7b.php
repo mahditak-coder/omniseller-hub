@@ -365,10 +365,11 @@ try {
     osh_check('reports UI shows canonical sales, campaign lifecycle and notification sections', str_contains($reportsHtml, 'گزارش فروش ووکامرس') && str_contains($reportsHtml, 'چرخه کمپین‌ها') && str_contains($reportsHtml, 'خلاصه وضعیت اعلان‌ها') && str_contains($reportsHtml, 'فروش خالص') && str_contains($reportsHtml, 'نیازمند بررسی'), mb_substr($reportsHtml, 0, 200));
     osh_check('reports UI states timezone, status scope and no profit/channel claims', str_contains($reportsHtml, 'Asia/Tehran') && str_contains($reportsHtml, 'سود، حاشیه و ارزش انبار محاسبه نمی‌شود') && str_contains($reportsHtml, 'انتساب کانال فقط از فیلد منبع') && str_contains($reportsHtml, 'هیچ منبعی حدس زده نمی‌شود') && str_contains($reportsHtml, 'نه تعداد کلیک') && !str_contains($reportsHtml, 'Fatal error') && !str_contains($reportsHtml, 'Warning:'), mb_substr($reportsHtml, 0, 220));
     osh_check('reports UI escapes campaign names and has no raw injected markup', str_contains($reportsHtml, '&lt;script&gt;alert(1)&lt;/script&gt;') && !str_contains($reportsHtml, '<script>alert(1)</script>'), mb_substr($reportsHtml, 0, 220));
-    $pluginSource = (string) file_get_contents(OSH_DIR . 'omniseller-hub.php');
+    $pluginSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-ui.php');
+    $reportsSource = (string) file_get_contents(OSH_DIR . 'includes/class-osh-admin-reports.php');
     $shellBody = osh_method_body($pluginSource, 'shell') ?? '';
-    $reportsBody = osh_method_body($pluginSource, 'pageReports') ?? '';
-    osh_check('admin page shell enforces manage_woocommerce capability', str_contains($shellBody, 'current_user_can(self::CAP)'), $shellBody);
+    $reportsBody = osh_method_body($reportsSource, 'pageReports') ?? '';
+    osh_check('admin page shell enforces manage_woocommerce capability', str_contains($shellBody, 'current_user_can(OSH_Plugin::CAP)'), $shellBody);
     osh_check('reports page response is read-only and bounded through reporting service', str_contains($reportsBody, 'OSH_Reports::salesReport') && str_contains($reportsBody, 'OSH_Reports::campaignReport') && str_contains($reportsBody, 'OSH_Reports::notificationReport') && !str_contains($reportsBody, 'wc_get_orders'), mb_substr($reportsBody, 0, 200));
 
     $_GET = ['page' => 'osh-reports', 'from' => '2026-02-31', 'to' => '2026-03-05', 'channel' => 'telegram<x>'];

@@ -66,9 +66,9 @@ final class OSH_Upgrades
     public static function message(): string
     {
         if (version_compare((string) get_option('osh_db_version', '0'), self::VERSION, '>')) {
-            return 'نسخه پایگاه داده جدیدتر است. نسخه سازگار افزونه را نصب کنید.';
+            return __('نسخه پایگاه داده جدیدتر است. نسخه سازگار افزونه را نصب کنید.', 'omniseller-hub');
         }
-        return 'ارتقای پایگاه داده اُمنی‌سلر کامل نشده و عملیات افزونه متوقف است. دسترسی ساخت و تغییر جدول، موتور InnoDB و کلیدهای تکراری را بررسی کنید. پس از یک دقیقه صفحه را دوباره باز کنید.';
+        return __('ارتقای پایگاه داده اُمنی‌سلر کامل نشده و عملیات افزونه متوقف است. دسترسی ساخت و تغییر جدول، موتور InnoDB و کلیدهای تکراری را بررسی کنید. پس از یک دقیقه صفحه را دوباره باز کنید.', 'omniseller-hub');
     }
 
     public static function notice(): void
@@ -217,8 +217,9 @@ final class OSH_Upgrades
         // Pending jobs waiting for a retry after a 5xx were ambiguous; never resend them blindly.
         $jobs = OSH_Plugin::table('jobs');
         $marked = $wpdb->query($wpdb->prepare(
-            "UPDATE {$jobs} SET status = 'unknown', next_attempt_at = NULL, updated_at = %s, error = CONCAT(COALESCE(error, ''), ' [به‌روزرسانی: نتیجه مبهم بود و نیازمند تطبیق دستی است]') WHERE status = 'pending' AND attempts > 0 AND error REGEXP '^HTTP 5[0-9][0-9]'",
-            current_time('mysql')
+            "UPDATE {$jobs} SET status = 'unknown', next_attempt_at = NULL, updated_at = %s, error = CONCAT(COALESCE(error, ''), %s) WHERE status = 'pending' AND attempts > 0 AND error REGEXP '^HTTP 5[0-9][0-9]'",
+            current_time('mysql'),
+            ' [' . __('به‌روزرسانی: نتیجه مبهم بود و نیازمند تطبیق دستی است', 'omniseller-hub') . ']'
         ));
         update_option('osh_legacy_ambiguous_jobs_marked', (int) $marked, false);
     }
@@ -308,7 +309,7 @@ final class OSH_Upgrades
                     continue;
                 }
                 if ($row->status === 'pending') {
-                    $note = 'ردیف تکراری صف در ارتقا لغو شد.';
+                    $note = __('ردیف تکراری صف در ارتقا لغو شد.', 'omniseller-hub');
                     $wpdb->query($wpdb->prepare(
                         "UPDATE {$table} SET status = 'cancelled', active_dedupe_key = NULL, next_attempt_at = NULL, error = CONCAT_WS(' ', NULLIF(error, ''), %s), updated_at = %s WHERE id = %d AND status = 'pending'",
                         $note,

@@ -1,6 +1,26 @@
 # پوشش تست OmniSeller Hub
 
 
+## تکمیل محصول — ۱۹ دسامبر ۲۰۲۶ (شاخه `feature/product-completion`، نسخه 1.15.0)
+
+این مرحله سه محور را تکمیل کرد: (۱) پوشش کامل i18n برای ۱۲۰۷ رشته یکتای رابط در PHP/HTML/JS و ارسال ترجمه کامل انگلیسی `.po`/`.mo` با انتخاب زبان مستقل افزونه (`osh_locale` / فیلتر `osh_plugin_locale`) و جهت RTL/LTR، (۲) بازآرایی `omniseller-hub.php` به هماهنگ‌کننده/ops با ۷ کلاس ماژول (`OSH_Admin_UI`, `OSH_Admin_Products`, `OSH_Admin_Campaigns`, `OSH_Admin_Reports`, `OSH_Admin_Channels`, `OSH_Admin_Operations`, `OSH_Queue`) و کاهش فایل اصلی از ۶٬۱۴۳ به ۱٬۸۷۱ خط، (۳) تکمیل Audit رویدادهای کانال/وضعیت/صف با پاک‌سازی توکن/رمز و نمای ۵۰ رویداد اخیر در صفحه گزارش‌ها. اسکیمای دیتابیس بدون تغییر (`1.13.0`) است.
+
+| لایه | نتیجه |
+|---|---|
+| Lint + PHPCS متمرکز | **PASS — 27/27** |
+| PHPStan سطح ۵ | **PASS — ۰ خطا** |
+| PHPUnit unit (شامل `I18nTest`, `ArchitectureRefactorTest`, `AuditMetadataTest`) | **PASS — 49 تست، 4325 assertion** |
+| Legacy unit | **PASS — ۵ فایل، 95 بررسی، ۰ شکست** |
+| PHPUnit integration | **PASS — 31 تست، 403 assertion** |
+| WP-CLI integration (شامل `audit`) | **PASS — 31 مجموعه، 610 بررسی، ۰ شکست** |
+| Browser Chromium/CDP | **PASS — 56/56 (+1 شرطی Skip)** |
+| POT/PO/MO | **PASS — 1207 رشته؛ 1207/1207 ترجمه انگلیسی** |
+| رندر انگلیسی/فارسی | **PASS — LTR/en-US و RTL/fa** |
+| ساخت بسته Runtime | **PASS — `build/omniseller-hub-1.15.0.zip`، 39 فایل، 463,028 بایت، SHA-256: `27414ec1776cd2f439c9788783f9ae172470e89d1b67a6c51f7961bd15329e4e`** |
+| محدودیت‌های بیرونی | Staging/Production، سرویس‌های زنده، حداقل نسخه‌ها، امنیت/دسترس‌پذیری مستقل و Release **NOT TESTED/BLOCKED** |
+
+جزئیات کامل در `PRODUCT-COMPLETION-REPORT.md`، `omniseller-hub/docs/ARCHITECTURE.md`، `TESTING.md` و `KNOWN_LIMITATIONS.md`.
+
 ## به‌روزرسانی فاز ۱۰ — ۱۸ دسامبر ۲۰۲۶ (نسخه 1.15.0)
 
 فاز ۱۰ بسته‌بندی آماده فروش را کامل کرد: README حرفه‌ای فارسی، `CHANGELOG.md`، مجوز کامل GPLv2 در ریشه و افزونه، راهنمای کاربر و راهنمای توسعه‌دهنده/انتشار، زیرساخت i18n با `load_plugin_textdomain` و قالب `languages/omniseller-hub.pot` (۵۲ رشته) همراه با اسکریپت قطعی تولید/بررسی، اسکریپت ساخت ZIP قطعی با الزام `LICENSE` و POT و حذف فایل‌های توسعه/مستندات از بسته، گردش‌کار `.github/workflows/release.yml`، و تست واحد `PackagingAndReleaseTest.php`. نسخه افزونه به `1.15.0` رسید؛ اسکیمای دیتابیس روی `1.13.0` بدون تغییر ماند و منطق قیمت‌گذاری/موجودی/صف/کانال/گزارش تغییر نکرد.

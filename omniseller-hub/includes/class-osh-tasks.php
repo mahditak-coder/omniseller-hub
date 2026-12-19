@@ -120,11 +120,11 @@ final class OSH_Tasks
     {
         global $wpdb;
         if (!self::claim($id)) {
-            return ['ok' => false, 'reason' => 'این کار در حال اجراست یا تمام شده است'];
+            return ['ok' => false, 'reason' => __('این کار در حال اجراست یا تمام شده است', 'omniseller-hub')];
         }
         $task = self::get($id);
         if (!$task) {
-            return ['ok' => false, 'reason' => 'کار پیدا نشد'];
+            return ['ok' => false, 'reason' => __('کار پیدا نشد', 'omniseller-hub')];
         }
         $payload = json_decode((string) $task->payload, true) ?: [];
         $limit = max(1, min(500, $limit));

@@ -59,16 +59,16 @@ final class OSH_Campaigns
         $ownerType = (string) ($row->owner_type ?? '');
         $ownerId = (int) ($row->owner_id ?? 0);
         if ($ownerType === 'campaign') {
-            return $ownerId === $campaignId ? '' : 'قیمت کانال متعلق به کمپین #' . $ownerId . ' است';
+            return $ownerId === $campaignId ? '' : __('قیمت کانال متعلق به کمپین #', 'omniseller-hub') . $ownerId . __(' است', 'omniseller-hub');
         }
         if ($ownerType === '' ) {
-            return $policy === 'overwrite' ? '' : 'قیمت کانال مالکیت مشخصی ندارد؛ سیاست کمپین حفظ مالکیت است';
+            return $policy === 'overwrite' ? '' : __('قیمت کانال مالکیت مشخصی ندارد؛ سیاست کمپین حفظ مالکیت است', 'omniseller-hub');
         }
         if ($policy === 'overwrite') {
             return '';
         }
-        $label = $ownerType === 'rule' ? 'قاعده #' . $ownerId : ($ownerType === 'manual' ? 'تنظیم دستی' : $ownerType . ' #' . $ownerId);
-        return 'قیمت کانال متعلق به ' . $label . ' است؛ سیاست کمپین حفظ مالکیت است';
+        $label = $ownerType === 'rule' ? __('قاعده #', 'omniseller-hub') . $ownerId : ($ownerType === 'manual' ? __('تنظیم دستی', 'omniseller-hub') : $ownerType . ' #' . $ownerId);
+        return __('قیمت کانال متعلق به ', 'omniseller-hub') . $label . __(' است؛ سیاست کمپین حفظ مالکیت است', 'omniseller-hub');
     }
 
     /** Campaign selling price from a base price. Amount is a discount for percent/fixed. */
@@ -89,27 +89,27 @@ final class OSH_Campaigns
     {
         $errors = [];
         if (trim((string) ($data['name'] ?? '')) === '') {
-            $errors[] = 'نام کمپین لازم است';
+            $errors[] = __('نام کمپین لازم است', 'omniseller-hub');
         }
         $start = strtotime((string) ($data['start_at'] ?? ''));
         $end = strtotime((string) ($data['end_at'] ?? ''));
         if (!$start || !$end) {
-            $errors[] = 'تاریخ شروع و پایان معتبر لازم است';
+            $errors[] = __('تاریخ شروع و پایان معتبر لازم است', 'omniseller-hub');
         } elseif ($end <= $start) {
-            $errors[] = 'پایان کمپین باید بعد از شروع باشد';
+            $errors[] = __('پایان کمپین باید بعد از شروع باشد', 'omniseller-hub');
         }
         if (!in_array($data['type'] ?? '', self::TYPES, true)) {
-            $errors[] = 'نوع تخفیف نامعتبر است';
+            $errors[] = __('نوع تخفیف نامعتبر است', 'omniseller-hub');
         }
         $amount = (float) ($data['amount'] ?? 0);
         if (!is_finite($amount) || $amount <= 0) {
-            $errors[] = 'مقدار تخفیف باید عددی متناهی و مثبت باشد';
+            $errors[] = __('مقدار تخفیف باید عددی متناهی و مثبت باشد', 'omniseller-hub');
         }
         if (($data['type'] ?? '') === 'percent' && $amount > 95) {
-            $errors[] = 'تخفیف درصدی بیش از ۹۵٪ مجاز نیست';
+            $errors[] = __('تخفیف درصدی بیش از ۹۵٪ مجاز نیست', 'omniseller-hub');
         }
         if (empty($data['channels'])) {
-            $errors[] = 'حداقل یک کانال انتخاب کن';
+            $errors[] = __('حداقل یک کانال انتخاب کن', 'omniseller-hub');
         }
         return ['ok' => !$errors, 'errors' => $errors];
     }
@@ -268,7 +268,7 @@ final class OSH_Campaigns
                         $base = $regular;
                         $oldSale = (string) $item->get_sale_price();
                         if ($oldSale !== '' && !$item->get_meta('_osh_campaign_id')) {
-                            $skip = 'محصول از قبل قیمت حراج دارد';
+                            $skip = __('محصول از قبل قیمت حراج دارد', 'omniseller-hub');
                         }
                     } else {
                         $existingRow = $priceMap[$productId . ':' . $variationId . ':' . $channel] ?? null;
@@ -374,7 +374,7 @@ final class OSH_Campaigns
             return null;
         }
         $first = $conflicts[0];
-        return sprintf('با کمپین «%s» (#%d) در %d مورد تداخل دارد', $first['name'], $first['id'], $first['items']);
+        return sprintf(__('با کمپین «%s» (#%d) در %d مورد تداخل دارد', 'omniseller-hub'), $first['name'], $first['id'], $first['items']);
     }
 
     /** Pairwise conflict map for the campaign table. */
@@ -444,13 +444,13 @@ final class OSH_Campaigns
         global $wpdb;
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $campaignId));
         if (!$campaign) {
-            return ['ok' => false, 'reason' => 'کمپین پیدا نشد.'];
+            return ['ok' => false, 'reason' => __('کمپین پیدا نشد.', 'omniseller-hub')];
         }
         if ($campaign->status === 'running') {
-            return ['ok' => false, 'reason' => 'کمپین فعال را اول پایان بده یا بازگردانی کن.'];
+            return ['ok' => false, 'reason' => __('کمپین فعال را اول پایان بده یا بازگردانی کن.', 'omniseller-hub')];
         }
         if (self::hasAppliedState($campaignId)) {
-            return ['ok' => false, 'reason' => 'این کمپین تاریخچه اعمال‌شده یا مالکیت کانال دارد؛ اول آن را پایان بده یا بازگردانی کن.'];
+            return ['ok' => false, 'reason' => __('این کمپین تاریخچه اعمال‌شده یا مالکیت کانال دارد؛ اول آن را پایان بده یا بازگردانی کن.', 'omniseller-hub')];
         }
         return ['ok' => true, 'reason' => ''];
     }
@@ -479,14 +479,14 @@ final class OSH_Campaigns
     {
         $lock = self::acquireLock('campaign_engine');
         if ($lock === '') {
-            return ['ok' => false, 'error' => 'عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'busy' => true];
+            return ['ok' => false, 'error' => __('عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub'), 'busy' => true];
         }
         try {
             return self::applyLocked($campaignId);
         } catch (Throwable $error) {
             $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
             OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => $safe]);
-            return ['ok' => false, 'error' => 'اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ' . $safe];
+            return ['ok' => false, 'error' => __('اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ', 'omniseller-hub') . $safe];
         } finally {
             self::releaseLock($lock);
         }
@@ -627,28 +627,28 @@ final class OSH_Campaigns
         global $wpdb;
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $campaignId));
         if (!$campaign) {
-            return ['ok' => false, 'error' => 'کمپین پیدا نشد'];
+            return ['ok' => false, 'error' => __('کمپین پیدا نشد', 'omniseller-hub')];
         }
         $table = OSH_Plugin::table('campaigns');
         $status = (string) $campaign->status;
         if (in_array($status, ['ended', 'cancelled'], true)) {
-            return ['ok' => false, 'error' => 'وضعیت کمپین اجازه اعمال ندارد.'];
+            return ['ok' => false, 'error' => __('وضعیت کمپین اجازه اعمال ندارد.', 'omniseller-hub')];
         }
         self::flushTargetCache();
         $now = time();
         $start = OSH_Utils::toTimestamp((string) $campaign->start_at);
         $end = OSH_Utils::toTimestamp((string) $campaign->end_at);
         if ($start === null || $end === null) {
-            return ['ok' => false, 'error' => 'تاریخ شروع یا پایان کمپین معتبر نیست.'];
+            return ['ok' => false, 'error' => __('تاریخ شروع یا پایان کمپین معتبر نیست.', 'omniseller-hub')];
         }
         if ($end <= $now) {
             if (in_array($status, ['scheduled', 'blocked'], true)) {
                 self::expireUnapplied($campaign, 'apply_expired');
             }
-            return ['ok' => false, 'error' => 'زمان پایان کمپین گذشته است.', 'expired' => true];
+            return ['ok' => false, 'error' => __('زمان پایان کمپین گذشته است.', 'omniseller-hub'), 'expired' => true];
         }
         if ($start > $now) {
-            return ['ok' => false, 'error' => 'کمپین هنوز به زمان شروع نرسیده است.', 'not_started' => true];
+            return ['ok' => false, 'error' => __('کمپین هنوز به زمان شروع نرسیده است.', 'omniseller-hub'), 'not_started' => true];
         }
 
         $historyTable = OSH_Plugin::table('price_history');
@@ -925,7 +925,7 @@ final class OSH_Campaigns
             $wpdb->update($table, ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
             $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
             OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => $safe, 'resumable' => true]);
-            return ['ok' => false, 'error' => 'اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ' . $safe, 'resumable' => true];
+            return ['ok' => false, 'error' => __('اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ', 'omniseller-hub') . $safe, 'resumable' => true];
         }
 
         $wpdb->update($table, ['status' => 'running', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
@@ -954,14 +954,14 @@ final class OSH_Campaigns
     {
         $lock = self::acquireLock('campaign_engine');
         if ($lock === '') {
-            return ['ok' => false, 'error' => 'عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'busy' => true];
+            return ['ok' => false, 'error' => __('عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub'), 'busy' => true];
         }
         try {
             return self::endLocked($campaignId, $status);
         } catch (Throwable $error) {
             $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
             OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'end', 'error' => $safe, 'resumable' => true]);
-            return ['ok' => false, 'error' => 'پایان کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ' . $safe, 'resumable' => true];
+            return ['ok' => false, 'error' => __('پایان کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ', 'omniseller-hub') . $safe, 'resumable' => true];
         } finally {
             self::releaseLock($lock);
         }
@@ -989,7 +989,7 @@ final class OSH_Campaigns
         }
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $campaignId));
         if (!$campaign) {
-            return ['ok' => false, 'error' => 'کمپین پیدا نشد'];
+            return ['ok' => false, 'error' => __('کمپین پیدا نشد', 'omniseller-hub')];
         }
         self::flushTargetCache();
         $history = OSH_Plugin::table('price_history');

@@ -1,6 +1,7 @@
 <?php
 /** Unit tests for the automation predicate. Run: php tests/test-automation.php */
 define('OSH_TESTING', true);
+require __DIR__ . '/i18n-shim.php';
 // The class guards on ABSPATH; provide it so the pure logic can be loaded in CLI.
 if (!defined('ABSPATH')) {
     define('ABSPATH', __DIR__);
