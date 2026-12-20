@@ -42,30 +42,36 @@ try {
     $orderB->save();
     $orderB->update_status('processing');
     $orderId = $orderB->get_id();
-    OSH_Inventory::adjustStock($simpleId, 0, 'test_wh', 5, 'integration test');
-    $hold = OSH_Inventory::reserve($simpleId, 2, $orderId, 0, 'test_wh');
-    osh_check('secondary hold created for the order', !empty($hold['ok']), $hold);
+    // Seed a legacy secondary-warehouse hold to prove old rows remain releasable and preserved.
+    $legacy = 'legacy_wh';
+    $wpdb->insert($inventory, ['product_id' => $simpleId, 'variation_id' => 0, 'warehouse' => $legacy, 'qty' => 5, 'reserved' => 2, 'updated_at' => current_time('mysql')]);
+    $wpdb->insert($reservations, ['order_id' => $orderId, 'product_id' => $simpleId, 'variation_id' => 0, 'warehouse' => $legacy, 'qty' => 2, 'status' => 'reserved', 'created_at' => current_time('mysql')]);
     $itemId = array_key_first($orderB->get_items());
     $refund = wc_create_refund(['order_id' => $orderId, 'amount' => 100000, 'line_items' => [$itemId => ['qty' => 1, 'refund_total' => 100000]], 'restock_items' => false]);
     osh_check('partial refund is created', $refund instanceof WC_Order_Refund, is_wp_error($refund) ? $refund->get_error_message() : $refund->get_id());
-    $holdRow = $wpdb->get_row($wpdb->prepare("SELECT qty, status FROM {$reservations} WHERE order_id = %d AND product_id = %d AND warehouse = 'test_wh'", $orderId, $simpleId));
-    $reserved = (int) $wpdb->get_var($wpdb->prepare("SELECT reserved FROM {$inventory} WHERE product_id = %d AND variation_id = 0 AND warehouse = 'test_wh'", $simpleId));
+    $holdRow = $wpdb->get_row($wpdb->prepare("SELECT qty, status FROM {$reservations} WHERE order_id = %d AND product_id = %d AND warehouse = %s", $orderId, $simpleId, $legacy));
+    $reserved = (int) $wpdb->get_var($wpdb->prepare("SELECT reserved FROM {$inventory} WHERE product_id = %d AND variation_id = 0 AND warehouse = %s", $simpleId, $legacy));
     osh_check('partial refund releases one unit only', $holdRow && (int) $holdRow->qty === 1 && $reserved === 1, [$holdRow, $reserved]);
     $refund2 = wc_create_refund(['order_id' => $orderId, 'amount' => 100000, 'line_items' => [$itemId => ['qty' => 1, 'refund_total' => 100000]], 'restock_items' => false]);
-    $holdRow = $wpdb->get_row($wpdb->prepare("SELECT qty, status FROM {$reservations} WHERE order_id = %d AND product_id = %d AND warehouse = 'test_wh'", $orderId, $simpleId));
-    $reserved = (int) $wpdb->get_var($wpdb->prepare("SELECT reserved FROM {$inventory} WHERE product_id = %d AND variation_id = 0 AND warehouse = 'test_wh'", $simpleId));
+    $holdRow = $wpdb->get_row($wpdb->prepare("SELECT qty, status FROM {$reservations} WHERE order_id = %d AND product_id = %d AND warehouse = %s", $orderId, $simpleId, $legacy));
+    $reserved = (int) $wpdb->get_var($wpdb->prepare("SELECT reserved FROM {$inventory} WHERE product_id = %d AND variation_id = 0 AND warehouse = %s", $simpleId, $legacy));
     osh_check('second refund releases the rest', $holdRow && $holdRow->status === 'released' && $reserved === 0, [$holdRow->status ?? null, $reserved]);
+    osh_check('legacy secondary rows are preserved after refund release', (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$reservations} WHERE order_id = %d AND product_id = %d AND warehouse = %s", $orderId, $simpleId, $legacy)) === 1 && (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$inventory} WHERE product_id = %d AND variation_id = 0 AND warehouse = %s", $simpleId, $legacy)) === 1);
 
     // A main-warehouse hold that Woo already consumed is retired by reconciliation.
-    OSH_Inventory::reserve($simpleId, 1, $orderId, 0, 'main');
+    $mainHold = OSH_Inventory::reserve($simpleId, 1, $orderId);
+    osh_check('central hold created before reconciliation', !empty($mainHold['ok']) && $mainHold['reserved'] === 1, $mainHold);
     $reconcile = OSH_Plugin::reconcileOrder($orderId);
-    $mainHold = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$reservations} WHERE order_id = %d AND warehouse = 'main' AND status = 'reserved'", $orderId));
-    osh_check('order reconcile retires consumed main holds', !empty($reconcile['ok']) && $reconcile['released'] === 1 && $mainHold === 0, $reconcile);
+    $openHolds = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$reservations} WHERE order_id = %d AND product_id = %d AND status = 'reserved'", $orderId, $simpleId));
+    osh_check('order reconcile retires consumed main holds', !empty($reconcile['ok']) && $reconcile['released'] === 1 && $openHolds === 0, $reconcile);
 } finally {
     osh_delete_order($orderA);
     osh_delete_order($orderB);
-    $wpdb->delete($reservations, ['warehouse' => 'test_wh']);
-    $wpdb->delete($inventory, ['warehouse' => 'test_wh']);
+    if (isset($orderId)) {
+        $wpdb->delete($reservations, ['order_id' => $orderId]);
+    }
+    $wpdb->delete($reservations, ['warehouse' => 'legacy_wh']);
+    $wpdb->delete($inventory, ['warehouse' => 'legacy_wh']);
     $simple->delete(true);
     $variable->delete(true);
 }

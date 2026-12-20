@@ -2,8 +2,8 @@
 /**
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
- * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال کامل تلگرام و بله.
- * Version:     1.15.0
+ * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و بله.
+ * Version:     1.16.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.15.0');
+define('OSH_VERSION', '1.16.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -29,7 +29,6 @@ require_once OSH_DIR . 'includes/class-osh-db.php';
 require_once OSH_DIR . 'includes/class-osh-connectors.php';
 require_once OSH_DIR . 'includes/class-osh-upgrades.php';
 require_once OSH_DIR . 'includes/class-osh-inventory.php';
-require_once OSH_DIR . 'includes/class-osh-allocations.php';
 require_once OSH_DIR . 'includes/class-osh-orders.php';
 require_once OSH_DIR . 'includes/class-osh-channel-state.php';
 require_once OSH_DIR . 'includes/class-osh-operations.php';
@@ -129,8 +128,6 @@ final class OSH_Plugin
         add_action('admin_post_osh_reconcile_order', [self::class, 'reconcileOrderHandler']);
         add_action('admin_post_osh_sync_inventory', [self::class, 'syncInventory']);
         add_action('admin_post_osh_adjust_inventory', [self::class, 'adjustInventory']);
-        add_action('admin_post_osh_set_allocation', [self::class, 'setAllocationHandler']);
-        add_action('admin_post_osh_delete_allocation', [self::class, 'deleteAllocationHandler']);
         add_action('admin_post_osh_sync_repair', [self::class, 'syncRepairHandler']);
         add_action('admin_post_osh_sync_retry_jobs', [self::class, 'syncRetryJobsHandler']);
         add_action('admin_post_osh_sync_recover', [self::class, 'syncRecoverHandler']);
@@ -1342,18 +1339,6 @@ final class OSH_Plugin
     {
         OSH_Plugin::guard('osh_nonce', 'osh_adjust_inventory');
         OSH_Admin_Products::adjustInventory();
-    }
-
-    public static function setAllocationHandler(): void
-    {
-        OSH_Plugin::guard('osh_nonce', 'osh_set_allocation');
-        OSH_Admin_Products::setAllocationHandler();
-    }
-
-    public static function deleteAllocationHandler(): void
-    {
-        OSH_Plugin::guard('osh_nonce', 'osh_delete_allocation');
-        OSH_Admin_Products::deleteAllocationHandler();
     }
 
     public static function syncInventory(): void

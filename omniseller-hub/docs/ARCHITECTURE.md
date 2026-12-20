@@ -4,7 +4,7 @@
 - `omniseller-hub.php` bootstrap: constants, schema, admin menu, handlers and channel admin pages.
 - `includes/class-osh-upgrades.php` versioned, restartable schema migrations and integrity checks.
 - `includes/class-osh-pricing.php` pure pricing domain (unit tested, no WordPress dependency in tests).
-- `includes/class-osh-inventory.php` stock mirror, reservations, warehouse ledger.
+- `includes/class-osh-inventory.php` central stock mirror, reservations and stock ledger (single `main` warehouse).
 - `includes/class-osh-batches.php` durable batch processor.
 - `includes/class-osh-campaigns.php` campaign targeting, application and restoration.
 - `includes/class-osh-templates.php` editable publication templates and safe product-variable rendering.
@@ -26,16 +26,17 @@
 
 ## Distribution and i18n
 - Runtime package whitelist: `omniseller-hub.php`, `uninstall.php`, `readme.txt`, `LICENSE`, `includes/`, `assets/`, `languages/`. Tests, docs (`*.md`), `vendor/`, `bin/`, `dist/` and hidden files are excluded by `bin/build-plugin.sh`; the ZIP and `.sha256` are deterministic under `build/`.
-- `load_plugin_textdomain('omniseller-hub', false, dirname(plugin_basename(OSH_FILE)) . '/languages')` runs in `init()`. `bin/build-pot.php` extracts gettext calls for the `omniseller-hub` domain (menu, admin shell, shared notices, built-in guide) into `languages/omniseller-hub.pot`; `composer pot:check` enforces freshness. Most historical Persian UI strings remain hardcoded (see `docs/KNOWN_LIMITATIONS.md`).
+- `load_plugin_textdomain('omniseller-hub', false, dirname(plugin_basename(OSH_FILE)) . '/languages')` runs in `init()`. `bin/build-pot.php` extracts all gettext calls for the `omniseller-hub` domain from the runtime PHP files (including JavaScript strings prepared via PHP gettext calls) into `languages/omniseller-hub.pot`; `composer pot:check` enforces freshness. Every fixed Persian UI string in PHP/JS/HTML is wrapped with the plugin gettext domain and covered by complete English PO/MO catalogs (see `docs/DEVELOPER.md`).
 - Release automation lives in `.github/workflows/release.yml` (tag `v*` or manual dispatch): verify version match, run `composer check`, validate ZIP/checksum/package list, then `gh release create`. It never deploys to a server.
 
 ## Tables (prefix `wp_osh_`)
 - `channels` per-channel settings (messenger token encrypted, chat id) and status.
 - `audit` every privileged operation with user id and JSON details.
 - `jobs` outbound channel operations with status/attempts/error.
-- `inventory` stock per product/variation/warehouse with reservations.
-- `reservations` active holds per order line and warehouse.
+- `inventory` central stock per product/variation with reservations; the `warehouse` column stays for historical secondary rows, which are no longer created or adjusted.
+- `reservations` holds per order line; new holds only target `main`, while legacy secondary rows remain readable and releasable.
 - `stock_ledger` append-only movements (opening, sync, repair, adjust, reserve, release).
+- `channel_allocations` is a retired historical table only: no runtime code reads or writes it and it no longer gates publishing.
 - `price_history`, `batches`, `batch_items` pricing history and durable jobs.
 - `campaigns`, `campaign_products` scheduled discounts and their targets.
 - `market_rates`, `product_market`, `price_rules`, `channel_prices`, `rules` pricing and automation data.
@@ -43,10 +44,10 @@
 - `channel_product_state` last confirmed remote message id/kind and fingerprint per product/channel.
 
 ## Inventory source of truth
-1. WooCommerce owns physical stock for the `main` warehouse. Direct admin changes go through `wc_update_product_stock()`; `woocommerce_product_set_stock` / `woocommerce_variation_set_stock` mirror the value into `inventory`.
-2. Secondary warehouses are independent rows adjusted inside a transaction with a row lock.
-3. A paid order deducts stock once in WooCommerce. OmniSeller's `woocommerce_reduce_order_stock` listener only retires a matching pre-existing hold, so the same units are never counted twice.
-4. Cancel/failure releases holds. Refunds release only the refunded quantity per line (`releaseItems()`), then re-read Woo stock for those items; `reconcileOrder()` retires main holds Woo has already consumed. Every change writes a `stock_ledger` row in the same transaction.
+1. WooCommerce owns physical stock for the single central warehouse (`main`). Direct admin changes go through `wc_update_product_stock()`/`OSH_Inventory::adjustWooStock()`; stock-change hooks mirror the value into `inventory`. The plugin never offers a direct stock write that bypasses WooCommerce.
+2. Multi-warehouse operations are retired: there is no secondary-warehouse UI, no `adjustStock()` API and no warehouse selector. `syncProduct()`/`syncAll()` only mirror `main`, and `reserve()` stores new holds only in `main`.
+3. A paid order deducts stock once in WooCommerce. OmniSeller's `woocommerce_reduce_order_stock` listener only retires matching pre-existing holds, so the same units are never counted twice.
+4. Cancel/failure releases holds. Refunds release only the refunded quantity per line (`releaseItems()`); `reconcileOrder()` retires holds Woo has already consumed. Release helpers also clean active holds left on legacy secondary rows, marking reservation rows `released` and zeroing `reserved` without deleting the historical inventory/reservation rows. Every change writes a `stock_ledger` row in the same transaction.
 
 ## Batch queue
 - Bulk price changes from the pricing page are queued as `price` batches instead of being written inline; the preview remains read-only.
@@ -113,12 +114,10 @@
 - `salesReport()` groups eligible orders by source and currency. It reports attributed orders, not clicks or visits; no click stream is recorded.
 - The reports page shows Telegram/Bale rows next to website/other/unknown, labelled as attributed orders.
 
-## Channel allocations
-- `channel_allocations` stores an explicit stock share per product/variation/channel. Writes run in a transaction that locks the primary stock row, so concurrent requests cannot oversubscribe; the sum across channels cannot exceed sellable stock.
-- No row for an item means unrestricted (legacy). An explicit zero blocks `canPublish()` for that channel.
-- Stock can drop after allocation, so `OSH_Allocations::conflicts()` reports over-allocation in the sync center instead of silently trusting the old share.
-- `canPublish()` blocks an explicit zero, a positive share above stock, and variation shares that leave no eligible variation. Allocation rows override or inherit the parent share.
-- Allocations are advisory caps; they do not push stock to external channels. `canPublish()` still enforces an explicit zero and over-allocation per channel.
+## Retired channel allocations
+- Multi-warehouse stock and per-channel stock allocation are out of scope and retired as of 1.16.0. The `OSH_Allocations` class, its admin handlers/forms/table rows and the allocation gates in `canPublish()` were removed.
+- `channel_allocations` and historical secondary-warehouse rows are retained unchanged for upgrade/audit safety. They are not read for publish readiness, inventory summaries or sync-center conflicts and no new rows are written.
+- Historical audit actions `allocation_set` and `allocation_removed` keep their labels so old audit records stay legible. `uninstall.php` still lists `channel_allocations` in the explicit opt-in full cleanup.
 
 ## Reports
 - `reportFilters()` is the single validator for the page and the CSV export: dates must be `Y-m-d`, reversed ranges are swapped, invalid input falls back to the last 30 days, and a range is capped at 366 days.

@@ -43,20 +43,22 @@ try {
     osh_check('checkout without a channel stays unknown rather than being guessed', OSH_Orders::source($checkout) === '', OSH_Orders::source($checkout));
     $checkout->delete(true);
 
-    // 3. Restoring stock releases remaining holds (including a secondary warehouse).
+    // 3. Restoring stock releases remaining holds, including a preserved legacy secondary-warehouse hold.
     $order2 = wc_create_order(['status' => 'pending']);
     $order2->add_product(wc_get_product($pid), 1);
     $order2->calculate_totals();
     $order2->save();
     $order2->update_status('processing');
     $orders[] = $order2;
-    OSH_Inventory::adjustStock($pid, 0, 'test_wh', 3, 'phase2 test');
-    $hold = OSH_Inventory::reserve($pid, 2, $order2->get_id(), 0, 'test_wh');
-    osh_check('secondary hold exists before restore', !empty($hold['ok']), $hold);
+    $legacyWh = 'phase2_wh';
+    $inventoryTable = OSH_Plugin::table('inventory');
+    $wpdb->insert($inventoryTable, ['product_id' => $pid, 'variation_id' => 0, 'warehouse' => $legacyWh, 'qty' => 3, 'reserved' => 2, 'updated_at' => current_time('mysql')]);
+    $wpdb->insert($reservations, ['order_id' => $order2->get_id(), 'product_id' => $pid, 'variation_id' => 0, 'warehouse' => $legacyWh, 'qty' => 2, 'status' => 'reserved', 'created_at' => current_time('mysql')]);
+    osh_check('legacy secondary hold exists before restore', (int) $wpdb->get_var($wpdb->prepare("SELECT reserved FROM {$inventoryTable} WHERE product_id = %d AND variation_id = 0 AND warehouse = %s", $pid, $legacyWh)) === 2);
     $order2->update_status('pending');
-    $holdRow = $wpdb->get_row($wpdb->prepare("SELECT qty, status FROM {$reservations} WHERE order_id = %d AND warehouse = 'test_wh'", $order2->get_id()));
-    $whReserved = (int) $wpdb->get_var($wpdb->prepare("SELECT reserved FROM " . OSH_Plugin::table('inventory') . " WHERE product_id = %d AND variation_id = 0 AND warehouse = 'test_wh'", $pid));
-    osh_check('restoring stock releases the hold', $holdRow && $holdRow->status === 'released' && $whReserved === 0, [$holdRow, $whReserved]);
+    $holdRow = $wpdb->get_row($wpdb->prepare("SELECT qty, status FROM {$reservations} WHERE order_id = %d AND warehouse = %s", $order2->get_id(), $legacyWh));
+    $whReserved = (int) $wpdb->get_var($wpdb->prepare("SELECT reserved FROM {$inventoryTable} WHERE product_id = %d AND variation_id = 0 AND warehouse = %s", $pid, $legacyWh));
+    osh_check('restoring stock releases the legacy hold and preserves its rows', $holdRow && $holdRow->status === 'released' && $whReserved === 0, [$holdRow, $whReserved]);
 
     // 4. A refund with restock increases stock and the central row follows.
     $order3 = wc_create_order(['status' => 'pending']);
@@ -122,8 +124,10 @@ try {
     foreach ($orders as $savedOrder) {
         osh_delete_order($savedOrder);
     }
-    $wpdb->delete($reservations, ['warehouse' => 'test_wh']);
-    $wpdb->delete(OSH_Plugin::table('inventory'), ['warehouse' => 'test_wh']);
+    $wpdb->delete($reservations, ['warehouse' => 'phase2_wh']);
+    $wpdb->delete(OSH_Plugin::table('inventory'), ['warehouse' => 'phase2_wh']);
+    $wpdb->delete($reservations, ['product_id' => $pid]);
+    $wpdb->delete(OSH_Plugin::table('inventory'), ['product_id' => $pid]);
     $p = wc_get_product($pid);
     if ($p) {
         $p->delete(true);

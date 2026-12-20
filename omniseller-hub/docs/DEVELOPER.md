@@ -1,6 +1,6 @@
 # راهنمای توسعه‌دهنده و انتشار OmniSeller Hub
 
-این سند برای توسعه‌دهندگان، نگهدارندگان و مسئولان انتشار افزونه OmniSeller Hub (نسخه `1.15.0`، اسکیمای دیتابیس `1.13.0`) نوشته شده است.
+این سند برای توسعه‌دهندگان، نگهدارندگان و مسئولان انتشار افزونه OmniSeller Hub (نسخه `1.16.0`، اسکیمای دیتابیس `1.13.0`) نوشته شده است.
 
 ## ۱. پیش‌نیازهای توسعه
 
@@ -31,7 +31,7 @@ omniseller-hub/                 # ریشه افزونه (Runtime)
     class-osh-admin-operations.php # سفارش‌ها، اتوماسیون و بررسی/تعمیر
     class-osh-queue.php         # صف پایدار، Retry/تطبیق/بازیابی و Taskهای مرحله‌ای
   assets/                       # CSS/JS/فونت‌های محلی (OFL)
-  languages/omniseller-hub.pot  # الگوی ترجمه gettext (1207 رشته یکتا)
+  languages/omniseller-hub.pot  # الگوی ترجمه gettext (1175 رشته یکتا)
   languages/omniseller-hub-en_US.po/.mo # ترجمه کامل انگلیسی
   docs/                         # مستندات کاربر/توسعه‌دهنده (خارج از بسته)
   tests/                        # تست‌های legacy و مرورگر (خارج از بسته)
@@ -72,11 +72,11 @@ vendor/bin/php-parse --version=8.0 $files
 - **دسترسی:** هر هندلر `admin_post_osh_*` باید از `guard()` (capability `manage_woocommerce` + nonce) عبور کند؛ دو اکشن AJAX فقط برای مدیر و با nonce هستند. یک تست static این قرارداد را بررسی می‌کند.
 - **صف:** کارهای ارسال در جدول `osh_jobs` با claim اتمی نگه داشته می‌شوند. خطای مبهم (`unknown`) هرگز خودکار Retry نمی‌شود. موفقیت فقط با پاسخ معتبر API ثبت می‌شود.
 - **قیمت کانال:** اولویت قانون محصول > دسته‌بندی > عمومی و سپس اولویت عددی/جدیدترین شناسه. قیمت کانال هرگز از قیمت ناموجود WooCommerce ساخته نمی‌شود.
-- **موجودی:** WooCommerce منبع موجودی انبار `main` است؛ رزروها/دفتر گردش/سهمیه کانال در جدول‌های اختصاصی نگهداری می‌شوند.
+- **موجودی:** WooCommerce تنها منبع موجودی `main` است؛ رزروها و دفتر گردش در جدول‌های اختصاصی نگهداری می‌شوند. چند انبار و تخصیص سهم کانال از نسخه ۱٫۱۶٫۰ بازنشسته شده‌اند؛ جدول `channel_allocations` و ردیف‌های تاریخی برای ایمنی ارتقا حفظ می‌شوند اما در کد فعال خوانده نمی‌شوند.
 - **قالب‌ها:** متن ساده با allowlist متغیر؛ متغیر ناشناخته خطاست؛ محدودیت واقعی ۱۰۲۴ (کپشن) و ۴۰۹۶ (متن) اعمال می‌شود.
 - **ردیابی:** لینک محصول با UTM و `osh_channel`؛ فقط `telegram`/`bale`؛ کوکی first-party و ثبت روی سفارش؛ بدون شمارش کلیک.
 - **رابط کاربری:** بدون `style=`/`onclick=`/`onsubmit=`/`<script>` در `omniseller-hub.php`؛ توکن‌های طراحی، حالت تیره، لینک پرش، `<main>`، `aria-live` و حالت‌های خالی/لودینگ/خطا/موفقیت در `assets/admin.css` و `assets/admin.js`.
-- **i18n:** همه رشته‌های ثابت فارسی رابط (PHP، JavaScript و HTML) با `__()`/`esc_html__()`/`esc_attr__()`/`wp_kses_post(__())` و دامنه `omniseller-hub` پوشش داده شده‌اند (`1207` رشته یکتا در `languages/omniseller-hub.pot`). زبان رابط افزونه با گزینه `osh_locale` (پیش‌فرض `fa_IR`، گزینه دیگر `en_US`) و فیلتر `osh_plugin_locale` مستقل از زبان سایت انتخاب می‌شود؛ `loadTranslations()` برای فارسی از رشته‌های منبع و برای انگلیسی از `languages/omniseller-hub-en_US.mo` استفاده می‌کند و `isPluginRtl()` جهت `rtl`/`ltr` و `lang` را تعیین می‌کند. رشته‌های JavaScript از طریق `OSH_L10N` (ساخته‌شده با توابع gettext در PHP) ترجمه می‌شوند. هر رشته جدید قابل‌ترجمه باید با توابع gettext و دامنه افزونه نوشته شود تا `bin/build-pot.php` آن را استخراج کند.
+- **i18n:** همه رشته‌های ثابت فارسی رابط (PHP، JavaScript و HTML) با `__()`/`esc_html__()`/`esc_attr__()`/`wp_kses_post(__())` و دامنه `omniseller-hub` پوشش داده شده‌اند (`1175` رشته یکتا در `languages/omniseller-hub.pot`). زبان رابط افزونه با گزینه `osh_locale` (پیش‌فرض `fa_IR`، گزینه دیگر `en_US`) و فیلتر `osh_plugin_locale` مستقل از زبان سایت انتخاب می‌شود؛ `loadTranslations()` برای فارسی از رشته‌های منبع و برای انگلیسی از `languages/omniseller-hub-en_US.mo` استفاده می‌کند و `isPluginRtl()` جهت `rtl`/`ltr` و `lang` را تعیین می‌کند. رشته‌های JavaScript از طریق `OSH_L10N` (ساخته‌شده با توابع gettext در PHP) ترجمه می‌شوند. هر رشته جدید قابل‌ترجمه باید با توابع gettext و دامنه افزونه نوشته شود تا `bin/build-pot.php` آن را استخراج کند.
 
 - **Audit:** `OSH_Plugin::audit()` جزئیات حساس را حذف/ماسک می‌کند و رویدادهای نتیجه نهایی صف (`channel_published`/`channel_publish_failed`/`channel_synced`/`channel_sync_failed`/`channel_message_deleted`/`channel_message_delete_failed`)، تغییر واقعی وضعیت (`channel_state_changed`)، لغو (`job_cancelled`)، بازیابی (`jobs_marked_unknown`) و صف حذف (`channel_unpublish_queued`) با محصول/کانال ثبت می‌شوند. صفحه گزارش‌ها ۵۰ رویداد اخیر را نمایش می‌دهد. تست‌ها: `test-audit.php` و `AuditMetadataTest.php`.
 

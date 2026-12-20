@@ -90,8 +90,66 @@ final class I18nTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/[\x{0600}-\x{06FF}]/u', $po[$msgid], 'Persian text left in English translation for: ' . mb_substr($msgid, 0, 60));
         }
 
-        $magic = unpack('V', (string) file_get_contents($moPath, false, null, 0, 4));
-        $this->assertSame(0x950412de, $magic[1] ?? null);
+        $mo = $this->parseMo($moPath);
+        $this->assertSame(0x950412de, $mo['magic']);
+        $this->assertArrayHasKey('', $mo['entries'], 'MO header entry must be present');
+        $header = $mo['entries'][''];
+        $this->assertStringContainsString("Language: en_US\n", $header);
+        $this->assertStringContainsString('Content-Type: text/plain; charset=UTF-8', $header);
+        $this->assertStringContainsString('Project-Id-Version: OmniSeller Hub ', $header);
+        unset($mo['entries']['']);
+
+        $this->assertSame(count($pot), count($mo['entries']), 'MO must contain one entry per POT string');
+        foreach ($po as $msgid => $translation) {
+            $this->assertArrayHasKey($msgid, $mo['entries'], 'MO missing entry for: ' . mb_substr($msgid, 0, 60));
+            $this->assertSame($translation, $mo['entries'][$msgid], 'MO translation differs from PO for: ' . mb_substr($msgid, 0, 60));
+        }
+    }
+
+    /**
+     * Parse a GNU gettext MO file independently and enforce length-excluding-NUL framing.
+     *
+     * @return array{magic: int, entries: array<string, string>}
+     */
+    private function parseMo(string $path): array
+    {
+        $data = (string) file_get_contents($path);
+        $this->assertGreaterThanOrEqual(28, strlen($data), 'MO header table is truncated');
+        $meta = unpack('Vmagic/Vrevision/Vcount/Vorig/Vtrans/VhashSize/VhashOffset', substr($data, 0, 28));
+        $this->assertIsArray($meta);
+        $this->assertSame(0, $meta['revision'], 'unsupported MO revision');
+        $count = $meta['count'];
+        $this->assertGreaterThan(1000, $count);
+        $this->assertSame(0, $meta['hashSize'], 'unexpected MO hash table');
+        $this->assertSame(28, $meta['orig'], 'MO original table offset is invalid');
+        $this->assertSame(28 + (8 * $count), $meta['trans'], 'MO translation table offset is invalid');
+        $this->assertGreaterThanOrEqual($meta['trans'] + (8 * $count), $meta['hashOffset'], 'MO hash offset overlaps string data');
+
+        $readTable = function (int $tableOffset) use ($data, $count): array {
+            $strings = [];
+            for ($i = 0; $i < $count; $i++) {
+                $pair = unpack('Vlength/Voffset', substr($data, $tableOffset + ($i * 8), 8));
+                $this->assertIsArray($pair);
+                $length = $pair['length'];
+                $offset = $pair['offset'];
+                $this->assertLessThanOrEqual(strlen($data) - 1, $offset, 'MO string offset out of range');
+                $this->assertLessThanOrEqual(strlen($data), $offset + $length + 1, 'MO string length out of range');
+                $value = substr($data, $offset, $length);
+                $this->assertStringNotContainsString("\0", $value, 'MO string length must exclude the trailing NUL');
+                $this->assertSame("\0", substr($data, $offset + $length, 1), 'MO strings must be NUL-terminated');
+                $strings[] = $value;
+            }
+            return $strings;
+        };
+
+        $originals = $readTable($meta['orig']);
+        $translations = $readTable($meta['trans']);
+        $entries = [];
+        foreach ($originals as $i => $msgid) {
+            $this->assertArrayNotHasKey($msgid, $entries, 'duplicate MO msgid: ' . mb_substr($msgid, 0, 60));
+            $entries[$msgid] = $translations[$i];
+        }
+        return ['magic' => $meta['magic'], 'entries' => $entries];
     }
 
     public function test_all_runtime_persian_strings_are_wrapped_with_gettext(): void

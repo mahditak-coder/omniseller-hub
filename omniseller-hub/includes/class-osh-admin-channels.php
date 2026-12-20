@@ -557,14 +557,6 @@ final class OSH_Admin_Channels
         if ($channelState && $channelState->state === 'blocked') {
             return ['ok' => false, 'reason' => __('انتشار در این کانال توسط قاعده خودکار مسدود شده است؛ قیمت‌ها حفظ شده‌اند.', 'omniseller-hub')];
         }
-        $sellable = OSH_Allocations::physical($productId, 0);
-        $share = OSH_Allocations::available($productId, 0, $channel);
-        if ($share !== null && $share <= 0) {
-            return ['ok' => false, 'reason' => __('سهم موجودی این کانال صفر است', 'omniseller-hub')];
-        }
-        if ($share !== null && ($sellable === null || $share > $sellable)) {
-            return ['ok' => false, 'reason' => __('سهم این کانال از موجودی قابل فروش بیشتر است', 'omniseller-hub')];
-        }
         if ($product->is_type('variable')) {
             $prices = $wpdb->get_col($wpdb->prepare(
                 'SELECT price FROM ' . OSH_Plugin::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s',
@@ -577,37 +569,6 @@ final class OSH_Admin_Channels
             $invalid = array_filter($prices, static fn ($price) => (float) $price <= 0);
             if ($invalid) {
                 return ['ok' => false, 'reason' => __('قیمت تنوع نامعتبر است', 'omniseller-hub')];
-            }
-            $variationShares = [];
-            foreach ($wpdb->get_results($wpdb->prepare('SELECT variation_id, allocated FROM ' . OSH_Plugin::table('channel_allocations') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s', $productId, $channel)) as $allocationRow) {
-                $variationShares[(int) $allocationRow->variation_id] = (int) $allocationRow->allocated;
-            }
-            if ($variationShares || $share !== null) {
-                $eligible = 0;
-                $over = [];
-                foreach ($product->get_children() as $variationId) {
-                    // A variation row overrides the parent share; no row inherits it.
-                    $effective = array_key_exists((int) $variationId, $variationShares) ? $variationShares[(int) $variationId] : $share;
-                    if ($effective === null) {
-                        $eligible++;
-                        continue;
-                    }
-                    if ($effective <= 0) {
-                        continue;
-                    }
-                    $variationSellable = OSH_Allocations::physical($productId, (int) $variationId);
-                    if ($variationSellable === null || $effective > $variationSellable) {
-                        $over[] = (int) $variationId;
-                        continue;
-                    }
-                    $eligible++;
-                }
-                if (!$eligible) {
-                    return ['ok' => false, 'reason' => __('سهم هیچ تنوعی برای این کانال باقی نمانده است', 'omniseller-hub')];
-                }
-                if ($over) {
-                    return ['ok' => false, 'reason' => __('سهم تنوع ', 'omniseller-hub') . implode(__('، ', 'omniseller-hub'), $over) . __(' از موجودی قابل فروش بیشتر است', 'omniseller-hub')];
-                }
             }
             $templateCheck = $checkTemplate ? self::templateCheck($product, $channel) : ['ok' => true];
             if (!$templateCheck['ok']) {
@@ -675,9 +636,9 @@ final class OSH_Admin_Channels
             $checks[] = ['key' => 'media_warning', 'ok' => false, 'warning' => true, 'label' => (string) $mediaWarning];
         }
         $checks[] = ['key' => 'template', 'ok' => !empty($render['ok']), 'warning' => false, 'label' => !empty($render['ok']) ? __('قالب پیام (', 'omniseller-hub') . $render['length'] . '/' . $render['limit'] . __(' کاراکتر · ', 'omniseller-hub') . OSH_Media::modeLabel($mode) . ')' : __('قالب پیام: ', 'omniseller-hub') . (string) ($render['error'] ?? implode(' ', (array) $render['warnings']))];
-        $allocation = self::canPublish($productId, $channel);
-        if (!$allocation['ok'] && $allocation['reason'] !== __('آماده انتشار', 'omniseller-hub')) {
-            $checks[] = ['key' => 'publish', 'ok' => false, 'warning' => false, 'label' => $allocation['reason']];
+        $publish = self::canPublish($productId, $channel);
+        if (!$publish['ok'] && $publish['reason'] !== __('آماده انتشار', 'omniseller-hub')) {
+            $checks[] = ['key' => 'publish', 'ok' => false, 'warning' => false, 'label' => $publish['reason']];
         }
         return $checks;
     }

@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: OmniSeller Hub 1.15.0\n"
+"Project-Id-Version: OmniSeller Hub 1.16.0\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
 "POT-Creation-Date: 2026-12-18 00:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -15,13 +15,13 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Domain: omniseller-hub\n"
 
-#: omniseller-hub/omniseller-hub.php:549
+#: omniseller-hub/omniseller-hub.php:546
 #: omniseller-hub/includes/class-osh-connectors.php:63
 msgid "ووکامرس (بومی)"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:549
-#: omniseller-hub/omniseller-hub.php:888
+#: omniseller-hub/omniseller-hub.php:546
+#: omniseller-hub/omniseller-hub.php:885
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-channels.php:210
 #: omniseller-hub/includes/class-osh-admin-channels.php:219
@@ -34,8 +34,8 @@ msgstr ""
 msgid "تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:549
-#: omniseller-hub/omniseller-hub.php:889
+#: omniseller-hub/omniseller-hub.php:546
+#: omniseller-hub/omniseller-hub.php:886
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-channels.php:210
 #: omniseller-hub/includes/class-osh-admin-channels.php:219
@@ -48,353 +48,352 @@ msgstr ""
 msgid "بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:863
+#: omniseller-hub/omniseller-hub.php:860
 #: omniseller-hub/includes/class-osh-admin-ui.php:135
 msgid "دسترسی مجاز نیست."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:890
+#: omniseller-hub/omniseller-hub.php:887
 #: omniseller-hub/includes/class-osh-orders.php:28
 msgid "وب‌سایت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:891
+#: omniseller-hub/omniseller-hub.php:888
 msgid "قیمت بازار (حذف‌شده)"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:899
+#: omniseller-hub/omniseller-hub.php:896
 msgid "ذخیره زمان‌بندی اتوماسیون"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:900
+#: omniseller-hub/omniseller-hub.php:897
 msgid "اقدام عملیات گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:901
+#: omniseller-hub/omniseller-hub.php:898
 msgid "تلاش مجدد عملیات گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:902
+#: omniseller-hub/omniseller-hub.php:899
 msgid "تلاش مجدد کمپین مسدود"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:903
+#: omniseller-hub/omniseller-hub.php:900
 msgid "اعمال کمپین جامانده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:904
+#: omniseller-hub/omniseller-hub.php:901
 msgid "پایان کمپین جامانده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:905
+#: omniseller-hub/omniseller-hub.php:902
 msgid "انقضای کمپین جامانده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:906
+#: omniseller-hub/omniseller-hub.php:903
 msgid "حذف کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:907
+#: omniseller-hub/omniseller-hub.php:904
 msgid "نادیده‌گرفتن پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:908
+#: omniseller-hub/omniseller-hub.php:905
 msgid "زمان‌بندی پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:909
+#: omniseller-hub/omniseller-hub.php:906
 msgid "خطای کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:910
+#: omniseller-hub/omniseller-hub.php:907
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:134
 msgid "ذخیره کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:911
+#: omniseller-hub/omniseller-hub.php:908
 msgid "نادیده‌گرفتن شروع کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:912
+#: omniseller-hub/omniseller-hub.php:909
 msgid "شروع کمپین زمان‌بندی‌شده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:913
+#: omniseller-hub/omniseller-hub.php:910
 msgid "بازگردانی قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:914
+#: omniseller-hub/omniseller-hub.php:911
 msgid "حذف قاعده قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:915
+#: omniseller-hub/omniseller-hub.php:912
 msgid "ذخیره قاعده قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:916
+#: omniseller-hub/omniseller-hub.php:913
 msgid "اعمال قواعد قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:917
+#: omniseller-hub/omniseller-hub.php:914
 msgid "انتشار در کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:918
+#: omniseller-hub/omniseller-hub.php:915
 msgid "خطای انتشار در کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:919
+#: omniseller-hub/omniseller-hub.php:916
 msgid "همگام‌سازی پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:920
+#: omniseller-hub/omniseller-hub.php:917
 msgid "خطای همگام‌سازی کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:921
+#: omniseller-hub/omniseller-hub.php:918
 msgid "حذف پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:922
+#: omniseller-hub/omniseller-hub.php:919
 msgid "خطای حذف پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:923
+#: omniseller-hub/omniseller-hub.php:920
 msgid "تغییر وضعیت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:924
+#: omniseller-hub/omniseller-hub.php:921
 msgid "صف حذف پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:925
+#: omniseller-hub/omniseller-hub.php:922
 msgid "لغو ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:926
+#: omniseller-hub/omniseller-hub.php:923
 msgid "نامشخص‌شدن ارسال‌های ناتمام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:927
+#: omniseller-hub/omniseller-hub.php:924
 msgid "ذخیره تنظیمات تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:928
+#: omniseller-hub/omniseller-hub.php:925
 msgid "ذخیره تنظیمات بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:929
+#: omniseller-hub/omniseller-hub.php:926
 msgid "آزمایش اتصال تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:930
+#: omniseller-hub/omniseller-hub.php:927
 msgid "آزمایش اتصال بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:931
+#: omniseller-hub/omniseller-hub.php:928
 msgid "صف انتشار در تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:932
+#: omniseller-hub/omniseller-hub.php:929
 msgid "صف انتشار در بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:933
+#: omniseller-hub/omniseller-hub.php:930
 msgid "ذخیره رسانه محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:934
+#: omniseller-hub/omniseller-hub.php:931
 msgid "رد رسانه محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:935
+#: omniseller-hub/omniseller-hub.php:932
 #: omniseller-hub/includes/class-osh-admin-ui.php:317
 msgid "ذخیره تنظیمات عمومی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:936
+#: omniseller-hub/omniseller-hub.php:933
 msgid "بازگردانی دسته قیمت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:937
+#: omniseller-hub/omniseller-hub.php:934
 msgid "تعدیل موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:938
-#: omniseller-hub/omniseller-hub.php:1014
+#: omniseller-hub/omniseller-hub.php:935
+#: omniseller-hub/omniseller-hub.php:1011
 msgid "همگام‌سازی موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:939
+#: omniseller-hub/omniseller-hub.php:936
 msgid "پردازش ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:940
+#: omniseller-hub/omniseller-hub.php:937
 msgid "تطبیق ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:941
+#: omniseller-hub/omniseller-hub.php:938
 msgid "تلاش مجدد ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:942
-#: omniseller-hub/includes/class-osh-admin-operations.php:323
+#: omniseller-hub/omniseller-hub.php:939
+#: omniseller-hub/includes/class-osh-admin-operations.php:321
 msgid "ثبت سفارش دستی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:943
+#: omniseller-hub/omniseller-hub.php:940
 msgid "هم‌ترازی موجودی سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:944
+#: omniseller-hub/omniseller-hub.php:941
 msgid "بازپرداخت سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:945
+#: omniseller-hub/omniseller-hub.php:942
 msgid "آزادسازی رزرو سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:946
+#: omniseller-hub/omniseller-hub.php:943
 msgid "تسویه موجودی سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:947
+#: omniseller-hub/omniseller-hub.php:944
 msgid "تغییر وضعیت سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:948
+#: omniseller-hub/omniseller-hub.php:945
 msgid "بازگردانی موجودی سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:949
+#: omniseller-hub/omniseller-hub.php:946
 msgid "خروجی تاریخچه قیمت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:950
+#: omniseller-hub/omniseller-hub.php:947
 msgid "اعمال قیمت گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:951
+#: omniseller-hub/omniseller-hub.php:948
 msgid "بازگردانی قیمت گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:952
+#: omniseller-hub/omniseller-hub.php:949
 msgid "حذف قاعده خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:953
+#: omniseller-hub/omniseller-hub.php:950
 msgid "ذخیره قاعده خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:954
+#: omniseller-hub/omniseller-hub.php:951
 msgid "فعال یا غیرفعال کردن قاعده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:955
+#: omniseller-hub/omniseller-hub.php:952
 msgid "تلاش مجدد ارسال‌های ناموفق"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:956
+#: omniseller-hub/omniseller-hub.php:953
 msgid "بازیابی عملیات متوقف"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:957
+#: omniseller-hub/omniseller-hub.php:954
 msgid "اصلاح مغایرت داده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:958
+#: omniseller-hub/omniseller-hub.php:955
 msgid "تعیین قالب پیش‌فرض"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:959
+#: omniseller-hub/omniseller-hub.php:956
 msgid "حذف قالب"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:960
+#: omniseller-hub/omniseller-hub.php:957
 msgid "کپی قالب"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:961
+#: omniseller-hub/omniseller-hub.php:958
 #: omniseller-hub/includes/class-osh-admin-channels.php:213
 msgid "ذخیره قالب"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:962
+#: omniseller-hub/omniseller-hub.php:959
 msgid "ذخیره متن دعوت به خرید"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:963
+#: omniseller-hub/omniseller-hub.php:960
 #: omniseller-hub/includes/class-osh-admin-channels.php:190
 msgid "بازیابی قالب‌های پیش‌فرض"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:964
+#: omniseller-hub/omniseller-hub.php:961
 msgid "حذف سهم کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:965
-#: omniseller-hub/includes/class-osh-admin-products.php:645
+#: omniseller-hub/omniseller-hub.php:962
 msgid "ثبت سهم کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:966
+#: omniseller-hub/omniseller-hub.php:963
 msgid "مسدودسازی خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:967
+#: omniseller-hub/omniseller-hub.php:964
 msgid "اعلان ایمیل خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:968
+#: omniseller-hub/omniseller-hub.php:965
 msgid "اجرای قواعد خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:969
+#: omniseller-hub/omniseller-hub.php:966
 msgid "رفع مسدودی خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:970
+#: omniseller-hub/omniseller-hub.php:967
 msgid "اعمال کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:971
+#: omniseller-hub/omniseller-hub.php:968
 #: omniseller-hub/includes/class-osh-admin-channels.php:150
 msgid "پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:972
+#: omniseller-hub/omniseller-hub.php:969
 msgid "خطای همگام‌سازی موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:974
+#: omniseller-hub/omniseller-hub.php:971
 msgid "فعالیت سیستم"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:981
-#: omniseller-hub/omniseller-hub.php:994
+#: omniseller-hub/omniseller-hub.php:978
+#: omniseller-hub/omniseller-hub.php:991
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
-#: omniseller-hub/includes/class-osh-admin-operations.php:75
+#: omniseller-hub/includes/class-osh-admin-operations.php:74
 #: omniseller-hub/includes/class-osh-admin-products.php:85
 #: omniseller-hub/includes/class-osh-operations.php:18
 #: omniseller-hub/includes/class-osh-reports.php:87
 msgid "در صف"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:982
+#: omniseller-hub/omniseller-hub.php:979
 msgid "در حال ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:983
+#: omniseller-hub/omniseller-hub.php:980
 #: omniseller-hub/includes/class-osh-admin-reports.php:200
 #: omniseller-hub/includes/class-osh-operations.php:20
 msgid "موفق"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:984
-#: omniseller-hub/omniseller-hub.php:999
+#: omniseller-hub/omniseller-hub.php:981
+#: omniseller-hub/omniseller-hub.php:996
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
-#: omniseller-hub/includes/class-osh-admin-operations.php:75
-#: omniseller-hub/includes/class-osh-admin-operations.php:448
+#: omniseller-hub/includes/class-osh-admin-operations.php:74
+#: omniseller-hub/includes/class-osh-admin-operations.php:446
 #: omniseller-hub/includes/class-osh-admin-products.php:85
 #: omniseller-hub/includes/class-osh-admin-reports.php:127
 #: omniseller-hub/includes/class-osh-admin-reports.php:152
@@ -406,9 +405,9 @@ msgstr ""
 msgid "ناموفق"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:985
+#: omniseller-hub/omniseller-hub.php:982
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
-#: omniseller-hub/includes/class-osh-admin-operations.php:75
+#: omniseller-hub/includes/class-osh-admin-operations.php:74
 #: omniseller-hub/includes/class-osh-admin-products.php:85
 #: omniseller-hub/includes/class-osh-admin-products.php:125
 #: omniseller-hub/includes/class-osh-admin-reports.php:100
@@ -418,64 +417,64 @@ msgstr ""
 msgid "نامشخص"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:986
-#: omniseller-hub/omniseller-hub.php:998
+#: omniseller-hub/omniseller-hub.php:983
+#: omniseller-hub/omniseller-hub.php:995
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:70
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
 #: omniseller-hub/includes/class-osh-operations.php:24
 msgid "لغوشده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:995
+#: omniseller-hub/omniseller-hub.php:992
 #: omniseller-hub/includes/class-osh-operations.php:19
 msgid "در حال اجرا"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:996
+#: omniseller-hub/omniseller-hub.php:993
 #: omniseller-hub/includes/class-osh-operations.php:25
 msgid "متوقف"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:997
+#: omniseller-hub/omniseller-hub.php:994
 msgid "کامل"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1007
+#: omniseller-hub/omniseller-hub.php:1004
 msgid "انتشار محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1008
+#: omniseller-hub/omniseller-hub.php:1005
 msgid "برداشتن پیام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1009
+#: omniseller-hub/omniseller-hub.php:1006
 msgid "به‌روزرسانی محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1010
-#: omniseller-hub/omniseller-hub.php:1011
+#: omniseller-hub/omniseller-hub.php:1007
+#: omniseller-hub/omniseller-hub.php:1008
 msgid "ارسال قیمت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1012
-#: omniseller-hub/omniseller-hub.php:1013
+#: omniseller-hub/omniseller-hub.php:1009
+#: omniseller-hub/omniseller-hub.php:1010
 msgid "ارسال موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1015
+#: omniseller-hub/omniseller-hub.php:1012
 msgid "آزمایشی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1022
+#: omniseller-hub/omniseller-hub.php:1019
 msgid "قیمت گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1022
+#: omniseller-hub/omniseller-hub.php:1019
 msgid "موجودی گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1022
-#: omniseller-hub/includes/class-osh-admin-operations.php:137
+#: omniseller-hub/omniseller-hub.php:1019
+#: omniseller-hub/includes/class-osh-admin-operations.php:135
 #: omniseller-hub/includes/class-osh-admin-reports.php:170
 #: omniseller-hub/includes/class-osh-admin-reports.php:199
 msgid "عملیات گروهی"
@@ -490,8 +489,8 @@ msgid "ساخت، زمان‌بندی و مدیریت تخفیف‌های نام
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:19
-#: omniseller-hub/includes/class-osh-admin-operations.php:238
-#: omniseller-hub/includes/class-osh-admin-operations.php:373
+#: omniseller-hub/includes/class-osh-admin-operations.php:236
+#: omniseller-hub/includes/class-osh-admin-operations.php:371
 #: omniseller-hub/includes/class-osh-admin-products.php:19
 #: omniseller-hub/includes/class-osh-admin-products.php:590
 msgid "<div class=\"osh-panel\"><div class=\"osh-state is-warning\"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>"
@@ -512,7 +511,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:70
 #: omniseller-hub/includes/class-osh-admin-channels.php:169
-#: omniseller-hub/includes/class-osh-admin-operations.php:429
+#: omniseller-hub/includes/class-osh-admin-operations.php:427
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
 #: omniseller-hub/includes/class-osh-admin-ui.php:291
 msgid "فعال"
@@ -585,7 +584,7 @@ msgid "قیمت فروش مستقیم"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:104
-#: omniseller-hub/includes/class-osh-admin-operations.php:409
+#: omniseller-hub/includes/class-osh-admin-operations.php:407
 #: omniseller-hub/includes/class-osh-admin-products.php:37
 #: omniseller-hub/includes/class-osh-admin-products.php:237
 #: omniseller-hub/includes/class-osh-admin-products.php:244
@@ -617,17 +616,15 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:114
 #: omniseller-hub/includes/class-osh-admin-channels.php:98
-#: omniseller-hub/includes/class-osh-admin-operations.php:312
-#: omniseller-hub/includes/class-osh-admin-products.php:625
-#: omniseller-hub/includes/class-osh-admin-products.php:638
+#: omniseller-hub/includes/class-osh-admin-operations.php:310
+#: omniseller-hub/includes/class-osh-admin-products.php:610
 msgid "جست‌وجوی محصول…"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:114
 #: omniseller-hub/includes/class-osh-admin-channels.php:98
-#: omniseller-hub/includes/class-osh-admin-operations.php:312
-#: omniseller-hub/includes/class-osh-admin-products.php:625
-#: omniseller-hub/includes/class-osh-admin-products.php:638
+#: omniseller-hub/includes/class-osh-admin-operations.php:310
+#: omniseller-hub/includes/class-osh-admin-products.php:610
 msgid "جست‌وجوی محصول"
 msgstr ""
 
@@ -702,15 +699,13 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:181
 #: omniseller-hub/includes/class-osh-admin-channels.php:27
 #: omniseller-hub/includes/class-osh-admin-channels.php:157
-#: omniseller-hub/includes/class-osh-admin-operations.php:75
-#: omniseller-hub/includes/class-osh-admin-operations.php:418
+#: omniseller-hub/includes/class-osh-admin-operations.php:74
+#: omniseller-hub/includes/class-osh-admin-operations.php:416
 #: omniseller-hub/includes/class-osh-admin-products.php:114
 #: omniseller-hub/includes/class-osh-admin-products.php:123
 #: omniseller-hub/includes/class-osh-admin-products.php:234
 #: omniseller-hub/includes/class-osh-admin-products.php:244
 #: omniseller-hub/includes/class-osh-admin-products.php:270
-#: omniseller-hub/includes/class-osh-admin-products.php:642
-#: omniseller-hub/includes/class-osh-admin-products.php:666
 #: omniseller-hub/includes/class-osh-admin-reports.php:50
 #: omniseller-hub/includes/class-osh-admin-reports.php:105
 #: omniseller-hub/includes/class-osh-admin-reports.php:183
@@ -743,16 +738,15 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:181
 #: omniseller-hub/includes/class-osh-admin-channels.php:27
 #: omniseller-hub/includes/class-osh-admin-channels.php:157
-#: omniseller-hub/includes/class-osh-admin-operations.php:93
-#: omniseller-hub/includes/class-osh-admin-operations.php:138
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
-#: omniseller-hub/includes/class-osh-admin-operations.php:320
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
-#: omniseller-hub/includes/class-osh-admin-operations.php:453
+#: omniseller-hub/includes/class-osh-admin-operations.php:92
+#: omniseller-hub/includes/class-osh-admin-operations.php:136
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
+#: omniseller-hub/includes/class-osh-admin-operations.php:318
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
+#: omniseller-hub/includes/class-osh-admin-operations.php:451
 #: omniseller-hub/includes/class-osh-admin-products.php:114
 #: omniseller-hub/includes/class-osh-admin-products.php:128
 #: omniseller-hub/includes/class-osh-admin-products.php:197
-#: omniseller-hub/includes/class-osh-admin-products.php:666
 #: omniseller-hub/includes/class-osh-admin-reports.php:127
 #: omniseller-hub/includes/class-osh-admin-reports.php:190
 #: omniseller-hub/includes/class-osh-admin-reports.php:200
@@ -775,10 +769,10 @@ msgid "قیمت قبل/بعد هر محصول و تنوع در هر کانال. 
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:161
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
-#: omniseller-hub/includes/class-osh-admin-operations.php:453
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
+#: omniseller-hub/includes/class-osh-admin-operations.php:451
 #: omniseller-hub/includes/class-osh-admin-products.php:128
-#: omniseller-hub/includes/class-osh-admin-products.php:681
+#: omniseller-hub/includes/class-osh-admin-products.php:634
 #: omniseller-hub/includes/class-osh-admin-reports.php:231
 #: omniseller-hub/includes/class-osh-admin-reports.php:410
 msgid "زمان"
@@ -786,27 +780,24 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:161
 #: omniseller-hub/includes/class-osh-admin-channels.php:27
-#: omniseller-hub/includes/class-osh-admin-operations.php:109
-#: omniseller-hub/includes/class-osh-admin-operations.php:115
-#: omniseller-hub/includes/class-osh-admin-operations.php:317
-#: omniseller-hub/includes/class-osh-admin-operations.php:453
+#: omniseller-hub/includes/class-osh-admin-operations.php:107
+#: omniseller-hub/includes/class-osh-admin-operations.php:113
+#: omniseller-hub/includes/class-osh-admin-operations.php:315
+#: omniseller-hub/includes/class-osh-admin-operations.php:451
 #: omniseller-hub/includes/class-osh-admin-products.php:55
 #: omniseller-hub/includes/class-osh-admin-products.php:197
+#: omniseller-hub/includes/class-osh-admin-products.php:612
+#: omniseller-hub/includes/class-osh-admin-products.php:622
 #: omniseller-hub/includes/class-osh-admin-products.php:627
-#: omniseller-hub/includes/class-osh-admin-products.php:640
-#: omniseller-hub/includes/class-osh-admin-products.php:653
-#: omniseller-hub/includes/class-osh-admin-products.php:658
-#: omniseller-hub/includes/class-osh-admin-products.php:666
-#: omniseller-hub/includes/class-osh-admin-products.php:681
+#: omniseller-hub/includes/class-osh-admin-products.php:634
 #: omniseller-hub/includes/class-osh-admin-reports.php:410
 #: omniseller-hub/includes/class-osh-queue.php:619
 msgid "محصول"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:161
-#: omniseller-hub/includes/class-osh-admin-operations.php:109
+#: omniseller-hub/includes/class-osh-admin-operations.php:107
 #: omniseller-hub/includes/class-osh-admin-products.php:123
-#: omniseller-hub/includes/class-osh-admin-products.php:666
 #: omniseller-hub/includes/class-osh-admin-reports.php:410
 msgid "تنوع"
 msgstr ""
@@ -835,7 +826,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:181
 #: omniseller-hub/includes/class-osh-admin-channels.php:157
-#: omniseller-hub/includes/class-osh-admin-operations.php:418
+#: omniseller-hub/includes/class-osh-admin-operations.php:416
 msgid "نام"
 msgstr ""
 
@@ -891,7 +882,6 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:188
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:191
 #: omniseller-hub/includes/class-osh-admin-channels.php:224
-#: omniseller-hub/includes/class-osh-admin-channels.php:609
 #: omniseller-hub/includes/class-osh-admin-products.php:205
 #: omniseller-hub/includes/class-osh-admin-products.php:313
 #: omniseller-hub/includes/class-osh-admin-reports.php:140
@@ -940,9 +930,8 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:203
 #: omniseller-hub/includes/class-osh-admin-channels.php:181
-#: omniseller-hub/includes/class-osh-admin-operations.php:430
+#: omniseller-hub/includes/class-osh-admin-operations.php:428
 #: omniseller-hub/includes/class-osh-admin-products.php:248
-#: omniseller-hub/includes/class-osh-admin-products.php:676
 msgid "حذف"
 msgstr ""
 
@@ -977,10 +966,10 @@ msgid "تنوع انتخاب‌شده متعلق به محصول والد نیس
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:270
-#: omniseller-hub/includes/class-osh-admin-operations.php:185
-#: omniseller-hub/includes/class-osh-admin-products.php:694
-#: omniseller-hub/includes/class-osh-admin-products.php:1054
-#: omniseller-hub/includes/class-osh-admin-products.php:1143
+#: omniseller-hub/includes/class-osh-admin-operations.php:183
+#: omniseller-hub/includes/class-osh-admin-products.php:647
+#: omniseller-hub/includes/class-osh-admin-products.php:1007
+#: omniseller-hub/includes/class-osh-admin-products.php:1078
 #: omniseller-hub/includes/class-osh-admin-reports.php:41
 #: omniseller-hub/includes/class-osh-connectors.php:81
 #: omniseller-hub/includes/class-osh-orders.php:82
@@ -994,7 +983,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:294
 #: omniseller-hub/includes/class-osh-admin-channels.php:392
-#: omniseller-hub/includes/class-osh-admin-products.php:999
+#: omniseller-hub/includes/class-osh-admin-products.php:952
 msgid "محصول انتخاب‌شده پیدا نشد."
 msgstr ""
 
@@ -1146,9 +1135,10 @@ msgid "مسدود (قاعده خودکار)"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
-#: omniseller-hub/includes/class-osh-admin-operations.php:109
+#: omniseller-hub/includes/class-osh-admin-operations.php:107
 #: omniseller-hub/includes/class-osh-admin-products.php:234
 #: omniseller-hub/includes/class-osh-admin-reports.php:396
+#: omniseller-hub/includes/class-osh-admin-ui.php:342
 msgid "ووکامرس"
 msgstr ""
 
@@ -1165,7 +1155,7 @@ msgid "هنوز وضعیتی ثبت نشده است."
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:27
-#: omniseller-hub/includes/class-osh-admin-operations.php:163
+#: omniseller-hub/includes/class-osh-admin-operations.php:161
 msgid "شناسه پیام"
 msgstr ""
 
@@ -1319,16 +1309,15 @@ msgid "برای پیش‌نمایش، حداقل یک محصول منتشرشد�
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:111
-#: omniseller-hub/includes/class-osh-admin-channels.php:627
-#: omniseller-hub/includes/class-osh-admin-channels.php:679
+#: omniseller-hub/includes/class-osh-admin-channels.php:588
+#: omniseller-hub/includes/class-osh-admin-channels.php:640
 msgid "آماده انتشار"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:111
 #: omniseller-hub/includes/class-osh-admin-channels.php:219
+#: omniseller-hub/includes/class-osh-admin-operations.php:93
 #: omniseller-hub/includes/class-osh-admin-operations.php:94
-#: omniseller-hub/includes/class-osh-admin-operations.php:95
-#: omniseller-hub/includes/class-osh-admin-operations.php:100
 msgid "نیازمند اصلاح"
 msgstr ""
 
@@ -1399,8 +1388,8 @@ msgid "قالب‌های پیش‌فرض سیستمی حذف نمی‌شوند �
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:157
-#: omniseller-hub/includes/class-osh-admin-operations.php:137
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
+#: omniseller-hub/includes/class-osh-admin-operations.php:135
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
 #: omniseller-hub/includes/class-osh-admin-products.php:128
 #: omniseller-hub/includes/class-osh-admin-products.php:192
 #: omniseller-hub/includes/class-osh-admin-products.php:236
@@ -1426,8 +1415,8 @@ msgid "شخصی"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:169
-#: omniseller-hub/includes/class-osh-admin-operations.php:422
-#: omniseller-hub/includes/class-osh-admin-operations.php:429
+#: omniseller-hub/includes/class-osh-admin-operations.php:420
+#: omniseller-hub/includes/class-osh-admin-operations.php:427
 msgid "غیرفعال"
 msgstr ""
 
@@ -1516,8 +1505,8 @@ msgid "پیش‌نمایش آماده"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:223
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
-#: omniseller-hub/includes/class-osh-admin-operations.php:453
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
+#: omniseller-hub/includes/class-osh-admin-operations.php:451
 #: omniseller-hub/includes/class-osh-admin-products.php:128
 #: omniseller-hub/includes/class-osh-admin-reports.php:220
 #: omniseller-hub/includes/class-osh-admin-ui.php:345
@@ -1724,117 +1713,97 @@ msgstr ""
 msgid "انتشار در این کانال توسط قاعده خودکار مسدود شده است؛ قیمت‌ها حفظ شده‌اند."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:563
-msgid "سهم موجودی این کانال صفر است"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:566
-msgid "سهم این کانال از موجودی قابل فروش بیشتر است"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:575
+#: omniseller-hub/includes/class-osh-admin-channels.php:567
 msgid "هیچ تنوعی قیمت کانال ندارد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:579
+#: omniseller-hub/includes/class-osh-admin-channels.php:571
 msgid "قیمت تنوع نامعتبر است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:606
-msgid "سهم هیچ تنوعی برای این کانال باقی نمانده است"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:609
-msgid "سهم تنوع "
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:609
-msgid " از موجودی قابل فروش بیشتر است"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:616
+#: omniseller-hub/includes/class-osh-admin-channels.php:577
 msgid "%d تنوع قیمت معتبر دارند"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:621
+#: omniseller-hub/includes/class-osh-admin-channels.php:582
 msgid "قیمت کانال تنظیم نشده است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:621
+#: omniseller-hub/includes/class-osh-admin-channels.php:582
 msgid "قیمت کانال نامعتبر است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:636
+#: omniseller-hub/includes/class-osh-admin-channels.php:597
 msgid "قالب پیام لینک مستقیم محصول ندارد؛ هر پیام باید به صفحه محصول وصل شود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:638
+#: omniseller-hub/includes/class-osh-admin-channels.php:599
 msgid "قالب آماده است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:644
+#: omniseller-hub/includes/class-osh-admin-channels.php:605
 msgid "قالب پیام معتبر نیست: "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:644
+#: omniseller-hub/includes/class-osh-admin-channels.php:605
 msgid "متن خالی است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:656
+#: omniseller-hub/includes/class-osh-admin-channels.php:617
 msgid "محصول پیدا نشد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:663
+#: omniseller-hub/includes/class-osh-admin-channels.php:624
 msgid "ویدیو محصول + کپشن"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:664
+#: omniseller-hub/includes/class-osh-admin-channels.php:625
 msgid "تصویر محصول (JPG/PNG/WebP) + کپشن"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:665
+#: omniseller-hub/includes/class-osh-admin-channels.php:626
 msgid "بدون عکس یا ویدیوی قابل ارسال؛ پیام متنی ارسال می‌شود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:668
+#: omniseller-hub/includes/class-osh-admin-channels.php:629
 msgid "وضعیت محصول: "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:669
-#: omniseller-hub/includes/class-osh-admin-products.php:1378
-#: omniseller-hub/includes/class-osh-admin-products.php:1386
+#: omniseller-hub/includes/class-osh-admin-channels.php:630
+#: omniseller-hub/includes/class-osh-admin-products.php:1313
+#: omniseller-hub/includes/class-osh-admin-products.php:1321
 msgid "قیمت کانال تنظیم نشده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:669
+#: omniseller-hub/includes/class-osh-admin-channels.php:630
 msgid "قیمت کانال: "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:670
+#: omniseller-hub/includes/class-osh-admin-channels.php:631
 msgid "موجودی: موجود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:670
+#: omniseller-hub/includes/class-osh-admin-channels.php:631
 msgid "موجودی: ناموجود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:671
+#: omniseller-hub/includes/class-osh-admin-channels.php:632
 msgid "لینک مستقیم محصول"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:672
+#: omniseller-hub/includes/class-osh-admin-channels.php:633
 msgid "رسانه پیام: "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:677
+#: omniseller-hub/includes/class-osh-admin-channels.php:638
 msgid "قالب پیام ("
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:677
+#: omniseller-hub/includes/class-osh-admin-channels.php:638
 msgid " کاراکتر · "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:677
+#: omniseller-hub/includes/class-osh-admin-channels.php:638
 msgid "قالب پیام: "
 msgstr ""
 
@@ -1848,73 +1817,74 @@ msgstr ""
 msgid "وضعیت ارسال‌ها، موجودی و مغایرت‌های داده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:60
+#: omniseller-hub/includes/class-osh-admin-operations.php:59
 msgid "اتصال واقعی برای این کانال پیاده‌سازی نشده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:67
+#: omniseller-hub/includes/class-osh-admin-operations.php:66
 msgid "ارسال در صف"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:67
+#: omniseller-hub/includes/class-osh-admin-operations.php:66
 msgid "در انتظار یا جاری"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:68
+#: omniseller-hub/includes/class-osh-admin-operations.php:67
 msgid "ارسال نیازمند بررسی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:68
+#: omniseller-hub/includes/class-osh-admin-operations.php:67
 msgid "ناموفق یا نامشخص"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:69
+#: omniseller-hub/includes/class-osh-admin-operations.php:68
 #: omniseller-hub/includes/class-osh-admin-ui.php:215
 msgid "مغایرت موجودی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:69
-msgid "انبار اصلی با ووکامرس"
+#: omniseller-hub/includes/class-osh-admin-operations.php:68
+#: omniseller-hub/includes/class-osh-admin-operations.php:93
+msgid "موجودی مرکزی با ووکامرس"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:70
+#: omniseller-hub/includes/class-osh-admin-operations.php:69
 msgid "مغایرت رزرو"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:70
+#: omniseller-hub/includes/class-osh-admin-operations.php:69
 msgid "شمارنده با رزروهای فعال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:74
+#: omniseller-hub/includes/class-osh-admin-operations.php:73
 msgid "سلامت کانال‌ها"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:75
+#: omniseller-hub/includes/class-osh-admin-operations.php:74
 msgid "وضعیت واقعی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:75
+#: omniseller-hub/includes/class-osh-admin-operations.php:74
 msgid "آخرین رویداد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:75
+#: omniseller-hub/includes/class-osh-admin-operations.php:74
 msgid "قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:88
+#: omniseller-hub/includes/class-osh-admin-operations.php:87
 msgid "وضعیت «تأییدشده» تلگرام فقط از آزمایش اتصال موفق با همین توکن و مقصد گرفته می‌شود؛ تغییر توکن/مقصد یا شکست آزمایش، تأیید قبلی را باطل می‌کند. وجود توکن به معنی اتصال سالم نیست و تلگرام تا آزمایش موفق API تأییدنشده می‌ماند."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:92
+#: omniseller-hub/includes/class-osh-admin-operations.php:91
 msgid "مغایرت‌های داده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:93
+#: omniseller-hub/includes/class-osh-admin-operations.php:92
 msgid "بررسی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:93
-#: omniseller-hub/includes/class-osh-admin-operations.php:319
+#: omniseller-hub/includes/class-osh-admin-operations.php:92
+#: omniseller-hub/includes/class-osh-admin-operations.php:317
 #: omniseller-hub/includes/class-osh-admin-reports.php:183
 #: omniseller-hub/includes/class-osh-admin-reports.php:190
 #: omniseller-hub/includes/class-osh-admin-reports.php:200
@@ -1922,210 +1892,185 @@ msgstr ""
 msgid "تعداد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:93
+#: omniseller-hub/includes/class-osh-admin-operations.php:92
 msgid "توضیح"
 msgstr ""
 
+#: omniseller-hub/includes/class-osh-admin-operations.php:93
 #: omniseller-hub/includes/class-osh-admin-operations.php:94
-msgid "موجودی انبار اصلی با ووکامرس"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-operations.php:94
-#: omniseller-hub/includes/class-osh-admin-operations.php:95
+#: omniseller-hub/includes/class-osh-admin-operations.php:96
 #: omniseller-hub/includes/class-osh-admin-operations.php:97
 #: omniseller-hub/includes/class-osh-admin-operations.php:98
-#: omniseller-hub/includes/class-osh-admin-operations.php:99
-#: omniseller-hub/includes/class-osh-admin-operations.php:100
 msgid "هم‌تراز"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:94
+#: omniseller-hub/includes/class-osh-admin-operations.php:93
 msgid "جدول موجودی باید آینه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:94
+#: omniseller-hub/includes/class-osh-admin-operations.php:93
 msgid "ووکامرس باشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:95
+#: omniseller-hub/includes/class-osh-admin-operations.php:94
 msgid "شمارنده رزرو با رزروهای فعال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:95
-msgid "جمع ردیف‌های رزروشده باید با ستون رزرو هر انبار برابر باشد."
+#: omniseller-hub/includes/class-osh-admin-operations.php:94
+msgid "جمع ردیف‌های رزروشده باید با ستون رزرو موجودی مرکزی برابر باشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:96
+#: omniseller-hub/includes/class-osh-admin-operations.php:95
 msgid "ارسال‌های گیرکرده (بیش از ۱۵ دقیقه)"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:96
-#: omniseller-hub/includes/class-osh-admin-operations.php:101
+#: omniseller-hub/includes/class-osh-admin-operations.php:95
+#: omniseller-hub/includes/class-osh-admin-operations.php:99
 msgid "بررسی شود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:96
+#: omniseller-hub/includes/class-osh-admin-operations.php:95
 msgid "وضعیت ارسال چنین کاری نامشخص است و خودکار دوباره ارسال نمی‌شود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:97
+#: omniseller-hub/includes/class-osh-admin-operations.php:96
 msgid "عملیات گروهی گیرکرده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:97
+#: omniseller-hub/includes/class-osh-admin-operations.php:96
 msgid "نیازمند بازیابی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:97
+#: omniseller-hub/includes/class-osh-admin-operations.php:96
 msgid "پس از ۱۵ دقیقه قفل کارگر مرده قابل بازیابی است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:98
+#: omniseller-hub/includes/class-osh-admin-operations.php:97
 #: omniseller-hub/includes/class-osh-admin-ui.php:218
 msgid "کمپین مسدود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:98
+#: omniseller-hub/includes/class-osh-admin-operations.php:97
 msgid "در انتظار رفع تداخل"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:98
+#: omniseller-hub/includes/class-osh-admin-operations.php:97
 msgid "پس از پایان کمپین متداخل خودکار دوباره تلاش می‌شود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:99
+#: omniseller-hub/includes/class-osh-admin-operations.php:98
 msgid "قیمت کانال نامعتبر یا محصول‌ی‌حذف‌شده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:99
+#: omniseller-hub/includes/class-osh-admin-operations.php:98
 #: omniseller-hub/includes/class-osh-admin-reports.php:127
 #: omniseller-hub/includes/class-osh-admin-reports.php:140
 #: omniseller-hub/includes/class-osh-admin-ui.php:232
 msgid "نیازمند بررسی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:99
+#: omniseller-hub/includes/class-osh-admin-operations.php:98
 msgid "قیمت صفر/منفی یا ردیفی که محصولش دیگر وجود ندارد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:100
-msgid "تخصیص کانال بیش از موجودی"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-operations.php:100
-msgid "مجموع سهم کانال‌ها از موجودی قابل فروش بیشتر است؛ در صفحه موجودی اصلاح کنید."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-operations.php:101
+#: omniseller-hub/includes/class-osh-admin-operations.php:99
 msgid "خطای آخرین هم‌ترازی ارتقا"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:101
+#: omniseller-hub/includes/class-osh-admin-operations.php:99
 msgid "بدون خطا"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:101
+#: omniseller-hub/includes/class-osh-admin-operations.php:99
 msgid "مغایرت داده‌ای مانع ثبت نسخه پایگاه داده نمی‌شود، اما باید با «اصلاح مغایرت» رفع شود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:106
+#: omniseller-hub/includes/class-osh-admin-operations.php:104
 msgid "نمونه ردیف‌های مشکل‌دار"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:108
+#: omniseller-hub/includes/class-osh-admin-operations.php:106
 msgid "نمونه مغایرت موجودی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:109
+#: omniseller-hub/includes/class-osh-admin-operations.php:107
 msgid "افزونه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:110
-#: omniseller-hub/includes/class-osh-admin-operations.php:116
+#: omniseller-hub/includes/class-osh-admin-operations.php:108
+#: omniseller-hub/includes/class-osh-admin-operations.php:114
 msgid "مغایرتی نیست."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:111
-#: omniseller-hub/includes/class-osh-admin-products.php:674
+#: omniseller-hub/includes/class-osh-admin-operations.php:109
 msgid "بدون ردیف"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:114
+#: omniseller-hub/includes/class-osh-admin-operations.php:112
 msgid "نمونه مغایرت رزرو"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:115
-#: omniseller-hub/includes/class-osh-admin-products.php:616
-#: omniseller-hub/includes/class-osh-admin-products.php:619
-#: omniseller-hub/includes/class-osh-admin-products.php:629
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-#: omniseller-hub/includes/class-osh-admin-products.php:653
-#: omniseller-hub/includes/class-osh-admin-products.php:681
-#: omniseller-hub/includes/class-osh-admin-ui.php:342
-msgid "انبار"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-operations.php:115
+#: omniseller-hub/includes/class-osh-admin-operations.php:113
 msgid "شمارنده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:115
+#: omniseller-hub/includes/class-osh-admin-operations.php:113
 msgid "رزروهای فعال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:124
+#: omniseller-hub/includes/class-osh-admin-operations.php:122
 msgid "اقدامات امن"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:126
+#: omniseller-hub/includes/class-osh-admin-operations.php:124
 msgid "اصلاح مغایرت موجودی و رزرو"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:127
+#: omniseller-hub/includes/class-osh-admin-operations.php:125
 msgid "تلاش مجدد تا ۲۰ ارسال ناموفق"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:128
+#: omniseller-hub/includes/class-osh-admin-operations.php:126
 msgid "بازیابی کارگرهای متوقف"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:130
+#: omniseller-hub/includes/class-osh-admin-operations.php:128
 msgid "اصلاح مغایرت فقط ردیف‌های متفاوت را تغییر می‌دهد و هر تغییر در دفتر گردش ثبت می‌شود. تلاش مجدد ارسال، پیش از بررسی کانال می‌تواند پیام تکراری بسازد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:134
+#: omniseller-hub/includes/class-osh-admin-operations.php:132
 msgid "عملیات اخیر"
 msgstr ""
 
+#: omniseller-hub/includes/class-osh-admin-operations.php:135
+#: omniseller-hub/includes/class-osh-admin-operations.php:136
 #: omniseller-hub/includes/class-osh-admin-operations.php:137
-#: omniseller-hub/includes/class-osh-admin-operations.php:138
-#: omniseller-hub/includes/class-osh-admin-operations.php:139
 #: omniseller-hub/includes/class-osh-admin-products.php:191
 #: omniseller-hub/includes/class-osh-admin-products.php:192
 #: omniseller-hub/includes/class-osh-admin-products.php:247
 msgid "همه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:137
+#: omniseller-hub/includes/class-osh-admin-operations.php:135
 msgid "ارسال کانال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:139
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
+#: omniseller-hub/includes/class-osh-admin-operations.php:137
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
 msgid "بازیگر"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:140
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
+#: omniseller-hub/includes/class-osh-admin-operations.php:138
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
 msgid "شناسه پیگیری"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:141
+#: omniseller-hub/includes/class-osh-admin-operations.php:139
 #: omniseller-hub/includes/class-osh-admin-reports.php:407
 msgid "فیلتر"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
 #: omniseller-hub/includes/class-osh-admin-products.php:114
 #: omniseller-hub/includes/class-osh-admin-products.php:128
 #: omniseller-hub/includes/class-osh-admin-reports.php:206
@@ -2133,110 +2078,110 @@ msgstr ""
 msgid "شناسه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
 msgid "عنوان"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
-#: omniseller-hub/includes/class-osh-admin-operations.php:151
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
+#: omniseller-hub/includes/class-osh-admin-operations.php:149
 msgid "پیشرفت"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
 #: omniseller-hub/includes/class-osh-admin-products.php:128
 #: omniseller-hub/includes/class-osh-admin-reports.php:220
 msgid "تلاش"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:143
-#: omniseller-hub/includes/class-osh-admin-operations.php:410
-#: omniseller-hub/includes/class-osh-admin-operations.php:418
+#: omniseller-hub/includes/class-osh-admin-operations.php:141
+#: omniseller-hub/includes/class-osh-admin-operations.php:408
+#: omniseller-hub/includes/class-osh-admin-operations.php:416
 #: omniseller-hub/includes/class-osh-admin-products.php:197
 #: omniseller-hub/includes/class-osh-admin-reports.php:220
 msgid "اقدام"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:144
+#: omniseller-hub/includes/class-osh-admin-operations.php:142
 msgid "عملیاتی با این فیلتر نیست."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:148
+#: omniseller-hub/includes/class-osh-admin-operations.php:146
 #: omniseller-hub/includes/class-osh-admin-products.php:88
 msgid "ارسال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:148
+#: omniseller-hub/includes/class-osh-admin-operations.php:146
 #: omniseller-hub/includes/class-osh-admin-products.php:91
 msgid "گروهی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:159
+#: omniseller-hub/includes/class-osh-admin-operations.php:157
 #: omniseller-hub/includes/class-osh-admin-products.php:210
 #: omniseller-hub/includes/class-osh-admin-reports.php:207
 #: omniseller-hub/includes/class-osh-admin-reports.php:231
 msgid "جزئیات"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:161
+#: omniseller-hub/includes/class-osh-admin-operations.php:159
 #: omniseller-hub/includes/class-osh-admin-reports.php:221
 msgid "تلاش مجدد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:163
+#: omniseller-hub/includes/class-osh-admin-operations.php:161
 msgid "نتیجه ارسال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:163
+#: omniseller-hub/includes/class-osh-admin-operations.php:161
 msgid "ارسال شده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:163
+#: omniseller-hub/includes/class-osh-admin-operations.php:161
 msgid "ارسال نشده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:163
-#: omniseller-hub/includes/class-osh-admin-operations.php:418
+#: omniseller-hub/includes/class-osh-admin-operations.php:161
+#: omniseller-hub/includes/class-osh-admin-operations.php:416
 msgid "تطبیق"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:171
+#: omniseller-hub/includes/class-osh-admin-operations.php:169
 msgid "عملیات · صفحه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:171
+#: omniseller-hub/includes/class-osh-admin-operations.php:169
 #: omniseller-hub/includes/class-osh-admin-products.php:217
 #: omniseller-hub/includes/class-osh-admin-reports.php:48
 #: omniseller-hub/includes/class-osh-admin-ui.php:231
 msgid "از"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:172
+#: omniseller-hub/includes/class-osh-admin-operations.php:170
 #: omniseller-hub/includes/class-osh-admin-products.php:218
 msgid "قبلی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:173
+#: omniseller-hub/includes/class-osh-admin-operations.php:171
 #: omniseller-hub/includes/class-osh-admin-products.php:219
 msgid "بعدی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:189
+#: omniseller-hub/includes/class-osh-admin-operations.php:187
 msgid "هم‌ترازی: %d قیمت موجودی، %d رزرو اصلاح شد؛ %d خطا."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:202
+#: omniseller-hub/includes/class-osh-admin-operations.php:200
 msgid "%d ارسال برای تلاش مجدد در صف قرار گرفت."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:202
+#: omniseller-hub/includes/class-osh-admin-operations.php:200
 msgid "ارسال ناموفقی برای تلاش مجدد نیست."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:223
+#: omniseller-hub/includes/class-osh-admin-operations.php:221
 msgid "بازیابی: %d عملیات گروهی، %d زمان‌بندی مجدد و %d ارسال. برای ارسال‌های نامشخص، وضعیت پیام را در کانال بررسی کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:235
+#: omniseller-hub/includes/class-osh-admin-operations.php:233
 #: omniseller-hub/includes/class-osh-admin-reports.php:79
 #: omniseller-hub/includes/class-osh-admin-reports.php:97
 #: omniseller-hub/includes/class-osh-admin-ui.php:20
@@ -2244,234 +2189,231 @@ msgstr ""
 msgid "سفارش‌ها"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:235
+#: omniseller-hub/includes/class-osh-admin-operations.php:233
 msgid "سفارش‌های ووکامرس در یک نگاه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:290
+#: omniseller-hub/includes/class-osh-admin-operations.php:288
 msgid "\">همه</a>"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:300
+#: omniseller-hub/includes/class-osh-admin-operations.php:298
 msgid "منبع سفارش"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:300
+#: omniseller-hub/includes/class-osh-admin-operations.php:298
 msgid "همه منابع"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:301
+#: omniseller-hub/includes/class-osh-admin-operations.php:299
 msgid "فیلتر منبع"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:305
+#: omniseller-hub/includes/class-osh-admin-operations.php:303
 msgid "ثبت سفارش تلفنی یا حضوری"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:307
+#: omniseller-hub/includes/class-osh-admin-operations.php:305
 msgid "ثبت سفارش دستی (تلفنی/حضوری)"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:308
+#: omniseller-hub/includes/class-osh-admin-operations.php:306
 msgid "این فرم یک سفارش واقعی ووکامرس می‌سازد. با وضعیت «در حال انجام» موجودی دقیقاً از چرخه خود ووکامرس کم می‌شود، نه به‌صورت موازی."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:314
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
+#: omniseller-hub/includes/class-osh-admin-operations.php:312
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
 #: omniseller-hub/includes/class-osh-admin-reports.php:97
 msgid "منبع"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:314
+#: omniseller-hub/includes/class-osh-admin-operations.php:312
 #: omniseller-hub/includes/class-osh-orders.php:29
 msgid "تلفنی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:314
+#: omniseller-hub/includes/class-osh-admin-operations.php:312
 #: omniseller-hub/includes/class-osh-orders.php:30
 msgid "حضوری"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:314
+#: omniseller-hub/includes/class-osh-admin-operations.php:312
 #: omniseller-hub/includes/class-osh-orders.php:33
 msgid "سایر"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:315
+#: omniseller-hub/includes/class-osh-admin-operations.php:313
 msgid "نام مشتری"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:316
+#: omniseller-hub/includes/class-osh-admin-operations.php:314
 msgid "تلفن"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:318
-#: omniseller-hub/includes/class-osh-admin-products.php:628
-#: omniseller-hub/includes/class-osh-admin-products.php:641
+#: omniseller-hub/includes/class-osh-admin-operations.php:316
+#: omniseller-hub/includes/class-osh-admin-products.php:613
 msgid "شناسه تنوع (اختیاری)"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:320
+#: omniseller-hub/includes/class-osh-admin-operations.php:318
 msgid "در انتظار پرداخت"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:320
+#: omniseller-hub/includes/class-osh-admin-operations.php:318
 msgid "در حال انجام (کاهش موجودی)"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:320
+#: omniseller-hub/includes/class-osh-admin-operations.php:318
 msgid "تکمیل‌شده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:321
+#: omniseller-hub/includes/class-osh-admin-operations.php:319
 msgid "یادداشت"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
 msgid "شماره"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
 msgid "تاریخ"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
 msgid "مشتری"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
 msgid "مبلغ"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
 msgid "اقلام"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:330
-#: omniseller-hub/includes/class-osh-admin-operations.php:424
+#: omniseller-hub/includes/class-osh-admin-operations.php:328
+#: omniseller-hub/includes/class-osh-admin-operations.php:422
 #: omniseller-hub/includes/class-osh-admin-products.php:191
 #: omniseller-hub/includes/class-osh-admin-products.php:197
 #: omniseller-hub/includes/class-osh-admin-products.php:587
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-#: omniseller-hub/includes/class-osh-admin-products.php:653
-#: omniseller-hub/includes/class-osh-admin-products.php:658
-#: omniseller-hub/includes/class-osh-admin-products.php:681
+#: omniseller-hub/includes/class-osh-admin-products.php:622
+#: omniseller-hub/includes/class-osh-admin-products.php:627
+#: omniseller-hub/includes/class-osh-admin-products.php:634
 #: omniseller-hub/includes/class-osh-admin-ui.php:19
 #: omniseller-hub/includes/class-osh-admin-ui.php:342
 msgid "موجودی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:332
+#: omniseller-hub/includes/class-osh-admin-operations.php:330
 msgid "سفارشی با این فیلتر پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:337
+#: omniseller-hub/includes/class-osh-admin-operations.php:335
 msgid "مهمان"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:340
+#: omniseller-hub/includes/class-osh-admin-operations.php:338
 msgid "بازپرداخت:"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:342
+#: omniseller-hub/includes/class-osh-admin-operations.php:340
 msgid "کاهش‌یافته"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:342
+#: omniseller-hub/includes/class-osh-admin-operations.php:340
 msgid "کاهش‌نیافته"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:342
-#: omniseller-hub/includes/class-osh-admin-products.php:601
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-#: omniseller-hub/includes/class-osh-admin-products.php:653
-#: omniseller-hub/includes/class-osh-admin-products.php:681
+#: omniseller-hub/includes/class-osh-admin-operations.php:340
+#: omniseller-hub/includes/class-osh-admin-products.php:597
+#: omniseller-hub/includes/class-osh-admin-products.php:622
+#: omniseller-hub/includes/class-osh-admin-products.php:634
 msgid "رزرو"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:348
+#: omniseller-hub/includes/class-osh-admin-operations.php:346
 msgid "وضعیت سفارش"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:349
+#: omniseller-hub/includes/class-osh-admin-operations.php:347
 msgid "تغییر"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:355
+#: omniseller-hub/includes/class-osh-admin-operations.php:353
 msgid "هم‌ترازی موجودی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:362
+#: omniseller-hub/includes/class-osh-admin-operations.php:360
 msgid "هم‌ترازی، موجودی هر قلم را از ووکامرس می‌خواند و رزروهای مصرف‌شده همان سفارش را آزاد می‌کند؛ قیمت‌ها را تغییر نمی‌دهد. بازپرداخت‌ها از پنل ووکامرس انجام می‌شود و در تاریخچه عملیات ثبت می‌شوند."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:370
+#: omniseller-hub/includes/class-osh-admin-operations.php:368
 #: omniseller-hub/includes/class-osh-admin-ui.php:23
 #: omniseller-hub/includes/class-osh-admin-ui.php:298
 msgid "اتوماسیون"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:370
+#: omniseller-hub/includes/class-osh-admin-operations.php:368
 msgid "کارهای خودکار ساده برای مراقبت از فروشگاه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:382
+#: omniseller-hub/includes/class-osh-admin-operations.php:380
 msgid "زمان‌بندی اجرای خودکار"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:383
+#: omniseller-hub/includes/class-osh-admin-operations.php:381
 msgid "اجرای بعدی:"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:383
+#: omniseller-hub/includes/class-osh-admin-operations.php:381
 msgid "زمان‌بندی نشده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:388
+#: omniseller-hub/includes/class-osh-admin-operations.php:386
 msgid "فاصله اجرا"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:389
+#: omniseller-hub/includes/class-osh-admin-operations.php:387
 msgid "خاموش"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:390
+#: omniseller-hub/includes/class-osh-admin-operations.php:388
 msgid "هر ساعت"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:391
+#: omniseller-hub/includes/class-osh-admin-operations.php:389
 msgid "هر ۱۲ ساعت"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:392
+#: omniseller-hub/includes/class-osh-admin-operations.php:390
 msgid "روزانه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:395
+#: omniseller-hub/includes/class-osh-admin-operations.php:393
 msgid "ذخیره زمان‌بندی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:397
+#: omniseller-hub/includes/class-osh-admin-operations.php:395
 msgid "اجرا فقط وقتی سرور وردپرس فعال است انجام می‌شود؛ زمان‌بند ووکامرس وظایف را از دست نمی‌دهد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:400
+#: omniseller-hub/includes/class-osh-admin-operations.php:398
 msgid "قاعده جدید"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:405
+#: omniseller-hub/includes/class-osh-admin-operations.php:403
 msgid "نام قاعده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:405
+#: omniseller-hub/includes/class-osh-admin-operations.php:403
 msgid "مثلاً توقف تلگرام برای کالای کم‌موجود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:406
+#: omniseller-hub/includes/class-osh-admin-operations.php:404
 msgid "کانال هدف"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:407
+#: omniseller-hub/includes/class-osh-admin-operations.php:405
 #: omniseller-hub/includes/class-osh-admin-products.php:35
 #: omniseller-hub/includes/class-osh-admin-products.php:190
 #: omniseller-hub/includes/class-osh-admin-products.php:235
@@ -2479,240 +2421,240 @@ msgstr ""
 msgid "دسته‌بندی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:407
+#: omniseller-hub/includes/class-osh-admin-operations.php:405
 #: omniseller-hub/includes/class-osh-admin-products.php:35
 #: omniseller-hub/includes/class-osh-admin-products.php:235
 msgid "همه محصولات"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:408
-#: omniseller-hub/includes/class-osh-admin-operations.php:418
+#: omniseller-hub/includes/class-osh-admin-operations.php:406
+#: omniseller-hub/includes/class-osh-admin-operations.php:416
 msgid "شرط"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:408
+#: omniseller-hub/includes/class-osh-admin-operations.php:406
 msgid "موجودی کمتر یا مساوی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:408
+#: omniseller-hub/includes/class-osh-admin-operations.php:406
 msgid "موجودی دقیقاً"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:410
+#: omniseller-hub/includes/class-osh-admin-operations.php:408
 msgid "توقف انتشار در کانال"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:410
+#: omniseller-hub/includes/class-osh-admin-operations.php:408
 msgid "ارسال ایمیل هشدار"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:412
+#: omniseller-hub/includes/class-osh-admin-operations.php:410
 msgid "ذخیره قاعده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:414
+#: omniseller-hub/includes/class-osh-admin-operations.php:412
 msgid "توضیح بیشتر درباره این قاعده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:414
+#: omniseller-hub/includes/class-osh-admin-operations.php:412
 msgid "«توقف انتشار در کانال» فقط انتشار همان محصول در آن کانال را متوقف می‌کند و قیمت، مالکیت کمپین و تاریخچه را تغییر نمی‌دهد. «ارسال ایمیل هشدار» به مدیر فروشگاه ایمیل می‌فرستد؛ موفقیت ارسال فقط یعنی سرویس ایمیل آن را پذیرفته و رسیدن به صندوق ورودی تضمین نمی‌شود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:417
+#: omniseller-hub/includes/class-osh-admin-operations.php:415
 msgid "قواعد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:418
+#: omniseller-hub/includes/class-osh-admin-operations.php:416
 msgid "آخرین اجرا"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:419
+#: omniseller-hub/includes/class-osh-admin-operations.php:417
 #: omniseller-hub/includes/class-osh-admin-products.php:245
 msgid "قاعده‌ای ثبت نشده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:425
+#: omniseller-hub/includes/class-osh-admin-operations.php:423
 msgid "توقف انتشار"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:425
+#: omniseller-hub/includes/class-osh-admin-operations.php:423
 msgid "ایمیل هشدار"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:438
+#: omniseller-hub/includes/class-osh-admin-operations.php:436
 msgid "اجرای همه قواعد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:442
+#: omniseller-hub/includes/class-osh-admin-operations.php:440
 msgid "آخرین اعلان‌های ایمیل"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:443
+#: omniseller-hub/includes/class-osh-admin-operations.php:441
 msgid "«پذیرفته‌شده توسط انتقال‌دهنده ایمیل» تضمین رسیدن به صندوق ورودی نیست؛ فقط یعنی سرویس ایمیل ارسال را قبول کرده است. «تحویل تأییدشده» فقط با شاهد تحویل واقعی ثبت می‌شود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:444
+#: omniseller-hub/includes/class-osh-admin-operations.php:442
 msgid "وضعیت‌های ایمیل چه معنایی دارند؟"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:444
+#: omniseller-hub/includes/class-osh-admin-operations.php:442
 msgid "«پذیرفته‌شده» فقط یعنی سرویس ایمیل ارسال را قبول کرده و تضمین رسیدن به صندوق ورودی نیست. «تحویل تأییدشده» فقط با شاهد تحویل واقعی ثبت می‌شود. این نسخه صف پایدار اعلان ایمیل ندارد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:447
+#: omniseller-hub/includes/class-osh-admin-operations.php:445
 #: omniseller-hub/includes/class-osh-admin-reports.php:151
 msgid "پذیرفته‌شده توسط انتقال‌دهنده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:447
+#: omniseller-hub/includes/class-osh-admin-operations.php:445
 #: omniseller-hub/includes/class-osh-admin-reports.php:151
 msgid "تحویل تأیید نشده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:448
+#: omniseller-hub/includes/class-osh-admin-operations.php:446
 msgid "خطای ارسال ایمیل یا گیرنده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:449
+#: omniseller-hub/includes/class-osh-admin-operations.php:447
 msgid "تلاش‌شده / در صف"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:449
+#: omniseller-hub/includes/class-osh-admin-operations.php:447
 #: omniseller-hub/includes/class-osh-admin-reports.php:150
 msgid "در صف:"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:449
+#: omniseller-hub/includes/class-osh-admin-operations.php:447
 #: omniseller-hub/includes/class-osh-admin-reports.php:150
 msgid "· تلاش‌شده:"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:450
+#: omniseller-hub/includes/class-osh-admin-operations.php:448
 #: omniseller-hub/includes/class-osh-admin-reports.php:153
 #: omniseller-hub/includes/class-osh-reports.php:91
 msgid "تحویل تأییدشده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:450
+#: omniseller-hub/includes/class-osh-admin-operations.php:448
 msgid "فقط با شاهد تحویل"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:452
+#: omniseller-hub/includes/class-osh-admin-operations.php:450
 msgid "شمارنده‌ها از"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:452
+#: omniseller-hub/includes/class-osh-admin-operations.php:450
 msgid "رکورد اخیر محاسبه شده‌اند؛ «نامشخص (ثبت قدیمی)»:"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:453
+#: omniseller-hub/includes/class-osh-admin-operations.php:451
 #: omniseller-hub/includes/class-osh-admin-products.php:122
 msgid "قاعده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:453
+#: omniseller-hub/includes/class-osh-admin-operations.php:451
 msgid "گیرنده"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:454
+#: omniseller-hub/includes/class-osh-admin-operations.php:452
 msgid "هنوز اعلانی تلاش نشده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:527
+#: omniseller-hub/includes/class-osh-admin-operations.php:525
 msgid "ثبت سفارش ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:530
+#: omniseller-hub/includes/class-osh-admin-operations.php:528
 msgid "سفارش دستی #%d ثبت شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:567
+#: omniseller-hub/includes/class-osh-admin-operations.php:565
 msgid "سفارش پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:604
+#: omniseller-hub/includes/class-osh-admin-operations.php:602
 msgid "هم‌ترازی با خطا: "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:605
+#: omniseller-hub/includes/class-osh-admin-operations.php:603
 msgid "هم‌ترازی: %d قلم بررسی و %d رزرو آزاد شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:616
+#: omniseller-hub/includes/class-osh-admin-operations.php:614
 msgid "سفارش یا وضعیت نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:618
+#: omniseller-hub/includes/class-osh-admin-operations.php:616
 msgid "تغییر از OmniSeller Hub"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:620
+#: omniseller-hub/includes/class-osh-admin-operations.php:618
 msgid "وضعیت سفارش به‌روزرسانی شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:647
+#: omniseller-hub/includes/class-osh-admin-operations.php:645
 msgid "زمان‌بندی اتوماسیون ذخیره شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:661
+#: omniseller-hub/includes/class-osh-admin-operations.php:659
 msgid "کانال هدف قاعده نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:665
+#: omniseller-hub/includes/class-osh-admin-operations.php:663
 msgid "نام قاعده لازم است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:676
+#: omniseller-hub/includes/class-osh-admin-operations.php:674
 msgid "مقدار شرط نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:680
+#: omniseller-hub/includes/class-osh-admin-operations.php:678
 msgid "مقدار شرط باید عددی باشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:694
+#: omniseller-hub/includes/class-osh-admin-operations.php:692
 msgid "ثبت قاعده ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:697
+#: omniseller-hub/includes/class-osh-admin-operations.php:695
 msgid "قاعده ذخیره شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:706
-#: omniseller-hub/includes/class-osh-admin-operations.php:728
+#: omniseller-hub/includes/class-osh-admin-operations.php:704
+#: omniseller-hub/includes/class-osh-admin-operations.php:726
 msgid "قاعده پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:710
+#: omniseller-hub/includes/class-osh-admin-operations.php:708
 msgid "قاعده پیدا نشد یا قبلاً حذف شده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:715
+#: omniseller-hub/includes/class-osh-admin-operations.php:713
 msgid "حذف قاعده ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:718
-#: omniseller-hub/includes/class-osh-admin-products.php:1032
+#: omniseller-hub/includes/class-osh-admin-operations.php:716
+#: omniseller-hub/includes/class-osh-admin-products.php:985
 msgid "قاعده حذف شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:732
+#: omniseller-hub/includes/class-osh-admin-operations.php:730
 msgid "تغییر وضعیت قاعده ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:738
+#: omniseller-hub/includes/class-osh-admin-operations.php:736
 msgid "وضعیت قاعده تغییر کرد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:746
+#: omniseller-hub/includes/class-osh-admin-operations.php:744
 msgid "اجرای خودکار دیگری در حال انجام است. لطفاً بعداً دوباره تلاش کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:748
+#: omniseller-hub/includes/class-osh-admin-operations.php:746
 msgid "%d قاعده اجرا شد؛ %d اقدام انجام شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:751
+#: omniseller-hub/includes/class-osh-admin-operations.php:749
 msgid " %d ایمیل توسط انتقال‌دهنده پذیرفته شد (تحویل به صندوق تأیید نشده)؛ %d ایمیل ناموفق بود؛ %d اعلان تکراری سرکوب شد."
 msgstr ""
 
@@ -2868,7 +2810,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-products.php:123
 #: omniseller-hub/includes/class-osh-admin-products.php:197
-#: omniseller-hub/includes/class-osh-admin-products.php:658
+#: omniseller-hub/includes/class-osh-admin-products.php:627
 #: omniseller-hub/includes/class-osh-admin-ui.php:341
 msgid "قیمت"
 msgstr ""
@@ -3177,7 +3119,7 @@ msgid "تغییری در عکس یا ویدیوی محصول ثبت نشد."
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-products.php:559
-#: omniseller-hub/includes/class-osh-admin-products.php:933
+#: omniseller-hub/includes/class-osh-admin-products.php:886
 msgid "دسترسی مجاز نیست"
 msgstr ""
 
@@ -3185,315 +3127,256 @@ msgstr ""
 msgid "موجودی مرکزی، رزرو و هشدار کم‌موجودی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:601
+#: omniseller-hub/includes/class-osh-admin-products.php:597
 msgid "افتتاحیه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:601
+#: omniseller-hub/includes/class-osh-admin-products.php:597
 msgid "همگام‌سازی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:601
+#: omniseller-hub/includes/class-osh-admin-products.php:597
 msgid "تغییر ووکامرس"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:601
+#: omniseller-hub/includes/class-osh-admin-products.php:597
 msgid "اصلاح مغایرت"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:601
+#: omniseller-hub/includes/class-osh-admin-products.php:597
 msgid "تعدیل"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:601
+#: omniseller-hub/includes/class-osh-admin-products.php:597
 msgid "آزادسازی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:612
+#: omniseller-hub/includes/class-osh-admin-products.php:602
 msgid "همگام‌سازی موجودی از ووکامرس"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:616
-msgid "همه انبارها"
+#: omniseller-hub/includes/class-osh-admin-products.php:604
+msgid "موجودی مرکزی آینه موجودی ووکامرس است و تغییر آن فقط از طریق موجودی محصول در ووکامرس انجام می‌شود؛ ابزار تعدیل زیر همان مسیر رسمی ووکامرس را می‌نویسد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:617
-msgid "فیلتر انبار"
+#: omniseller-hub/includes/class-osh-admin-products.php:606
+msgid "ابزار پیشرفته: تعدیل موجودی مرکزی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:619
-msgid "آینه موجودی ووکامرس است و فقط از طریق موجودی محصول در ووکامرس تغییر می‌کند. انبارهای دیگر مستقل‌اند و تعدیل آن‌ها در دفتر گردش ثبت می‌شود."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:621
-msgid "ابزار پیشرفته: تعدیل انبار، سهم کانال و دفتر گردش"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:630
+#: omniseller-hub/includes/class-osh-admin-products.php:614
 msgid "تغییر تعداد (+/-)"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:631
+#: omniseller-hub/includes/class-osh-admin-products.php:615
 msgid "دلیل"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:631
+#: omniseller-hub/includes/class-osh-admin-products.php:615
 msgid "مثلاً ورود خرید جدید"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:633
-msgid "تعدیل موجودی انبار"
+#: omniseller-hub/includes/class-osh-admin-products.php:617
+msgid "تعدیل موجودی مرکزی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:643
-msgid "سهم موجودی"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-msgid "خلاصه انبارها"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-#: omniseller-hub/includes/class-osh-admin-products.php:666
-msgid "قابل فروش"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:652
+#: omniseller-hub/includes/class-osh-admin-products.php:621
+#: omniseller-hub/includes/class-osh-admin-ui.php:342
 msgid "موجودی مرکزی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:654
+#: omniseller-hub/includes/class-osh-admin-products.php:623
 msgid "هنوز همگام‌سازی نشده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:657
+#: omniseller-hub/includes/class-osh-admin-products.php:626
 msgid "کم‌موجودها"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:663
-msgid "سهم موجودی کانال‌ها و گردش اخیر"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:664
-msgid "سهم موجودی کانال‌ها"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:665
-msgid "اگر برای یک مورد سهمی ثبت نشده باشد، محدودیتی اعمال نمی‌شود. سهم صفر آن کانال را از انتشار باز می‌دارد و مجموع سهم‌ها نمی‌تواند از موجودی قابل فروش بیشتر شود. کاهش موجودی بعدی می‌تواند سهم‌ها را بیش از موجودی کند؛ این حالت در مرکز همگام‌سازی گزارش می‌شود."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:666
-msgid "سهم"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:667
-msgid "سهمی ثبت نشده است؛ همه کانال‌ها بدون محدودیت‌اند."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:675
-msgid "بیش از موجودی"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:675
-msgid "سازگار"
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:680
+#: omniseller-hub/includes/class-osh-admin-products.php:632
+#: omniseller-hub/includes/class-osh-admin-products.php:633
 msgid "گردش اخیر موجودی"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:681
+#: omniseller-hub/includes/class-osh-admin-products.php:634
 #: omniseller-hub/includes/class-osh-admin-reports.php:231
 msgid "رویداد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:682
+#: omniseller-hub/includes/class-osh-admin-products.php:635
 msgid "هنوز حرکتی ثبت نشده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:700
-#: omniseller-hub/includes/class-osh-admin-products.php:764
+#: omniseller-hub/includes/class-osh-admin-products.php:653
+#: omniseller-hub/includes/class-osh-admin-products.php:717
 msgid "مقدار تغییر قیمت نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:728
+#: omniseller-hub/includes/class-osh-admin-products.php:681
 msgid "پیش‌نمایش %d مورد آماده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:733
+#: omniseller-hub/includes/class-osh-admin-products.php:686
 msgid "اول پیش‌نمایش همین تنظیمات را بگیر و بعد اعمال کن."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:738
+#: omniseller-hub/includes/class-osh-admin-products.php:691
 msgid "موردی برای اعمال نبود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:750
+#: omniseller-hub/includes/class-osh-admin-products.php:703
 msgid "%d مورد در صف اعمال قرار گرفت (دسته %s)."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:793
+#: omniseller-hub/includes/class-osh-admin-products.php:746
 msgid "ثبت عملیات گروهی ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:843
+#: omniseller-hub/includes/class-osh-admin-products.php:796
 msgid "قیمت حراج بالاتر از قیمت جدید است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:877
+#: omniseller-hub/includes/class-osh-admin-products.php:830
 msgid "تغییری برای اعمال نبود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:889
-#: omniseller-hub/includes/class-osh-admin-products.php:995
+#: omniseller-hub/includes/class-osh-admin-products.php:842
+#: omniseller-hub/includes/class-osh-admin-products.php:948
 msgid "دسته‌بندی انتخاب‌شده نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:893
+#: omniseller-hub/includes/class-osh-admin-products.php:846
 msgid "دسته‌بندی انتخاب‌شده وجود ندارد یا از نوع دسته محصول نیست."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:944
+#: omniseller-hub/includes/class-osh-admin-products.php:897
 msgid "تلاش مجدد ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:944
+#: omniseller-hub/includes/class-osh-admin-products.php:897
 msgid "%d مورد برای تلاش مجدد در صف قرار گرفت."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:953
+#: omniseller-hub/includes/class-osh-admin-products.php:906
 msgid "عملیات پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:958
+#: omniseller-hub/includes/class-osh-admin-products.php:911
 msgid "عملیات متوقف شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:961
+#: omniseller-hub/includes/class-osh-admin-products.php:914
 msgid "ادامه ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:961
+#: omniseller-hub/includes/class-osh-admin-products.php:914
 msgid "عملیات ادامه می‌یابد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:964
+#: omniseller-hub/includes/class-osh-admin-products.php:917
 msgid "عملیات لغو شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:967
+#: omniseller-hub/includes/class-osh-admin-products.php:920
 msgid "بازگردانی: %d برگشت، %d رد شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:979
+#: omniseller-hub/includes/class-osh-admin-products.php:932
 #: omniseller-hub/includes/class-osh-templates.php:340
 msgid "کانال نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:985
+#: omniseller-hub/includes/class-osh-admin-products.php:938
 msgid "مقدار قاعده کانال نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1013
+#: omniseller-hub/includes/class-osh-admin-products.php:966
 msgid "ثبت قاعده کانال ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1016
+#: omniseller-hub/includes/class-osh-admin-products.php:969
 msgid "قاعده کانال ذخیره شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1025
+#: omniseller-hub/includes/class-osh-admin-products.php:978
 msgid "قاعده کانال پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1029
+#: omniseller-hub/includes/class-osh-admin-products.php:982
 msgid "قاعده کانال پیدا نشد یا قبلاً حذف شده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1040
+#: omniseller-hub/includes/class-osh-admin-products.php:993
 msgid "پیش‌نمایش %d ردیف کانال آماده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1047
+#: omniseller-hub/includes/class-osh-admin-products.php:1000
 msgid "%d قیمت کانال از %d قاعده به‌روزرسانی شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1058
+#: omniseller-hub/includes/class-osh-admin-products.php:1011
 msgid "عملیاتی برای بازگردانی وجود ندارد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1062
+#: omniseller-hub/includes/class-osh-admin-products.php:1015
 msgid "عملیات در حال اجراست؛ پس از پایان دوباره تلاش کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1070
+#: omniseller-hub/includes/class-osh-admin-products.php:1023
 msgid "بازگردانی: %d مورد برگشت، %d مورد رد شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1083
-#: omniseller-hub/includes/class-osh-admin-products.php:1396
+#: omniseller-hub/includes/class-osh-admin-products.php:1036
+#: omniseller-hub/includes/class-osh-admin-products.php:1331
 msgid "ثبت کار بازگردانی ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1105
+#: omniseller-hub/includes/class-osh-admin-products.php:1058
 msgid "محصول نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1108
+#: omniseller-hub/includes/class-osh-admin-products.php:1061
 msgid "مقدار تغییر صفر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1114
+#: omniseller-hub/includes/class-osh-admin-products.php:1064
+msgid "فقط موجودی مرکزی پشتیبانی می‌شود؛ ووکامرس مرجع موجودی است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-admin-products.php:1068
 msgid "تعدیل ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1117
-msgid "انبار %s: %d → %d"
+#: omniseller-hub/includes/class-osh-admin-products.php:1071
+msgid "موجودی مرکزی: %d → %d"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1129
-msgid "ثبت سهم ناموفق بود."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1129
-msgid "سهم کانال: %d."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1136
-msgid "سهم کانال حذف شد."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1136
-msgid "سهم کانال پیدا نشد."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1147
+#: omniseller-hub/includes/class-osh-admin-products.php:1082
 msgid "موجودی %d محصول در %d صفحه بررسی شد؛ %d ردیف مطابق ووکامرس شد (رزروها حفظ شدند)."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1149
+#: omniseller-hub/includes/class-osh-admin-products.php:1084
 msgid " %d مورد ناموفق بود؛ جزئیات در تاریخچه عملیات ثبت شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1163
+#: omniseller-hub/includes/class-osh-admin-products.php:1098
 #: omniseller-hub/includes/class-osh-automation.php:195
 #: omniseller-hub/includes/class-osh-queue.php:543
 msgid "ووکامرس فعال نیست"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1202
+#: omniseller-hub/includes/class-osh-admin-products.php:1137
 msgid "ثبت کار پس‌زمینه ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1382
+#: omniseller-hub/includes/class-osh-admin-products.php:1317
 msgid " تا "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1414
+#: omniseller-hub/includes/class-osh-admin-products.php:1349
 msgid "دسته‌ای برای بازگردانی وجود ندارد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1419
+#: omniseller-hub/includes/class-osh-admin-products.php:1354
 msgid "بازگردانی کانال: %d مورد برگشت، %d مورد رد شد."
 msgstr ""
 
@@ -4139,7 +4022,7 @@ msgid "در «محصولات و قیمت» دسته‌بندی و نوع تغی�
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-ui.php:342
-msgid "با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است."
+msgid "با دکمه همگام‌سازی، موجودی مرکزی از ووکامرس خوانده و مغایرت‌ها اصلاح می‌شود. ستون رزرو برای سفارش‌های در جریان است."
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-ui.php:343
@@ -4196,31 +4079,6 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-ui.php:360
 msgid "عبارت دیگری را امتحان کنید."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-allocations.php:33
-msgid "سهم کانال نمی‌تواند منفی باشد."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-allocations.php:41
-msgid "موجودی این مورد هنوز همگام نشده است."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-allocations.php:45
-#: omniseller-hub/includes/class-osh-orders.php:94
-msgid "محصول یا Variation معتبر نیست."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-allocations.php:48
-msgid "کانال معتبر نیست."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-allocations.php:58
-msgid "مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-allocations.php:67
-msgid "ثبت سهم کانال ناموفق بود."
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-automation.php:179
@@ -4607,106 +4465,93 @@ msgstr ""
 msgid "اطلاعات رزرو نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:63
+#: omniseller-hub/includes/class-osh-inventory.php:64
 msgid "خواندن رزرو ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:68
+#: omniseller-hub/includes/class-osh-inventory.php:69
 msgid "موجودی این محصول همگام نشده است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:75
+#: omniseller-hub/includes/class-osh-inventory.php:76
 msgid "موجودی کافی نیست: "
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:85
-#: omniseller-hub/includes/class-osh-inventory.php:298
+#: omniseller-hub/includes/class-osh-inventory.php:86
+#: omniseller-hub/includes/class-osh-inventory.php:299
 msgid "به‌روزرسانی موجودی ناموفق بود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:108
+#: omniseller-hub/includes/class-osh-inventory.php:109
 msgid "ثبت رزرو ناموفق بود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:130
-#: omniseller-hub/includes/class-osh-inventory.php:488
+#: omniseller-hub/includes/class-osh-inventory.php:131
+#: omniseller-hub/includes/class-osh-inventory.php:464
 msgid "خواندن رزروها ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:136
+#: omniseller-hub/includes/class-osh-inventory.php:137
 msgid "مغایرت رزرو و موجودی انبار؛ آزادسازی متوقف شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:141
+#: omniseller-hub/includes/class-osh-inventory.php:142
 msgid "آزادسازی رزرو ناموفق بود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:160
+#: omniseller-hub/includes/class-osh-inventory.php:162
 msgid "شناسه سفارش نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:181
+#: omniseller-hub/includes/class-osh-inventory.php:183
 msgid "خواندن رزرو سفارش ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:194
+#: omniseller-hub/includes/class-osh-inventory.php:196
 msgid "مغایرت رزرو و موجودی انبار."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:198
+#: omniseller-hub/includes/class-osh-inventory.php:200
 msgid "به‌روزرسانی رزرو ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:204
+#: omniseller-hub/includes/class-osh-inventory.php:206
 msgid "ثبت آزادسازی رزرو ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:206
+#: omniseller-hub/includes/class-osh-inventory.php:208
 msgid "آزادسازی بازپرداخت"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:221
+#: omniseller-hub/includes/class-osh-inventory.php:223
 msgid "این مورد مدیریت موجودی مستقل ووکامرس ندارد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:239
+#: omniseller-hub/includes/class-osh-inventory.php:240
 msgid "ثبت گردش موجودی ناموفق بود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:266
+#: omniseller-hub/includes/class-osh-inventory.php:267
 msgid "موجودی عدد صحیح و یکتای ووکامرس پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:295
+#: omniseller-hub/includes/class-osh-inventory.php:296
 msgid "ثبت موجودی ناموفق بود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:372
-msgid "شناسه محصول، انبار یا تعداد معتبر نیست."
-msgstr ""
-
 #: omniseller-hub/includes/class-osh-inventory.php:375
-msgid "موجودی انبار اصلی از ووکامرس پیروی می‌کند؛ از موجودی محصول در ووکامرس استفاده کنید."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-inventory.php:383
-#: omniseller-hub/includes/class-osh-inventory.php:405
-msgid "تغییر موجودی اثری ندارد."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-inventory.php:386
-msgid "موجودی جدید از تعداد رزروشده کمتر است."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-inventory.php:399
 msgid "این محصول یا تنوع، مدیریت موجودی مستقل ووکامرس ندارد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:411
+#: omniseller-hub/includes/class-osh-inventory.php:381
+msgid "تغییر موجودی اثری ندارد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-inventory.php:387
 msgid "ذخیره موجودی در ووکامرس ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-inventory.php:496
+#: omniseller-hub/includes/class-osh-inventory.php:472
 msgid "اصلاح شمارنده رزرو ناموفق بود."
 msgstr ""
 
@@ -4840,6 +4685,10 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-operations.php:21
 msgid "بخشی موفق"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-orders.php:94
+msgid "محصول یا Variation معتبر نیست."
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-orders.php:111

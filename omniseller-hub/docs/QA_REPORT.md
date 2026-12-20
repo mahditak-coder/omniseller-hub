@@ -1,6 +1,6 @@
 # QA Report (1.3.32)
 
-> **سند تاریخی:** این گزارش مربوط به نسخه ۱.۳.۳۲ است و وضعیت فعلی نسخه `1.9.0` نیست. آخرین نتایج و Release Gateها را در `docs/QUALITY-REPORT.md`، `docs/PHASE-7A-REPORT.md` و `KNOWN_LIMITATIONS.md` ببینید.
+> **سند تاریخی:** این گزارش مربوط به نسخه ۱.۳.۳۲ است و وضعیت فعلی نسخه `1.16.0` نیست؛ چند انبار و تخصیص سهم موجودی کانال نیز از نسخه 1.16.0 بازنشسته شده‌اند و ردیف‌های تاریخی حفظ شده‌اند. آخرین نتایج در `TEST_COVERAGE.md`، `KNOWN_LIMITATIONS.md` و `TESTING.md` ثبت شده است.
 
 Environment: the local Android/Termux test stack (WordPress, WooCommerce 11.3.2, MariaDB 13.1.2) and the existing 150-product store. Destructive and upgrade tests ran on an isolated database clone with a full dump/restore, not on the customer store.
 
