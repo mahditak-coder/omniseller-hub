@@ -23,15 +23,14 @@ final class OSH_Admin_Operations
             $staleBatches = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$batchesTable} WHERE status = 'running' AND updated_at < %s", $stale));
             $blockedCampaigns = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('campaigns') . " WHERE status = 'blocked'");
             $badChannelPrices = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('channel_prices') . " cp LEFT JOIN {$wpdb->posts} p ON p.ID = cp.product_id WHERE cp.price <= 0 OR p.ID IS NULL");
-            $allocationConflicts = count(OSH_Allocations::conflicts());
             $lastReconcile = get_option('osh_last_reconcile', []);
             $reconcileErrors = (int) ($lastReconcile['errors'] ?? 0);
             $invMismatchSql = "SELECT COUNT(*) FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND m.meta_value IS NOT NULL AND i.qty <> CAST(m.meta_value AS SIGNED)";
             $invMismatchCount = (int) $wpdb->get_var($invMismatchSql);
             $invMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.qty, m.meta_value woo_qty FROM {$inventory} i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND m.meta_value IS NOT NULL AND i.qty <> CAST(m.meta_value AS SIGNED) ORDER BY i.id DESC LIMIT 10");
-            $holdJoin = "FROM {$inventory} i LEFT JOIN (SELECT product_id, variation_id, warehouse, SUM(qty) qty FROM {$reservations} WHERE status = 'reserved' GROUP BY product_id, variation_id, warehouse) r ON r.product_id = i.product_id AND r.variation_id = i.variation_id AND r.warehouse = i.warehouse WHERE i.reserved <> COALESCE(r.qty, 0)";
+            $holdJoin = "FROM {$inventory} i LEFT JOIN (SELECT product_id, variation_id, warehouse, SUM(qty) qty FROM {$reservations} WHERE status = 'reserved' GROUP BY product_id, variation_id, warehouse) r ON r.product_id = i.product_id AND r.variation_id = i.variation_id AND r.warehouse = i.warehouse WHERE i.warehouse = 'main' AND i.reserved <> COALESCE(r.qty, 0)";
             $holdMismatchCount = (int) $wpdb->get_var("SELECT COUNT(*) {$holdJoin}");
-            $holdMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.warehouse, i.reserved, COALESCE(r.qty, 0) holds {$holdJoin} LIMIT 10");
+            $holdMismatch = $wpdb->get_results("SELECT i.product_id, i.variation_id, i.reserved, COALESCE(r.qty, 0) holds {$holdJoin} LIMIT 10");
 
             $opKind = OSH_Plugin::getKey('op_kind');
             $opStatus = OSH_Plugin::getKey('op_status');
@@ -66,7 +65,7 @@ final class OSH_Admin_Operations
             <div class="osh-stats">
                 <div class="osh-stat stat-green"><span><?php echo esc_html__('ارسال در صف', 'omniseller-hub'); ?></span><strong><?php echo esc_html(number_format_i18n(array_sum(array_map(static fn ($n) => (int) ($n['pending'] ?? 0) + (int) ($n['running'] ?? 0), $jobStats)))); ?></strong><small><?php echo esc_html__('در انتظار یا جاری', 'omniseller-hub'); ?></small></div>
                 <div class="osh-stat stat-gold"><span><?php echo esc_html__('ارسال نیازمند بررسی', 'omniseller-hub'); ?></span><strong><?php echo esc_html(number_format_i18n(array_sum(array_map(static fn ($n) => (int) ($n['failed'] ?? 0) + (int) ($n['unknown'] ?? 0), $jobStats)))); ?></strong><small><?php echo esc_html__('ناموفق یا نامشخص', 'omniseller-hub'); ?></small></div>
-                <div class="osh-stat stat-purple"><span><?php echo esc_html__('مغایرت موجودی', 'omniseller-hub'); ?></span><strong><?php echo esc_html(number_format_i18n($invMismatchCount)); ?></strong><small><?php echo esc_html__('انبار اصلی با ووکامرس', 'omniseller-hub'); ?></small></div>
+                <div class="osh-stat stat-purple"><span><?php echo esc_html__('مغایرت موجودی', 'omniseller-hub'); ?></span><strong><?php echo esc_html(number_format_i18n($invMismatchCount)); ?></strong><small><?php echo esc_html__('موجودی مرکزی با ووکامرس', 'omniseller-hub'); ?></small></div>
                 <div class="osh-stat stat-blue"><span><?php echo esc_html__('مغایرت رزرو', 'omniseller-hub'); ?></span><strong><?php echo esc_html(number_format_i18n($holdMismatchCount)); ?></strong><small><?php echo esc_html__('شمارنده با رزروهای فعال', 'omniseller-hub'); ?></small></div>
             </div>
 
@@ -91,13 +90,12 @@ final class OSH_Admin_Operations
             <section class="osh-panel">
                 <h2><?php echo esc_html__('مغایرت‌های داده', 'omniseller-hub'); ?></h2>
                 <table class="osh-table"><thead><tr><th><?php echo esc_html__('بررسی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تعداد', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('توضیح', 'omniseller-hub'); ?></th></tr></thead><tbody>
-                    <tr><td><?php echo esc_html__('موجودی انبار اصلی با ووکامرس', 'omniseller-hub'); ?></td><td><?php echo esc_html($invMismatchCount); ?></td><td><span class="osh-pill <?php echo $invMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $invMismatchCount ? esc_html__('نیازمند اصلاح', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('جدول موجودی باید آینه', 'omniseller-hub'); ?> <code>_stock</code> <?php echo esc_html__('ووکامرس باشد.', 'omniseller-hub'); ?></td></tr>
-                    <tr><td><?php echo esc_html__('شمارنده رزرو با رزروهای فعال', 'omniseller-hub'); ?></td><td><?php echo esc_html($holdMismatchCount); ?></td><td><span class="osh-pill <?php echo $holdMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $holdMismatchCount ? esc_html__('نیازمند اصلاح', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('جمع ردیف‌های رزروشده باید با ستون رزرو هر انبار برابر باشد.', 'omniseller-hub'); ?></td></tr>
+                    <tr><td><?php echo esc_html__('موجودی مرکزی با ووکامرس', 'omniseller-hub'); ?></td><td><?php echo esc_html($invMismatchCount); ?></td><td><span class="osh-pill <?php echo $invMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $invMismatchCount ? esc_html__('نیازمند اصلاح', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('جدول موجودی باید آینه', 'omniseller-hub'); ?> <code>_stock</code> <?php echo esc_html__('ووکامرس باشد.', 'omniseller-hub'); ?></td></tr>
+                    <tr><td><?php echo esc_html__('شمارنده رزرو با رزروهای فعال', 'omniseller-hub'); ?></td><td><?php echo esc_html($holdMismatchCount); ?></td><td><span class="osh-pill <?php echo $holdMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $holdMismatchCount ? esc_html__('نیازمند اصلاح', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('جمع ردیف‌های رزروشده باید با ستون رزرو موجودی مرکزی برابر باشد.', 'omniseller-hub'); ?></td></tr>
                     <tr><td><?php echo esc_html__('ارسال‌های گیرکرده (بیش از ۱۵ دقیقه)', 'omniseller-hub'); ?></td><td><?php echo esc_html((int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$jobsTable} WHERE status = 'running' AND (updated_at IS NULL OR updated_at < %s)", $stale))); ?></td><td><span class="osh-pill muted"><?php echo esc_html__('بررسی شود', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('وضعیت ارسال چنین کاری نامشخص است و خودکار دوباره ارسال نمی‌شود.', 'omniseller-hub'); ?></td></tr>
                     <tr><td><?php echo esc_html__('عملیات گروهی گیرکرده', 'omniseller-hub'); ?></td><td><?php echo esc_html($staleBatches); ?></td><td><span class="osh-pill <?php echo $staleBatches ? 'muted' : 'ok'; ?>"><?php echo $staleBatches ? esc_html__('نیازمند بازیابی', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('پس از ۱۵ دقیقه قفل کارگر مرده قابل بازیابی است.', 'omniseller-hub'); ?></td></tr>
                     <tr><td><?php echo esc_html__('کمپین مسدود', 'omniseller-hub'); ?></td><td><?php echo esc_html($blockedCampaigns); ?></td><td><span class="osh-pill <?php echo $blockedCampaigns ? 'muted' : 'ok'; ?>"><?php echo $blockedCampaigns ? esc_html__('در انتظار رفع تداخل', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('پس از پایان کمپین متداخل خودکار دوباره تلاش می‌شود.', 'omniseller-hub'); ?></td></tr>
                     <tr><td><?php echo esc_html__('قیمت کانال نامعتبر یا محصول‌ی‌حذف‌شده', 'omniseller-hub'); ?></td><td><?php echo esc_html($badChannelPrices); ?></td><td><span class="osh-pill <?php echo $badChannelPrices ? 'muted' : 'ok'; ?>"><?php echo $badChannelPrices ? esc_html__('نیازمند بررسی', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('قیمت صفر/منفی یا ردیفی که محصولش دیگر وجود ندارد.', 'omniseller-hub'); ?></td></tr>
-                    <tr><td><?php echo esc_html__('تخصیص کانال بیش از موجودی', 'omniseller-hub'); ?></td><td><?php echo esc_html($allocationConflicts); ?></td><td><span class="osh-pill <?php echo $allocationConflicts ? 'muted' : 'ok'; ?>"><?php echo $allocationConflicts ? esc_html__('نیازمند اصلاح', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('مجموع سهم کانال‌ها از موجودی قابل فروش بیشتر است؛ در صفحه موجودی اصلاح کنید.', 'omniseller-hub'); ?></td></tr>
                     <tr><td><?php echo esc_html__('خطای آخرین هم‌ترازی ارتقا', 'omniseller-hub'); ?></td><td><?php echo esc_html($reconcileErrors); ?></td><td><span class="osh-pill <?php echo $reconcileErrors ? 'muted' : 'ok'; ?>"><?php echo $reconcileErrors ? esc_html__('بررسی شود', 'omniseller-hub') : esc_html__('بدون خطا', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('مغایرت داده‌ای مانع ثبت نسخه پایگاه داده نمی‌شود، اما باید با «اصلاح مغایرت» رفع شود.', 'omniseller-hub'); ?></td></tr>
                 </tbody></table>
             </section>
@@ -112,9 +110,9 @@ final class OSH_Admin_Operations
                     </tbody></table>
                 </section>
                 <section class="osh-panel"><h2><?php echo esc_html__('نمونه مغایرت رزرو', 'omniseller-hub'); ?></h2>
-                    <table class="osh-table"><thead><tr><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('انبار', 'omniseller-hub'); ?></th><th><?php echo esc_html__('شمارنده', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رزروهای فعال', 'omniseller-hub'); ?></th></tr></thead><tbody>
-                    <?php if (!$holdMismatch) : ?><tr class="osh-empty-row"><td colspan="4"><div class="osh-empty is-compact"><?php echo esc_html__('مغایرتی نیست.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
-                    <?php foreach ($holdMismatch as $row) : ?><tr><td>#<?php echo esc_html($row->product_id); ?><?php echo $row->variation_id ? ' / ' . esc_html($row->variation_id) : ''; ?></td><td><?php echo esc_html($row->warehouse); ?></td><td><?php echo esc_html($row->reserved); ?></td><td><?php echo esc_html($row->holds); ?></td></tr><?php endforeach; ?>
+                    <table class="osh-table"><thead><tr><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('شمارنده', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رزروهای فعال', 'omniseller-hub'); ?></th></tr></thead><tbody>
+                    <?php if (!$holdMismatch) : ?><tr class="osh-empty-row"><td colspan="3"><div class="osh-empty is-compact"><?php echo esc_html__('مغایرتی نیست.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
+                    <?php foreach ($holdMismatch as $row) : ?><tr><td>#<?php echo esc_html($row->product_id); ?><?php echo $row->variation_id ? ' / ' . esc_html($row->variation_id) : ''; ?></td><td><?php echo esc_html($row->reserved); ?></td><td><?php echo esc_html($row->holds); ?></td></tr><?php endforeach; ?>
                     </tbody></table>
                 </section>
             </div>
@@ -482,7 +480,7 @@ final class OSH_Admin_Operations
         }
     }
 
-    /** Woo has already deducted physical stock. Retire matching main holds only. */
+    /** Woo has already deducted physical stock. Retire active holds for the item (main plus legacy rows). */
     public static function settleOrder($order): void
     {
         $order = is_numeric($order) ? wc_get_order($order) : $order;
@@ -493,7 +491,7 @@ final class OSH_Admin_Operations
             if ((float) $item->get_meta('_reduced_stock', true) <= 0) {
                 continue;
             }
-            $result = OSH_Inventory::release($order->get_id(), 'main', $item->get_product_id(), $item->get_variation_id());
+            $result = OSH_Inventory::release($order->get_id(), null, $item->get_product_id(), $item->get_variation_id());
             if (!$result['ok'] || $result['released']) {
                 OSH_Plugin::audit('order_settled', 'order', $order->get_id(), $result);
             }
@@ -584,7 +582,7 @@ final class OSH_Admin_Operations
             }
         }
         $stockReduced = (bool) $order->get_data_store()->get_stock_reduced($orderId);
-        $release = $stockReduced ? OSH_Inventory::release($orderId, OSH_Inventory::PRIMARY_WAREHOUSE) : ['ok' => true, 'released' => 0];
+        $release = $stockReduced ? OSH_Inventory::release($orderId) : ['ok' => true, 'released' => 0];
         if (empty($release['ok'])) {
             $errors[] = $release['error'];
         }

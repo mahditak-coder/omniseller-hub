@@ -590,35 +590,20 @@ final class OSH_Admin_Products
                 echo wp_kses_post(__('<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>', 'omniseller-hub'));
                 return;
             }
-            $warehouse = OSH_Plugin::getKey('warehouse');
-            $rows = $warehouse
-                ? $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('inventory') . ' WHERE warehouse = %s ORDER BY updated_at DESC LIMIT 50', $warehouse))
-                : $wpdb->get_results('SELECT * FROM ' . OSH_Plugin::table('inventory') . ' ORDER BY updated_at DESC LIMIT 50');
-            $warehouses = $wpdb->get_results('SELECT warehouse, SUM(qty) qty, SUM(reserved) reserved FROM ' . OSH_Plugin::table('inventory') . ' GROUP BY warehouse');
+            $rows = $wpdb->get_results('SELECT * FROM ' . OSH_Plugin::table('inventory') . " WHERE warehouse = 'main' ORDER BY updated_at DESC LIMIT 50");
             $inventoryProducts = self::pickerProducts();
             $low = wc_get_products(['limit' => 12, 'return' => 'objects', 'stock_status' => 'instock', 'orderby' => 'meta_value_num', 'meta_key' => '_stock', 'order' => 'ASC']);
-            $ledgerRows = $wpdb->get_results('SELECT * FROM ' . OSH_Plugin::table('stock_ledger') . ' ORDER BY id DESC LIMIT 25');
+            $ledgerRows = $wpdb->get_results('SELECT * FROM ' . OSH_Plugin::table('stock_ledger') . " WHERE warehouse = 'main' ORDER BY id DESC LIMIT 25");
             $ledgerLabels = ['opening' => __('افتتاحیه', 'omniseller-hub'), 'sync' => __('همگام‌سازی', 'omniseller-hub'), 'woo_stock_sync' => __('تغییر ووکامرس', 'omniseller-hub'), 'repair' => __('اصلاح مغایرت', 'omniseller-hub'), 'adjust' => __('تعدیل', 'omniseller-hub'), 'reserve' => __('رزرو', 'omniseller-hub'), 'release' => __('آزادسازی', 'omniseller-hub')];
-            $channelRows = $wpdb->get_results('SELECT channel_key, label FROM ' . OSH_Plugin::table('channels') . ' ORDER BY id');
-            $allocationRows = OSH_Allocations::rows(50);
-            $allocationConflictKeys = [];
-            foreach (OSH_Allocations::conflicts() as $conflictRow) {
-                $allocationConflictKeys[(int) $conflictRow->product_id . ':' . (int) $conflictRow->variation_id] = true;
-            }
             ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
                 <?php wp_nonce_field('osh_sync_inventory', 'osh_nonce'); ?>
                 <input type="hidden" name="action" value="osh_sync_inventory">
                 <button class="button button-primary"><?php echo esc_html__('همگام‌سازی موجودی از ووکامرس', 'omniseller-hub'); ?></button>
             </form>
-            <form method="get" class="osh-filters">
-                <input type="hidden" name="page" value="osh-inventory">
-                <label><?php echo esc_html__('انبار', 'omniseller-hub'); ?><select name="warehouse"><option value=""><?php echo esc_html__('همه انبارها', 'omniseller-hub'); ?></option><?php foreach ($warehouses as $warehouseRow) : ?><option value="<?php echo esc_attr($warehouseRow->warehouse); ?>" <?php selected($warehouse, $warehouseRow->warehouse); ?>><?php echo esc_html($warehouseRow->warehouse); ?></option><?php endforeach; ?></select></label>
-                <button class="button"><?php echo esc_html__('فیلتر انبار', 'omniseller-hub'); ?></button>
-            </form>
-            <p class="muted"><?php echo esc_html__('انبار', 'omniseller-hub'); ?> <code>main</code> <?php echo esc_html__('آینه موجودی ووکامرس است و فقط از طریق موجودی محصول در ووکامرس تغییر می‌کند. انبارهای دیگر مستقل‌اند و تعدیل آن‌ها در دفتر گردش ثبت می‌شود.', 'omniseller-hub'); ?></p>
+            <p class="muted"><?php echo esc_html__('موجودی مرکزی آینه موجودی ووکامرس است و تغییر آن فقط از طریق موجودی محصول در ووکامرس انجام می‌شود؛ ابزار تعدیل زیر همان مسیر رسمی ووکامرس را می‌نویسد.', 'omniseller-hub'); ?></p>
             <details class="osh-advanced">
-            <summary><?php echo esc_html__('ابزار پیشرفته: تعدیل انبار، سهم کانال و دفتر گردش', 'omniseller-hub'); ?></summary>
+            <summary><?php echo esc_html__('ابزار پیشرفته: تعدیل موجودی مرکزی', 'omniseller-hub'); ?></summary>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form osh-panel">
                 <?php wp_nonce_field('osh_adjust_inventory', 'osh_nonce'); ?>
                 <input type="hidden" name="action" value="osh_adjust_inventory">
@@ -626,33 +611,17 @@ final class OSH_Admin_Products
                 <div class="osh-fields">
                     <label><?php echo esc_html__('محصول', 'omniseller-hub'); ?><select id="osh-inventory-product" name="product_id" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
                     <label><?php echo esc_html__('شناسه تنوع (اختیاری)', 'omniseller-hub'); ?><input type="number" name="variation_id" min="0" value="0"></label>
-                    <label><?php echo esc_html__('انبار', 'omniseller-hub'); ?><input type="text" name="warehouse" value="main" maxlength="64"></label>
                     <label><?php echo esc_html__('تغییر تعداد (+/-)', 'omniseller-hub'); ?><input type="number" name="delta" value="1" step="1" required></label>
                     <label><?php echo esc_html__('دلیل', 'omniseller-hub'); ?><input type="text" name="reason" maxlength="120" placeholder="<?php echo esc_attr__('مثلاً ورود خرید جدید', 'omniseller-hub'); ?>"></label>
                 </div>
-                <button class="button button-secondary"><?php echo esc_html__('تعدیل موجودی انبار', 'omniseller-hub'); ?></button>
-            </form>
-            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form osh-panel">
-                <?php wp_nonce_field('osh_set_allocation', 'osh_nonce'); ?>
-                <input type="hidden" name="action" value="osh_set_allocation">
-                <input type="search" class="osh-search" placeholder="<?php echo esc_attr__('جست‌وجوی محصول…', 'omniseller-hub'); ?>" aria-label="<?php echo esc_attr__('جست‌وجوی محصول', 'omniseller-hub'); ?>" data-osh-filter-select="osh-allocation-product">
-                <div class="osh-fields">
-                    <label><?php echo esc_html__('محصول', 'omniseller-hub'); ?><select id="osh-allocation-product" name="product_id" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($inventoryProducts as $inventoryProduct) : ?><option value="<?php echo esc_attr($inventoryProduct->get_id()); ?>"><?php echo esc_html($inventoryProduct->get_name()); ?></option><?php endforeach; ?></select></label>
-                    <label><?php echo esc_html__('شناسه تنوع (اختیاری)', 'omniseller-hub'); ?><input type="number" name="variation_id" min="0" value="0"></label>
-                    <label><?php echo esc_html__('کانال', 'omniseller-hub'); ?><select name="channel"><?php foreach ($channelRows as $channelRow) : ?><option value="<?php echo esc_attr($channelRow->channel_key); ?>"><?php echo esc_html($channelRow->label); ?></option><?php endforeach; ?></select></label>
-                    <label><?php echo esc_html__('سهم موجودی', 'omniseller-hub'); ?><input type="number" name="allocated" min="0" value="1" required></label>
-                </div>
-                <button class="button button-secondary"><?php echo esc_html__('ثبت سهم کانال', 'omniseller-hub'); ?></button>
+                <button class="button button-secondary"><?php echo esc_html__('تعدیل موجودی مرکزی', 'omniseller-hub'); ?></button>
             </form>
             </details>
-            <section class="osh-panel"><h2><?php echo esc_html__('خلاصه انبارها', 'omniseller-hub'); ?></h2><table class="osh-table"><thead><tr><th><?php echo esc_html__('انبار', 'omniseller-hub'); ?></th><th><?php echo esc_html__('موجودی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رزرو', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قابل فروش', 'omniseller-hub'); ?></th></tr></thead><tbody>
-            <?php foreach ($warehouses as $warehouseRow) : ?><tr><td><?php echo esc_html($warehouseRow->warehouse); ?></td><td><?php echo esc_html($warehouseRow->qty); ?></td><td><?php echo esc_html($warehouseRow->reserved); ?></td><td><?php echo esc_html(max(0, (int) $warehouseRow->qty - (int) $warehouseRow->reserved)); ?></td></tr><?php endforeach; ?>
-            </tbody></table></section>
             <div class="osh-grid two">
                 <section class="osh-panel"><h2><?php echo esc_html__('موجودی مرکزی', 'omniseller-hub'); ?></h2>
-                <table class="osh-table"><thead><tr><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('انبار', 'omniseller-hub'); ?></th><th><?php echo esc_html__('موجودی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رزرو', 'omniseller-hub'); ?></th></tr></thead><tbody>
-                <?php if (!$rows) : ?><tr class="osh-empty-row"><td colspan="4"><div class="osh-empty is-compact"><?php echo esc_html__('هنوز همگام‌سازی نشده است.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
-                <?php foreach ($rows as $row) : ?><tr><td>#<?php echo esc_html($row->product_id); ?><?php echo $row->variation_id ? ' / ' . esc_html($row->variation_id) : ''; ?></td><td><?php echo esc_html($row->warehouse); ?></td><td><?php echo esc_html($row->qty); ?></td><td><?php echo esc_html($row->reserved); ?></td></tr><?php endforeach; ?>
+                <table class="osh-table"><thead><tr><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('موجودی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رزرو', 'omniseller-hub'); ?></th></tr></thead><tbody>
+                <?php if (!$rows) : ?><tr class="osh-empty-row"><td colspan="3"><div class="osh-empty is-compact"><?php echo esc_html__('هنوز همگام‌سازی نشده است.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
+                <?php foreach ($rows as $row) : ?><tr><td>#<?php echo esc_html($row->product_id); ?><?php echo $row->variation_id ? ' / ' . esc_html($row->variation_id) : ''; ?></td><td><?php echo esc_html($row->qty); ?></td><td><?php echo esc_html($row->reserved); ?></td></tr><?php endforeach; ?>
                 </tbody></table></section>
                 <section class="osh-panel"><h2><?php echo esc_html__('کم‌موجودها', 'omniseller-hub'); ?></h2>
                 <table class="osh-table"><thead><tr><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('موجودی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قیمت', 'omniseller-hub'); ?></th></tr></thead><tbody>
@@ -660,27 +629,11 @@ final class OSH_Admin_Products
                 </tbody></table></section>
             </div>
             <details class="osh-advanced">
-            <summary><?php echo esc_html__('سهم موجودی کانال‌ها و گردش اخیر', 'omniseller-hub'); ?></summary>
-            <section class="osh-panel"><h2><?php echo esc_html__('سهم موجودی کانال‌ها', 'omniseller-hub'); ?></h2>
-            <p class="osh-help"><?php echo esc_html__('اگر برای یک مورد سهمی ثبت نشده باشد، محدودیتی اعمال نمی‌شود. سهم صفر آن کانال را از انتشار باز می‌دارد و مجموع سهم‌ها نمی‌تواند از موجودی قابل فروش بیشتر شود. کاهش موجودی بعدی می‌تواند سهم‌ها را بیش از موجودی کند؛ این حالت در مرکز همگام‌سازی گزارش می‌شود.', 'omniseller-hub'); ?></p>
-            <table class="osh-table"><thead><tr><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تنوع', 'omniseller-hub'); ?></th><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('سهم', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قابل فروش', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th></th></tr></thead><tbody>
-            <?php if (!$allocationRows) : ?><tr class="osh-empty-row"><td colspan="7"><div class="osh-empty is-compact"><?php echo esc_html__('سهمی ثبت نشده است؛ همه کانال‌ها بدون محدودیت‌اند.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
-            <?php foreach ($allocationRows as $allocationRow) : $sellable = $allocationRow->qty === null ? null : max(0, (int) $allocationRow->qty - (int) $allocationRow->reserved); $over = isset($allocationConflictKeys[(int) $allocationRow->product_id . ':' . (int) $allocationRow->variation_id]); ?>
-                <tr>
-                    <td>#<?php echo esc_html($allocationRow->product_id); ?></td>
-                    <td><?php echo esc_html($allocationRow->variation_id ?: '—'); ?></td>
-                    <td><?php echo esc_html(OSH_Plugin::channelLabel((string) $allocationRow->channel_key)); ?></td>
-                    <td><?php echo esc_html($allocationRow->allocated); ?></td>
-                    <td><?php echo esc_html($sellable ?? esc_html__('بدون ردیف', 'omniseller-hub')); ?></td>
-                    <td><span class="osh-pill <?php echo $over ? 'muted' : 'ok'; ?>"><?php echo $over ? esc_html__('بیش از موجودی', 'omniseller-hub') : esc_html__('سازگار', 'omniseller-hub'); ?></span></td>
-                    <td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_allocation', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_allocation"><input type="hidden" name="allocation_id" value="<?php echo esc_attr($allocationRow->id); ?>"><button class="button"><?php echo esc_html__('حذف', 'omniseller-hub'); ?></button></form></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody></table></section>
+            <summary><?php echo esc_html__('گردش اخیر موجودی', 'omniseller-hub'); ?></summary>
             <section class="osh-panel"><h2><?php echo esc_html__('گردش اخیر موجودی', 'omniseller-hub'); ?></h2>
-            <table class="osh-table"><thead><tr><th><?php echo esc_html__('زمان', 'omniseller-hub'); ?></th><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('انبار', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رویداد', 'omniseller-hub'); ?></th><th><?php echo esc_html__('موجودی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رزرو', 'omniseller-hub'); ?></th></tr></thead><tbody>
-            <?php if (!$ledgerRows) : ?><tr class="osh-empty-row"><td colspan="6"><div class="osh-empty is-compact"><?php echo esc_html__('هنوز حرکتی ثبت نشده است.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
-            <?php foreach ($ledgerRows as $ledgerRow) : ?><tr><td><?php echo esc_html(OSH_Utils::jdate($ledgerRow->created_at)); ?></td><td>#<?php echo esc_html($ledgerRow->product_id); ?><?php echo $ledgerRow->variation_id ? ' / ' . esc_html($ledgerRow->variation_id) : ''; ?></td><td><?php echo esc_html($ledgerRow->warehouse); ?></td><td><?php echo esc_html($ledgerLabels[$ledgerRow->event] ?? $ledgerRow->event); ?></td><td><?php echo esc_html($ledgerRow->qty_before . ' → ' . $ledgerRow->qty_after); ?></td><td><?php echo esc_html($ledgerRow->reserved_before . ' → ' . $ledgerRow->reserved_after); ?></td></tr><?php endforeach; ?>
+            <table class="osh-table"><thead><tr><th><?php echo esc_html__('زمان', 'omniseller-hub'); ?></th><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رویداد', 'omniseller-hub'); ?></th><th><?php echo esc_html__('موجودی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('رزرو', 'omniseller-hub'); ?></th></tr></thead><tbody>
+            <?php if (!$ledgerRows) : ?><tr class="osh-empty-row"><td colspan="5"><div class="osh-empty is-compact"><?php echo esc_html__('هنوز حرکتی ثبت نشده است.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
+            <?php foreach ($ledgerRows as $ledgerRow) : ?><tr><td><?php echo esc_html(OSH_Utils::jdate($ledgerRow->created_at)); ?></td><td>#<?php echo esc_html($ledgerRow->product_id); ?><?php echo $ledgerRow->variation_id ? ' / ' . esc_html($ledgerRow->variation_id) : ''; ?></td><td><?php echo esc_html($ledgerLabels[$ledgerRow->event] ?? $ledgerRow->event); ?></td><td><?php echo esc_html($ledgerRow->qty_before . ' → ' . $ledgerRow->qty_after); ?></td><td><?php echo esc_html($ledgerRow->reserved_before . ' → ' . $ledgerRow->reserved_after); ?></td></tr><?php endforeach; ?>
             </tbody></table></section>
             </details>
             <?php
@@ -1098,7 +1051,7 @@ final class OSH_Admin_Products
         OSH_Plugin::guard('osh_nonce', 'osh_adjust_inventory');
         $productId = OSH_Plugin::postInt('product_id', 0);
         $variationId = OSH_Plugin::postInt('variation_id', 0);
-        $warehouse = OSH_Plugin::postKey('warehouse', 'main') ?: 'main';
+        $warehouse = OSH_Plugin::postKey('warehouse', '');
         $delta = OSH_Plugin::postInt('delta', 0);
         $reason = OSH_Plugin::postText('reason');
         if (!$productId || !wc_get_product($productId)) {
@@ -1107,33 +1060,15 @@ final class OSH_Admin_Products
         if ($delta === 0) {
             OSH_Plugin::redirect('osh-inventory', __('مقدار تغییر صفر است.', 'omniseller-hub'), 'error');
         }
-        $result = $warehouse === OSH_Inventory::PRIMARY_WAREHOUSE
-            ? OSH_Inventory::adjustWooStock($productId, $variationId, $delta, $reason)
-            : OSH_Inventory::adjustStock($productId, $variationId, $warehouse, $delta, $reason);
+        if ($warehouse !== '' && $warehouse !== OSH_Inventory::PRIMARY_WAREHOUSE) {
+            OSH_Plugin::redirect('osh-inventory', __('فقط موجودی مرکزی پشتیبانی می‌شود؛ ووکامرس مرجع موجودی است.', 'omniseller-hub'), 'error');
+        }
+        $result = OSH_Inventory::adjustWooStock($productId, $variationId, $delta, $reason);
         if (empty($result['ok'])) {
             OSH_Plugin::redirect('osh-inventory', $result['error'] ?? __('تعدیل ناموفق بود.', 'omniseller-hub'), 'error');
         }
-        OSH_Plugin::audit('inventory_adjusted', 'product', $productId, ['variation' => $variationId, 'warehouse' => $warehouse, 'delta' => $delta, 'old' => $result['old'], 'new' => $result['new'], 'reason' => $reason]);
-        OSH_Plugin::redirect('osh-inventory', sprintf(__('انبار %s: %d → %d', 'omniseller-hub'), $warehouse, $result['old'], $result['new']));
-    }
-
-    public static function setAllocationHandler(): void
-    {
-        OSH_Plugin::guard('osh_nonce', 'osh_set_allocation');
-        $result = OSH_Allocations::set(
-            OSH_Plugin::postInt('product_id', 0),
-            OSH_Plugin::postInt('variation_id', 0),
-            OSH_Plugin::postKey('channel'),
-            OSH_Plugin::postInt('allocated', 0)
-        );
-        OSH_Plugin::redirect('osh-inventory', empty($result['ok']) ? ($result['error'] ?? __('ثبت سهم ناموفق بود.', 'omniseller-hub')) : sprintf(__('سهم کانال: %d.', 'omniseller-hub'), $result['allocated']), empty($result['ok']) ? 'error' : 'success');
-    }
-
-    public static function deleteAllocationHandler(): void
-    {
-        OSH_Plugin::guard('osh_nonce', 'osh_delete_allocation');
-        $removed = OSH_Allocations::remove(OSH_Plugin::postInt('allocation_id', 0));
-        OSH_Plugin::redirect('osh-inventory', $removed ? __('سهم کانال حذف شد.', 'omniseller-hub') : __('سهم کانال پیدا نشد.', 'omniseller-hub'), $removed ? 'success' : 'error');
+        OSH_Plugin::audit('inventory_adjusted', 'product', $productId, ['variation' => $variationId, 'warehouse' => OSH_Inventory::PRIMARY_WAREHOUSE, 'delta' => $delta, 'old' => $result['old'], 'new' => $result['new'], 'reason' => $reason]);
+        OSH_Plugin::redirect('osh-inventory', sprintf(__('موجودی مرکزی: %d → %d', 'omniseller-hub'), $result['old'], $result['new']));
     }
 
     public static function syncInventory(): void

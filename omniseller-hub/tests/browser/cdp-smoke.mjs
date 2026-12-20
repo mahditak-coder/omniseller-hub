@@ -262,17 +262,17 @@ async function main() {
   // sync center renders and stays inside the viewport
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-sync`);
   const sync = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
-  check('صفحه مرکز همگام‌سازی باز می‌شود', sync.text.includes('سلامت کانال‌ها') && sync.text.includes('مغایرت‌های داده'), sync.text.slice(0, 120));
+  check('صفحه مرکز همگام‌سازی باز می‌شود', sync.text.includes('سلامت کانال‌ها') && sync.text.includes('مغایرت‌های داده') && !sync.text.includes('تخصیص کانال'), sync.text.slice(0, 120));
   check('بدون خطای PHP در همگام‌سازی', !/Fatal error|Warning:/.test(sync.text));
   check('بدون اسکرول افقی در همگام‌سازی', sync.w <= sync.vw + 2, `${sync.w}/${sync.vw}`);
 
-  // inventory allocations
+  // central inventory: no retired allocations, warehouse filter or multi-warehouse summary
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-inventory`);
   const invCollapsed = await evaluate("(() => { const d = Array.from(document.querySelectorAll('details.osh-advanced')); return { count: d.length, closed: d.every((x) => !x.open) }; })()");
   check('ابزارهای پیشرفته موجودی به‌صورت پیش‌فرض بسته‌اند', invCollapsed.count >= 1 && invCollapsed.closed, JSON.stringify(invCollapsed));
   await evaluate("document.querySelectorAll('details.osh-advanced').forEach((d) => { d.open = true; })");
   const inv = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
-  check('صفحه موجودی بخش تخصیص را نشان می‌دهد', inv.text.includes('سهم موجودی کانال‌ها') && !/Fatal error|Warning:/.test(inv.text), inv.text.slice(0, 120));
+  check('صفحه موجودی فقط موجودی مرکزی و گردش اخیر را نشان می‌دهد', inv.text.includes('موجودی مرکزی') && inv.text.includes('گردش اخیر موجودی') && !inv.text.includes('سهم موجودی کانال‌ها') && !inv.text.includes('ثبت سهم کانال') && !inv.text.includes('فیلتر انبار') && !inv.text.includes('خلاصه انبارها') && inv.text.includes('تعدیل موجودی مرکزی') && !/Fatal error|Warning:/.test(inv.text), inv.text.slice(0, 160));
   check('بدون اسکرول افقی در موجودی', inv.w <= inv.vw + 2, `${inv.w}/${inv.vw}`);
   const picker = await evaluate(`(async () => {
     const input = document.querySelector('[data-osh-filter-select="osh-inventory-product"]');

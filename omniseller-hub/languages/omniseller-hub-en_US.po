@@ -2,10 +2,10 @@
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: OmniSeller Hub 1.15.0\n"
+"Project-Id-Version: OmniSeller Hub 1.16.0\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
-"POT-Creation-Date: 2026-12-18 00:00+0000\n"
-"PO-Revision-Date: 2026-12-19 00:00+0000\n"
+"POT-Creation-Date: 2026-12-20 00:00+0000\n"
+"PO-Revision-Date: 2026-12-20 00:00+0000\n"
 "Last-Translator: OmniSeller Hub\n"
 "Language-Team: English\n"
 "Language: en_US\n"
@@ -1724,14 +1724,6 @@ msgstr "Product is out of stock; record stock first."
 msgid "انتشار در این کانال توسط قاعده خودکار مسدود شده است؛ قیمت‌ها حفظ شده‌اند."
 msgstr "Publishing to this channel is blocked by an automatic rule; prices were preserved."
 
-#: omniseller-hub/includes/class-osh-admin-channels.php:563
-msgid "سهم موجودی این کانال صفر است"
-msgstr "This channel's stock share is zero"
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:566
-msgid "سهم این کانال از موجودی قابل فروش بیشتر است"
-msgstr "This channel's share exceeds sellable stock"
-
 #: omniseller-hub/includes/class-osh-admin-channels.php:575
 msgid "هیچ تنوعی قیمت کانال ندارد"
 msgstr "No variation has a channel price"
@@ -1739,18 +1731,6 @@ msgstr "No variation has a channel price"
 #: omniseller-hub/includes/class-osh-admin-channels.php:579
 msgid "قیمت تنوع نامعتبر است"
 msgstr "Variation price is invalid"
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:606
-msgid "سهم هیچ تنوعی برای این کانال باقی نمانده است"
-msgstr "No share remains for any variation on this channel"
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:609
-msgid "سهم تنوع "
-msgstr "Variation share "
-
-#: omniseller-hub/includes/class-osh-admin-channels.php:609
-msgid " از موجودی قابل فروش بیشتر است"
-msgstr " exceeds sellable stock"
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:616
 msgid "%d تنوع قیمت معتبر دارند"
@@ -1873,9 +1853,10 @@ msgstr "Failed or unknown"
 msgid "مغایرت موجودی"
 msgstr "Stock mismatch"
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:69
-msgid "انبار اصلی با ووکامرس"
-msgstr "Main warehouse vs WooCommerce"
+#: omniseller-hub/includes/class-osh-admin-operations.php:68
+#: omniseller-hub/includes/class-osh-admin-operations.php:93
+msgid "موجودی مرکزی با ووکامرس"
+msgstr "Central stock vs WooCommerce"
 
 #: omniseller-hub/includes/class-osh-admin-operations.php:70
 msgid "مغایرت رزرو"
@@ -1927,10 +1908,6 @@ msgid "توضیح"
 msgstr "Description"
 
 #: omniseller-hub/includes/class-osh-admin-operations.php:94
-msgid "موجودی انبار اصلی با ووکامرس"
-msgstr "Main warehouse inventory vs WooCommerce"
-
-#: omniseller-hub/includes/class-osh-admin-operations.php:94
 #: omniseller-hub/includes/class-osh-admin-operations.php:95
 #: omniseller-hub/includes/class-osh-admin-operations.php:97
 #: omniseller-hub/includes/class-osh-admin-operations.php:98
@@ -1951,9 +1928,9 @@ msgstr "WooCommerce."
 msgid "شمارنده رزرو با رزروهای فعال"
 msgstr "Reservation counter vs active reservations"
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:95
-msgid "جمع ردیف‌های رزروشده باید با ستون رزرو هر انبار برابر باشد."
-msgstr "The sum of reserved rows must equal the reserved column for each warehouse."
+#: omniseller-hub/includes/class-osh-admin-operations.php:94
+msgid "جمع ردیف‌های رزروشده باید با ستون رزرو موجودی مرکزی برابر باشد."
+msgstr "The sum of reserved rows must equal the reserved column of central stock."
 
 #: omniseller-hub/includes/class-osh-admin-operations.php:96
 msgid "ارسال‌های گیرکرده (بیش از ۱۵ دقیقه)"
@@ -2008,14 +1985,6 @@ msgstr "Needs review"
 msgid "قیمت صفر/منفی یا ردیفی که محصولش دیگر وجود ندارد."
 msgstr "Zero/negative price or a row whose product no longer exists."
 
-#: omniseller-hub/includes/class-osh-admin-operations.php:100
-msgid "تخصیص کانال بیش از موجودی"
-msgstr "Channel allocation exceeds inventory"
-
-#: omniseller-hub/includes/class-osh-admin-operations.php:100
-msgid "مجموع سهم کانال‌ها از موجودی قابل فروش بیشتر است؛ در صفحه موجودی اصلاح کنید."
-msgstr "The sum of channel allocations exceeds sellable inventory; fix it on the Inventory page."
-
 #: omniseller-hub/includes/class-osh-admin-operations.php:101
 msgid "خطای آخرین هم‌ترازی ارتقا"
 msgstr "Last upgrade alignment error"
@@ -2053,17 +2022,6 @@ msgstr "No rows"
 #: omniseller-hub/includes/class-osh-admin-operations.php:114
 msgid "نمونه مغایرت رزرو"
 msgstr "Sample reservation discrepancy"
-
-#: omniseller-hub/includes/class-osh-admin-operations.php:115
-#: omniseller-hub/includes/class-osh-admin-products.php:616
-#: omniseller-hub/includes/class-osh-admin-products.php:619
-#: omniseller-hub/includes/class-osh-admin-products.php:629
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-#: omniseller-hub/includes/class-osh-admin-products.php:653
-#: omniseller-hub/includes/class-osh-admin-products.php:681
-#: omniseller-hub/includes/class-osh-admin-ui.php:342
-msgid "انبار"
-msgstr "Warehouse"
 
 #: omniseller-hub/includes/class-osh-admin-operations.php:115
 msgid "شمارنده"
@@ -3213,21 +3171,13 @@ msgstr "Release"
 msgid "همگام‌سازی موجودی از ووکامرس"
 msgstr "Sync inventory from WooCommerce"
 
-#: omniseller-hub/includes/class-osh-admin-products.php:616
-msgid "همه انبارها"
-msgstr "All warehouses"
+#: omniseller-hub/includes/class-osh-admin-products.php:604
+msgid "موجودی مرکزی آینه موجودی ووکامرس است و تغییر آن فقط از طریق موجودی محصول در ووکامرس انجام می‌شود؛ ابزار تعدیل زیر همان مسیر رسمی ووکامرس را می‌نویسد."
+msgstr "Central stock mirrors WooCommerce stock and changes only through the product stock in WooCommerce; the adjustment tool below writes through the same official WooCommerce path."
 
-#: omniseller-hub/includes/class-osh-admin-products.php:617
-msgid "فیلتر انبار"
-msgstr "Warehouse filter"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:619
-msgid "آینه موجودی ووکامرس است و فقط از طریق موجودی محصول در ووکامرس تغییر می‌کند. انبارهای دیگر مستقل‌اند و تعدیل آن‌ها در دفتر گردش ثبت می‌شود."
-msgstr "This is a mirror of WooCommerce inventory and changes only through product stock in WooCommerce. Other warehouses are independent and their adjustments are recorded in the ledger."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:621
-msgid "ابزار پیشرفته: تعدیل انبار، سهم کانال و دفتر گردش"
-msgstr "Advanced tool: warehouse adjustment, channel allocation, and ledger"
+#: omniseller-hub/includes/class-osh-admin-products.php:606
+msgid "ابزار پیشرفته: تعدیل موجودی مرکزی"
+msgstr "Advanced tool: central stock adjustment"
 
 #: omniseller-hub/includes/class-osh-admin-products.php:630
 msgid "تغییر تعداد (+/-)"
@@ -3241,22 +3191,9 @@ msgstr "Reason"
 msgid "مثلاً ورود خرید جدید"
 msgstr "e.g. New purchase received"
 
-#: omniseller-hub/includes/class-osh-admin-products.php:633
-msgid "تعدیل موجودی انبار"
-msgstr "Adjust warehouse inventory"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:643
-msgid "سهم موجودی"
-msgstr "Inventory allocation"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-msgid "خلاصه انبارها"
-msgstr "Warehouse summary"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:648
-#: omniseller-hub/includes/class-osh-admin-products.php:666
-msgid "قابل فروش"
-msgstr "Sellable"
+#: omniseller-hub/includes/class-osh-admin-products.php:617
+msgid "تعدیل موجودی مرکزی"
+msgstr "Adjust central stock"
 
 #: omniseller-hub/includes/class-osh-admin-products.php:652
 msgid "موجودی مرکزی"
@@ -3269,34 +3206,6 @@ msgstr "Not synced yet."
 #: omniseller-hub/includes/class-osh-admin-products.php:657
 msgid "کم‌موجودها"
 msgstr "Low stock items"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:663
-msgid "سهم موجودی کانال‌ها و گردش اخیر"
-msgstr "Channel inventory allocation and recent ledger"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:664
-msgid "سهم موجودی کانال‌ها"
-msgstr "Channel inventory allocation"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:665
-msgid "اگر برای یک مورد سهمی ثبت نشده باشد، محدودیتی اعمال نمی‌شود. سهم صفر آن کانال را از انتشار باز می‌دارد و مجموع سهم‌ها نمی‌تواند از موجودی قابل فروش بیشتر شود. کاهش موجودی بعدی می‌تواند سهم‌ها را بیش از موجودی کند؛ این حالت در مرکز همگام‌سازی گزارش می‌شود."
-msgstr "If no allocation is recorded for an item, no limit is applied. A zero allocation prevents that channel from publishing, and total allocations cannot exceed sellable inventory. A later stock reduction can make allocations exceed inventory; this condition is reported in the Sync Center."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:666
-msgid "سهم"
-msgstr "Allocation"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:667
-msgid "سهمی ثبت نشده است؛ همه کانال‌ها بدون محدودیت‌اند."
-msgstr "No allocation recorded; all channels are unrestricted."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:675
-msgid "بیش از موجودی"
-msgstr "Exceeds inventory"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:675
-msgid "سازگار"
-msgstr "Consistent"
 
 #: omniseller-hub/includes/class-osh-admin-products.php:680
 msgid "گردش اخیر موجودی"
@@ -3443,29 +3352,17 @@ msgstr "Invalid product."
 msgid "مقدار تغییر صفر است."
 msgstr "Change amount is zero."
 
+#: omniseller-hub/includes/class-osh-admin-products.php:1064
+msgid "فقط موجودی مرکزی پشتیبانی می‌شود؛ ووکامرس مرجع موجودی است."
+msgstr "Only central stock is supported; WooCommerce is the source of truth for stock."
+
 #: omniseller-hub/includes/class-osh-admin-products.php:1114
 msgid "تعدیل ناموفق بود."
 msgstr "Adjustment failed."
 
-#: omniseller-hub/includes/class-osh-admin-products.php:1117
-msgid "انبار %s: %d → %d"
-msgstr "Inventory %s: %d → %d"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1129
-msgid "ثبت سهم ناموفق بود."
-msgstr "Failed to save share."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1129
-msgid "سهم کانال: %d."
-msgstr "Channel share: %d."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1136
-msgid "سهم کانال حذف شد."
-msgstr "Channel share deleted."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:1136
-msgid "سهم کانال پیدا نشد."
-msgstr "Channel share not found."
+#: omniseller-hub/includes/class-osh-admin-products.php:1071
+msgid "موجودی مرکزی: %d → %d"
+msgstr "Central stock: %d → %d"
 
 #: omniseller-hub/includes/class-osh-admin-products.php:1147
 msgid "موجودی %d محصول در %d صفحه بررسی شد؛ %d ردیف مطابق ووکامرس شد (رزروها حفظ شدند)."
@@ -4139,8 +4036,8 @@ msgid "در «محصولات و قیمت» دسته‌بندی و نوع تغی�
 msgstr "In “Products & Prices”, select a category and change type. Click “Preview” first, then “Apply Changes”. Every change is logged in history."
 
 #: omniseller-hub/includes/class-osh-admin-ui.php:342
-msgid "با دکمه همگام‌سازی، موجودی ووکامرس به موجودی مرکزی منتقل می‌شود. ستون رزرو برای سفارش‌های در جریان است."
-msgstr "Use the sync button to push WooCommerce stock to central stock. The reserved column is for orders in progress."
+msgid "با دکمه همگام‌سازی، موجودی مرکزی از ووکامرس خوانده و مغایرت‌ها اصلاح می‌شود. ستون رزرو برای سفارش‌های در جریان است."
+msgstr "Use the sync button to read central stock from WooCommerce and correct mismatches. The reserved column shows holds for in-progress orders."
 
 #: omniseller-hub/includes/class-osh-admin-ui.php:343
 msgid "اتصال تلگرام"
@@ -4197,31 +4094,6 @@ msgstr "No results found."
 #: omniseller-hub/includes/class-osh-admin-ui.php:360
 msgid "عبارت دیگری را امتحان کنید."
 msgstr "Try a different term."
-
-#: omniseller-hub/includes/class-osh-allocations.php:33
-msgid "سهم کانال نمی‌تواند منفی باشد."
-msgstr "Channel share cannot be negative."
-
-#: omniseller-hub/includes/class-osh-allocations.php:41
-msgid "موجودی این مورد هنوز همگام نشده است."
-msgstr "Inventory for this item has not been synced yet."
-
-#: omniseller-hub/includes/class-osh-allocations.php:45
-#: omniseller-hub/includes/class-osh-orders.php:94
-msgid "محصول یا Variation معتبر نیست."
-msgstr "Invalid product or variation."
-
-#: omniseller-hub/includes/class-osh-allocations.php:48
-msgid "کانال معتبر نیست."
-msgstr "Invalid channel."
-
-#: omniseller-hub/includes/class-osh-allocations.php:58
-msgid "مجموع سهم‌ها (%d) از موجودی قابل فروش (%d) بیشتر می‌شود."
-msgstr "Total shares (%d) exceed sellable inventory (%d)."
-
-#: omniseller-hub/includes/class-osh-allocations.php:67
-msgid "ثبت سهم کانال ناموفق بود."
-msgstr "Failed to save channel share."
 
 #: omniseller-hub/includes/class-osh-automation.php:179
 msgid "اجرای خودکار دیگری در حال انجام است."
@@ -4681,26 +4553,14 @@ msgstr "No unique WooCommerce stock integer found."
 msgid "ثبت موجودی ناموفق بود"
 msgstr "Failed to update stock"
 
-#: omniseller-hub/includes/class-osh-inventory.php:372
-msgid "شناسه محصول، انبار یا تعداد معتبر نیست."
-msgstr "Invalid product ID, warehouse, or quantity."
-
-#: omniseller-hub/includes/class-osh-inventory.php:375
-msgid "موجودی انبار اصلی از ووکامرس پیروی می‌کند؛ از موجودی محصول در ووکامرس استفاده کنید."
-msgstr "Main warehouse stock follows WooCommerce; use the product stock in WooCommerce."
+#: omniseller-hub/includes/class-osh-inventory.php:399
+msgid "این محصول یا تنوع، مدیریت موجودی مستقل ووکامرس ندارد."
+msgstr "This product or variation does not have independent WooCommerce stock management."
 
 #: omniseller-hub/includes/class-osh-inventory.php:383
 #: omniseller-hub/includes/class-osh-inventory.php:405
 msgid "تغییر موجودی اثری ندارد."
 msgstr "Stock change has no effect."
-
-#: omniseller-hub/includes/class-osh-inventory.php:386
-msgid "موجودی جدید از تعداد رزروشده کمتر است."
-msgstr "New stock is less than the reserved quantity."
-
-#: omniseller-hub/includes/class-osh-inventory.php:399
-msgid "این محصول یا تنوع، مدیریت موجودی مستقل ووکامرس ندارد."
-msgstr "This product or variation does not have independent WooCommerce stock management."
 
 #: omniseller-hub/includes/class-osh-inventory.php:411
 msgid "ذخیره موجودی در ووکامرس ناموفق بود."
@@ -4841,6 +4701,10 @@ msgstr "Failed to save file to the media library: "
 #: omniseller-hub/includes/class-osh-operations.php:21
 msgid "بخشی موفق"
 msgstr "Partial success"
+
+#: omniseller-hub/includes/class-osh-orders.php:94
+msgid "محصول یا Variation معتبر نیست."
+msgstr "Invalid product or variation."
 
 #: omniseller-hub/includes/class-osh-orders.php:111
 msgid "مشتری دستی"

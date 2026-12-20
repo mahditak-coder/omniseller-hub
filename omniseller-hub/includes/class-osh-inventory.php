@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
 
 final class OSH_Inventory
 {
-    /** WooCommerce owns physical stock for its primary warehouse. */
+    /** WooCommerce owns physical stock for the central warehouse. */
     public const PRIMARY_WAREHOUSE = 'main';
     private static array $adjusting = [];
 
@@ -37,19 +37,20 @@ final class OSH_Inventory
     }
 
     /**
-     * Reserves stock for an order line inside a DB transaction.
-     * Set the desired hold for (order, product, variation, warehouse).
+     * Sets the desired hold for (order, product, variation) in the central warehouse.
+     * Multi-warehouse reservations are retired; legacy secondary rows stay readable.
      *
      * @return array{ok: bool, idempotent?: bool, reserved?: int, error?: string}
      */
-    public static function reserve(int $productId, int $qty, int $orderId, int $variationId = 0, string $warehouse = 'main'): array
+    public static function reserve(int $productId, int $qty, int $orderId, int $variationId = 0): array
     {
         global $wpdb;
-        if ($qty < 1 || $orderId < 1 || $productId < 1 || $variationId < 0 || !preg_match('/^[a-z0-9_-]{1,64}$/D', $warehouse)) {
+        if ($qty < 1 || $orderId < 1 || $productId < 1 || $variationId < 0) {
             return ['ok' => false, 'error' => __('اطلاعات رزرو نامعتبر است.', 'omniseller-hub')];
         }
         $inventory = OSH_Plugin::table('inventory');
         $reservations = OSH_Plugin::table('reservations');
+        $warehouse = self::PRIMARY_WAREHOUSE;
 
         return self::transaction(static function () use ($wpdb, $reservations, $inventory, $orderId, $productId, $variationId, $warehouse, $qty) {
             $existing = $wpdb->get_row($wpdb->prepare(
@@ -112,7 +113,7 @@ final class OSH_Inventory
         });
     }
 
-    /** Releases every reservation of an order (cancel/refund/failure). */
+    /** Releases every reservation of an order (cancel/refund/failure), including legacy rows. */
     public static function release(int $orderId, ?string $warehouse = null, ?int $productId = null, ?int $variationId = null): array
     {
         global $wpdb;
@@ -148,7 +149,8 @@ final class OSH_Inventory
     }
 
     /**
-     * Releases up to the refunded quantity of each order line across warehouses.
+     * Releases up to the refunded quantity of each order line, including
+     * legacy secondary-warehouse holds, so old data can be retired safely.
      *
      * @param array<int, array{product_id:int, variation_id?:int, qty:int}> $lines
      * @return array{ok: bool, released?: int, unmatched?: int, error?: string}
@@ -222,7 +224,6 @@ final class OSH_Inventory
         }
         return self::mirror($product, 'repair');
     }
-
 
     /** Appends a movement; call inside the same transaction as the inventory row update. */
     private static function ledger(int $productId, int $variationId, string $warehouse, string $event, int $qtyBefore, int $qtyAfter, int $reservedBefore, int $reservedAfter, int $orderId = 0, string $reason = ''): void
@@ -302,9 +303,9 @@ final class OSH_Inventory
     }
 
     /** Count reconciled owners, never duplicate stock inherited from a parent. */
-    public static function syncProduct($product, string $warehouse = 'main', int &$errors = 0): int
+    public static function syncProduct($product, int &$errors = 0): int
     {
-        if (!$product || $warehouse !== self::PRIMARY_WAREHOUSE) {
+        if (!$product) {
             $errors++;
             return 0;
         }
@@ -320,7 +321,7 @@ final class OSH_Inventory
         }
         if ($product->is_type('variable')) {
             foreach ($product->get_children() as $variationId) {
-                $rows += self::syncProduct(wc_get_product($variationId), $warehouse, $errors);
+                $rows += self::syncProduct(wc_get_product($variationId), $errors);
             }
         }
         return $rows;
@@ -331,7 +332,7 @@ final class OSH_Inventory
      *
      * @return array{products:int, rows:int, pages:int, errors:int}
      */
-    public static function syncAll(int $batchSize = 100, string $warehouse = 'main'): array
+    public static function syncAll(int $batchSize = 100): array
     {
         $batchSize = max(1, min(500, $batchSize));
         $page = 1;
@@ -350,7 +351,7 @@ final class OSH_Inventory
             $pages = (int) ($result->max_num_pages ?? 1);
             foreach ($result->products as $product) {
                 $products++;
-                $rows += self::syncProduct($product, $warehouse, $errors);
+                $rows += self::syncProduct($product, $errors);
             }
             if ($page >= $pages) {
                 break;
@@ -361,36 +362,11 @@ final class OSH_Inventory
     }
 
     /**
-     * Adds (or removes) stock for one product/variation in one warehouse,
-     * inside a transaction with a row lock. Never drops below zero.
+     * Adjusts stock in the central warehouse through WooCommerce's canonical
+     * stock API, inside a transaction with a row lock. Never drops below zero.
      *
      * @return array{ok: bool, old?: int, new?: int, error?: string}
      */
-    public static function adjustStock(int $productId, int $variationId, string $warehouse, int $delta, string $reason = ''): array
-    {
-        if ($productId < 1 || $variationId < 0 || !$delta || abs($delta) > 2147483647 || !preg_match('/^[a-z0-9_-]{1,64}$/D', $warehouse)) {
-            return ['ok' => false, 'error' => __('شناسه محصول، انبار یا تعداد معتبر نیست.', 'omniseller-hub')];
-        }
-        if ($warehouse === self::PRIMARY_WAREHOUSE) {
-            return ['ok' => false, 'error' => __('موجودی انبار اصلی از ووکامرس پیروی می‌کند؛ از موجودی محصول در ووکامرس استفاده کنید.', 'omniseller-hub')];
-        }
-        return self::transaction(static function () use ($productId, $variationId, $warehouse, $delta, $reason) {
-            $row = self::lockedRow($productId, $variationId, $warehouse);
-            $old = (int) ($row->qty ?? 0);
-            $reserved = (int) ($row->reserved ?? 0);
-            $new = max(0, $old + $delta);
-            if ($new === $old) {
-                throw new RuntimeException(esc_html__('تغییر موجودی اثری ندارد.', 'omniseller-hub'));
-            }
-            if ($new < $reserved) {
-                throw new RuntimeException(esc_html__('موجودی جدید از تعداد رزروشده کمتر است.', 'omniseller-hub'));
-            }
-            self::writeStock($row, $productId, $variationId, $warehouse, $new, 'adjust', $reason);
-            return ['old' => $old, 'new' => $new];
-        });
-    }
-
-    /** Main warehouse changes use Woo's canonical stock API under a row lock. */
     public static function adjustWooStock(int $productId, int $variationId, int $delta, string $reason = ''): array
     {
         $id = $variationId ?: $productId;
