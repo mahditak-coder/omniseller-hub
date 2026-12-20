@@ -1,7 +1,28 @@
 # پوشش تست OmniSeller Hub
 
 
-## تکمیل محصول — ۱۹ دسامبر ۲۰۲۶ (شاخه `feature/product-completion`، نسخه 1.15.0)
+## بازنشستگی چند انبار و تخصیص سهم موجودی — ۲۰ دسامبر ۲۰۲۶ (نسخه 1.16.0)
+
+این نسخه چند انبار و تخصیص سهم موجودی کانال را به‌طور کامل از Runtime بازنشسته کرد (حذف `class-osh-allocations.php` و `test-allocations.php`، حذف فرم/جدول/هندلرهای تخصیص و فیلتر/ورودی/خلاصه انبار، حذف دروازه‌های تخصیص از آمادگی انتشار و مرکز همگام‌سازی، حذف `adjustStock()`). WooCommerce تنها مرجع موجودی است؛ رزرو جدید فقط در `main` ساخته می‌شود، `adjustInventory()` درخواست انبار غیرمرکزی را رد می‌کند و اسکیمای دیتابیس روی `1.13.0` ثابت است. جدول `channel_allocations`، ستون‌های `warehouse`، ردیف‌های تاریخی و برچسب‌های Audit قدیمی حفظ می‌شوند اما در تصمیم‌های فعال اثری ندارند. تست جدید `test-inventory-retirement.php` جایگزین `test-allocations.php` شد و تست‌های رزرو/سفارش/فاز ۲، `InventoryOrdersTest.php`، `cdp-smoke.mjs` و POT/PO/MO هم‌راستا شدند.
+
+| لایه | نتیجه |
+|---|---|
+| Lint + PHPCS متمرکز | **PASS — 26/26** |
+| تحلیل ایستا PHPStan سطح ۵ (هدف PHP 8.0) | **PASS — ۰ خطا** |
+| بررسی نحو PHP 8.0 با `php-parse` | **PASS — ۹۳ فایل، ۰ خطا** |
+| PHPUnit unit | **PASS — 49 تست، 24228 assertion** |
+| Legacy unit | **PASS — ۵ فایل، ۹۵ بررسی، ۰ شکست** |
+| PHPUnit integration | **PASS — 31 تست، 401 assertion** |
+| WP-CLI integration (HPOS فعال) | **PASS — 31 مجموعه، 615 بررسی، ۰ شکست** |
+| Browser Chromium/CDP | **PASS — ci-repro: 56/56 (+1 شرطی Skip)؛ Jungle QA: 59/59، ۰ خطای کنسول/شبکه** |
+| POT/PO/MO | **PASS — 1175 رشته؛ 1175/1175 ترجمه انگلیسی؛ MO معتبر GNU (پارس با WordPress `MO` و Python `GNUTranslations`)؛ `build-pot.php --check` PASS** |
+| ساخت بسته Runtime | **PASS — `build/omniseller-hub-1.16.0.zip`، ۳۸ فایل، 456,734 بایت، SHA-256: `58f2acb19c1b4a99bc045551d2c67df485dcc600b1acd79dbfb65083ac9347e5`؛ `sha256sum -c` PASS؛ بسته‌های قبلی 1.10–1.15 بایت‌به‌بایت بدون تغییر** |
+| نصب واقعی روی Jungle QA (`osh-1319`) | **PASS — پشتیبان DB + پوشه افزونه 1.15.0 گرفته شد؛ نصب/فعال‌سازی 1.16.0؛ ۳۸ فایل بسته با هش یکسان؛ ۲۱ جدول و اسکیمای `1.13.0` سالم؛ ۹ صفحه مدیریت HTTP 200 بدون خطای PHP؛ بدون کنترل/برچسب انبار یا تخصیص** |
+| محدودیت‌های بیرونی | ارسال زنده تلگرام/بله، SMTP واقعی، Checkout/پرداخت واقعی، حداقل نسخه‌های اعلامی و مرورگرهای غیر Chromium **NOT TESTED/BLOCKED**؛ انتشار GitHub Release پس از تأیید مستقل انجام می‌شود |
+
+## تکمیل محصول — گزارش تاریخی ۱۹ دسامبر ۲۰۲۶ (شاخه `feature/product-completion`، نسخه 1.15.0)
+
+> این بخش و بخش‌های پایین‌تر گزارش تاریخی نسخه‌های قبلی‌اند؛ اعداد مربوط به همان زمان است و وضعیت جاری 1.16.0 در جدول بالا آمده است.
 
 این مرحله سه محور را تکمیل کرد: (۱) پوشش کامل i18n برای ۱۲۰۷ رشته یکتای رابط در PHP/HTML/JS و ارسال ترجمه کامل انگلیسی `.po`/`.mo` با انتخاب زبان مستقل افزونه (`osh_locale` / فیلتر `osh_plugin_locale`) و جهت RTL/LTR، (۲) بازآرایی `omniseller-hub.php` به هماهنگ‌کننده/ops با ۷ کلاس ماژول (`OSH_Admin_UI`, `OSH_Admin_Products`, `OSH_Admin_Campaigns`, `OSH_Admin_Reports`, `OSH_Admin_Channels`, `OSH_Admin_Operations`, `OSH_Queue`) و کاهش فایل اصلی از ۶٬۱۴۳ به ۱٬۸۷۱ خط، (۳) تکمیل Audit رویدادهای کانال/وضعیت/صف با پاک‌سازی توکن/رمز و نمای ۵۰ رویداد اخیر در صفحه گزارش‌ها. اسکیمای دیتابیس بدون تغییر (`1.13.0`) است.
 
