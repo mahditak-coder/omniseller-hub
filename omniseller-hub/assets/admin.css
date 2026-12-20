@@ -508,3 +508,10 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
 .osh-wrap.osh-app[dir="ltr"] .osh-page-title,
 .osh-wrap.osh-app[dir="ltr"] .osh-list,
 .osh-wrap.osh-app[dir="ltr"] .osh-checks { text-align: left; }
+
+/* Group pricing preview: explicit skipped rows and stale-preview state. */
+.osh-wrap .osh-table tr.osh-row-skipped td { opacity: 0.78; }
+.osh-wrap [data-osh-price-preview].is-stale { border-color: var(--osh-warning, #b45309); }
+.osh-wrap [data-osh-price-preview].is-stale [data-osh-price-apply] { opacity: 0.55; }
+.osh-wrap .osh-price-step { border: 0; margin: 0; padding: 0; }
+.osh-wrap .osh-price-step legend { font-weight: var(--osh-weight-bold); margin-bottom: 10px; }

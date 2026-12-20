@@ -23,38 +23,105 @@ final class OSH_Admin_Products
                 wp_enqueue_media();
             }
             $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true]);
+            $categories = is_array($categories) ? $categories : [];
             $preview = get_transient('osh_price_preview_' . get_current_user_id());
+            $preview = is_array($preview) ? $preview : null;
+            $previewParams = is_array($preview['params'] ?? null) ? $preview['params'] : [];
+            $previewRows = is_array($preview['rows'] ?? null) ? $preview['rows'] : [];
+            $previewCategories = array_values(array_filter(array_map('intval', (array) ($previewParams['categories'] ?? []))));
+            $previewProducts = array_values(array_filter(array_map('intval', (array) ($previewParams['products'] ?? []))));
+            $formMode = in_array($previewParams['mode'] ?? '', ['percent', 'fixed', 'set'], true) ? (string) $previewParams['mode'] : 'percent';
+            $formDirection = in_array($previewParams['direction'] ?? '', ['increase', 'decrease'], true) ? (string) $previewParams['direction'] : 'increase';
+            $formAmount = isset($previewParams['amount']) ? abs((float) $previewParams['amount']) : 10;
+            $formRound = isset($previewParams['round']) ? max(1, (int) $previewParams['round']) : 1000;
+            $modeLabels = ['percent' => __('درصدی', 'omniseller-hub'), 'fixed' => __('مبلغ ثابت', 'omniseller-hub'), 'set' => __('قیمت مستقیم', 'omniseller-hub')];
+            $directionLabels = ['increase' => __('افزایش', 'omniseller-hub'), 'decrease' => __('کاهش', 'omniseller-hub')];
+            $previewEligible = 0;
+            foreach ($previewRows as $previewRow) {
+                if (($previewRow['skip'] ?? '') === '') {
+                    $previewEligible++;
+                }
+            }
             ?>
             <section class="osh-panel">
                 <h2><?php echo esc_html__('قیمت‌گذاری گروهی', 'omniseller-hub'); ?></h2>
-                <p class="osh-help"><?php echo esc_html__('دسته‌بندی را انتخاب کن یا از جدول پایین چند محصول را تیک بزن. هیچ قیمتی تا گرفتن پیش‌نمایش و تأیید نهایی تغییر نمی‌کند.', 'omniseller-hub'); ?></p>
-                <form id="osh-bulk-price" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                <p class="osh-help"><?php echo esc_html__('دسته‌بندی‌ها را انتخاب کن یا از جدول پایین چند محصول را تیک بزن. هیچ قیمتی تا گرفتن پیش‌نمایش و تأیید نهایی موارد انتخاب‌شده تغییر نمی‌کند.', 'omniseller-hub'); ?></p>
+                <form id="osh-bulk-price" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form" data-osh-price-form>
                     <?php wp_nonce_field('osh_apply_pricing', 'osh_nonce'); ?>
                     <input type="hidden" name="action" value="osh_apply_pricing">
-                    <div class="osh-fields">
-                        <label><?php echo esc_html__('دسته‌بندی', 'omniseller-hub'); ?><select name="category"><option value="0"><?php echo esc_html__('همه محصولات', 'omniseller-hub'); ?></option><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
-                        <label><?php echo esc_html__('نوع تغییر', 'omniseller-hub'); ?><select name="mode"><option value="percent"><?php echo esc_html__('درصدی (+/-)', 'omniseller-hub'); ?></option><option value="fixed"><?php echo esc_html__('مبلغ ثابت (+/-)', 'omniseller-hub'); ?></option><option value="set"><?php echo esc_html__('تعیین مستقیم قیمت', 'omniseller-hub'); ?></option></select></label>
-                        <label><?php echo esc_html__('مقدار', 'omniseller-hub'); ?><input type="number" name="amount" step="0.01" value="10" required></label>
-                        <label><?php echo esc_html__('گردکردن به', 'omniseller-hub'); ?><input type="number" name="round" step="1" min="1" value="1000"></label>
-                    </div>
-                    <div class="osh-inline">
-                        <button class="button button-secondary" name="phase" value="preview"><?php echo esc_html__('پیش‌نمایش', 'omniseller-hub'); ?></button>
-                        <button class="button button-primary" name="phase" value="apply" data-osh-confirm="<?php echo esc_attr__('تغییر قیمت‌ها اعمال شود؟', 'omniseller-hub'); ?>"><?php echo esc_html__('اعمال تغییرات', 'omniseller-hub'); ?></button>
-                        <span id="osh-selection-count" class="osh-help"></span>
-                        <button type="button" class="button" data-osh-clear-selection><?php echo esc_html__('پاک کردن انتخاب', 'omniseller-hub'); ?></button>
-                    </div>
-                    <p class="osh-help"><?php echo esc_html__('اگر محصولی را تیک بزنی، فقط همان محصولات تغییر می‌کنند و انتخاب دسته نادیده گرفته می‌شود.', 'omniseller-hub'); ?></p>
+                    <fieldset class="osh-price-step">
+                        <legend><?php echo esc_html__('۱. محصولات و نوع تغییر', 'omniseller-hub'); ?></legend>
+                        <div class="osh-fields">
+                            <label class="osh-wide"><?php echo esc_html__('دسته‌بندی‌ها (چندتایی؛ بدون انتخاب یعنی همه محصولات)', 'omniseller-hub'); ?><select name="categories[]" multiple size="6" aria-label="<?php echo esc_attr__('دسته‌بندی‌های قیمت‌گذاری', 'omniseller-hub'); ?>"><?php foreach ($categories as $cat) : ?><option value="<?php echo esc_attr($cat->term_id); ?>" <?php selected(in_array((int) $cat->term_id, $previewCategories, true)); ?>><?php echo esc_html($cat->name); ?></option><?php endforeach; ?></select></label>
+                            <label><?php echo esc_html__('نوع تغییر', 'omniseller-hub'); ?><select name="mode"><option value="percent" <?php selected($formMode, 'percent'); ?>><?php echo esc_html__('درصدی', 'omniseller-hub'); ?></option><option value="fixed" <?php selected($formMode, 'fixed'); ?>><?php echo esc_html__('مبلغ ثابت', 'omniseller-hub'); ?></option><option value="set" <?php selected($formMode, 'set'); ?>><?php echo esc_html__('تعیین مستقیم قیمت', 'omniseller-hub'); ?></option></select></label>
+                            <label><?php echo esc_html__('جهت تغییر', 'omniseller-hub'); ?><select name="direction"><option value="increase" <?php selected($formDirection, 'increase'); ?>><?php echo esc_html__('افزایش', 'omniseller-hub'); ?></option><option value="decrease" <?php selected($formDirection, 'decrease'); ?>><?php echo esc_html__('کاهش', 'omniseller-hub'); ?></option></select></label>
+                            <label><?php echo esc_html__('مقدار', 'omniseller-hub'); ?><input type="number" name="amount" step="0.01" min="0" value="<?php echo esc_attr((string) $formAmount); ?>" required></label>
+                            <label><?php echo esc_html__('گردکردن به', 'omniseller-hub'); ?><input type="number" name="round" step="1" min="1" value="<?php echo esc_attr((string) $formRound); ?>"></label>
+                        </div>
+                        <input type="hidden" name="category" value="<?php echo esc_attr((string) ($previewCategories[0] ?? 0)); ?>">
+                        <input type="hidden" name="categories_provided" value="1">
+                        <div class="osh-inline">
+                            <button class="button button-secondary" name="phase" value="preview"><?php echo esc_html__('گرفتن پیش‌نمایش', 'omniseller-hub'); ?></button>
+                            <span id="osh-selection-count" class="osh-help"></span>
+                            <button type="button" class="button" data-osh-clear-selection><?php echo esc_html__('پاک کردن انتخاب محصولات', 'omniseller-hub'); ?></button>
+                        </div>
+                        <p class="osh-help"><?php echo esc_html__('اگر محصولی را از کاتالوگ تیک بزنی، فقط همان محصولات تغییر می‌کنند و انتخاب دسته نادیده گرفته می‌شود.', 'omniseller-hub'); ?></p>
+                    </fieldset>
                 </form>
             </section>
             <?php if ($preview) : ?>
-                <?php $previewParams = $preview['params'] ?? null; $previewRows = $preview['rows'] ?? $preview; ?>
-                <section class="osh-panel"><h2><?php echo esc_html__('پیش‌نمایش (', 'omniseller-hub'); ?><?php echo esc_html(count($previewRows)); ?> <?php echo esc_html__('محصول)', 'omniseller-hub'); ?></h2>
-                <?php if ($previewParams) : ?>
-                    <p class="osh-help"><?php echo esc_html__('این پیش‌نمایش با این تنظیمات ساخته شده:', 'omniseller-hub'); ?> <strong><?php echo esc_html(($previewParams['mode'] === 'percent' ? esc_html__('درصدی', 'omniseller-hub') : esc_html__('مبلغ ثابت', 'omniseller-hub')) . ' ' . $previewParams['amount'] . esc_html__(' · گردکردن ', 'omniseller-hub') . $previewParams['round'] . ' · ' . $previewParams['at']); ?></strong><?php echo esc_html__('. اگر مقدار فرم را تغییر دادی، دوباره پیش‌نمایش بگیر.', 'omniseller-hub'); ?></p>
-                <?php endif; ?>
-                <table class="osh-table"><thead><tr><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قیمت فعلی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قیمت جدید', 'omniseller-hub'); ?></th></tr></thead><tbody>
-                <?php foreach (array_slice($previewRows, 0, 25) as $row) : ?><tr><td><?php echo esc_html($row['name']); ?></td><td><?php echo wp_kses_post(wc_price($row['old'])); ?></td><td><?php echo wp_kses_post(wc_price($row['new'])); ?></td></tr><?php endforeach; ?>
-                </tbody></table></section>
+                <section class="osh-panel" data-osh-price-preview>
+                    <h2><?php echo esc_html__('۲. پیش‌نمایش (', 'omniseller-hub'); ?><?php echo esc_html(count($previewRows)); ?> <?php echo esc_html__('مورد)', 'omniseller-hub'); ?></h2>
+                    <?php if ($previewParams) : ?>
+                        <p class="osh-help"><?php echo esc_html__('این پیش‌نمایش با این تنظیمات ساخته شده:', 'omniseller-hub'); ?> <strong><?php echo esc_html(($modeLabels[$previewParams['mode']] ?? $previewParams['mode']) . ' ' . ($directionLabels[$previewParams['direction']] ?? '') . ' ' . abs((float) $previewParams['amount']) . esc_html__(' · گردکردن ', 'omniseller-hub') . $previewParams['round'] . ' · ' . $previewParams['at']); ?></strong><?php echo esc_html__('. اگر مقدار فرم را تغییر دادی، دوباره پیش‌نمایش بگیر.', 'omniseller-hub'); ?></p>
+                    <?php endif; ?>
+                    <?php if (!empty($preview['truncated'])) : ?><div class="osh-state is-warning"><span><?php echo esc_html__('تعداد محصولات بیشتر از سقف پیش‌نمایش است؛ فقط بخشی نمایش داده شد.', 'omniseller-hub'); ?></span></div><?php endif; ?>
+                    <p class="osh-help" data-osh-price-stale hidden><?php echo esc_html__('تنظیمات فرم تغییر کرده است؛ این پیش‌نمایش کهنه است. ابتدا دوباره پیش‌نمایش بگیر.', 'omniseller-hub'); ?></p>
+                    <form id="osh-price-apply" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <?php wp_nonce_field('osh_apply_pricing', 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_apply_pricing">
+                        <input type="hidden" name="phase" value="apply">
+                        <input type="hidden" name="preview_token" value="<?php echo esc_attr((string) ($preview['token'] ?? '')); ?>">
+                        <input type="hidden" name="selection_provided" value="1">
+                        <input type="hidden" name="mode" value="<?php echo esc_attr((string) ($previewParams['mode'] ?? 'percent')); ?>">
+                        <input type="hidden" name="direction" value="<?php echo esc_attr((string) ($previewParams['direction'] ?? 'increase')); ?>">
+                        <input type="hidden" name="amount" value="<?php echo esc_attr((string) ($previewParams['amount'] ?? '0')); ?>">
+                        <input type="hidden" name="round" value="<?php echo esc_attr((string) ($previewParams['round'] ?? '1000')); ?>">
+                        <input type="hidden" name="category" value="<?php echo esc_attr((string) ($previewParams['category'] ?? 0)); ?>">
+                        <input type="hidden" name="categories_provided" value="1">
+                        <?php foreach ((array) ($previewParams['categories'] ?? []) as $previewCategoryId) : ?><input type="hidden" name="categories[]" value="<?php echo esc_attr((string) $previewCategoryId); ?>"><?php endforeach; ?>
+                        <?php foreach ((array) ($previewParams['products'] ?? []) as $previewProductId) : ?><input type="hidden" name="products[]" value="<?php echo esc_attr((string) $previewProductId); ?>"><?php endforeach; ?>
+                    </form>
+                    <div class="osh-inline">
+                        <label class="osh-check"><input type="checkbox" data-osh-preview-select-all checked> <?php echo esc_html__('انتخاب همه موارد قابل اعمال', 'omniseller-hub'); ?></label>
+                        <span class="osh-help" data-osh-preview-count data-osh-label="<?php echo esc_attr__('%d مورد انتخاب شده', 'omniseller-hub'); ?>"><?php echo esc_html(sprintf(__('%d مورد انتخاب شده', 'omniseller-hub'), $previewEligible)); ?></span>
+                    </div>
+                    <table class="osh-table"><thead><tr><th><?php echo esc_html__('انتخاب', 'omniseller-hub'); ?></th><th><?php echo esc_html__('محصول / تنوع', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قیمت فعلی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قیمت پیشنهادی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تغییر', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th></tr></thead><tbody>
+                    <?php if (!$previewRows) : ?><tr class="osh-empty-row"><td colspan="6"><div class="osh-empty is-compact"><?php echo esc_html__('محصولی با این تنظیمات پیدا نشد.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
+                    <?php foreach ($previewRows as $row) : ?>
+                        <?php
+                        $rowKey = (string) ($row['key'] ?? ((int) ($row['id'] ?? 0) . ':' . (int) ($row['variation_id'] ?? 0)));
+                        $rowSkip = (string) ($row['skip'] ?? '');
+                        $rowOld = (float) ($row['old'] ?? 0);
+                        $rowNew = (float) ($row['new'] ?? 0);
+                        $rowDiff = $rowNew - $rowOld;
+                        $rowDelta = array_key_exists('delta', $row) ? (float) $row['delta'] : OSH_Pricing::deltaPercent($rowOld, $rowNew);
+                        $rowChanged = array_key_exists('changed', $row) ? (bool) $row['changed'] : abs($rowDiff) >= 0.009;
+                        ?>
+                        <tr<?php echo $rowSkip !== '' ? ' class="osh-row-skipped"' : ''; ?>>
+                            <td><input type="checkbox" name="keys[]" value="<?php echo esc_attr($rowKey); ?>" form="osh-price-apply" data-osh-preview-key <?php checked($rowSkip === ''); ?> <?php disabled($rowSkip !== ''); ?> aria-label="<?php echo esc_attr(sprintf(__('انتخاب %s', 'omniseller-hub'), (string) ($row['name'] ?? $rowKey))); ?>"></td>
+                            <td><?php echo esc_html((string) ($row['name'] ?? '')); ?><?php if (!empty($row['variation_id'])) : ?> <small class="muted">#<?php echo esc_html((int) $row['variation_id']); ?></small><?php endif; ?></td>
+                            <td><?php echo wp_kses_post(wc_price($rowOld)); ?></td>
+                            <td><?php echo wp_kses_post(wc_price($rowNew)); ?></td>
+                            <td><?php echo esc_html(($rowDiff >= 0 ? '+' : '−') . number_format_i18n(abs($rowDiff)) . ' (' . (($rowDelta >= 0 ? '+' : '') . $rowDelta) . esc_html__('٪', 'omniseller-hub') . ')'); ?></td>
+                            <td><?php if ($rowSkip !== '') : ?><span class="osh-pill warn"><?php echo esc_html($rowSkip); ?></span><?php elseif ($rowChanged) : ?><span class="osh-pill ok"><?php echo esc_html__('قابل اعمال', 'omniseller-hub'); ?></span><?php else : ?><span class="osh-pill muted"><?php echo esc_html__('بدون تغییر', 'omniseller-hub'); ?></span><?php endif; ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody></table>
+                    <div class="osh-inline">
+                        <button class="button button-primary" type="submit" form="osh-price-apply" data-osh-price-apply data-osh-confirm="<?php echo esc_attr__('فقط موارد انتخاب‌شده اعمال شوند؟', 'omniseller-hub'); ?>"><?php echo esc_html__('۳. اعمال موارد انتخاب‌شده', 'omniseller-hub'); ?></button>
+                    </div>
+                </section>
             <?php endif; ?>
             <?php if (get_option('osh_last_batch_id')) : ?>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
@@ -77,7 +144,7 @@ final class OSH_Admin_Products
                     $workspaceOps = OSH_Operations::forProduct($workspaceId, 8);
                     $workspacePrefixes = array_merge([$workspaceId . ':0'], array_map(static fn ($vid) => $workspaceId . ':' . (int) $vid, $workspaceVariations));
                     $workspaceCampaigns = [];
-                    foreach ($wpdb->get_results("SELECT * FROM " . OSH_Plugin::table('campaigns') . " WHERE status = 'running'") as $runningCampaign) {
+                    foreach ($wpdb->get_results("SELECT * FROM " . OSH_Plugin::table('campaigns') . " WHERE status IN ('ACTIVE','running')") as $runningCampaign) {
                         if (array_intersect(array_keys(OSH_Campaigns::targetKeys($runningCampaign)), $workspacePrefixes)) {
                             $workspaceCampaigns[] = $runningCampaign;
                         }
@@ -95,7 +162,7 @@ final class OSH_Admin_Products
                     <section class="osh-panel">
                         <div class="osh-page-head">
                             <div><h2><?php echo esc_html__('جزئیات محصول:', 'omniseller-hub'); ?> <?php echo esc_html($workspaceProduct->get_name()); ?></h2><p class="osh-sub">#<?php echo esc_html($workspaceId); ?><?php echo $workspaceProduct->get_sku() ? ' · ' . esc_html($workspaceProduct->get_sku()) : ''; ?></p></div>
-                            <div class="osh-inline"><a class="button" href="<?php echo esc_url(get_edit_post_link($workspaceId)); ?>"><?php echo esc_html__('ویرایش در ووکامرس', 'omniseller-hub'); ?></a><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-pricing')); ?>"><?php echo esc_html__('بستن', 'omniseller-hub'); ?></a></div>
+                            <div class="osh-inline"><a class="button" href="<?php echo esc_url((string) get_edit_post_link($workspaceId)); ?>"><?php echo esc_html__('ویرایش در ووکامرس', 'omniseller-hub'); ?></a><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=osh-pricing')); ?>"><?php echo esc_html__('بستن', 'omniseller-hub'); ?></a></div>
                         </div>
                         <div class="osh-grid two">
                             <div>
@@ -199,15 +266,15 @@ final class OSH_Admin_Products
                     <?php if (!$catalog->products) : ?><tr class="osh-empty-row"><td colspan="9"><div class="osh-empty is-compact"><?php echo esc_html__('محصولی با این فیلتر پیدا نشد.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
                     <?php foreach ($catalog->products as $catalogProduct) : $catalogCats = $catalogCategoryNames[$catalogProduct->get_id()] ?? []; ?>
                         <tr>
-                            <td><input type="checkbox" name="products[]" value="<?php echo esc_attr($catalogProduct->get_id()); ?>" form="osh-bulk-price" aria-label="<?php echo esc_attr(esc_html__('انتخاب ', 'omniseller-hub') . $catalogProduct->get_name()); ?>"></td>
-                            <td><a href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html($catalogProduct->get_name()); ?></a><small class="muted">#<?php echo esc_html($catalogProduct->get_id()); ?><?php echo $catalogProduct->is_type('variable') ? ' · ' . esc_html((int) ($catalogVariationCounts[$catalogProduct->get_id()] ?? 0)) . esc_html__(' تنوع', 'omniseller-hub') : ''; ?></small></td>
+                            <td><input type="checkbox" name="products[]" value="<?php echo esc_attr($catalogProduct->get_id()); ?>" form="osh-bulk-price" <?php checked(in_array((int) $catalogProduct->get_id(), $previewProducts, true)); ?> aria-label="<?php echo esc_attr(esc_html__('انتخاب ', 'omniseller-hub') . $catalogProduct->get_name()); ?>"></td>
+                            <td><a href="<?php echo esc_url((string) get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html($catalogProduct->get_name()); ?></a><small class="muted">#<?php echo esc_html($catalogProduct->get_id()); ?><?php echo $catalogProduct->is_type('variable') ? ' · ' . esc_html((int) ($catalogVariationCounts[$catalogProduct->get_id()] ?? 0)) . esc_html__(' تنوع', 'omniseller-hub') : ''; ?></small></td>
                             <td><?php echo esc_html($catalogProduct->get_sku() ?: '—'); ?></td>
                             <td><?php echo esc_html($catalogCats ? implode(esc_html__('، ', 'omniseller-hub'), array_slice($catalogCats, 0, 3)) : '—'); ?></td>
                             <td><?php echo wp_kses_post($catalogProduct->get_price_html()); ?></td>
                             <td><?php echo esc_html($catalogProduct->managing_stock() ? ($catalogProduct->get_stock_quantity() ?? '—') : (['instock' => esc_html__('موجود', 'omniseller-hub'), 'outofstock' => esc_html__('ناموجود', 'omniseller-hub'), 'onbackorder' => esc_html__('پیش‌سفارش', 'omniseller-hub')][$catalogProduct->get_stock_status()] ?? $catalogProduct->get_stock_status())); ?></td>
                             <td><?php echo esc_html($catalogChannelCounts[$catalogProduct->get_id()] ?? 0); ?></td>
                             <td><span class="osh-pill <?php echo $catalogProduct->get_status() === 'publish' ? 'ok' : 'muted'; ?>"><?php echo esc_html(['publish' => esc_html__('منتشرشده', 'omniseller-hub'), 'draft' => esc_html__('پیش‌نویس', 'omniseller-hub'), 'pending' => esc_html__('در انتظار', 'omniseller-hub'), 'private' => esc_html__('خصوصی', 'omniseller-hub')][$catalogProduct->get_status()] ?? $catalogProduct->get_status()); ?></span></td>
-                            <td><a class="button" href="<?php echo esc_url(get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html__('ویرایش', 'omniseller-hub'); ?></a> <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-pricing', 'product_id' => $catalogProduct->get_id()], admin_url('admin.php'))); ?>"><?php echo esc_html__('جزئیات', 'omniseller-hub'); ?></a></td>
+                            <td><a class="button" href="<?php echo esc_url((string) get_edit_post_link($catalogProduct->get_id())); ?>"><?php echo esc_html__('ویرایش', 'omniseller-hub'); ?></a> <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-pricing', 'product_id' => $catalogProduct->get_id()], admin_url('admin.php'))); ?>"><?php echo esc_html__('جزئیات', 'omniseller-hub'); ?></a></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -652,87 +719,260 @@ final class OSH_Admin_Products
         if ($amountValue === null) {
             OSH_Plugin::redirect('osh-pricing', __('مقدار تغییر قیمت نامعتبر است.', 'omniseller-hub'), 'error');
         }
-        $amount = $mode === 'percent' ? max(-95, min(500, $amountValue)) : max(-1.0e12, min(1.0e12, $amountValue));
+        $directionRaw = OSH_Plugin::postKey('direction', '');
+        $direction = in_array($directionRaw, ['increase', 'decrease'], true)
+            ? $directionRaw
+            : ($mode === 'set' ? 'increase' : ($amountValue < 0 ? 'decrease' : 'increase'));
+        // Direction is explicit in the UI; a legacy signed amount without a
+        // direction keeps its old meaning. Direct "set" always targets a price.
+        $amount = ($mode === 'set' || $direction === 'increase') ? abs($amountValue) : -abs($amountValue);
+        $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
         $round = max(1, min(1_000_000, OSH_Plugin::postInt('round', 1000)));
-        $category = OSH_Plugin::postInt('category', 0);
-        $selected = array_values(array_unique(OSH_Plugin::postIdList('products')));
-        if ($selected) {
-            // Selected products win over the category so the single form stays predictable.
-            $category = 0;
+
+        $categoriesProvided = OSH_Plugin::postInput('categories_provided', '') === '1' || array_key_exists('categories', $_POST);
+        $postedCategoryIds = OSH_Plugin::postIdList('categories');
+        if (!$postedCategoryIds && !$categoriesProvided) {
+            $legacyCategory = OSH_Plugin::postInt('category', 0);
+            if ($legacyCategory !== 0) {
+                $postedCategoryIds = [$legacyCategory];
+            }
         }
-        $categoryCheck = self::validatePriceCategory($category);
+        $selected = array_values(array_unique(array_map('intval', OSH_Plugin::postIdList('products'))));
+        sort($selected);
+        if ($selected) {
+            // Selected catalog products win over category selection, matching the UI.
+            $postedCategoryIds = [];
+        }
+        $categoryCheck = OSH_Plugin::validatePriceCategory($postedCategoryIds);
         if (!$categoryCheck['ok']) {
             OSH_Plugin::redirect('osh-pricing', $categoryCheck['error'], 'error');
         }
+        $categoryIds = array_values(array_map('intval', $categoryCheck['ids']));
+        sort($categoryIds);
+        $category = $categoryIds[0] ?? 0;
         $phase = OSH_Plugin::postInput('phase', 'preview') === 'apply' ? 'apply' : 'preview';
-        $options = ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'productIds' => $selected];
-        $signature = md5((string) wp_json_encode(['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'products' => $selected]));
+        $options = [
+            'mode' => $mode,
+            'direction' => $direction,
+            'amount' => $amount,
+            'round' => $round,
+            'category' => $category,
+            'categories' => $categoryIds,
+            'productIds' => $selected,
+        ];
+        $signaturePayload = ['mode' => $mode, 'direction' => $direction, 'amount' => $amount, 'round' => $round, 'categories' => $categoryIds, 'products' => $selected];
+        $signature = md5((string) wp_json_encode($signaturePayload));
 
         if ($phase === 'preview') {
             $result = self::applyPriceBatch($options + ['dryRun' => true]);
             if (!empty($result['error'])) {
                 OSH_Plugin::redirect('osh-pricing', $result['error'], 'error');
             }
+            $token = wp_generate_password(32, false, false);
             set_transient('osh_price_preview_' . get_current_user_id(), [
-                'params' => ['mode' => $mode, 'amount' => $amount, 'round' => $round, 'category' => $category, 'selected' => count($selected), 'at' => current_time('mysql')],
+                'params' => [
+                    'mode' => $mode,
+                    'direction' => $direction,
+                    'amount' => $amount,
+                    'round' => $round,
+                    'category' => $category,
+                    'categories' => $categoryIds,
+                    'products' => $selected,
+                    'selected' => count($selected),
+                    'at' => current_time('mysql')
+                ],
                 'signature' => $signature,
-                'rows' => $result['rows']
+                'token' => $token,
+                'rows' => $result['rows'],
+                'truncated' => !empty($result['truncated'])
             ], 10 * MINUTE_IN_SECONDS);
-            OSH_Plugin::redirect('osh-pricing', sprintf(__('پیش‌نمایش %d مورد آماده است.', 'omniseller-hub'), count($result['rows'])));
+            OSH_Plugin::redirect('osh-pricing', sprintf(__('پیش‌نمایش %d مورد آماده است؛ موارد دلخواه را انتخاب و اعمال کن.', 'omniseller-hub'), count($result['rows'])));
         }
 
-        $preview = get_transient('osh_price_preview_' . get_current_user_id());
-        if (!is_array($preview) || ($preview['signature'] ?? '') !== $signature) {
-            OSH_Plugin::redirect('osh-pricing', __('اول پیش‌نمایش همین تنظیمات را بگیر و بعد اعمال کن.', 'omniseller-hub'), 'error');
+        $lock = OSH_DB::acquireLock('price_apply_' . get_current_user_id(), 5);
+        if ($lock === '') {
+            OSH_Plugin::redirect('osh-pricing', __('عملیات اعمال قیمت هم‌اکنون در حال انجام است؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub'), 'error');
         }
-
-        $result = self::applyPriceBatch($options + ['dryRun' => false]);
-        if (empty($result['batchId'])) {
-            OSH_Plugin::redirect('osh-pricing', $result['error'] ?? __('موردی برای اعمال نبود.', 'omniseller-hub'), 'error');
+        try {
+            $preview = get_transient('osh_price_preview_' . get_current_user_id());
+            if (!is_array($preview) || ($preview['signature'] ?? '') !== $signature) {
+                OSH_Plugin::redirect('osh-pricing', __('اول پیش‌نمایش همین تنظیمات را بگیر و بعد اعمال کن.', 'omniseller-hub'), 'error');
+            }
+            $postedToken = OSH_Plugin::postInput('preview_token', '');
+            $previewToken = (string) ($preview['token'] ?? '');
+            // The token is bound to the preview form; legacy callers that do not
+            // send it still need the signature + freshness checks below.
+            if ($postedToken !== '' && ($previewToken === '' || !hash_equals($previewToken, $postedToken))) {
+                OSH_Plugin::redirect('osh-pricing', __('نشانه پیش‌نمایش معتبر نیست؛ دوباره پیش‌نمایش بگیر.', 'omniseller-hub'), 'error');
+            }
+            $previewRows = is_array($preview['rows'] ?? null) ? $preview['rows'] : [];
+            $rowsByKey = [];
+            foreach ($previewRows as $previewRow) {
+                $previewKey = (string) ($previewRow['key'] ?? ((int) ($previewRow['id'] ?? 0) . ':' . (int) ($previewRow['variation_id'] ?? 0)));
+                $rowsByKey[$previewKey] = $previewRow;
+            }
+            $selectionProvided = array_key_exists('keys', $_POST) || OSH_Plugin::postInput('selection_provided', '') === '1';
+            if ($selectionProvided) {
+                $selectedKeys = [];
+                foreach (OSH_Plugin::postArray('keys') as $rawKey) {
+                    if (!is_scalar($rawKey)) {
+                        OSH_Plugin::redirect('osh-pricing', __('انتخاب ارسالی نامعتبر است؛ دوباره پیش‌نمایش بگیر.', 'omniseller-hub'), 'error');
+                    }
+                    $keyText = trim((string) $rawKey);
+                    if (!preg_match('/^\d+:\d+$/D', $keyText) || !isset($rowsByKey[$keyText])) {
+                        delete_transient('osh_price_preview_' . get_current_user_id());
+                        OSH_Plugin::redirect('osh-pricing', __('این پیش‌نمایش با انتخاب فعلی هم‌خوان نیست؛ دوباره پیش‌نمایش بگیر.', 'omniseller-hub'), 'error');
+                    }
+                    if ((string) ($rowsByKey[$keyText]['skip'] ?? '') !== '') {
+                        OSH_Plugin::redirect('osh-pricing', sprintf(__('مورد «%s» قابل اعمال نیست: %s', 'omniseller-hub'), (string) ($rowsByKey[$keyText]['name'] ?? $keyText), (string) $rowsByKey[$keyText]['skip']), 'error');
+                    }
+                    $selectedKeys[$keyText] = true;
+                }
+                $selectedKeys = array_keys($selectedKeys);
+                if (!$selectedKeys) {
+                    OSH_Plugin::redirect('osh-pricing', __('هیچ موردی برای اعمال انتخاب نشده است.', 'omniseller-hub'), 'error');
+                }
+            } else {
+                // Backwards-compatible handler contract: without a posted
+                // selection apply every eligible row of the previewed plan.
+                $selectedKeys = [];
+                foreach ($previewRows as $previewRow) {
+                    $previewKey = (string) ($previewRow['key'] ?? ((int) ($previewRow['id'] ?? 0) . ':' . (int) ($previewRow['variation_id'] ?? 0)));
+                    if ((string) ($previewRow['skip'] ?? '') === '' && (!array_key_exists('changed', $previewRow) || $previewRow['changed'])) {
+                        $selectedKeys[] = $previewKey;
+                    }
+                }
+            }
+            if (!$selectedKeys) {
+                OSH_Plugin::redirect('osh-pricing', __('مورد قابل اعمالی در این پیش‌نمایش نیست.', 'omniseller-hub'), 'error');
+            }
+            $expected = [];
+            foreach ($selectedKeys as $selectedKey) {
+                $row = $rowsByKey[$selectedKey];
+                $expected[$selectedKey] = [
+                    'old' => (float) ($row['old'] ?? 0),
+                    'sale' => (string) ($row['old_sale'] ?? '')
+                ];
+            }
+            // Consume the preview before queueing so a double submit or reload
+            // cannot apply the same previewed price change twice.
+            delete_transient('osh_price_preview_' . get_current_user_id());
+            $result = self::applyPriceBatch($options + [
+                'dryRun' => false,
+                'selectedKeys' => $selectedKeys,
+                'expected' => $expected
+            ]);
+            if (empty($result['batchId'])) {
+                $error = (string) ($result['error'] ?? __('موردی برای اعمال نبود.', 'omniseller-hub'));
+                OSH_Plugin::redirect('osh-pricing', $error, 'error');
+            }
+            update_option('osh_last_batch_id', $result['batchId'], false);
+            $selectedCount = count($selectedKeys);
+            $skippedSelected = max(0, $selectedCount - (int) $result['queued']);
+            OSH_Plugin::audit('pricing_applied', 'product_batch', 0, [
+                'batch' => $result['batchId'],
+                'mode' => $mode,
+                'direction' => $direction,
+                'amount' => $amount,
+                'round' => $round,
+                'category' => $category,
+                'categories' => $categoryIds,
+                'selected' => $selectedCount,
+                'queued' => $result['queued'],
+                'skipped' => $skippedSelected
+            ]);
+            OSH_Plugin::redirect('osh-pricing', sprintf(__('%1$d مورد در صف اعمال قرار گرفت؛ %2$d مورد انتخاب‌شده رد یا بدون تغییر ماند (دسته %3$s).', 'omniseller-hub'), $result['queued'], $skippedSelected, $result['batchId']));
+        } finally {
+            OSH_DB::releaseLock($lock);
         }
-        update_option('osh_last_batch_id', $result['batchId'], false);
-        delete_transient('osh_price_preview_' . get_current_user_id());
-        OSH_Plugin::audit('pricing_applied', 'product_batch', 0, [
-            'batch' => $result['batchId'],
-            'mode' => $mode,
-            'amount' => $amount,
-            'round' => $round,
-            'category' => $category,
-            'count' => $result['queued']
-        ]);
-        OSH_Plugin::redirect('osh-pricing', sprintf(__('%d مورد در صف اعمال قرار گرفت (دسته %s).', 'omniseller-hub'), $result['queued'], $result['batchId']));
     }
 
     /**
      * Computes a price batch for simple products and every variation, and in
-     * apply mode queues it as a durable batch (atomic items, retries, undo).
+     * apply mode queues only the selected eligible rows as a durable batch.
+     * Options: mode, direction, amount, round, category/categories, productIds,
+     * productId, min/max, dryRun, selectedKeys and expected snapshots.
      *
-     * @return array{batchId: string, rows: array, applied: bool, queued: int, error?: string}
+     * @return array{batchId: string, rows: array, applied: bool, queued: int, error?: string, truncated?: bool, stale?: bool}
      */
     public static function applyPriceBatch(array $options): array
     {
-        $mode = in_array($options['mode'] ?? 'percent', ['percent', 'fixed', 'set'], true) ? $options['mode'] : 'percent';
+        $mode = in_array($options['mode'] ?? 'percent', ['percent', 'fixed', 'set'], true) ? (string) $options['mode'] : 'percent';
         $amountValue = self::parseFiniteNumber($options['amount'] ?? 0);
         if ($amountValue === null) {
             return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => __('مقدار تغییر قیمت نامعتبر است.', 'omniseller-hub')];
         }
-        $amount = $mode === 'percent' ? max(-95, min(500, $amountValue)) : max(-1.0e12, min(1.0e12, $amountValue));
+        $direction = (string) ($options['direction'] ?? '');
+        if (in_array($direction, ['increase', 'decrease'], true)) {
+            $amount = ($mode === 'set' || $direction === 'increase') ? abs($amountValue) : -abs($amountValue);
+        } else {
+            $amount = $amountValue;
+        }
+        $amount = $mode === 'percent' ? max(-95, min(500, $amount)) : max(-1.0e12, min(1.0e12, $amount));
         $round = max(1, (int) ($options['round'] ?? 1000));
-        $category = (int) ($options['category'] ?? 0);
+        if (array_key_exists('categories', $options) && is_array($options['categories'])) {
+            $categoryInput = $options['categories'];
+        } else {
+            $categoryInput = (int) ($options['category'] ?? 0);
+        }
         $productId = (int) ($options['productId'] ?? 0);
         $productIds = array_values(array_filter(array_map('intval', (array) ($options['productIds'] ?? []))));
         $min = max(0, (float) ($options['min'] ?? 0));
         $max = isset($options['max']) ? (float) $options['max'] : null;
         $dryRun = !empty($options['dryRun']);
-        $categoryCheck = self::validatePriceCategory($category);
+        $categoryCheck = self::validatePriceCategory($categoryInput);
         if (!$categoryCheck['ok']) {
             return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => $categoryCheck['error']];
+        }
+        $selectedKeysProvided = array_key_exists('selectedKeys', $options) && is_array($options['selectedKeys']);
+        $selectedKeys = [];
+        if ($selectedKeysProvided) {
+            foreach ($options['selectedKeys'] as $rawKey) {
+                $keyText = is_scalar($rawKey) ? trim((string) $rawKey) : '';
+                if (preg_match('/^\d+:\d+$/D', $keyText)) {
+                    $selectedKeys[$keyText] = true;
+                }
+            }
+            if (!$selectedKeys) {
+                return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => __('هیچ مورد معتبری برای اعمال انتخاب نشده است.', 'omniseller-hub')];
+            }
+        }
+        $expected = [];
+        if (!$dryRun && isset($options['expected']) && is_array($options['expected'])) {
+            foreach ($options['expected'] as $keyText => $snapshot) {
+                if (preg_match('/^(\d+):(\d+)$/D', (string) $keyText, $keyMatch) && is_array($snapshot)) {
+                    $expected[(string) $keyText] = [
+                        'old' => (float) ($snapshot['old'] ?? 0),
+                        'sale' => (string) ($snapshot['sale'] ?? '')
+                    ];
+                }
+            }
+        }
+        if ($expected) {
+            // Reject a stale preview before creating a batch or mutating anything.
+            foreach ($expected as $keyText => $snapshot) {
+                [$expectedProductId, $expectedVariationId] = array_map('intval', explode(':', $keyText));
+                $itemId = $expectedVariationId ?: $expectedProductId;
+                wp_cache_delete($itemId, 'post_meta');
+                $freshItem = wc_get_product($itemId);
+                if (!$freshItem || abs((float) $freshItem->get_regular_price() - (float) $snapshot['old']) > 0.009) {
+                    return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'stale' => true, 'error' => sprintf(__('قیمت محصول «%s» بعد از پیش‌نمایش تغییر کرده است؛ پیش‌نمایش کهنه است. دوباره پیش‌نمایش بگیر.', 'omniseller-hub'), $freshItem ? $freshItem->get_name() : $keyText)];
+                }
+                $freshSale = $freshItem->get_sale_price();
+                $freshSaleText = $freshSale !== null ? (string) $freshSale : '';
+                $snapshotSaleText = (string) $snapshot['sale'];
+                $saleChanged = ($snapshotSaleText === '' && $freshSaleText !== '')
+                    || ($snapshotSaleText !== '' && ($freshSaleText === '' || abs((float) $freshSaleText - (float) $snapshotSaleText) > 0.009));
+                if ($saleChanged) {
+                    return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'stale' => true, 'error' => sprintf(__('قیمت حراج محصول «%s» بعد از پیش‌نمایش تغییر کرده است؛ پیش‌نمایش کهنه است. دوباره پیش‌نمایش بگیر.', 'omniseller-hub'), $freshItem->get_name())];
+                }
+            }
         }
 
         // Stable ID ordering keeps preview pages and applied rows deterministic.
         $args = ['limit' => 100, 'page' => 1, 'return' => 'objects', 'status' => 'publish', 'paginate' => true, 'orderby' => 'ID', 'order' => 'ASC'];
-        if ($category) {
-            $args['category'] = [$categoryCheck['slug']];
+        if ($categoryCheck['slugs']) {
+            $args['category'] = $categoryCheck['slugs'];
         }
         if ($productIds) {
             $args['include'] = $productIds;
@@ -741,14 +981,12 @@ final class OSH_Admin_Products
         }
 
         $rows = [];
-        $batchId = $dryRun ? '' : OSH_Batches::begin('price');
-        if (!$dryRun && $batchId === '') {
-            return ['batchId' => '', 'rows' => [], 'applied' => false, 'queued' => 0, 'error' => __('ثبت عملیات گروهی ناموفق بود.', 'omniseller-hub')];
-        }
+        $batchId = '';
+        $batchError = '';
         $queued = 0;
         $page = 1;
         $maxPages = max(1, (int) apply_filters('osh_price_max_pages', 1000));
-        $previewLimit = max(1, (int) apply_filters('osh_price_preview_limit', 500));
+        $previewLimit = max(1, (int) apply_filters('osh_price_preview_limit', 5000));
         $truncated = false;
         do {
             $args['page'] = $page;
@@ -769,7 +1007,8 @@ final class OSH_Admin_Products
             foreach ($pageProducts as $product) {
                 $targets = [];
                 if ($product->is_type('variable')) {
-                    foreach ($children[$product->get_id()] ?? [] as $variationId) {
+                    $variationChildren = $children[$product->get_id()] ?? [];
+                    foreach ($variationChildren as $variationId) {
                         $variation = wc_get_product($variationId);
                         if ($variation) {
                             $targets[] = [$variation, $product->get_id(), (int) $variationId, $product->get_name() . ' / ' . $variation->get_name()];
@@ -780,24 +1019,31 @@ final class OSH_Admin_Products
                 }
 
                 foreach ($targets as [$item, $parentId, $variationId, $label]) {
+                    $rowKey = (int) $parentId . ':' . (int) $variationId;
+                    if ($selectedKeysProvided && !isset($selectedKeys[$rowKey])) {
+                        continue;
+                    }
                     $old = (float) $item->get_regular_price();
-                    if ($old <= 0) {
-                        continue;
-                    }
-                    $new = $mode === 'set'
-                        ? OSH_Pricing::target($amount, $round, $min, $max)
-                        : OSH_Pricing::compute($old, $mode, $amount, $round, $min, $max);
-                    if ($new <= 0) {
-                        continue;
-                    }
                     $sale = $item->get_sale_price();
+                    $oldSale = $sale !== null ? (string) $sale : '';
                     $skip = '';
-                    if ($sale !== '' && $sale !== null && (float) $sale > $new) {
-                        $skip = __('قیمت حراج بالاتر از قیمت جدید است', 'omniseller-hub');
+                    if ($old <= 0) {
+                        $new = 0.0;
+                        $skip = __('قیمت فعلی نامعتبر یا صفر است', 'omniseller-hub');
+                    } else {
+                        $new = $mode === 'set'
+                            ? OSH_Pricing::target($amount, $round, $min, $max)
+                            : OSH_Pricing::compute($old, $mode, $amount, $round, $min, $max);
+                        if ($new <= 0) {
+                            $skip = __('قیمت جدید نامعتبر یا صفر است', 'omniseller-hub');
+                        } elseif ($sale !== '' && $sale !== null && (float) $sale > $new) {
+                            $skip = __('قیمت حراج بالاتر از قیمت جدید است', 'omniseller-hub');
+                        }
                     }
+                    $changed = $skip === '' && abs($new - $old) >= 0.009;
                     if (count($rows) < $previewLimit) {
                         $delta = OSH_Pricing::deltaPercent($old, $new);
-                        $rows[] = ['id' => $parentId, 'variation_id' => $variationId, 'name' => $label, 'old' => $old, 'new' => $new, 'delta' => $delta, 'skip' => $skip];
+                        $rows[] = ['key' => $rowKey, 'id' => $parentId, 'variation_id' => $variationId, 'name' => $label, 'old' => $old, 'old_sale' => $oldSale, 'new' => $new, 'delta' => $delta, 'diff' => $new - $old, 'skip' => $skip, 'changed' => $changed];
                     } elseif (!$truncated) {
                         // One valid row beyond the preview cap is enough to prove
                         // truncation; a dry-run preview stops scanning the catalog here.
@@ -806,7 +1052,7 @@ final class OSH_Admin_Products
                             break 2;
                         }
                     }
-                    if ($dryRun || $skip !== '' || abs($new - $old) < 0.009) {
+                    if ($dryRun || !$changed) {
                         continue;
                     }
                     $pagePending[] = ['product_id' => $parentId, 'variation_id' => $variationId, 'new_price' => $new];
@@ -816,6 +1062,13 @@ final class OSH_Admin_Products
                 break;
             }
             if (!$dryRun && $pagePending) {
+                if ($batchId === '') {
+                    $batchId = OSH_Batches::begin('price');
+                    if ($batchId === '') {
+                        $batchError = __('ثبت عملیات گروهی ناموفق بود.', 'omniseller-hub');
+                        break;
+                    }
+                }
                 $queued += OSH_Batches::append($batchId, $pagePending);
             }
             $totalPages = (int) ($result->max_num_pages ?? 1);
@@ -825,6 +1078,12 @@ final class OSH_Admin_Products
         if ($dryRun) {
             return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'truncated' => $truncated];
         }
+        if ($batchError !== '') {
+            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'error' => $batchError];
+        }
+        if ($batchId === '') {
+            return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'error' => __('تغییری برای اعمال نبود.', 'omniseller-hub')];
+        }
         $batchId = OSH_Batches::finish($batchId);
         if ($batchId === '') {
             return ['batchId' => '', 'rows' => $rows, 'applied' => false, 'queued' => 0, 'error' => __('تغییری برای اعمال نبود.', 'omniseller-hub')];
@@ -832,20 +1091,39 @@ final class OSH_Admin_Products
         return ['batchId' => $batchId, 'rows' => $rows, 'applied' => false, 'queued' => $queued, 'truncated' => $truncated || $page > $maxPages];
     }
 
-    /** Validates a category filter: 0 means all; any non-zero ID must be a real product_cat term. */
-    public static function validatePriceCategory(int $category): array
+    /**
+     * Validates one category ID or a list of category IDs: 0 means all.
+     * Every supplied non-zero ID must be a real product_cat term.
+     *
+     * @param int|int[] $category
+     * @return array{ok: bool, slug: string, slugs: string[], ids: int[], error: string}
+     */
+    public static function validatePriceCategory($category): array
     {
-        if ($category === 0) {
-            return ['ok' => true, 'slug' => '', 'error' => ''];
+        $rawIds = is_array($category) ? $category : [$category];
+        $ids = [];
+        foreach ($rawIds as $rawId) {
+            if (!is_scalar($rawId) || (int) $rawId < 0) {
+                return ['ok' => false, 'slug' => '', 'slugs' => [], 'ids' => [], 'error' => __('دسته‌بندی انتخاب‌شده نامعتبر است.', 'omniseller-hub')];
+            }
+            $id = (int) $rawId;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
         }
-        if ($category < 0) {
-            return ['ok' => false, 'slug' => '', 'error' => __('دسته‌بندی انتخاب‌شده نامعتبر است.', 'omniseller-hub')];
+        $ids = array_values(array_unique($ids));
+        if (!$ids) {
+            return ['ok' => true, 'slug' => '', 'slugs' => [], 'ids' => [], 'error' => ''];
         }
-        $term = get_term($category, 'product_cat');
-        if (!$term || is_wp_error($term) || $term->taxonomy !== 'product_cat') {
-            return ['ok' => false, 'slug' => '', 'error' => __('دسته‌بندی انتخاب‌شده وجود ندارد یا از نوع دسته محصول نیست.', 'omniseller-hub')];
+        $slugs = [];
+        foreach ($ids as $id) {
+            $term = get_term($id, 'product_cat');
+            if (!$term || is_wp_error($term) || $term->taxonomy !== 'product_cat') {
+                return ['ok' => false, 'slug' => '', 'slugs' => [], 'ids' => [], 'error' => __('دسته‌بندی انتخاب‌شده وجود ندارد یا از نوع دسته محصول نیست.', 'omniseller-hub')];
+            }
+            $slugs[] = (string) $term->slug;
         }
-        return ['ok' => true, 'slug' => (string) $term->slug, 'error' => ''];
+        return ['ok' => true, 'slug' => $slugs[0], 'slugs' => $slugs, 'ids' => $ids, 'error' => ''];
     }
 
     /** Parses a scalar numeric input into a finite float, or returns null for invalid input. */
@@ -1212,7 +1490,7 @@ final class OSH_Admin_Products
                 SELECT h.product_id, h.variation_id, h.channel_key, h.rule_id, MAX(h.id) AS max_id
                 FROM {$history} h
                 INNER JOIN {$campaigns} c ON c.id = h.rule_id
-                WHERE h.status = 'applied' AND h.batch_id LIKE %s AND c.status = 'running'
+                WHERE h.status = 'applied' AND h.batch_id LIKE %s AND c.status IN ('ACTIVE','running')
                 GROUP BY h.product_id, h.variation_id, h.channel_key, h.rule_id
              ) latest ON latest.product_id = cp.product_id AND latest.variation_id = cp.variation_id AND latest.channel_key = cp.channel_key
              INNER JOIN {$history} h2 ON h2.id = latest.max_id

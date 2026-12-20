@@ -59,7 +59,7 @@ final class PricingValidationTest extends OshIntegrationTestCase
 
             $preview = $this->post([OSH_Plugin::class, 'applyPricing'], $base + ['phase' => 'preview']);
             $this->assertSame('osh-pricing', $preview['page']);
-            $this->assertSame('success', $preview['type']);
+            $this->assertSame('success', $preview['type'], (string) ($preview['notice'] ?? ''));
             $this->assertStringContainsString('پیش‌نمایش', $preview['notice']);
             $stored = get_transient('osh_price_preview_' . get_current_user_id());
             $this->assertIsArray($stored);
@@ -72,7 +72,7 @@ final class PricingValidationTest extends OshIntegrationTestCase
 
             $apply = $this->post([OSH_Plugin::class, 'applyPricing'], $base + ['phase' => 'apply']);
             $this->assertSame('osh-pricing', $apply['page']);
-            $this->assertSame('success', $apply['type']);
+            $this->assertSame('success', $apply['type'], (string) ($apply['notice'] ?? ''));
             $this->assertStringContainsString('صف اعمال', $apply['notice']);
 
             $batchId = (string) get_option('osh_last_batch_id', '');

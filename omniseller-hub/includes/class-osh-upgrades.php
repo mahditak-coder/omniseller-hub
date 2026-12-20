@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.13.0';
+    public const VERSION = '1.14.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue', '1.13.0' => 'queryPerformance'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue', '1.13.0' => 'queryPerformance', '1.14.0' => 'canonicalCampaignStatuses'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -365,6 +365,38 @@ final class OSH_Upgrades
                     throw new RuntimeException('performance index');
                 }
             }
+        }
+    }
+
+    /** v1.14.0: canonical uppercase campaign statuses and multi-category campaign selection. */
+    private static function canonicalCampaignStatuses(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $table = OSH_Plugin::table('campaigns');
+        // Normalize every legacy lowercase/unknown variant to a canonical lifecycle state.
+        foreach (OSH_Campaigns::LEGACY_STATUS_MAP as $legacy => $canonical) {
+            if ($wpdb->update($table, ['status' => $canonical], ['status' => $legacy], ['%s'], ['%s']) === false) {
+                throw new RuntimeException('campaign status migration');
+            }
+        }
+        foreach (OSH_Campaigns::STATUSES as $canonical) {
+            if ($wpdb->update($table, ['status' => $canonical], ['status' => strtolower($canonical)], ['%s'], ['%s']) === false) {
+                throw new RuntimeException('campaign status case migration');
+            }
+        }
+        $unknown = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE status NOT IN ('DRAFT','SCHEDULED','ACTIVE','COMPLETED','CANCELLED','FAILED')");
+        if ($unknown > 0) {
+            $wpdb->query("UPDATE {$table} SET status = 'FAILED' WHERE status NOT IN ('DRAFT','SCHEDULED','ACTIVE','COMPLETED','CANCELLED','FAILED')");
+        }
+        $columns = $wpdb->get_col("SHOW COLUMNS FROM {$table}", 0);
+        foreach (['status', 'category_id', 'category_ids'] as $column) {
+            if (!in_array($column, $columns, true)) {
+                throw new RuntimeException('campaign columns');
+            }
+        }
+        if ($wpdb->query("UPDATE {$table} SET category_ids = CAST(category_id AS CHAR) WHERE category_ids = '' AND category_id > 0") === false) {
+            throw new RuntimeException('campaign category backfill');
         }
     }
 

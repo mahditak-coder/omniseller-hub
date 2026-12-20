@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: OmniSeller Hub 1.16.0\n"
+"Project-Id-Version: OmniSeller Hub 1.16.1\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
 "POT-Creation-Date: 2026-12-20 00:00+0000\n"
 "PO-Revision-Date: 2026-12-20 00:00+0000\n"
@@ -520,11 +520,6 @@ msgstr "Active"
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:70
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
-msgid "مسدود (تداخل)"
-msgstr "Blocked (conflict)"
-
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:70
-#: omniseller-hub/includes/class-osh-admin-reports.php:44
 msgid "پایان‌یافته"
 msgstr "Ended"
 
@@ -607,14 +602,6 @@ msgstr "Next step"
 msgid "محصولات و کانال‌ها"
 msgstr "Products & Channels"
 
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:112
-msgid "دسته‌بندی (اختیاری)"
-msgstr "Category (optional)"
-
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:112
-msgid "بدون دسته"
-msgstr "No category"
-
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:114
 #: omniseller-hub/includes/class-osh-admin-channels.php:98
 #: omniseller-hub/includes/class-osh-admin-operations.php:312
@@ -658,14 +645,6 @@ msgstr "Previous step"
 msgid "زمان و گزینه‌های نمایش"
 msgstr "Time & Display Options"
 
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:125
-msgid "شروع"
-msgstr "Start"
-
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:126
-msgid "پایان"
-msgstr "End"
-
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:127
 msgid "نمایش برچسب کمپین"
 msgstr "Show campaign badge"
@@ -686,10 +665,6 @@ msgstr "Preview"
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:141
 msgid "پیش‌نمایش کمپین «"
 msgstr "Preview campaign “"
-
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:142
-msgid "فقط نمایش است؛ هیچ قیمتی تغییر نکرده. برای اعمال، از جدول پایین دکمه «اعمال» را بزن."
-msgstr "Preview only; no prices changed. To apply, click “Apply” in the table below."
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:143
 #: omniseller-hub/includes/class-osh-admin-products.php:270
@@ -761,10 +736,6 @@ msgstr "Previous price"
 #: omniseller-hub/includes/class-osh-admin-reports.php:410
 msgid "وضعیت"
 msgstr "Status"
-
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:145
-msgid "<span class=\"osh-pill ok\">قابل اعمال</span>"
-msgstr "<span class=\"osh-pill ok\">Can apply</span>"
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:159
 msgid "تاریخچه کمپین «"
@@ -1044,10 +1015,6 @@ msgstr "Campaign saved."
 #: omniseller-hub/includes/class-osh-campaigns.php:447
 msgid "کمپین پیدا نشد."
 msgstr "Campaign not found."
-
-#: omniseller-hub/includes/class-osh-admin-campaigns.php:439
-msgid "کمپین پایان‌یافته یا لغوشده دوباره اعمال نمی‌شود؛ ویرایش و ذخیره آن را به پیش‌نویس برمی‌گرداند."
-msgstr "An ended or cancelled campaign cannot be re-applied; editing and saving it returns it to draft."
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:445
 #: omniseller-hub/includes/class-osh-campaigns.php:642
@@ -1843,6 +1810,10 @@ msgstr "Pending or in progress"
 #: omniseller-hub/includes/class-osh-admin-operations.php:68
 msgid "ارسال نیازمند بررسی"
 msgstr "Delivery needs review"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php:77
+msgid "ناموفق (قابل تلاش مجدد)"
+msgstr "Failed (retryable)"
 
 #: omniseller-hub/includes/class-osh-admin-operations.php:68
 msgid "ناموفق یا نامشخص"
@@ -2688,10 +2659,6 @@ msgstr "Bulk pricing with preview and history"
 msgid "قیمت‌گذاری گروهی"
 msgstr "Bulk pricing"
 
-#: omniseller-hub/includes/class-osh-admin-products.php:30
-msgid "دسته‌بندی را انتخاب کن یا از جدول پایین چند محصول را تیک بزن. هیچ قیمتی تا گرفتن پیش‌نمایش و تأیید نهایی تغییر نمی‌کند."
-msgstr "Select a category or check products in the table below. No prices change until you preview and confirm."
-
 #: omniseller-hub/includes/class-osh-admin-products.php:36
 msgid "نوع تغییر"
 msgstr "Change type"
@@ -2710,30 +2677,6 @@ msgstr "Fixed amount (+/-)"
 msgid "تعیین مستقیم قیمت"
 msgstr "Set price directly"
 
-#: omniseller-hub/includes/class-osh-admin-products.php:42
-msgid "تغییر قیمت‌ها اعمال شود؟"
-msgstr "Apply price changes?"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:42
-msgid "اعمال تغییرات"
-msgstr "Apply changes"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:44
-msgid "پاک کردن انتخاب"
-msgstr "Clear selection"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:46
-msgid "اگر محصولی را تیک بزنی، فقط همان محصولات تغییر می‌کنند و انتخاب دسته نادیده گرفته می‌شود."
-msgstr "If you check products, only those products change and the category selection is ignored."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:51
-msgid "پیش‌نمایش ("
-msgstr "Preview ("
-
-#: omniseller-hub/includes/class-osh-admin-products.php:51
-msgid "محصول)"
-msgstr "products)"
-
 #: omniseller-hub/includes/class-osh-admin-products.php:53
 msgid "این پیش‌نمایش با این تنظیمات ساخته شده:"
 msgstr "This preview was generated with these settings:"
@@ -2749,10 +2692,6 @@ msgstr ". If you changed a form value, run the preview again."
 #: omniseller-hub/includes/class-osh-admin-products.php:55
 msgid "قیمت فعلی"
 msgstr "Current price"
-
-#: omniseller-hub/includes/class-osh-admin-products.php:55
-msgid "قیمت جدید"
-msgstr "New price"
 
 #: omniseller-hub/includes/class-osh-admin-products.php:63
 msgid "↩ بازگردانی آخرین تغییر قیمت"
@@ -3225,10 +3164,6 @@ msgstr "No movements recorded yet."
 msgid "مقدار تغییر قیمت نامعتبر است."
 msgstr "Price change value is invalid."
 
-#: omniseller-hub/includes/class-osh-admin-products.php:728
-msgid "پیش‌نمایش %d مورد آماده است."
-msgstr "%d items ready for preview."
-
 #: omniseller-hub/includes/class-osh-admin-products.php:733
 msgid "اول پیش‌نمایش همین تنظیمات را بگیر و بعد اعمال کن."
 msgstr "Preview these settings first, then apply."
@@ -3236,10 +3171,6 @@ msgstr "Preview these settings first, then apply."
 #: omniseller-hub/includes/class-osh-admin-products.php:738
 msgid "موردی برای اعمال نبود."
 msgstr "Nothing to apply."
-
-#: omniseller-hub/includes/class-osh-admin-products.php:750
-msgid "%d مورد در صف اعمال قرار گرفت (دسته %s)."
-msgstr "%d items queued for apply (batch %s)."
 
 #: omniseller-hub/includes/class-osh-admin-products.php:793
 msgid "ثبت عملیات گروهی ناموفق بود."
@@ -5160,3 +5091,255 @@ msgstr "8"
 #: omniseller-hub/includes/class-osh-utils.php:62
 msgid "۹"
 msgstr "9"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "دسته‌بندی‌ها (اختیاری؛ چندتایی)"
+msgstr "Categories (optional; multiple)"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "دسته‌بندی‌های کمپین"
+msgstr "Campaign categories"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "اگر محصول خاصی انتخاب نشود، همه محصولات دسته‌های انتخاب‌شده مشمول می‌شوند؛ اگر هیچ دسته‌ای انتخاب نشود، همه محصولات."
+msgstr "If no specific products are selected, all products in the selected categories are included; if no category is selected, all products."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "تاریخ‌ها بر پایه تقویم شمسی و منطقه زمانی سایت ثبت و نمایش داده می‌شوند (ارقام فارسی هم پذیرفته می‌شود)."
+msgstr "Dates are stored and shown using the Jalali calendar and the site timezone (Persian digits are also accepted)."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "تاریخ شروع (شمسی)"
+msgstr "Start date (Jalali)"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "ساعت شروع"
+msgstr "Start hour"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "دقیقه شروع"
+msgstr "Start minute"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "تاریخ پایان (شمسی)"
+msgstr "End date (Jalali)"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "ساعت پایان"
+msgstr "End hour"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "دقیقه پایان"
+msgstr "End minute"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "فقط نمایش است؛ هیچ قیمتی تغییر نکرده. برای اعمال، دکمه «اعمال همین کمپین» را بزن."
+msgstr "Preview only; no prices have changed. Press \"Apply this campaign\" to apply it."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "اعمال همین کمپین"
+msgstr "Apply this campaign"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "موردی برای پیش‌نمایش نبود."
+msgstr "Nothing to preview."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "قابل اعمال"
+msgstr "Applicable"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "تاریخ شمسی نامعتبر است."
+msgstr "Invalid Jalali date."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "ساعت و دقیقه کمپین نامعتبر است."
+msgstr "Invalid campaign hour or minute."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "تاریخ یا ساعت شمسی واردشده در منطقه زمانی سایت معتبر نیست (مثلاً ساعت ناموجود در تغییر ساعت)."
+msgstr "The entered Jalali date or time is not valid in the site timezone (for example, a time skipped by DST)."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "وضعیت فعلی کمپین اجازه ذخیره دوباره را نمی‌دهد."
+msgstr "The current campaign status does not allow saving again."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "کمپین پایان‌یافته یا لغوشده دوباره اعمال نمی‌شود؛ ویرایش و ذخیره آن را دوباره زمان‌بندی می‌کند."
+msgstr "A completed or cancelled campaign cannot be applied again; editing and saving it reschedules it."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "قیمت مستقیم"
+msgstr "Direct price"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "افزایش"
+msgstr "Increase"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "کاهش"
+msgstr "Decrease"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "دسته‌بندی‌ها را انتخاب کن یا از جدول پایین چند محصول را تیک بزن. هیچ قیمتی تا گرفتن پیش‌نمایش و تأیید نهایی موارد انتخاب‌شده تغییر نمی‌کند."
+msgstr "Select categories or tick products in the table below. No price changes until you preview and confirm the selected items."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "۱. محصولات و نوع تغییر"
+msgstr "1. Products and change type"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "دسته‌بندی‌ها (چندتایی؛ بدون انتخاب یعنی همه محصولات)"
+msgstr "Categories (multiple; none selected means all products)"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "دسته‌بندی‌های قیمت‌گذاری"
+msgstr "Pricing categories"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "جهت تغییر"
+msgstr "Change direction"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "گرفتن پیش‌نمایش"
+msgstr "Get preview"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "پاک کردن انتخاب محصولات"
+msgstr "Clear product selection"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "اگر محصولی را از کاتالوگ تیک بزنی، فقط همان محصولات تغییر می‌کنند و انتخاب دسته نادیده گرفته می‌شود."
+msgstr "If you tick products in the catalog, only those products change and category selection is ignored."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "۲. پیش‌نمایش ("
+msgstr "2. Preview ("
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "مورد)"
+msgstr "items)"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "تعداد محصولات بیشتر از سقف پیش‌نمایش است؛ فقط بخشی نمایش داده شد."
+msgstr "The number of products exceeds the preview limit; only part was shown."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "تنظیمات فرم تغییر کرده است؛ این پیش‌نمایش کهنه است. ابتدا دوباره پیش‌نمایش بگیر."
+msgstr "Form settings changed; this preview is stale. Get a new preview first."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "انتخاب همه موارد قابل اعمال"
+msgstr "Select all applicable items"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "انتخاب"
+msgstr "Select"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "محصول / تنوع"
+msgstr "Product / variation"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "قیمت پیشنهادی"
+msgstr "Proposed price"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "محصولی با این تنظیمات پیدا نشد."
+msgstr "No product found with these settings."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "انتخاب %s"
+msgstr "Select %s"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "بدون تغییر"
+msgstr "No change"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "فقط موارد انتخاب‌شده اعمال شوند؟"
+msgstr "Apply only the selected items?"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "۳. اعمال موارد انتخاب‌شده"
+msgstr "3. Apply selected items"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "پیش‌نمایش %d مورد آماده است؛ موارد دلخواه را انتخاب و اعمال کن."
+msgstr "Preview for %d items is ready; select and apply the ones you want."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "عملیات اعمال قیمت هم‌اکنون در حال انجام است؛ کمی بعد دوباره تلاش کن."
+msgstr "A price apply operation is already running; try again shortly."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "نشانه پیش‌نمایش معتبر نیست؛ دوباره پیش‌نمایش بگیر."
+msgstr "The preview token is invalid; get a new preview."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "انتخاب ارسالی نامعتبر است؛ دوباره پیش‌نمایش بگیر."
+msgstr "The submitted selection is invalid; get a new preview."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "این پیش‌نمایش با انتخاب فعلی هم‌خوان نیست؛ دوباره پیش‌نمایش بگیر."
+msgstr "This preview does not match the current selection; get a new preview."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "مورد «%s» قابل اعمال نیست: %s"
+msgstr "Item \"%s\" cannot be applied: %s"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "هیچ موردی برای اعمال انتخاب نشده است."
+msgstr "No item was selected to apply."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "مورد قابل اعمالی در این پیش‌نمایش نیست."
+msgstr "There is no applicable item in this preview."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "%1$d مورد در صف اعمال قرار گرفت؛ %2$d مورد انتخاب‌شده رد یا بدون تغییر ماند (دسته %3$s)."
+msgstr "%1$d items queued for apply; %2$d selected items were rejected or unchanged (batch %3$s)."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "هیچ مورد معتبری برای اعمال انتخاب نشده است."
+msgstr "No valid item was selected to apply."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "قیمت محصول «%s» بعد از پیش‌نمایش تغییر کرده است؛ پیش‌نمایش کهنه است. دوباره پیش‌نمایش بگیر."
+msgstr "The price of product \"%s\" changed after the preview; the preview is stale. Get a new preview."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "قیمت حراج محصول «%s» بعد از پیش‌نمایش تغییر کرده است؛ پیش‌نمایش کهنه است. دوباره پیش‌نمایش بگیر."
+msgstr "The sale price of product \"%s\" changed after the preview; the preview is stale. Get a new preview."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "قیمت فعلی نامعتبر یا صفر است"
+msgstr "Current price is invalid or zero"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "قیمت جدید نامعتبر یا صفر است"
+msgstr "New price is invalid or zero"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "ناموفق (تداخل/خطا)"
+msgstr "Failed (conflict/error)"
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "وضعیت کمپین اجازه پایان خودکار ندارد."
+msgstr "The campaign status does not allow automatic completion."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "ثبت وضعیت پایان کمپین ناموفق بود."
+msgstr "Failed to record the campaign completion status."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "ثبت وضعیت فعال کمپین ناموفق بود."
+msgstr "Failed to record the campaign active status."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "وضعیت کمپین اجازه این تغییر را نمی‌دهد."
+msgstr "The campaign status does not allow this change."
+
+#: omniseller-hub/includes/class-osh-admin-campaigns.php
+msgid "پیش‌نمایش کمپین کهنه یا نامعتبر است؛ دوباره پیش‌نمایش بگیر."
+msgstr "The campaign preview is stale or invalid; run the preview again."

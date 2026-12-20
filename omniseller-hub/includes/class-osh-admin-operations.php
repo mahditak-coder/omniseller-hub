@@ -21,7 +21,7 @@ final class OSH_Admin_Operations
             $batchesTable = OSH_Plugin::table('batches');
             $stale = wp_date('Y-m-d H:i:s', time() - 900);
             $staleBatches = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$batchesTable} WHERE status = 'running' AND updated_at < %s", $stale));
-            $blockedCampaigns = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('campaigns') . " WHERE status = 'blocked'");
+            $blockedCampaigns = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('campaigns') . " WHERE status IN ('FAILED','blocked')");
             $badChannelPrices = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('channel_prices') . " cp LEFT JOIN {$wpdb->posts} p ON p.ID = cp.product_id WHERE cp.price <= 0 OR p.ID IS NULL");
             $lastReconcile = get_option('osh_last_reconcile', []);
             $reconcileErrors = (int) ($lastReconcile['errors'] ?? 0);

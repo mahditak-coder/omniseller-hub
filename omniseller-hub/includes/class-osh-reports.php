@@ -400,18 +400,18 @@ final class OSH_Reports
             $ownedCount = (int) (($channel === '' ? $owned[$id] ?? 0 : $filteredOwned[$id] ?? 0));
             $fullOwnedCount = (int) ($owned[$id] ?? 0);
             $failed = $failedHistory + (int) ($failedAudit[$id] ?? 0);
-            $status = (string) $row->status;
+            $status = OSH_Campaigns::normalizeStatus((string) $row->status);
             $reasons = [];
-            if ($status !== 'running' && $fullAppliedOpen > 0) {
+            if ($status !== 'ACTIVE' && $fullAppliedOpen > 0) {
                 $reasons[] = __('ردیف‌های اعمال‌شده بدون وضعیت فعال', 'omniseller-hub');
             }
-            if ($status !== 'running' && $fullOwnedCount > 0) {
+            if ($status !== 'ACTIVE' && $fullOwnedCount > 0) {
                 $reasons[] = __('مالکیت کانال باقی‌مانده', 'omniseller-hub');
             }
             if ($fullUnknownHistory > 0) {
                 $reasons[] = __('وضعیت تاریخچه نامشخص (', 'omniseller-hub') . $fullUnknownHistory . ')';
             }
-            if (in_array($status, ['ended', 'cancelled'], true) && $fullHistoryTotal === 0 && $endDetails === null) {
+            if (in_array($status, ['COMPLETED', 'CANCELLED'], true) && $fullHistoryTotal === 0 && $endDetails === null) {
                 $reasons[] = __('شاهد پایان/بازگردانی ثبت نشده', 'omniseller-hub');
             }
             if ($endRestoredClaim > $fullRestored) {
