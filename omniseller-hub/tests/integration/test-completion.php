@@ -235,7 +235,7 @@ try {
             $createdCampaignIds[] = (int) $savedCampaign->id;
         }
         $savedPairs = $savedCampaign ? $wpdb->get_results($wpdb->prepare("SELECT product_id, variation_id FROM {$campaignProductsTable} WHERE campaign_id = %d ORDER BY variation_id", (int) $savedCampaign->id)) : [];
-        osh_check('valid campaign save inserts campaign, product and variation rows', ($validCampaign['type'] ?? '') === 'success' && $savedCampaign && $savedCampaign->status === 'draft' && count($savedPairs) === 2 && (int) $savedPairs[0]->product_id === $parentId && (int) $savedPairs[0]->variation_id === 0 && (int) $savedPairs[1]->variation_id === $variationId && OSH_Campaigns::ownershipPolicy((int) $savedCampaign->id) === 'skip', [$validCampaign, $savedPairs]);
+        osh_check('valid campaign save inserts campaign, product and variation rows', ($validCampaign['type'] ?? '') === 'success' && $savedCampaign && $savedCampaign->status === 'SCHEDULED' && count($savedPairs) === 2 && (int) $savedPairs[0]->product_id === $parentId && (int) $savedPairs[0]->variation_id === 0 && (int) $savedPairs[1]->variation_id === $variationId && OSH_Campaigns::ownershipPolicy((int) $savedCampaign->id) === 'skip', [$validCampaign, $savedPairs]);
 
         $dupName = 'OSH Completion Duplicate Variation ' . $suffix;
         $dupVariationCampaign = osh_post([OSH_Plugin::class, 'saveCampaign'], array_merge($campaignPost, [

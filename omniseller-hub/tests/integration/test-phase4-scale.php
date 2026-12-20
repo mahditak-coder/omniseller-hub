@@ -330,7 +330,7 @@ try {
     OSH_Plugin::catchUpCampaigns();
     remove_filter('osh_campaign_catchup_page_size', $catchupPageFilter, 10);
     $duePlaceholders = implode(',', array_fill(0, count($dueIds), '%d'));
-    $endedCount = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$C} WHERE id IN ({$duePlaceholders}) AND status = 'ended'", ...$dueIds));
+    $endedCount = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$C} WHERE id IN ({$duePlaceholders}) AND status = 'COMPLETED'", ...$dueIds));
     $expiredAudit = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$A} WHERE action = 'campaign_catchup_expired' AND object_id IN ({$duePlaceholders}) AND id > %d", ...array_merge($dueIds, [$auditMax])));
     osh_check('catch-up closes all 55 expired campaigns across bounded pages', $endedCount === 55 && $expiredAudit === 55, [$endedCount, $expiredAudit]);
 } finally {

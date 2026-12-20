@@ -690,7 +690,7 @@ final class OSH_Templates
         global $wpdb;
         $now = current_time('mysql');
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT * FROM ' . OSH_Plugin::table('campaigns') . " WHERE status = 'running' AND start_at <= %s AND end_at >= %s AND channels LIKE %s ORDER BY id DESC",
+            'SELECT * FROM ' . OSH_Plugin::table('campaigns') . " WHERE status IN ('ACTIVE','running') AND start_at <= %s AND end_at >= %s AND channels LIKE %s ORDER BY id DESC",
             $now,
             $now,
             '%' . $wpdb->esc_like($channel) . '%'
@@ -704,12 +704,12 @@ final class OSH_Templates
             if ($direct > 0) {
                 return $row;
             }
-            $category = (int) $row->category_id;
-            if ($category === 0) {
+            $categoryIds = OSH_Campaigns::categoryIds($row);
+            if (!$categoryIds) {
                 return $row;
             }
             $terms = wp_get_post_terms($productId, 'product_cat', ['fields' => 'ids']);
-            if (!is_wp_error($terms) && in_array($category, array_map('intval', $terms), true)) {
+            if (!is_wp_error($terms) && (bool) array_intersect($categoryIds, array_map('intval', $terms))) {
                 return $row;
             }
         }

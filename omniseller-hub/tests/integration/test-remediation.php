@@ -93,14 +93,14 @@ try {
     osh_check('apply fault stops within the locked run and keeps a pending journal row', empty($failed['ok']) && !empty($failed['resumable']) && $calls === 2 && $pending === 1 && $appliedHist === 1, [$failed, $pending, $appliedHist]);
     $partialPrices = [$firstPrice, $secondPrice];
     sort($partialPrices);
-    osh_check('apply fault marks campaign blocked with exactly one target discounted and one untouched', $campRow && $campRow->status === 'blocked' && $partialPrices === [90000.0, 100000.0], [$campRow->status ?? null, $firstPrice, $secondPrice]);
+    osh_check('apply fault marks campaign blocked with exactly one target discounted and one untouched', $campRow && $campRow->status === 'FAILED' && $partialPrices === [90000.0, 100000.0], [$campRow->status ?? null, $firstPrice, $secondPrice]);
 
     $resumed = OSH_Campaigns::apply($campB);
     $campRow = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$C} WHERE id = %d", $campB));
     $secondPrice = (float) $wpdb->get_var($wpdb->prepare("SELECT price FROM {$CP} WHERE product_id = %d AND channel_key = 'telegram'", $prodA));
     $totalApplied = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$H} WHERE rule_id = %d AND status = 'applied'", $campB));
     $firstPriceAfter = (float) $wpdb->get_var($wpdb->prepare("SELECT price FROM {$CP} WHERE product_id = %d AND channel_key = 'telegram'", $prodB));
-    osh_check('retry resumes pending target without re-discounting the applied target', !empty($resumed['ok']) && $campRow->status === 'running' && abs($firstPriceAfter - 90000) < 0.01 && abs($secondPrice - 90000) < 0.01 && $totalApplied === 2, [$resumed, $campRow->status ?? null, $firstPriceAfter, $secondPrice, $totalApplied]);
+    osh_check('retry resumes pending target without re-discounting the applied target', !empty($resumed['ok']) && $campRow->status === 'ACTIVE' && abs($firstPriceAfter - 90000) < 0.01 && abs($secondPrice - 90000) < 0.01 && $totalApplied === 2, [$resumed, $campRow->status ?? null, $firstPriceAfter, $secondPrice, $totalApplied]);
 
     $again = OSH_Campaigns::apply($campB);
     $totalRows = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$H} WHERE rule_id = %d", $campB));
@@ -123,7 +123,7 @@ try {
     remove_action('osh_campaign_end_item', $endFault, 10);
     $ending = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$H} WHERE rule_id = %d AND status IN ('applied','pending','ending')", $campB));
     $stillRunning = (string) $wpdb->get_var($wpdb->prepare("SELECT status FROM {$C} WHERE id = %d", $campB));
-    osh_check('end fault keeps campaign resumable with explicit unfinished journal', empty($endFailed['ok']) && $endCalls === 2 && $ending === 1 && $stillRunning === 'running', [$endFailed, $endCalls, $ending, $stillRunning]);
+    osh_check('end fault keeps campaign resumable with explicit unfinished journal', empty($endFailed['ok']) && $endCalls === 2 && $ending === 1 && $stillRunning === 'ACTIVE', [$endFailed, $endCalls, $ending, $stillRunning]);
     $endRetry = OSH_Campaigns::end($campB, 'ended');
     $restoredPrices = [];
     foreach ([$prodA, $prodB] as $pid) {
@@ -132,7 +132,7 @@ try {
     }
     $openLeft = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$H} WHERE rule_id = %d AND status IN ('applied','pending','ending')", $campB));
     $endedStatus = (string) $wpdb->get_var($wpdb->prepare("SELECT status FROM {$C} WHERE id = %d", $campB));
-    osh_check('end retry restores all campaign prices and clears journal', !empty($endRetry['ok']) && $endedStatus === 'ended' && $openLeft === 0 && $restoredPrices === [[100000.0, 'manual'], [100000.0, 'manual']], [$endRetry, $endedStatus, $openLeft, $restoredPrices]);
+    osh_check('end retry restores all campaign prices and clears journal', !empty($endRetry['ok']) && $endedStatus === 'COMPLETED' && $openLeft === 0 && $restoredPrices === [[100000.0, 'manual'], [100000.0, 'manual']], [$endRetry, $endedStatus, $openLeft, $restoredPrices]);
 
     // Fresh apply over a manual/rule row records the explicit ownership override in audit.
     $wpdb->update($C, ['status' => 'scheduled'], ['id' => $campA]);
@@ -159,7 +159,7 @@ try {
     $expiredAudit = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$A} WHERE action = 'campaign_ended' AND object_id = %d ORDER BY id DESC LIMIT 1", $expiredId));
     $expiredDetails = $expiredAudit ? (json_decode((string) $expiredAudit->details, true) ?: []) : [];
     osh_check('campaign catch-up is scheduled on Action Scheduler', $cronScheduled !== false, $cronScheduled);
-    osh_check('server cron auto-closes an expired scheduled campaign without admin', $expiredRow && $expiredRow->status === 'ended' && !empty($expiredDetails['expired']) && abs($expiredPrice - 100000) < 0.01, [$expiredRow->status ?? null, $expiredDetails, $expiredPrice]);
+    osh_check('server cron auto-closes an expired scheduled campaign without admin', $expiredRow && $expiredRow->status === 'COMPLETED' && !empty($expiredDetails['expired']) && abs($expiredPrice - 100000) < 0.01, [$expiredRow->status ?? null, $expiredDetails, $expiredPrice]);
 
     // 4. Delayed start after explicit cancellation must not apply prices.
     [$lateStartId, $lateStartProd] = $make('LateStart');
@@ -168,7 +168,7 @@ try {
     $lateStartRow = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$C} WHERE id = %d", $lateStartId));
     $lateStartPrice = (float) $wpdb->get_var($wpdb->prepare("SELECT price FROM {$CP} WHERE product_id = %d AND channel_key = 'telegram'", $lateStartProd));
     $lateStartHist = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$H} WHERE rule_id = %d AND status IN ('applied','pending','ending')", $lateStartId));
-    osh_check('delayed start callback ignores a cancelled campaign', !empty($cancel['ok']) && $lateStartRow->status === 'cancelled' && $lateStartHist === 0 && abs($lateStartPrice - 100000) < 0.01, [$lateStartRow->status ?? null, $lateStartHist, $lateStartPrice]);
+    osh_check('delayed start callback ignores a cancelled campaign', !empty($cancel['ok']) && $lateStartRow->status === 'CANCELLED' && $lateStartHist === 0 && abs($lateStartPrice - 100000) < 0.01, [$lateStartRow->status ?? null, $lateStartHist, $lateStartPrice]);
 
     // 5. Delayed end callback must not overwrite explicit cancellation.
     [$lateEndId, $lateEndProd] = $make('LateEnd');
@@ -178,7 +178,7 @@ try {
     $lateEndRow = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$C} WHERE id = %d", $lateEndId));
     $ignoredAudit = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$A} WHERE action = 'campaign_end_ignored' AND object_id = %d ORDER BY id DESC LIMIT 1", $lateEndId));
     $lateEndPrice = (float) $wpdb->get_var($wpdb->prepare("SELECT price FROM {$CP} WHERE product_id = %d AND channel_key = 'telegram'", $lateEndProd));
-    osh_check('delayed end callback preserves explicit cancellation', !empty($appliedLate['ok']) && !empty($cancelledLate['ok']) && $lateEndRow->status === 'cancelled' && $ignoredAudit && abs($lateEndPrice - 100000) < 0.01, [$lateEndRow->status ?? null, $ignoredAudit ? 'audit' : 'no audit', $lateEndPrice]);
+    osh_check('delayed end callback preserves explicit cancellation', !empty($appliedLate['ok']) && !empty($cancelledLate['ok']) && $lateEndRow->status === 'CANCELLED' && $ignoredAudit && abs($lateEndPrice - 100000) < 0.01, [$lateEndRow->status ?? null, $ignoredAudit ? 'audit' : 'no audit', $lateEndPrice]);
 
     // 6. Delete safety: applied/owned state blocks deletion; unapplied draft can be deleted.
     [$delId, $delProd] = $make('Delete');

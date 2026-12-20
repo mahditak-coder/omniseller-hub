@@ -84,7 +84,7 @@ final class PerformanceTest extends OshIntegrationTestCase
                 'channels' => 'telegram',
                 'start_at' => current_time('mysql'),
                 'end_at' => date('Y-m-d H:i:s', time() + 3600),
-                'status' => 'draft',
+                'status' => 'DRAFT',
                 'created_at' => current_time('mysql'),
                 'updated_at' => current_time('mysql'),
             ]));

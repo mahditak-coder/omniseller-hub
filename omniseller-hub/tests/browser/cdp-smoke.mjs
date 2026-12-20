@@ -231,6 +231,59 @@ async function main() {
   })()`);
   check('پنل‌های جمع‌شونده و دکمه‌های جمع/باز کردن همه کار می‌کنند', collapse.panels > 0 && collapse.hidden === false && collapse.afterCollapse && collapse.afterExpand && collapse.role === 'button' && collapse.tabindex === '0' && collapse.expanded === 'true' && collapse.stored, JSON.stringify(collapse));
 
+  // Group pricing: multi-category/direction controls, non-mutating preview,
+  // default select-all, per-row toggles, count and stale-form invalidation.
+  const pricingForm = await evaluate(`(() => {
+    const form = document.getElementById('osh-bulk-price');
+    if (!form) return { found: false };
+    const categories = form.querySelector('select[name="categories[]"]');
+    return { found: true, multi: !!categories && categories.multiple, direction: !!form.querySelector('select[name="direction"]'), mode: !!form.querySelector('select[name="mode"]'), marker: !!form.querySelector('input[name="categories_provided"][value="1"]'), help: document.body.innerText.includes('بدون انتخاب یعنی همه محصولات') };
+  })()`);
+  check('کنترل‌های قیمت‌گذاری گروهی چنددسته‌ای و جهت تغییر را نشان می‌دهند', pricingForm.found && pricingForm.multi && pricingForm.direction && pricingForm.mode && pricingForm.marker && pricingForm.help, JSON.stringify(pricingForm));
+  const previewLoaded = cdp.waitFor('Page.loadEventFired', 30000);
+  await evaluate(`(() => {
+    const form = document.getElementById('osh-bulk-price');
+    if (!form) return false;
+    form.querySelector('select[name="mode"]').value = 'percent';
+    form.querySelector('select[name="direction"]').value = 'increase';
+    form.querySelector('input[name="amount"]').value = '10';
+    form.querySelector('input[name="round"]').value = '1000';
+    Array.from(form.querySelector('select[name="categories[]"]').options).forEach((option) => { option.selected = false; });
+    const button = Array.from(form.querySelectorAll('button')).find((b) => b.name === 'phase' && b.value === 'preview');
+    button.click();
+    return true;
+  })()`);
+  await previewLoaded;
+  await sleep(500);
+  const previewUi = await evaluate(`(() => {
+    const preview = document.querySelector('[data-osh-price-preview]');
+    if (!preview) return { found: false, text: document.body.innerText.slice(0, 200) };
+    const boxes = Array.from(preview.querySelectorAll('[data-osh-preview-key]'));
+    const enabled = boxes.filter((b) => !b.disabled);
+    const master = preview.querySelector('[data-osh-preview-select-all]');
+    const count = preview.querySelector('[data-osh-preview-count]');
+    const apply = preview.querySelector('[data-osh-price-apply]');
+    const warning = preview.querySelector('[data-osh-price-stale]');
+    const initial = { boxes: boxes.length, enabled: enabled.length, allChecked: enabled.length > 0 && enabled.every((b) => b.checked), master: !!master && master.checked, count: count ? count.textContent : '', warningHidden: !!warning && warning.hidden, applyDisabled: !!apply && apply.disabled, headers: ['قیمت فعلی', 'قیمت پیشنهادی', 'تغییر', 'وضعیت'].every((h) => preview.innerText.includes(h)) };
+    if (!master || !enabled.length) return { found: true, initial };
+    master.click();
+    const afterUncheckAll = enabled.every((b) => !b.checked) && count && count.textContent.trim().startsWith('0');
+    enabled[0].click();
+    const oneChecked = enabled[0].checked && count && count.textContent.trim().startsWith('1') && !master.checked && master.indeterminate;
+    master.click();
+    const allAgain = enabled.every((b) => b.checked) && count && count.textContent.trim().startsWith(String(enabled.length));
+    const form = document.getElementById('osh-bulk-price');
+    const amount = form.querySelector('input[name="amount"]');
+    amount.value = '15';
+    amount.dispatchEvent(new Event('input', { bubbles: true }));
+    amount.dispatchEvent(new Event('change', { bubbles: true }));
+    const stale = { warningVisible: !!warning && !warning.hidden, applyDisabled: !!apply && apply.disabled, staleClass: preview.classList.contains('is-stale') };
+    return { found: true, initial, afterUncheckAll, oneChecked, allAgain, stale };
+  })()`);
+  check('پیش‌نمایش قیمت گروهی ردیف‌های قابل اعمال را به‌طور پیش‌فرض انتخاب می‌کند', previewUi.found && previewUi.initial && previewUi.initial.enabled > 0 && previewUi.initial.allChecked && previewUi.initial.master && previewUi.initial.warningHidden && !previewUi.initial.applyDisabled && previewUi.initial.headers, JSON.stringify(previewUi.initial || previewUi));
+  check('تیک همه/تک‌تک و شمارش انتخاب در پیش‌نمایش کار می‌کند', previewUi.afterUncheckAll && previewUi.oneChecked && previewUi.allAgain, JSON.stringify({ afterUncheckAll: previewUi.afterUncheckAll, oneChecked: previewUi.oneChecked, allAgain: previewUi.allAgain }));
+  check('تغییر فرم پس از پیش‌نمایش آن را کهنه و اعمال را غیرفعال می‌کند', previewUi.stale && previewUi.stale.warningVisible && previewUi.stale.applyDisabled && previewUi.stale.staleClass, JSON.stringify(previewUi.stale));
+
   // Bulk selection persists across catalog pages when the catalog has more than one page.
   const selectionReady = await evaluate("!!document.getElementById('osh-bulk-price') && document.querySelectorAll('input[name=\"products[]\"]').length > 0 && !!document.querySelector('.osh-pagination')");
   if (selectionReady) {
@@ -281,9 +334,13 @@ async function main() {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     const immediate = document.querySelector('.osh-picker-status');
     const loading = immediate ? immediate.className.includes('is-loading') : false;
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    const status = document.querySelector('.osh-picker-status');
-    return { found: true, loading, cls: status ? status.className : '', text: status ? status.textContent : '', busy: document.getElementById('osh-inventory-product')?.getAttribute('aria-busy') || '' };
+    const started = Date.now();
+    let status = immediate;
+    while (status && status.className.includes('is-loading') && Date.now() - started < 6000) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      status = document.querySelector('.osh-picker-status');
+    }
+    return { found: true, loading, waited: Date.now() - started, cls: status ? status.className : '', text: status ? status.textContent : '', busy: document.getElementById('osh-inventory-product')?.getAttribute('aria-busy') || '' };
   })()`);
   check('جست‌وجوی محصول حالت لودینگ و نتیجه را نشان می‌دهد', picker.found && picker.loading && (picker.cls.includes('is-success') || picker.cls.includes('is-error')) && picker.busy === '', JSON.stringify(picker));
 
@@ -348,6 +405,30 @@ async function main() {
   check('صفحه کمپین‌ها باز می‌شود', campaigns.includes('کمپین‌های تخفیف'));
   const wizard = await evaluate("(() => { const f = document.querySelector('form.osh-wizard'); return { steps: f ? f.querySelectorAll('.osh-wizard-step').length : 0, indicators: document.querySelectorAll('[data-osh-step]').length, firstActive: !!document.querySelector('.osh-wizard-step.is-active') }; })()");
   check('ساخت کمپین سه مرحله‌ای است', wizard.steps === 3 && wizard.indicators === 3 && wizard.firstActive, JSON.stringify(wizard));
+
+  const campaignUi = await evaluate(`(() => {
+    const form = document.querySelector('form.osh-wizard');
+    if (!form) return { found: false };
+    const dateFields = ['start_jdate', 'start_hour', 'start_minute', 'end_jdate', 'end_hour', 'end_minute'].filter((name) => !!form.querySelector('[name="' + name + '"]'));
+    const categories = form.querySelector('select[name="categories[]"]');
+    const products = form.querySelector('select[name="products[]"]');
+    const steps = Array.from(form.querySelectorAll('.osh-wizard-step'));
+    const indicators = Array.from(form.querySelectorAll('[data-osh-step]'));
+    const next = form.querySelector('[data-osh-wizard-next]');
+    let moved = false;
+    let back = false;
+    if (next) {
+      next.click();
+      moved = steps[1] && steps[1].classList.contains('is-active') && indicators[1] && indicators[1].classList.contains('is-active');
+      const prev = form.querySelector('[data-osh-wizard-back]');
+      if (prev) { prev.click(); back = steps[0] && steps[0].classList.contains('is-active'); }
+    }
+    const text = document.body.innerText;
+    const formText = form.textContent || '';
+    return { found: true, dateFields: dateFields.length, multiCategories: !!categories && categories.multiple, multiProducts: !!products && products.multiple, help: formText.includes('تقویم شمسی'), moved, back, labels: ['زمان‌بندی‌شده', 'پایان‌یافته', 'لغوشده', 'فعال', 'ناموفق'].some((label) => text.includes(label)) };
+  })()`);
+  check('فرم کمپین ورودی‌های تاریخ شمسی، ساعت/دقیقه، دسته/محصول چندتایی و گام‌های جادوگر دارد', campaignUi.found && campaignUi.dateFields === 6 && campaignUi.multiCategories && campaignUi.multiProducts && campaignUi.help && campaignUi.moved && campaignUi.back, JSON.stringify(campaignUi));
+  check('فهرست/تقویم کمپین برچسب وضعیت استاندارد را نشان می‌دهد', campaignUi.labels, JSON.stringify(campaignUi));
 
   // automation notification UI states real email action, history and transport disclaimer
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-automation`);

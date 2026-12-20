@@ -54,7 +54,7 @@ final class PerformanceMetadataTest extends TestCase
         $this->assertStringContainsString('KEY campaign_lookup (object_type, action, object_id)', $main);
         $this->assertStringContainsString('KEY campaign_lookup (rule_id, batch_id, status)', $main);
         $this->assertStringContainsString('KEY created_at (created_at)', $main);
-        $this->assertStringContainsString("'1.13.0' => 'queryPerformance'", $upgrades);
-        $this->assertStringContainsString("public const VERSION = '1.13.0'", $upgrades);
+        $this->assertStringContainsString("'1.14.0' => 'canonicalCampaignStatuses'", $upgrades);
+        $this->assertStringContainsString("public const VERSION = '1.14.0'", $upgrades);
     }
 }

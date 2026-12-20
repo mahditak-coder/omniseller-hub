@@ -114,6 +114,10 @@
   } catch (error) {
     selected = new Set();
   }
+  // Server-rendered preview state wins for the initial selection on this page.
+  boxes.forEach(function (box) {
+    if (box.checked) selected.add(box.value);
+  });
   function persist() {
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(selected)));
@@ -144,14 +148,14 @@
     button.addEventListener('click', function () {
       selected.clear();
       persist();
-      document.querySelectorAll('input[name="products[]"]').forEach(function (box) { box.checked = false; });
+      document.querySelectorAll('input[name="products[]"][form="osh-bulk-price"]').forEach(function (box) { box.checked = false; });
     });
   });
   // Selections from earlier catalog pages are not in the DOM: inject them on submit.
   window.oshPrepareBulkSelection = function () {
     if (!form) return 0;
     form.querySelectorAll('input[data-osh-injected]').forEach(function (input) { input.remove(); });
-    var inDom = new Set(Array.from(document.querySelectorAll('input[name="products[]"]')).map(function (box) { return box.value; }));
+    var inDom = new Set(Array.from(document.querySelectorAll('input[name="products[]"][form="osh-bulk-price"]')).map(function (box) { return box.value; }));
     var added = 0;
     selected.forEach(function (value) {
       if (inDom.has(value)) return;
@@ -166,6 +170,57 @@
     return added;
   };
   if (form) form.addEventListener('submit', window.oshPrepareBulkSelection);
+
+  // Step 2 preview: every eligible row is selected by default and can be
+  // narrowed per product. Step 3 applies only the checked keys.
+  var preview = document.querySelector('[data-osh-price-preview]');
+  var previewBoxes = Array.from(document.querySelectorAll('[data-osh-preview-key]'));
+  var previewCount = document.querySelector('[data-osh-preview-count]');
+  var previewMaster = document.querySelector('[data-osh-preview-select-all]');
+  var applyButton = document.querySelector('[data-osh-price-apply]');
+  function updatePreviewCount() {
+    var enabled = previewBoxes.filter(function (box) { return !box.disabled; });
+    var checked = enabled.filter(function (box) { return box.checked; }).length;
+    if (previewCount) {
+      var label = previewCount.getAttribute('data-osh-label') || '%d selected';
+      previewCount.textContent = label.replace('%d', String(checked));
+    }
+    if (previewMaster) {
+      previewMaster.checked = enabled.length > 0 && checked === enabled.length;
+      previewMaster.indeterminate = checked > 0 && checked < enabled.length;
+    }
+  }
+  previewBoxes.forEach(function (box) {
+    box.addEventListener('change', updatePreviewCount);
+  });
+  if (previewMaster) {
+    previewMaster.addEventListener('change', function () {
+      previewBoxes.forEach(function (box) {
+        if (!box.disabled) box.checked = previewMaster.checked;
+      });
+      updatePreviewCount();
+    });
+  }
+  updatePreviewCount();
+  function invalidatePreview() {
+    if (!preview) return;
+    preview.classList.add('is-stale');
+    preview.setAttribute('data-osh-stale', '1');
+    var warning = preview.querySelector('[data-osh-price-stale]');
+    if (warning) warning.hidden = false;
+    if (applyButton) applyButton.disabled = true;
+  }
+  if (form) {
+    form.querySelectorAll('select, input:not([type="hidden"]):not([type="submit"]):not([type="button"])').forEach(function (field) {
+      field.addEventListener('change', invalidatePreview);
+      if (field.tagName === 'SELECT' || field.type === 'number' || field.type === 'text' || field.type === 'search') {
+        field.addEventListener('input', invalidatePreview);
+      }
+    });
+  }
+  boxes.forEach(function (box) {
+    box.addEventListener('change', invalidatePreview);
+  });
 
   // Searchable product pickers. When the select announces bounded server
   // search, query the AJAX endpoint (never the whole catalog) and keep the

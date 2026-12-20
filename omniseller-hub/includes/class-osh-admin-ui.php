@@ -206,7 +206,7 @@ final class OSH_Admin_UI
                 } while ($oosPage <= $oosTotal && $oosPage <= $oosMaxPages && count($oosIds) === 100);
             }
             $invMismatch = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Plugin::table('inventory') . " i LEFT JOIN {$wpdb->postmeta} m ON m.post_id = IF(i.variation_id > 0, i.variation_id, i.product_id) AND m.meta_key = '_stock' WHERE i.warehouse = 'main' AND m.meta_value IS NOT NULL AND i.qty <> CAST(m.meta_value AS SIGNED)");
-            $blockedCampaigns = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Plugin::table('campaigns') . " WHERE status = 'blocked'");
+            $blockedCampaigns = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Plugin::table('campaigns') . " WHERE status IN ('FAILED','blocked')");
             $alerts = [];
             if ($failedJobs > 0) {
                 $alerts[] = [__('ارسال ناموفق کانال', 'omniseller-hub'), $failedJobs, 'osh-sync'];

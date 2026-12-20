@@ -57,7 +57,7 @@ final class ArchitectureRefactorTest extends TestCase
         $this->assertStringContainsString("register_activation_hook(OSH_FILE, [OSH_Plugin::class, 'activate'])", $main);
         $this->assertStringContainsString("register_deactivation_hook(OSH_FILE, [OSH_Plugin::class, 'deactivate'])", $main);
         $this->assertStringContainsString('KEY campaign_lookup (object_type, action, object_id)', $main);
-        $this->assertStringContainsString("'1.13.0' => 'queryPerformance'", (string) file_get_contents($this->pluginRoot() . '/includes/class-osh-upgrades.php'));
+        $this->assertStringContainsString("'1.14.0' => 'canonicalCampaignStatuses'", (string) file_get_contents($this->pluginRoot() . '/includes/class-osh-upgrades.php'));
     }
 
     public function test_connector_contract_and_registry_remain_intact(): void

@@ -12,7 +12,69 @@ if (!defined('ABSPATH')) {
 final class OSH_Campaigns
 {
     public const TYPES = ['percent', 'fixed', 'set'];
-    public const STATUSES = ['draft', 'scheduled', 'running', 'blocked', 'ended', 'cancelled'];
+    public const STATUSES = ['DRAFT', 'SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'FAILED'];
+
+    /** Legacy lowercase statuses stored by earlier releases, mapped to canonical states. */
+    public const LEGACY_STATUS_MAP = [
+        'draft' => 'DRAFT',
+        'scheduled' => 'SCHEDULED',
+        'running' => 'ACTIVE',
+        'blocked' => 'FAILED',
+        'ended' => 'COMPLETED',
+        'cancelled' => 'CANCELLED',
+    ];
+
+    /** Explicit lifecycle transitions; retries are only allowed from FAILED/SCHEDULED/DRAFT. */
+    public const TRANSITIONS = [
+        'DRAFT' => ['DRAFT', 'SCHEDULED', 'ACTIVE', 'CANCELLED', 'FAILED'],
+        'SCHEDULED' => ['SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'FAILED'],
+        'ACTIVE' => ['ACTIVE', 'COMPLETED', 'CANCELLED', 'FAILED'],
+        'FAILED' => ['FAILED', 'SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED'],
+        'COMPLETED' => ['COMPLETED', 'DRAFT', 'SCHEDULED'],
+        'CANCELLED' => ['CANCELLED', 'DRAFT', 'SCHEDULED'],
+    ];
+
+    public static function normalizeStatus($status): string
+    {
+        $raw = strtolower(trim((string) $status));
+        if (isset(self::LEGACY_STATUS_MAP[$raw])) {
+            return self::LEGACY_STATUS_MAP[$raw];
+        }
+        $upper = strtoupper($raw);
+        return in_array($upper, self::STATUSES, true) ? $upper : $upper;
+    }
+
+    public static function isTerminalStatus($status): bool
+    {
+        return in_array(self::normalizeStatus($status), ['COMPLETED', 'CANCELLED'], true);
+    }
+
+    public static function canTransition($from, $to): bool
+    {
+        $from = self::normalizeStatus($from);
+        $to = self::normalizeStatus($to);
+        if (!isset(self::TRANSITIONS[$from]) || !in_array($to, self::STATUSES, true)) {
+            return false;
+        }
+        return in_array($to, self::TRANSITIONS[$from], true);
+    }
+
+    /** Persists a status change only when the explicit transition table allows it. */
+    public static function transition(int $campaignId, $to, array $extra = []): bool
+    {
+        global $wpdb;
+        $table = OSH_Plugin::table('campaigns');
+        $current = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $campaignId));
+        if (!$current) {
+            return false;
+        }
+        $target = self::normalizeStatus($to);
+        if (!self::canTransition($current->status, $target)) {
+            return false;
+        }
+        $data = array_merge($extra, ['status' => $target, 'updated_at' => current_time('mysql')]);
+        return $wpdb->update($table, $data, ['id' => $campaignId]) !== false;
+    }
 
     /** @var array<string, array<string, array{0:int,1:int}>> */
     private static array $targetCache = [];
@@ -91,9 +153,11 @@ final class OSH_Campaigns
         if (trim((string) ($data['name'] ?? '')) === '') {
             $errors[] = __('نام کمپین لازم است', 'omniseller-hub');
         }
-        $start = strtotime((string) ($data['start_at'] ?? ''));
-        $end = strtotime((string) ($data['end_at'] ?? ''));
-        if (!$start || !$end) {
+        $startRaw = (string) ($data['start_at'] ?? '');
+        $endRaw = (string) ($data['end_at'] ?? '');
+        $start = OSH_Utils::isValidMysqlDatetime($startRaw) ? OSH_Utils::toTimestamp($startRaw) : null;
+        $end = OSH_Utils::isValidMysqlDatetime($endRaw) ? OSH_Utils::toTimestamp($endRaw) : null;
+        if ($start === null || $end === null) {
             $errors[] = __('تاریخ شروع و پایان معتبر لازم است', 'omniseller-hub');
         } elseif ($end <= $start) {
             $errors[] = __('پایان کمپین باید بعد از شروع باشد', 'omniseller-hub');
@@ -126,9 +190,28 @@ final class OSH_Campaigns
      *
      * @return array<string, array{0:int,1:int}> keyed by "product:variation"
      */
+    /** All product_cat term IDs a campaign targets (category_ids CSV, legacy category_id fallback). */
+    public static function categoryIds(object $campaign): array
+    {
+        $ids = [];
+        if (!empty($campaign->category_ids)) {
+            foreach (explode(',', (string) $campaign->category_ids) as $part) {
+                $id = (int) trim($part);
+                if ($id > 0) {
+                    $ids[] = $id;
+                }
+            }
+        }
+        if (!$ids && !empty($campaign->category_id)) {
+            $ids[] = (int) $campaign->category_id;
+        }
+        return array_values(array_unique($ids));
+    }
+
     public static function targetKeys(object $campaign): array
     {
-        $cacheKey = (int) $campaign->id . '|' . md5((string) $campaign->category_id . '|' . (string) ($campaign->updated_at ?? ''));
+        $categoryIds = self::categoryIds($campaign);
+        $cacheKey = (int) $campaign->id . '|' . md5(implode(',', $categoryIds) . '|' . (string) ($campaign->updated_at ?? ''));
         if (array_key_exists($cacheKey, self::$targetCache)) {
             return self::$targetCache[$cacheKey];
         }
@@ -147,16 +230,20 @@ final class OSH_Campaigns
         // A deterministic order keeps page boundaries stable; without it a large
         // catalog can repeat or skip products across pages and miss conflicts.
         $args = ['limit' => 100, 'page' => 1, 'return' => 'ids', 'status' => 'publish', 'paginate' => true, 'orderby' => 'ID', 'order' => 'ASC'];
-        if ((int) $campaign->category_id) {
-            $term = get_term((int) $campaign->category_id, 'product_cat');
-            if (!$term || is_wp_error($term)) {
-                return self::$targetCache[$cacheKey] = [];
+        if ($categoryIds) {
+            $slugs = [];
+            foreach ($categoryIds as $categoryId) {
+                $term = get_term($categoryId, 'product_cat');
+                if (!$term || is_wp_error($term)) {
+                    return self::$targetCache[$cacheKey] = [];
+                }
+                $slugs[] = $term->slug;
             }
-            $args['category'] = [$term->slug];
+            $args['category'] = $slugs;
         }
         if ($productIds) {
             $args['include'] = array_map('intval', $productIds);
-        } elseif (!(int) $campaign->category_id) {
+        } elseif (!$categoryIds) {
             return self::$targetCache[$cacheKey] = [];
         }
         $keys = [];
@@ -224,7 +311,7 @@ final class OSH_Campaigns
      * of rows is retained; a large catalog/campaign never materializes all
      * targets just to render a short preview.
      *
-     * @return array<int, array{label: string, variation: int, channel: string, base: float, new: float, old_sale: string, skip: string}>
+     * @return array<int, array{label: string, variation: int, channel: string, base: float, new: float, delta: float, old_sale: string, skip: string}>
      */
     public static function preview(object $campaign, int $limit = 40): array
     {
@@ -267,7 +354,8 @@ final class OSH_Campaigns
                     if ($channel === 'woocommerce') {
                         $base = $regular;
                         $oldSale = (string) $item->get_sale_price();
-                        if ($oldSale !== '' && !$item->get_meta('_osh_campaign_id')) {
+                        $ownerMeta = (int) $item->get_meta('_osh_campaign_id');
+                        if ($oldSale !== '' && $ownerMeta !== (int) $campaign->id) {
                             $skip = __('محصول از قبل قیمت حراج دارد', 'omniseller-hub');
                         }
                     } else {
@@ -284,7 +372,16 @@ final class OSH_Campaigns
                     if ($new <= 0) {
                         continue;
                     }
-                    $rows[] = ['label' => $label, 'variation' => $variationId, 'channel' => $channel, 'base' => $base, 'new' => $new, 'old_sale' => $oldSale, 'skip' => $skip];
+                    $rows[] = [
+                        'label' => $label,
+                        'variation' => $variationId,
+                        'channel' => $channel,
+                        'base' => $base,
+                        'new' => $new,
+                        'delta' => $base > 0 ? round((($new - $base) / $base) * 100, 2) : 0.0,
+                        'old_sale' => $oldSale,
+                        'skip' => $skip
+                    ];
                     if (count($rows) >= $limit) {
                         return $rows;
                     }
@@ -345,7 +442,7 @@ final class OSH_Campaigns
     {
         global $wpdb;
         if ($campaigns === null) {
-            $campaigns = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . " WHERE id <> %d AND status IN ('running','scheduled')", (int) $campaign->id));
+            $campaigns = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . " WHERE id <> %d AND status IN ('ACTIVE','SCHEDULED','running','scheduled')", (int) $campaign->id));
         }
         $mine = self::targetKeys($campaign);
         if (!$mine) {
@@ -354,7 +451,7 @@ final class OSH_Campaigns
         $out = [];
         foreach ($campaigns as $other) {
             if ((int) $other->id === (int) $campaign->id
-                || !in_array($other->status, ['running', 'scheduled'], true)
+                || !in_array(self::normalizeStatus($other->status), ['ACTIVE', 'SCHEDULED'], true)
                 || !self::overlaps($campaign, $other)) {
                 continue;
             }
@@ -381,7 +478,7 @@ final class OSH_Campaigns
     public static function conflictMap(array $campaigns): array
     {
         $map = [];
-        $active = array_values(array_filter($campaigns, static fn ($campaign) => in_array($campaign->status, ['running', 'scheduled'], true)));
+        $active = array_values(array_filter($campaigns, static fn ($campaign) => in_array(self::normalizeStatus($campaign->status), ['ACTIVE', 'SCHEDULED'], true)));
         for ($i = 0; $i < count($active); $i++) {
             for ($j = $i + 1; $j < count($active); $j++) {
                 $a = $active[$i];
@@ -446,7 +543,7 @@ final class OSH_Campaigns
         if (!$campaign) {
             return ['ok' => false, 'reason' => __('کمپین پیدا نشد.', 'omniseller-hub')];
         }
-        if ($campaign->status === 'running') {
+        if (self::normalizeStatus($campaign->status) === 'ACTIVE') {
             return ['ok' => false, 'reason' => __('کمپین فعال را اول پایان بده یا بازگردانی کن.', 'omniseller-hub')];
         }
         if (self::hasAppliedState($campaignId)) {
@@ -461,10 +558,22 @@ final class OSH_Campaigns
         global $wpdb;
         $id = (int) $campaign->id;
         if (self::hasAppliedState($id)) {
-            return self::end($id, 'ended');
+            return self::end($id, 'COMPLETED');
         }
-        $wpdb->update(OSH_Plugin::table('campaigns'), ['status' => 'ended', 'updated_at' => current_time('mysql')], ['id' => $id]);
-        $details = ['status' => 'ended', 'expired' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0, 'phase' => $phase];
+        $current = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $id));
+        if (!$current) {
+            return ['ok' => false, 'error' => __('کمپین پیدا نشد', 'omniseller-hub')];
+        }
+        if (self::isTerminalStatus($current->status)) {
+            return ['ok' => true, 'expired' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0, 'already_ended' => true];
+        }
+        if (!self::canTransition($current->status, 'COMPLETED')) {
+            return ['ok' => false, 'error' => __('وضعیت کمپین اجازه پایان خودکار ندارد.', 'omniseller-hub')];
+        }
+        if (!self::transition($id, 'COMPLETED')) {
+            return ['ok' => false, 'error' => __('ثبت وضعیت پایان کمپین ناموفق بود.', 'omniseller-hub')];
+        }
+        $details = ['status' => 'COMPLETED', 'expired' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0, 'phase' => $phase];
         OSH_Plugin::audit('campaign_ended', 'campaign', $id, $details);
         return ['ok' => true, 'expired' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0];
     }
@@ -485,8 +594,9 @@ final class OSH_Campaigns
             return self::applyLocked($campaignId);
         } catch (Throwable $error) {
             $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
+            self::transition($campaignId, 'FAILED');
             OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => $safe]);
-            return ['ok' => false, 'error' => __('اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ', 'omniseller-hub') . $safe];
+            return ['ok' => false, 'error' => __('اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ', 'omniseller-hub') . $safe, 'failed' => true];
         } finally {
             self::releaseLock($lock);
         }
@@ -507,30 +617,29 @@ final class OSH_Campaigns
             'SELECT COUNT(*) FROM ' . OSH_Plugin::table('campaign_products') . ' WHERE campaign_id = %d',
             (int) $campaign->id
         )) > 0;
-        $categoryId = (int) $campaign->category_id;
-        if (!$hasSelection && $categoryId <= 0) {
+        $categoryIds = self::categoryIds($campaign);
+        if (!$hasSelection && !$categoryIds) {
             return ['ids' => [], 'cursor' => $cursor, 'more' => false];
         }
-        if ($categoryId > 0) {
+        foreach ($categoryIds as $categoryId) {
             $term = get_term($categoryId, 'product_cat');
             if (!$term || is_wp_error($term)) {
                 return ['ids' => [], 'cursor' => $cursor, 'more' => false];
             }
         }
+        $categoryPlaceholders = implode(',', array_fill(0, count($categoryIds), '%d'));
         if ($hasSelection) {
-            // Explicit selections stay keyset-paged in SQL; the category filter
-            // is part of the page query so a filtered row can never shorten the
-            // page or leave the cursor ahead of unread selections.
+            // Explicit selections stay keyset-paged in SQL; category filters
+            // are part of the page query so a filtered row can never shorten
+            // the page or leave the cursor ahead of unread selections.
             $sql = 'SELECT DISTINCT cp.product_id FROM ' . OSH_Plugin::table('campaign_products') . ' cp
                     INNER JOIN ' . $wpdb->posts . " p ON p.ID = cp.product_id AND p.post_type = 'product' AND p.post_status = 'publish'";
             $args = [(int) $campaign->id];
-            if ($categoryId > 0) {
+            if ($categoryIds) {
                 $sql .= " INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = cp.product_id
                           INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
-                          WHERE cp.campaign_id = %d AND tt.taxonomy = 'product_cat' AND tt.term_id = %d AND cp.product_id > %d";
-                $args[] = $categoryId;
-                $args[] = $cursor;
-                $args[] = $limit;
+                          WHERE cp.campaign_id = %d AND tt.taxonomy = 'product_cat' AND tt.term_id IN ({$categoryPlaceholders}) AND cp.product_id > %d";
+                $args = array_merge($args, $categoryIds, [$cursor, $limit]);
             } else {
                 $sql .= ' WHERE cp.campaign_id = %d AND cp.product_id > %d';
                 $args[] = $cursor;
@@ -545,11 +654,9 @@ final class OSH_Campaigns
              INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
              INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
              WHERE p.post_type = 'product' AND p.post_status = 'publish'
-               AND tt.taxonomy = 'product_cat' AND tt.term_id = %d AND p.ID > %d
+               AND tt.taxonomy = 'product_cat' AND tt.term_id IN ({$categoryPlaceholders}) AND p.ID > %d
              ORDER BY p.ID ASC LIMIT %d",
-            $categoryId,
-            $cursor,
-            $limit
+            ...array_merge($categoryIds, [$cursor, $limit])
         )));
         return ['ids' => $ids, 'cursor' => $ids ? (int) end($ids) : $cursor, 'more' => count($ids) === $limit];
     }
@@ -630,8 +737,8 @@ final class OSH_Campaigns
             return ['ok' => false, 'error' => __('کمپین پیدا نشد', 'omniseller-hub')];
         }
         $table = OSH_Plugin::table('campaigns');
-        $status = (string) $campaign->status;
-        if (in_array($status, ['ended', 'cancelled'], true)) {
+        $status = self::normalizeStatus($campaign->status);
+        if (in_array($status, ['COMPLETED', 'CANCELLED'], true) || !in_array($status, ['DRAFT', 'SCHEDULED', 'ACTIVE', 'FAILED'], true)) {
             return ['ok' => false, 'error' => __('وضعیت کمپین اجازه اعمال ندارد.', 'omniseller-hub')];
         }
         self::flushTargetCache();
@@ -642,7 +749,7 @@ final class OSH_Campaigns
             return ['ok' => false, 'error' => __('تاریخ شروع یا پایان کمپین معتبر نیست.', 'omniseller-hub')];
         }
         if ($end <= $now) {
-            if (in_array($status, ['scheduled', 'blocked'], true)) {
+            if (in_array($status, ['SCHEDULED', 'FAILED'], true)) {
                 self::expireUnapplied($campaign, 'apply_expired');
             }
             return ['ok' => false, 'error' => __('زمان پایان کمپین گذشته است.', 'omniseller-hub'), 'expired' => true];
@@ -675,13 +782,15 @@ final class OSH_Campaigns
             $cmpLike
         ));
         $batchId = $pendingRow ? (string) $pendingRow->batch_id : (string) ($firstRow->batch_id ?? '');
-        if ($status === 'running' && $appliedBefore > 0 && !$hasPending) {
+        if ($status === 'ACTIVE' && !$hasPending && ($appliedBefore > 0 || $skippedBefore > 0)) {
             // Idempotent repeated call: never compound or duplicate an already running campaign.
             return ['ok' => true, 'batch' => $batchId, 'applied' => $appliedBefore, 'skipped' => $skippedBefore, 'already_applied' => true];
         }
 
         $conflict = self::conflict($campaign);
         if ($conflict) {
+            self::transition($campaignId, 'FAILED');
+            OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => mb_substr(sanitize_text_field($conflict), 0, 200), 'conflict' => true]);
             return ['ok' => false, 'error' => $conflict, 'conflict' => true];
         }
 
@@ -744,10 +853,13 @@ final class OSH_Campaigns
                                 $fresh = $variationId ? wc_get_product($variationId) : wc_get_product($productId);
                                 $currentSale = $fresh ? (string) $fresh->get_sale_price() : '';
                                 $ownedByCampaign = $fresh && (int) $fresh->get_meta('_osh_campaign_id') === $campaignId;
+                                $matchesOldSale = $old > 0
+                                    ? abs((float) $currentSale - $old) <= 0.009
+                                    : (trim($currentSale) === '' && !$ownedByCampaign);
                                 if ($fresh && $ownedByCampaign && abs((float) $currentSale - $new) <= 0.009) {
                                     $wpdb->update($historyTable, ['status' => 'applied'], ['id' => $histId], ['%s'], ['%d']);
                                     $applied++;
-                                } elseif ($fresh && ($currentSale === ($old > 0 ? (string) $old : '') || ($old <= 0 && $currentSale === '' && !$ownedByCampaign))) {
+                                } elseif ($fresh && $matchesOldSale) {
                                     do_action('osh_campaign_apply_item', $campaignId, $productId, $variationId, $channel, $batchId);
                                     $fresh->set_sale_price((string) $new);
                                     if ($campaign->start_at) {
@@ -818,7 +930,8 @@ final class OSH_Campaigns
                         if ($channel === 'woocommerce') {
                             $base = $regular;
                             $oldSale = (string) $item->get_sale_price();
-                            if ($oldSale !== '' && !$item->get_meta('_osh_campaign_id')) {
+                            $ownerMeta = (int) $item->get_meta('_osh_campaign_id');
+                            if ($oldSale !== '' && $ownerMeta !== $campaignId) {
                                 $skipped++;
                                 continue;
                             }
@@ -922,13 +1035,17 @@ final class OSH_Campaigns
                 }
             } while (true);
         } catch (Throwable $error) {
-            $wpdb->update($table, ['status' => 'blocked', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
+            self::transition($campaignId, 'FAILED');
             $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
             OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => $safe, 'resumable' => true]);
-            return ['ok' => false, 'error' => __('اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ', 'omniseller-hub') . $safe, 'resumable' => true];
+            return ['ok' => false, 'error' => __('اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: ', 'omniseller-hub') . $safe, 'resumable' => true, 'failed' => true];
         }
 
-        $wpdb->update($table, ['status' => 'running', 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
+        if (!self::transition($campaignId, 'ACTIVE')) {
+            self::transition($campaignId, 'FAILED');
+            OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'apply', 'error' => 'invalid_transition_to_active']);
+            return ['ok' => false, 'error' => __('ثبت وضعیت فعال کمپین ناموفق بود.', 'omniseller-hub'), 'failed' => true];
+        }
         $details = ['batch' => $batchId, 'applied' => $applied, 'skipped' => $skipped, 'ownership_policy' => $ownershipPolicy];
         if ($overrides) {
             $details['owner_overrides'] = array_values(array_unique(array_map('strval', array_keys($overrides))));
@@ -950,7 +1067,7 @@ final class OSH_Campaigns
      * otherwise restored to the pre-campaign price without guessing from stale
      * history ownership.
      */
-    public static function end(int $campaignId, string $status = 'ended'): array
+    public static function end(int $campaignId, string $status = 'COMPLETED'): array
     {
         $lock = self::acquireLock('campaign_engine');
         if ($lock === '') {
@@ -967,6 +1084,15 @@ final class OSH_Campaigns
         }
     }
 
+    /** Compares a stored sale price with an expected value without string-format assumptions. */
+    private static function saleMatchesExpected(string $currentSale, float $expected): bool
+    {
+        if ($expected > 0) {
+            return abs((float) $currentSale - $expected) <= 0.009;
+        }
+        return trim($currentSale) === '' || abs((float) $currentSale) <= 0.009;
+    }
+
     private static function clearCampaignBadge(int $itemId, int $campaignId): void
     {
         if ($itemId <= 0) {
@@ -981,12 +1107,10 @@ final class OSH_Campaigns
         }
     }
 
-    private static function endLocked(int $campaignId, string $status = 'ended'): array
+    private static function endLocked(int $campaignId, string $status = 'COMPLETED'): array
     {
         global $wpdb;
-        if (!in_array($status, ['ended', 'cancelled'], true)) {
-            $status = 'ended';
-        }
+        $status = self::normalizeStatus($status) === 'CANCELLED' ? 'CANCELLED' : 'COMPLETED';
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $campaignId));
         if (!$campaign) {
             return ['ok' => false, 'error' => __('کمپین پیدا نشد', 'omniseller-hub')];
@@ -1004,11 +1128,11 @@ final class OSH_Campaigns
             "SELECT COUNT(*) FROM {$prices} WHERE owner_type = 'campaign' AND owner_id = %d",
             $campaignId
         ));
-        if ($openRows === 0 && $ownedCount === 0 && in_array($campaign->status, ['ended', 'cancelled'], true)) {
-            if ($campaign->status !== $status) {
-                $wpdb->update(OSH_Plugin::table('campaigns'), ['updated_at' => current_time('mysql')], ['id' => $campaignId]);
-            }
+        if ($openRows === 0 && $ownedCount === 0 && in_array(self::normalizeStatus($campaign->status), ['COMPLETED', 'CANCELLED'], true)) {
             return ['ok' => true, 'restored' => 0, 'skipped' => 0, 'recalculated' => 0, 'already_ended' => true];
+        }
+        if (!self::canTransition($campaign->status, $status)) {
+            return ['ok' => false, 'error' => __('وضعیت کمپین اجازه این تغییر را نمی‌دهد.', 'omniseller-hub')];
         }
         $restored = 0;
         $skipped = 0;
@@ -1048,7 +1172,7 @@ final class OSH_Campaigns
                     $item->save();
                     $wpdb->update($history, ['status' => 'undone'], ['id' => (int) $row->id], ['%s'], ['%d']);
                     $restored++;
-                } elseif ($currentSale === $restoredSale && ($row->status === 'pending' || $currentSale === '' || abs((float) $currentSale - $oldPrice) <= 0.009)) {
+                } elseif (self::saleMatchesExpected($currentSale, $oldPrice)) {
                     if ($row->status === 'pending') {
                         $wpdb->update($history, ['status' => 'skipped'], ['id' => (int) $row->id], ['%s'], ['%d']);
                         $skipped++;
@@ -1177,7 +1301,9 @@ final class OSH_Campaigns
         ));
         $skipped += max(0, (int) $remaining);
 
-        $wpdb->update(OSH_Plugin::table('campaigns'), ['status' => $status, 'updated_at' => current_time('mysql')], ['id' => $campaignId]);
+        if (!self::transition($campaignId, $status)) {
+            return ['ok' => false, 'error' => __('ثبت وضعیت پایان کمپین ناموفق بود.', 'omniseller-hub')];
+        }
         OSH_Plugin::audit('campaign_ended', 'campaign', $campaignId, ['status' => $status, 'restored' => $restored, 'skipped' => $skipped, 'recalculated' => $recalculated]);
         OSH_Plugin::queueCampaignChannelSync($campaignId);
         return ['ok' => true, 'restored' => $restored, 'skipped' => $skipped, 'recalculated' => $recalculated];

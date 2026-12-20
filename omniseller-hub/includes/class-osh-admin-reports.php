@@ -41,7 +41,7 @@ final class OSH_Admin_Reports
             $salesReport = OSH_Plugin::wooActive() ? OSH_Reports::salesReport($from, $to) : ['ok' => false, 'error' => __('ووکامرس فعال نیست.', 'omniseller-hub'), 'currencies' => [], 'orders' => 0, 'truncated' => false, 'from' => $from, 'to' => $to, 'timezone' => wp_timezone_string(), 'scanned_pages' => 0, 'max_orders' => OSH_Reports::ORDER_PAGE_SIZE * OSH_Reports::MAX_ORDER_PAGES, 'status_counts' => [], 'sources' => []];
             $campaignReport = OSH_Reports::campaignReport($from, $to, $channelFilterKey);
             $notificationSummary = OSH_Reports::notificationReport(OSH_Reports::MAX_NOTIFICATION_ROWS)['counts'];
-            $campaignStatusLabels = ['draft' => __('پیش‌نویس', 'omniseller-hub'), 'scheduled' => __('زمان‌بندی‌شده', 'omniseller-hub'), 'running' => __('فعال', 'omniseller-hub'), 'blocked' => __('مسدود (تداخل)', 'omniseller-hub'), 'ended' => __('پایان‌یافته', 'omniseller-hub'), 'cancelled' => __('لغوشده', 'omniseller-hub')];
+            $campaignStatusLabels = ['DRAFT' => __('پیش‌نویس', 'omniseller-hub'), 'SCHEDULED' => __('زمان‌بندی‌شده', 'omniseller-hub'), 'ACTIVE' => __('فعال', 'omniseller-hub'), 'FAILED' => __('ناموفق (تداخل/خطا)', 'omniseller-hub'), 'COMPLETED' => __('پایان‌یافته', 'omniseller-hub'), 'CANCELLED' => __('لغوشده', 'omniseller-hub')];
             ?>
             <form method="get" class="osh-filters">
                 <input type="hidden" name="page" value="osh-reports">
@@ -129,7 +129,7 @@ final class OSH_Admin_Reports
                 <?php foreach ($campaignReport['campaigns'] as $campaignRow) : ?>
                     <tr>
                         <td><?php echo esc_html($campaignRow['name']); ?> <small class="muted">#<?php echo esc_html($campaignRow['id']); ?></small></td>
-                        <td><span class="osh-pill <?php echo $campaignRow['status'] === 'running' ? 'ok' : 'muted'; ?>"><?php echo esc_html($campaignStatusLabels[$campaignRow['status']] ?? $campaignRow['status']); ?></span></td>
+                        <td><span class="osh-pill <?php echo OSH_Campaigns::normalizeStatus($campaignRow['status']) === 'ACTIVE' ? 'ok' : (OSH_Campaigns::normalizeStatus($campaignRow['status']) === 'FAILED' ? 'danger' : 'muted'); ?>"><?php echo esc_html($campaignStatusLabels[OSH_Campaigns::normalizeStatus($campaignRow['status'])] ?? $campaignRow['status']); ?></span></td>
                         <td><?php echo esc_html(OSH_Utils::jdate($campaignRow['start_at'], false)); ?> <?php echo esc_html__('تا', 'omniseller-hub'); ?> <?php echo esc_html(OSH_Utils::jdate($campaignRow['end_at'], false)); ?></td>
                         <td><?php echo esc_html(number_format_i18n((int) $campaignRow['applied_open'])); ?></td>
                         <td><?php echo esc_html(number_format_i18n((int) $campaignRow['restored'])); ?></td>

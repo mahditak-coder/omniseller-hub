@@ -41,7 +41,7 @@ try {
     osh_check('rescheduling is idempotent', as_next_scheduled_action('osh_campaign_end', [$id], 'omniseller-hub') === $endAction);
 
     OSH_Plugin::campaignStart($id);
-    osh_check('starting applies the campaign', OSH_Batches_Status($C, $id) === 'running', OSH_Batches_Status($C, $id));
+    osh_check('starting applies the campaign', OSH_Batches_Status($C, $id) === 'ACTIVE', OSH_Batches_Status($C, $id));
     osh_check('starting schedules the end', as_next_scheduled_action('osh_campaign_end', [$id], 'omniseller-hub') !== false);
     osh_check('starting removes the start action', as_next_scheduled_action('osh_campaign_start', [$id], 'omniseller-hub') === false);
     OSH_Plugin::campaignEnd($id);
@@ -52,7 +52,7 @@ try {
     delete_transient('osh_blocked_campaign_retry');
     wp_set_current_user(1);
     OSH_Plugin::catchUpCampaigns();
-    osh_check('missed cron applies the campaign', OSH_Batches_Status($C, $missedId) === 'running', OSH_Batches_Status($C, $missedId));
+    osh_check('missed cron applies the campaign', OSH_Batches_Status($C, $missedId) === 'ACTIVE', OSH_Batches_Status($C, $missedId));
     osh_check('missed cron schedules the end', as_next_scheduled_action('osh_campaign_end', [$missedId], 'omniseller-hub') !== false);
     OSH_Plugin::campaignEnd($missedId);
 
@@ -78,7 +78,7 @@ try {
     OSH_Plugin::rescheduleCampaign($cancelId);
     $cancelResult = OSH_Campaigns::end($cancelId, 'cancelled');
     OSH_Plugin::rescheduleCampaign($cancelId);
-    osh_check('cancelling clears start and end actions', !empty($cancelResult['ok']) && OSH_Batches_Status($C, $cancelId) === 'cancelled' && as_next_scheduled_action('osh_campaign_start', [$cancelId], 'omniseller-hub') === false && as_next_scheduled_action('osh_campaign_end', [$cancelId], 'omniseller-hub') === false, $cancelResult);
+    osh_check('cancelling clears start and end actions', !empty($cancelResult['ok']) && OSH_Batches_Status($C, $cancelId) === 'CANCELLED' && as_next_scheduled_action('osh_campaign_start', [$cancelId], 'omniseller-hub') === false && as_next_scheduled_action('osh_campaign_end', [$cancelId], 'omniseller-hub') === false, $cancelResult);
 
     // 2. Editing a category campaign keeps the category selected.
     $catProduct = osh_make_product(['stock' => 1]);

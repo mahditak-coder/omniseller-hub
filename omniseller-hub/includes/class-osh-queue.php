@@ -572,7 +572,7 @@ final class OSH_Queue
         $ownedRows = $wpdb->get_results($wpdb->prepare(
             "SELECT cp.product_id, cp.variation_id, cp.channel_key FROM " . OSH_Plugin::table('channel_prices') . " cp
              INNER JOIN " . OSH_Plugin::table('campaigns') . " c ON c.id = cp.owner_id
-             WHERE cp.owner_type = 'campaign' AND c.status = 'running' AND cp.product_id IN ({$placeholders})",
+             WHERE cp.owner_type = 'campaign' AND c.status IN ('ACTIVE','running') AND cp.product_id IN ({$placeholders})",
             ...$ids
         )) ?: [];
         foreach ($ownedRows as $ownedRow) {
@@ -878,24 +878,24 @@ final class OSH_Queue
             }
             $done = count($ids) < $limit;
             if ($done) {
-                if ((int) $campaign->category_id > 0) {
+                if (OSH_Campaigns::categoryIds($campaign)) {
                     return ['done' => false, 'cursor' => 0, 'processed' => count($ids), 'success' => $queued, 'failed' => 0, 'state' => ['phase' => 'category', 'queued' => (int) ($payload['queued'] ?? 0) + $queued], 'delta' => ['queued' => $queued]];
                 }
                 return ['done' => true, 'cursor' => 0, 'processed' => count($ids), 'success' => $queued, 'failed' => 0, 'state' => ['phase' => 'done', 'queued' => (int) ($payload['queued'] ?? 0) + $queued], 'delta' => ['queued' => $queued]];
             }
             return ['done' => false, 'cursor' => (int) end($ids), 'processed' => count($ids), 'success' => $queued, 'failed' => 0, 'state' => ['phase' => 'explicit', 'queued' => (int) ($payload['queued'] ?? 0) + $queued], 'delta' => ['queued' => $queued]];
         }
-        $ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+        $categoryIds = OSH_Campaigns::categoryIds($campaign);
+        $categoryPlaceholders = implode(',', array_fill(0, max(1, count($categoryIds)), '%d'));
+        $ids = $categoryIds ? array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
             "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
              INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
              INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
              WHERE p.post_type = 'product' AND p.post_status = 'publish'
-               AND tt.taxonomy = 'product_cat' AND tt.term_id = %d AND p.ID > %d
+               AND tt.taxonomy = 'product_cat' AND tt.term_id IN ({$categoryPlaceholders}) AND p.ID > %d
              ORDER BY p.ID ASC LIMIT %d",
-            (int) $campaign->category_id,
-            $cursor,
-            $limit
-        )));
+            ...array_merge($categoryIds, [$cursor, $limit])
+        ))) : [];
         foreach ($ids as $productId) {
             self::queueChannelSync($productId);
             $queued++;

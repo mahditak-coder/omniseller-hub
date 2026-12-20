@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و بله.
- * Version:     1.16.0
+ * Version:     1.16.1
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.16.0');
+define('OSH_VERSION', '1.16.1');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -357,9 +357,10 @@ final class OSH_Plugin
             round_to int(11) NOT NULL DEFAULT 1000,
             channels varchar(190) NOT NULL DEFAULT 'woocommerce',
             category_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            category_ids varchar(190) NOT NULL DEFAULT '',
             show_label tinyint(1) NOT NULL DEFAULT 1,
             show_strikethrough tinyint(1) NOT NULL DEFAULT 1,
-            status varchar(20) NOT NULL DEFAULT 'draft',
+            status varchar(20) NOT NULL DEFAULT 'DRAFT',
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), KEY status (status)
@@ -1268,7 +1269,8 @@ final class OSH_Plugin
         return OSH_Admin_Products::applyPriceBatch($options);
     }
 
-    public static function validatePriceCategory(int $category): array
+    /** @param int|int[] $category */
+    public static function validatePriceCategory($category): array
     {
         return OSH_Admin_Products::validatePriceCategory($category);
     }
