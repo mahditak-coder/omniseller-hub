@@ -256,15 +256,23 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         ];
     }
 
-    /** True when the API rejected getChatMember as an unknown method rather than as a denial. */
+    /**
+     * True only when the API rejected getChatMember as an unknown method rather
+     * than as a denial. Telegram/Bale denials such as "user not found",
+     * "member not found" or "chat not found" must never be mistaken for a
+     * missing method, otherwise a bot without posting rights would verify.
+     */
     protected function memberCheckUnsupported(array $response): bool
     {
-        $error = (string) ($response['error'] ?? '');
+        $error = trim((string) ($response['error'] ?? ''));
         if ($error === '') {
             return false;
         }
-        $methodMissing = (bool) preg_match('/not found|unknown method|method not found|invalid method|not implemented|unsupported/i', $error);
-        return $methodMissing;
+        if (preg_match('/unknown method|method not found|invalid method|not implemented|unsupported/i', $error)) {
+            return true;
+        }
+        // A bare HTTP 404 with no API description means the endpoint itself is absent.
+        return (bool) preg_match('/^HTTP\s+404(?:\s+not found)?$/i', $error);
     }
 
     /** Small messenger GET helper returning a decoded result or a safe error. */

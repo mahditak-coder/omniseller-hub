@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: OmniSeller Hub 1.16.1\n"
+"Project-Id-Version: OmniSeller Hub 1.16.2\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
 "POT-Creation-Date: 2026-12-20 00:00+0000\n"
 "PO-Revision-Date: 2026-12-20 00:00+0000\n"
@@ -5343,3 +5343,19 @@ msgstr "The campaign status does not allow this change."
 #: omniseller-hub/includes/class-osh-admin-campaigns.php
 msgid "پیش‌نمایش کمپین کهنه یا نامعتبر است؛ دوباره پیش‌نمایش بگیر."
 msgstr "The campaign preview is stale or invalid; run the preview again."
+
+#: omniseller-hub/includes/class-osh-admin-channels.php
+msgid "انتشار انجام نشد."
+msgstr "Publishing failed."
+
+#: omniseller-hub/includes/class-osh-admin-channels.php
+msgid "اتصال و دسترسی "
+msgstr "Connection and access of "
+
+#: omniseller-hub/includes/class-osh-admin-channels.php
+msgid " هنوز با «آزمایش اتصال و دسترسی کانال» تأیید نشده است؛ تا تأیید اتصال، انتشار مجاز نیست."
+msgstr " is not yet verified with \"Test connection and channel access\"; publishing is not allowed until the connection is verified."
+
+#: omniseller-hub/includes/class-osh-admin-channels.php
+msgid "این محصول از قبل در %1$s منتشر شده است%2$s؛ برای ویرایش از همگام‌سازی استفاده کن یا ابتدا پیام قبلی را بردار."
+msgstr "This product is already published in %1$s%2$s; use sync to edit it or remove the previous message first."

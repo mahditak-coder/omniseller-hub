@@ -29,6 +29,7 @@ try {
         'channel' => 'telegram',
         'product_id' => 77,
         'token' => $rawToken,
+        'chat_id' => '@osh_secret_destination',
         'nested' => ['password' => 'super-secret-pass', 'safe' => 'kept'],
         'error' => 'HTTP 401 bot' . $rawToken . ' Bearer ' . str_repeat('x', 24) . ' ' . $rawEnc,
         'long' => str_repeat('a', 900),
@@ -36,7 +37,7 @@ try {
     $scrub = $latestAudit('audit_test_scrub', 77, $maxAuditId);
     $scrubJson = $scrub ? (string) $scrub->details : '';
     $scrubDetails = $scrub ? (json_decode($scrubJson, true) ?: []) : [];
-    osh_check('audit scrubs raw tokens, passwords, bearer and encrypted envelopes', $scrub && !str_contains($scrubJson, $rawToken) && !str_contains($scrubJson, 'super-secret-pass') && !str_contains($scrubJson, 'Bearer ' . str_repeat('x', 24)) && !str_contains($scrubJson, $rawEnc) && str_contains($scrubJson, 'enc:[REDACTED]') && ($scrubDetails['token'] ?? '') === '[REDACTED]' && ($scrubDetails['nested']['password'] ?? '') === '[REDACTED]' && ($scrubDetails['nested']['safe'] ?? '') === 'kept' && ($scrubDetails['channel'] ?? '') === 'telegram', $scrubJson);
+    osh_check('audit scrubs raw tokens, chat destinations, passwords, bearer and encrypted envelopes', $scrub && !str_contains($scrubJson, $rawToken) && !str_contains($scrubJson, '@osh_secret_destination') && !str_contains($scrubJson, 'super-secret-pass') && !str_contains($scrubJson, 'Bearer ' . str_repeat('x', 24)) && !str_contains($scrubJson, $rawEnc) && str_contains($scrubJson, 'enc:[REDACTED]') && ($scrubDetails['token'] ?? '') === '[REDACTED]' && ($scrubDetails['chat_id'] ?? '') === '[REDACTED]' && ($scrubDetails['nested']['password'] ?? '') === '[REDACTED]' && ($scrubDetails['nested']['safe'] ?? '') === 'kept' && ($scrubDetails['channel'] ?? '') === 'telegram', $scrubJson);
     osh_check('audit caps very long detail strings', isset($scrubDetails['long']) && strlen((string) $scrubDetails['long']) === 500, strlen((string) ($scrubDetails['long'] ?? '')));
 
     // 2. Finalized channel outcomes record explicit product/channel operations (retries do not spam outcome rows).

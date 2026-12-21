@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و بله.
- * Version:     1.16.1
+ * Version:     1.16.2
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.16.1');
+define('OSH_VERSION', '1.16.2');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -763,13 +763,13 @@ final class OSH_Plugin
      */
     public static function sanitizeAuditDetails($value, string $key = '')
     {
-        if ($key !== '' && !str_starts_with($key, 'has_') && preg_match('/(^|_)(token|password|passwd|secret|api_key|apikey|authorization|auth_key|cookie|access_token|refresh_token)($|_)/i', $key)) {
+        if ($key !== '' && !str_starts_with($key, 'has_') && preg_match('/(^|_)(token|password|passwd|secret|api_key|apikey|authorization|auth_key|cookie|access_token|refresh_token|chat_id)($|_)/i', $key)) {
             return '[REDACTED]';
         }
         if (is_array($value)) {
             $clean = [];
             foreach ($value as $k => $v) {
-                if (is_string($k) && !str_starts_with($k, 'has_') && preg_match('/(^|_)(token|password|passwd|secret|api_key|apikey|authorization|auth_key|cookie|access_token|refresh_token)($|_)/i', $k)) {
+                if (is_string($k) && !str_starts_with($k, 'has_') && preg_match('/(^|_)(token|password|passwd|secret|api_key|apikey|authorization|auth_key|cookie|access_token|refresh_token|chat_id)($|_)/i', $k)) {
                     $clean[$k] = '[REDACTED]';
                     continue;
                 }
