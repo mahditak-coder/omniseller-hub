@@ -349,11 +349,77 @@ final class OSH_Queue
         $productId = (int) ($payload['product_id'] ?? 0);
         $product = $productId ? wc_get_product($productId) : null;
         if ($product) {
-            OSH_Channel_State::record($productId, 0, $job->channel_key, $sent ? 'published' : 'failed', [
-                'remote_id' => $sent ? $remoteId : '',
-                'fingerprint' => OSH_Channel_State::fingerprint($product, (string) $job->channel_key),
-                'error' => $sent ? null : __('تأیید دستی: ارسال نشد.', 'omniseller-hub')
-            ]);
+            $channel = (string) $job->channel_key;
+            $action = (string) $job->action;
+            $oldState = OSH_Channel_State::get($productId, 0, $channel);
+            $oldStateName = $oldState ? (string) $oldState->state : '';
+            $oldRemoteId = $oldState ? trim((string) $oldState->remote_id) : '';
+            $oldFingerprint = $oldState ? (string) $oldState->fingerprint : '';
+            $oldKind = $oldState ? (string) $oldState->remote_kind : '';
+            $freshFingerprint = OSH_Channel_State::fingerprint($product, $channel);
+            if ($action === 'unpublish_product') {
+                if ($sent) {
+                    // The operator confirmed deletion from the channel.
+                    OSH_Channel_State::record($productId, 0, $channel, 'unpublished', [
+                        'remote_id' => '',
+                        'remote_kind' => '',
+                        'fingerprint' => $freshFingerprint,
+                        'error' => null
+                    ]);
+                } else {
+                    // Deletion did not happen; the previous message still exists. Keep
+                    // its remote id and published ownership so publishing cannot duplicate it.
+                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                        'remote_id' => $oldRemoteId !== '' ? $oldRemoteId : $remoteId,
+                        'remote_kind' => $oldKind,
+                        'fingerprint' => $oldFingerprint !== '' ? $oldFingerprint : $freshFingerprint,
+                        'error' => __('تأیید دستی: حذف پیام ارسال نشد.', 'omniseller-hub')
+                    ]);
+                }
+            } elseif ($action === 'sync_product') {
+                if ($sent) {
+                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                        'remote_id' => $remoteId !== '' ? $remoteId : $oldRemoteId,
+                        'remote_kind' => $oldKind,
+                        'fingerprint' => $freshFingerprint,
+                        'error' => null
+                    ]);
+                } else {
+                    // The old channel message remains untouched; keep its id/fingerprint
+                    // so drift stays visible and a duplicate publish is blocked.
+                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                        'remote_id' => $oldRemoteId !== '' ? $oldRemoteId : $remoteId,
+                        'remote_kind' => $oldKind,
+                        'fingerprint' => $oldFingerprint !== '' ? $oldFingerprint : $freshFingerprint,
+                        'error' => __('تأیید دستی: همگام‌سازی ارسال نشد.', 'omniseller-hub')
+                    ]);
+                }
+            } else {
+                $hasPriorMessage = $oldRemoteId !== '' && $oldStateName !== 'unpublished';
+                if ($sent) {
+                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                        'remote_id' => $remoteId !== '' ? $remoteId : $oldRemoteId,
+                        'remote_kind' => $oldKind,
+                        'fingerprint' => $freshFingerprint,
+                        'error' => null
+                    ]);
+                } elseif ($hasPriorMessage) {
+                    // Never erase an existing remote message when a later job is
+                    // reconciled as not sent; keep blocking publish until it is removed.
+                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                        'remote_id' => $oldRemoteId,
+                        'remote_kind' => $oldKind,
+                        'fingerprint' => $oldFingerprint !== '' ? $oldFingerprint : $freshFingerprint,
+                        'error' => __('تأیید دستی: ارسال نشد.', 'omniseller-hub')
+                    ]);
+                } else {
+                    OSH_Channel_State::record($productId, 0, $channel, 'failed', [
+                        'remote_id' => '',
+                        'fingerprint' => $freshFingerprint,
+                        'error' => __('تأیید دستی: ارسال نشد.', 'omniseller-hub')
+                    ]);
+                }
+            }
         }
         OSH_Plugin::audit('job_reconciled', 'job', $id, ['outcome' => $sent ? 'sent' : 'not_sent', 'remote_id' => $remoteId, 'note' => $note, 'channel' => (string) $job->channel_key, 'action' => (string) $job->action, 'product_id' => $productId, 'variation_id' => (int) ($payload['variation_id'] ?? 0), 'status' => $sent ? 'done' : 'failed']);
         return ['ok' => true, 'status' => $sent ? 'done' : 'failed'];

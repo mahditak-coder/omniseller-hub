@@ -1,6 +1,6 @@
 # OmniSeller Hub — چک‌لیست امنیتی
 
-- **نسخه افزونه:** `1.16.3` (اسکیمای دیتابیس `1.14.0`؛ بازنشستگی چند انبار و تخصیص سهم کانال)
+- **نسخه افزونه:** `1.16.4` (اسکیمای دیتابیس `1.14.0`؛ بازنشستگی چند انبار و تخصیص سهم کانال)
 - **تاریخ بازبینی:** 2026-12-20
 - **دامنه:** کد Runtime افزونه (`omniseller-hub.php`، `uninstall.php`، `includes/`، `assets/`) و تست‌های این مخزن.
 - **ماهیت بازبینی:** خودارزیابی کد و آزمون‌های خودکار محلی؛ **جای تست نفوذ مستقل را نمی‌گیرد.**
@@ -54,11 +54,11 @@
 |---|---|
 | `bash bin/lint.sh` (syntax PHP/JS + PHPCS متمرکز) | PASS |
 | PHPStan سطح ۵ | PASS — ۰ خطا (هشدار بارگذاری turbo extension فقط محیط Termux) |
-| PHPUnit unit | PASS — 51 tests, 25,297 assertions (1.16.3) |
+| PHPUnit unit | PASS — 51 tests, 25,337 assertions (1.16.4) |
 | PHPUnit integration (WP 7.2 / WooCommerce 11.3.2 / دیتابیس `osh_phpunit_test`) | PASS — 48 tests, 769 assertions (1.16.3) |
 | Legacy unit (۵ فایل) | PASS — ۱۵ بررسی، ۰ شکست |
-| Legacy WP-CLI integration (۳۱ مجموعه) | PASS — 626 بررسی، ۰ شکست (1.16.3) |
-| ساخت بسته قطعی Runtime | PASS — ۳۸ فایل، ZIP `build/omniseller-hub-1.16.3.zip` (475,148 بایت) و checksum SHA-256 `e2f2897add555722f67ec4df8b144c1fff9dd78d04c747c0513d2a155f432431` هم‌خوان |
+| Legacy WP-CLI integration (۳۱ مجموعه) | PASS — 631 بررسی، ۰ شکست (1.16.4) |
+| ساخت بسته قطعی Runtime | PASS — ۳۸ فایل، ZIP `build/omniseller-hub-1.16.4.zip` (476,045 بایت) و checksum SHA-256 `3b21e556162fbdead9fae6b029bab0447f12f450b1b172677af366db47fe232f` هم‌خوان |
 | Browser Chromium/CDP | PASS — Jungle QA ۶۵/۶۵ در 1.16.2/1.16.3، ۰ خطای کنسول/شبکه |
 | `phpcs --standard=WordPress --sniffs=WordPress.Security.ValidatedSanitizedInput,WordPress.Security.EscapeOutput,WordPress.Security.SafeRedirect` روی کد Runtime | PASS — ۰ خطا |
 

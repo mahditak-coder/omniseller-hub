@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: OmniSeller Hub 1.16.3\n"
+"Project-Id-Version: OmniSeller Hub 1.16.4\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
 "POT-Creation-Date: 2026-12-20 00:00+0000\n"
 "PO-Revision-Date: 2026-12-20 00:00+0000\n"
@@ -15,8 +15,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: omniseller-hub\n"
 
-#: omniseller-hub/omniseller-hub.php:549
-#: omniseller-hub/includes/class-osh-connectors.php:63
+
 msgid "ووکامرس (بومی)"
 msgstr "WooCommerce (native)"
 
@@ -5362,3 +5361,11 @@ msgstr "This product is already published in %1$s or its previous message still 
 #: omniseller-hub/includes/class-osh-admin-channels.php
 msgid "انتشار این محصول در %s در صف است یا نتیجه ارسال قبلی نامشخص است؛ تا تعیین وضعیت یا تطبیق، ارسال دوباره مجاز نیست."
 msgstr "Publishing this product to %s is queued or the previous send result is uncertain; republishing is not allowed until the status is determined or reconciled."
+
+#: omniseller-hub/includes/class-osh-queue.php
+msgid "تأیید دستی: همگام‌سازی ارسال نشد."
+msgstr "Manual confirmation: sync was not sent."
+
+#: omniseller-hub/includes/class-osh-queue.php
+msgid "تأیید دستی: حذف پیام ارسال نشد."
+msgstr "Manual confirmation: message deletion was not sent."
