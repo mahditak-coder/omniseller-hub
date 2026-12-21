@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: OmniSeller Hub 1.16.2\n"
+"Project-Id-Version: OmniSeller Hub 1.16.3\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
 "POT-Creation-Date: 2026-12-20 00:00+0000\n"
 "PO-Revision-Date: 2026-12-20 00:00+0000\n"
@@ -5355,7 +5355,10 @@ msgstr "Connection and access of "
 #: omniseller-hub/includes/class-osh-admin-channels.php
 msgid " هنوز با «آزمایش اتصال و دسترسی کانال» تأیید نشده است؛ تا تأیید اتصال، انتشار مجاز نیست."
 msgstr " is not yet verified with \"Test connection and channel access\"; publishing is not allowed until the connection is verified."
+#: omniseller-hub/includes/class-osh-admin-channels.php
+msgid "این محصول از قبل در %1$s منتشر شده یا پیام قبلی آن هنوز در کانال باقی است%2$s؛ برای ویرایش از همگام‌سازی استفاده کن یا ابتدا پیام قبلی را بردار/تطبیق بده."
+msgstr "This product is already published in %1$s or its previous message still exists in the channel%2$s; use sync to edit it or remove/reconcile the previous message first."
 
 #: omniseller-hub/includes/class-osh-admin-channels.php
-msgid "این محصول از قبل در %1$s منتشر شده است%2$s؛ برای ویرایش از همگام‌سازی استفاده کن یا ابتدا پیام قبلی را بردار."
-msgstr "This product is already published in %1$s%2$s; use sync to edit it or remove the previous message first."
+msgid "انتشار این محصول در %s در صف است یا نتیجه ارسال قبلی نامشخص است؛ تا تعیین وضعیت یا تطبیق، ارسال دوباره مجاز نیست."
+msgstr "Publishing this product to %s is queued or the previous send result is uncertain; republishing is not allowed until the status is determined or reconciled."

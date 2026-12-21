@@ -560,13 +560,26 @@ final class OSH_Admin_Channels
             return ['ok' => false, 'code' => 'not_verified', 'reason' => __('اتصال و دسترسی ', 'omniseller-hub') . $label . __(' هنوز با «آزمایش اتصال و دسترسی کانال» تأیید نشده است؛ تا تأیید اتصال، انتشار مجاز نیست.', 'omniseller-hub')];
         }
         $state = $productId > 0 ? OSH_Channel_State::get($productId, 0, $key) : null;
-        if ($state && (string) $state->state === 'published') {
-            $remoteId = (string) $state->remote_id;
-            return ['ok' => false, 'code' => 'already_published', 'reason' => sprintf(
-                __('این محصول از قبل در %1$s منتشر شده است%2$s؛ برای ویرایش از همگام‌سازی استفاده کن یا ابتدا پیام قبلی را بردار.', 'omniseller-hub'),
-                $label,
-                $remoteId !== '' ? ' (' . __('شناسه پیام', 'omniseller-hub') . ' ' . $remoteId . ')' : ''
-            )];
+        if ($state) {
+            $stateName = (string) $state->state;
+            $remoteId = trim((string) $state->remote_id);
+            // A previously published remote message may still exist even when the
+            // latest sync/unpublish job overwrote the state to queued/unknown/failed
+            // (for example after HTTP 429 or a timeout). Any surviving remote_id
+            // must block a second publish until the operator reconciles/removes it.
+            if ($stateName === 'published' || ($remoteId !== '' && $stateName !== 'unpublished')) {
+                return ['ok' => false, 'code' => 'already_published', 'reason' => sprintf(
+                    __('این محصول از قبل در %1$s منتشر شده یا پیام قبلی آن هنوز در کانال باقی است%2$s؛ برای ویرایش از همگام‌سازی استفاده کن یا ابتدا پیام قبلی را بردار/تطبیق بده.', 'omniseller-hub'),
+                    $label,
+                    $remoteId !== '' ? ' (' . __('شناسه پیام', 'omniseller-hub') . ' ' . $remoteId . ')' : ''
+                )];
+            }
+            if (in_array($stateName, ['queued', 'unknown'], true)) {
+                return ['ok' => false, 'code' => 'publish_pending_or_unknown', 'reason' => sprintf(
+                    __('انتشار این محصول در %s در صف است یا نتیجه ارسال قبلی نامشخص است؛ تا تعیین وضعیت یا تطبیق، ارسال دوباره مجاز نیست.', 'omniseller-hub'),
+                    $label
+                )];
+            }
         }
         return ['ok' => true, 'code' => '', 'reason' => ''];
     }
