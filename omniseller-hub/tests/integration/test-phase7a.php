@@ -133,6 +133,9 @@ try {
             if ($telegramMode === 'left') {
                 return $sendResponse(200, ['ok' => true, 'result' => ['status' => 'left']]);
             }
+            if ($telegramMode === 'notmember') {
+                return $sendResponse(400, ['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: user not found']);
+            }
             return $sendResponse(200, ['ok' => true, 'result' => ['status' => 'administrator', 'can_post_messages' => true]]);
         }
         return $sendResponse(404, ['ok' => false, 'description' => 'Not Found']);
@@ -142,6 +145,26 @@ try {
     $test = $connector->test();
     osh_check('telegram test succeeds with verified channel posting permission', !empty($test['ok']) && str_contains($test['detail'] ?? '', 'osh_test_bot') && str_contains($test['detail'] ?? '', 'کانال آزمایشی'), $test);
     osh_check('telegram test checks getMe, getChat and getChatMember without sending', $apiCalls === ['getMe', 'getChat', 'getChatMember'], $apiCalls);
+
+    // Publish gate: verified connection required; already-published product is not re-sent.
+    $gateProduct = $makePublishable('PublishGate');
+    $gateVerified = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('verified Telegram connection passes the publish gate', !empty($gateVerified['ok']), $gateVerified);
+    OSH_Channel_State::record($gateProduct, 0, 'telegram', 'published', ['remote_id' => '777', 'remote_kind' => 'text']);
+    $gateDuplicate = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('already published product is blocked by duplicate publish gate', empty($gateDuplicate['ok']) && ($gateDuplicate['code'] ?? '') === 'already_published' && str_contains((string) ($gateDuplicate['reason'] ?? ''), '777'), $gateDuplicate);
+    OSH_Channel_State::record($gateProduct, 0, 'telegram', 'unpublished', ['remote_id' => '']);
+    $gateAfterUnpublish = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('unpublished product can be published again', !empty($gateAfterUnpublish['ok']), $gateAfterUnpublish);
+    OSH_Plugin::updateChannel('telegram', ['token' => OSH_Plugin::encrypt('123456:TESTTOKEN'), 'chat_id' => '@osh_gate_unverified'], 'active');
+    $gateUnverified = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('unverified Telegram destination is blocked by publish gate', empty($gateUnverified['ok']) && ($gateUnverified['code'] ?? '') === 'not_verified', $gateUnverified);
+    OSH_Plugin::updateChannel('telegram', ['token' => OSH_Plugin::encrypt('123456:TESTTOKEN'), 'chat_id' => '@osh_test_channel'], 'active');
+
+    $telegramMode = 'notmember';
+    $apiCalls = [];
+    $test = $connector->test();
+    osh_check('telegram getChatMember user-not-found denial rejects verification', empty($test['ok']) && str_contains((string) ($test['error'] ?? ''), 'user not found') && empty(get_option(OSH_Telegram_Connector::VERIFIED_OPTION, [])), $test);
 
     $telegramMode = 'noperm';
     $apiCalls = [];
@@ -206,6 +229,9 @@ try {
         if ($jobHttpMode === '429') {
             return $sendResponse(429, ['ok' => false, 'description' => 'Too Many Requests', 'parameters' => ['retry_after' => 7]]);
         }
+        if ($jobHttpMode === '429nohdr') {
+            return $sendResponse(429, ['ok' => false, 'error_code' => 429, 'description' => 'Too Many Requests']);
+        }
         if ($jobHttpMode === '400') {
             return $sendResponse(400, ['ok' => false, 'description' => 'Bad Request: chat not found']);
         }
@@ -254,6 +280,16 @@ try {
     OSH_Plugin::processJob($retryId);
     $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$J} WHERE id = %d", $retryId));
     osh_check('HTTP 429 retry succeeds once and records remote id', $job && $job->status === 'done' && (int) $job->attempts === 2 && $job->external_id === '555' && $sendCalls === 2, [$job, $sendCalls]);
+
+    $noHdrProduct = $makePublishable('Retry429NoHeader');
+    $jobHttpMode = '429nohdr';
+    $sendCalls = 0;
+    $noHdrId = OSH_Plugin::enqueue('telegram', 'publish_product', ['product_id' => $noHdrProduct], 'publish:telegram:' . $noHdrProduct);
+    $jobIds[] = $noHdrId;
+    OSH_Plugin::processJob($noHdrId);
+    $job = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$J} WHERE id = %d", $noHdrId));
+    $delay = $job && $job->next_attempt_at ? OSH_Utils::toTimestamp((string) $job->next_attempt_at) - time() : -1;
+    osh_check('HTTP 429 without Retry-After uses the 60s backoff instead of immediate retry', $job && $job->status === 'pending' && (int) $job->attempts === 1 && $sendCalls === 1 && $delay >= 50 && $delay <= 70, [$job, $delay, $sendCalls]);
 
     $failProduct = $makePublishable('Fail400');
     $jobHttpMode = '400';

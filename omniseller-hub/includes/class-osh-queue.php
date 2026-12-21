@@ -164,7 +164,13 @@ final class OSH_Queue
                     || (bool) preg_match('/timed out|timeout|cURL error 28|cURL error 52|cURL error 56|empty reply|connection reset/i', (string) ($result['error'] ?? ''));
                 $retry = !$ambiguous && !empty($result['retryable']) && (int) $job->attempts < $max;
                 $backoff = array_values((array) apply_filters('osh_job_backoff', [60, 300, 900]));
-                $delay = max(0, (int) ($result['retry_after'] ?? ($backoff[min(max(0, (int) $job->attempts - 1), count($backoff) - 1)] ?? 60)));
+                $retryAfter = (int) ($result['retry_after'] ?? 0);
+                // Connectors always include retry_after (0 when the API omitted it);
+                // an absent/zero value must fall back to the configured backoff.
+                $delay = $retryAfter > 0
+                    ? $retryAfter
+                    : (int) ($backoff[min(max(0, (int) $job->attempts - 1), count($backoff) - 1)] ?? 60);
+                $delay = max(1, $delay);
                 $finalStatus = $retry ? 'pending' : ($ambiguous ? 'unknown' : 'failed');
                 $update = [
                     'status' => $finalStatus,

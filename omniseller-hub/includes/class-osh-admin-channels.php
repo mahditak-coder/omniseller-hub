@@ -447,7 +447,7 @@ final class OSH_Admin_Channels
         // A changed token or destination invalidates earlier verification proof.
         delete_option('osh_' . $key . '_verification');
         OSH_Plugin::updateChannel($key, $settings, !empty($settings['token']) ? 'active' : 'inactive');
-        OSH_Plugin::audit($key . '_saved', 'channel', 0, ['channel' => $key, 'has_token' => !empty($settings['token']), 'chat_id' => $settings['chat_id'], 'stock_action' => $settings['stock_action']]);
+        OSH_Plugin::audit($key . '_saved', 'channel', 0, ['channel' => $key, 'has_token' => !empty($settings['token']), 'has_chat_id' => $settings['chat_id'] !== '', 'stock_action' => $settings['stock_action']]);
         OSH_Plugin::redirect('osh-channels', __('تنظیمات ', 'omniseller-hub') . ($connector ? $connector->label() : $key) . __(' ذخیره شد.', 'omniseller-hub'));
     }
 
@@ -497,6 +497,12 @@ final class OSH_Admin_Channels
             OSH_Plugin::audit('channel_publish_failed', 'channel', 0, ['channel' => $key, 'phase' => 'validation', 'error' => 'product_not_found']);
             OSH_Plugin::redirect('osh-channels', __('محصولی برای انتشار پیدا نشد.', 'omniseller-hub'), 'error');
         }
+        $gate = self::publishGate($key, $product->get_id());
+        if (empty($gate['ok'])) {
+            $phase = ($gate['code'] ?? '') === 'already_published' ? 'duplicate' : 'validation';
+            OSH_Plugin::audit('channel_publish_failed', 'product', $product->get_id(), ['channel' => $key, 'product_id' => $product->get_id(), 'phase' => $phase, 'error' => (string) ($gate['code'] ?? 'blocked')]);
+            OSH_Plugin::redirect('osh-channels', (string) ($gate['reason'] ?? __('انتشار انجام نشد.', 'omniseller-hub')), 'error');
+        }
         $templateId = OSH_Plugin::postAbsint('template_id', 0);
         $caption = OSH_Templates::sanitizeBody(OSH_Plugin::postInput('caption'));
         if ($caption !== '' && !preg_match('#https?://#iu', $caption)) {
@@ -534,6 +540,35 @@ final class OSH_Admin_Channels
         OSH_Channel_State::record($product->get_id(), 0, $key, 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, $key)]);
         OSH_Plugin::audit($key . '_publish_queued', 'product', $product->get_id(), ['channel' => $key, 'product_id' => $product->get_id(), 'job' => $jobId, 'template_id' => $templateId, 'manual_caption' => $caption !== '']);
         OSH_Plugin::redirect('osh-channels', __('انتشار محصول در ', 'omniseller-hub') . $label . __(' در صف قرار گرفت (شناسه ', 'omniseller-hub') . $jobId . ').');
+    }
+
+    /**
+     * Pre-enqueue publish gate: connection must be verified and a product that
+     * is already published to this destination must not be sent a second time.
+     *
+     * @return array{ok:bool, code:string, reason:string}
+     */
+    public static function publishGate(string $key, int $productId): array
+    {
+        $connector = OSH_Connector_Registry::get($key);
+        $label = $connector ? $connector->label() : $key;
+        $status = $connector ? $connector->status() : ['configured' => false, 'verified' => false];
+        if (empty($status['configured'])) {
+            return ['ok' => false, 'code' => 'not_configured', 'reason' => __('توکن یا کانال مقصد ', 'omniseller-hub') . $label . __(' تنظیم نشده است (غیرفعال).', 'omniseller-hub')];
+        }
+        if (empty($status['verified'])) {
+            return ['ok' => false, 'code' => 'not_verified', 'reason' => __('اتصال و دسترسی ', 'omniseller-hub') . $label . __(' هنوز با «آزمایش اتصال و دسترسی کانال» تأیید نشده است؛ تا تأیید اتصال، انتشار مجاز نیست.', 'omniseller-hub')];
+        }
+        $state = $productId > 0 ? OSH_Channel_State::get($productId, 0, $key) : null;
+        if ($state && (string) $state->state === 'published') {
+            $remoteId = (string) $state->remote_id;
+            return ['ok' => false, 'code' => 'already_published', 'reason' => sprintf(
+                __('این محصول از قبل در %1$s منتشر شده است%2$s؛ برای ویرایش از همگام‌سازی استفاده کن یا ابتدا پیام قبلی را بردار.', 'omniseller-hub'),
+                $label,
+                $remoteId !== '' ? ' (' . __('شناسه پیام', 'omniseller-hub') . ' ' . $remoteId . ')' : ''
+            )];
+        }
+        return ['ok' => true, 'code' => '', 'reason' => ''];
     }
 
     /** Is a product really publishable to a channel (price exists and is valid)? */
