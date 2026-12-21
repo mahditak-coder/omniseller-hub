@@ -1,5 +1,22 @@
 # پوشش تست OmniSeller Hub
 
+## رفع ایراد مسدودکننده ممیزی مستقل — نسخه 1.16.3 (۲۱ دسامبر ۲۰۲۶)
+
+| لایه | نتیجه |
+|---|---|
+| Lint + PHPCS متمرکز | **PASS — 26/26** |
+| تحلیل ایستا PHPStan سطح ۵ | **PASS — ۰ خطا** |
+| PHPUnit unit | **PASS — 51 تست، 25297 assertion** |
+| Legacy unit | **PASS — ۵ فایل، ۱۵ بررسی، ۰ شکست** |
+| PHPUnit integration | **PASS — 48 تست، 769 assertion** |
+| WP-CLI integration (HPOS فعال) | **PASS — 31 مجموعه، 626 بررسی، ۰ شکست (phase7a: 70 بررسی شامل ۵ تست رگرسیون گیت انتشار)** |
+| E2E واقعی HTTP گیت انتشار روی QA | **PASS — مسدودسازی queued/unknown/failed با remote_id باقی‌مانده و unknown بدون remote_id؛ صفر Job/ارسال جدید؛ فیکسچر پاک شد** |
+| Browser Chromium/CDP روی QA | **PASS — 65/65** |
+| POT/PO/MO | **PASS — 1226 رشته POT، 1227 ورودی MO؛ `build-pot.php --check` و I18nTest** |
+| بسته Runtime | **PASS — `build/omniseller-hub-1.16.3.zip`، ۳۸ فایل، 475,148 بایت، SHA-256: `e2f2897add555722f67ec4df8b144c1fff9dd78d04c747c0513d2a155f432431`** |
+| نصب روی Jungle QA | **PASS — نسخه 1.16.3؛ اسکیمای 1.14.0؛ ۳۸ فایل هم‌هش با ZIP؛ داده پایه حفظ شد** |
+| ممیزی مستقل نهایی | **نسخه 1.16.2 توسط ممیز مستقل نهایی REJECT شد (یک ایراد مسدودکننده)؛ ایراد در 1.16.3 رفع و تست شد؛ تأیید مجدد مستقل به‌دلیل محدودیت سهم ارائه‌دهنده BLOCKED/NOT TESTED است** |
+
 ## QA جامع E2E و نسخه 1.16.2 — ۲۱ دسامبر ۲۰۲۶ (Jungle QA: `osh-1319`)
 
 | لایه | نتیجه |
