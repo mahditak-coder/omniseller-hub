@@ -12,7 +12,7 @@
 | WP-CLI integration قبلی | **آخرین اجرای موفق پیش از تغییر جدید: 31 مجموعه/631 بررسی؛ اجرای مجدد این شاخه به‌دلیل DB در دسترس نبود** |
 | POT/PO/MO | **PASS — 1,229 رشته POT، 1,230 ورودی MO شامل header؛ build-pot check و I18nTest** |
 | بسته Runtime | **PASS محلی — `build/omniseller-hub-1.16.4.zip`، ۳۸ فایل، 476,388 بایت، SHA-256: `bf20beb48a94785697b3f2fc6671bc79d18ff99290a421cf854e584ef16b1c4a`** |
-| ممیزی مستقل | **fe19733: REJECT — race میان worker دیررس و reconcile؛ بازبینی اصلاح `76dcc6c` منطق lock/CAS را PASS-by-inspection دانست اما regression را به‌علت capture نشدن barrier رد کرد؛ capture در `39ce063` اصلاح شد، re-audit و اجرای integration همچنان pending/blocked هستند** |
+| ممیزی مستقل | **fe19733: REJECT؛ اصلاح `76dcc6c` و regression اصلاح‌شده در `39ce063`: PASS استاتیک مستقل؛ اجرای integration/runtime به‌علت MySQL در دسترس نبودن BLOCKED است** |
 | Jungle QA | **نسخه 1.16.4 نصب نشد (AGENTS.md منع deploy دارد)؛ پشتیبان فایل افزونه 1.16.3 گرفته شد؛ dump تازه DB به‌علت سرویس MySQL خاموش تهیه نشد** |
 | PR/Release | **PR #7 همچنان روی fe19733 است؛ تغییرات محلی جدید push/merge/tag/release نشده‌اند و این نشست مجاز به این کارها نیست** |
 
