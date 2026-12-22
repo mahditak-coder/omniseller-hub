@@ -1615,13 +1615,18 @@ final class OSH_Admin_Products
                 $product->get_id(),
                 $channel
             )) ?: [];
+            // A zero/negative row is ignored, matching simple product behavior;
+            // only positive variation prices count as explicit channel prices.
             $byVariation = [];
             foreach ($rows as $row) {
-                $byVariation[(int) $row->variation_id] = $row;
+                if ((float) $row->price > 0) {
+                    $byVariation[(int) $row->variation_id] = $row;
+                }
             }
             if ($byVariation) {
                 $channelPrices = [];
                 $owners = [];
+                $regulars = [];
                 foreach ($children as $variationId) {
                     if (!isset($byVariation[$variationId])) {
                         return $missing(__('قیمت اختصاصی کانال برای همه تنوع‌های محصول تنظیم نشده است', 'omniseller-hub'));
@@ -1632,6 +1637,7 @@ final class OSH_Admin_Products
                     }
                     $channelPrices[] = $price;
                     $owners[] = (string) $byVariation[$variationId]->owner_type;
+                    $regulars[] = self::channelHistoryRegular((int) $product->get_id(), $variationId, $channel, $price);
                 }
                 $min = (float) min($channelPrices);
                 $max = (float) max($channelPrices);
@@ -1649,17 +1655,7 @@ final class OSH_Admin_Products
                     $source = 'channel';
                     $ownerType = $firstOwner !== '' ? $firstOwner : 'manual';
                 }
-                $regulars = [];
-                foreach ($children as $variationId) {
-                    $variation = wc_get_product($variationId);
-                    if ($variation && (float) $variation->get_regular_price() > 0) {
-                        $regulars[] = (float) $variation->get_regular_price();
-                    }
-                }
-                if ($regulars) {
-                    $candidate = (float) min($regulars);
-                    $regular = $candidate > $min ? $candidate : null;
-                }
+                $regular = self::uniformRegular($min, $max, $regulars);
             } else {
                 $sitePrices = [];
                 $regulars = [];
@@ -1673,17 +1669,13 @@ final class OSH_Admin_Products
                         return $missing(__('قیمت مؤثر سایت برای همه تنوع‌ها معتبر نیست', 'omniseller-hub'));
                     }
                     $sitePrices[] = $price;
-                    if ((float) $variation->get_regular_price() > $price) {
-                        $regulars[] = (float) $variation->get_regular_price();
-                    }
+                    $variationRegular = (float) $variation->get_regular_price();
+                    $regulars[] = $variationRegular > $price ? $variationRegular : null;
                 }
                 $min = (float) min($sitePrices);
                 $max = (float) max($sitePrices);
                 $source = 'site';
-                if ($regulars) {
-                    $candidate = (float) min($regulars);
-                    $regular = $candidate > $min ? $candidate : null;
-                }
+                $regular = self::uniformRegular($min, $max, $regulars);
             }
         } else {
             $lookupProductId = (int) $product->get_id();
@@ -1705,8 +1697,9 @@ final class OSH_Admin_Products
                     $source = 'channel';
                     $ownerType = $ownerType !== '' ? $ownerType : 'manual';
                 }
-                $baseRegular = (float) $product->get_regular_price();
-                $regular = $baseRegular > $min ? $baseRegular : null;
+                // Never compare a channel-specific price with the site regular price:
+                // use the channel's own applied history if it matches the current price.
+                $regular = self::channelHistoryRegular($lookupProductId, $lookupVariationId, $channel, $min);
             } else {
                 $site = (float) $product->get_price();
                 if ($site <= 0) {
@@ -1724,6 +1717,46 @@ final class OSH_Admin_Products
             'source' => $source, 'owner_type' => $ownerType, 'owner_id' => $ownerId,
             'label' => OSH_Pricing::sourceLabel($source), 'formatted' => $formatted, 'reason' => '',
         ];
+    }
+
+    /** Previous channel price from applied history only when it matches the current channel price. */
+    private static function channelHistoryRegular(int $productId, int $variationId, string $channel, float $current): ?float
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare(
+            'SELECT old_price, new_price FROM ' . OSH_Plugin::table('price_history') . " WHERE channel_key = %s AND product_id = %d AND variation_id = %d AND status = 'applied' AND new_price > 0 ORDER BY id DESC LIMIT 1",
+            $channel,
+            $productId,
+            $variationId
+        ));
+        if ($row && abs((float) $row->new_price - $current) <= 0.009 && (float) $row->old_price > $current) {
+            return (float) $row->old_price;
+        }
+        return null;
+    }
+
+    /**
+     * A single regular price is only safe when the published price is uniform
+     * and every variation shares the same reference price; otherwise no
+     * discount is fabricated for a mixed range.
+     *
+     * @param array<int, ?float> $regulars
+     */
+    private static function uniformRegular(float $min, float $max, array $regulars): ?float
+    {
+        if (abs($max - $min) > 0.009 || !$regulars) {
+            return null;
+        }
+        $first = $regulars[0];
+        if ($first === null || $first <= $min) {
+            return null;
+        }
+        foreach ($regulars as $regular) {
+            if ($regular === null || abs($regular - $first) > 0.009) {
+                return null;
+            }
+        }
+        return $first;
     }
 
     /** Final publish price text; follows the site effective price unless an explicit channel price exists. */

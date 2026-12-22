@@ -451,8 +451,18 @@ async function main() {
   check('بدون اسکرول افقی در صفحه وضعیت انتشار', publication.w <= publication.vw + 2, `${publication.w}/${publication.vw}`);
 
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-announcements`);
-  const announcements = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
-  check('صفحه اطلاعیه کمپین فرم سه قالب و سیاست پایان را نشان می‌دهد', !/Fatal error|Warning:/.test(announcements.text) && announcements.text.includes('ساخت و انتشار اطلاعیه') && announcements.text.includes('سیاست پایان کمپین') && announcements.text.includes('فقط قیمت جدید') && announcements.text.includes('قیمت قبل و بعد + درصد'), announcements.text.slice(0, 160));
+  const announcements = await evaluate(`(() => {
+    const select = document.querySelector('select[name="template"]');
+    return {
+      text: document.body.innerText,
+      w: document.documentElement.scrollWidth,
+      vw: window.innerWidth,
+      templates: select ? Array.from(select.options).map((o) => o.textContent) : [],
+      noActive: document.body.innerText.includes('هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد.')
+    };
+  })()`);
+  const announcementFormOk = announcements.templates.length === 3 && announcements.templates.includes('فقط قیمت جدید') && announcements.templates.includes('قیمت قبل و بعد + درصد');
+  check('صفحه اطلاعیه کمپین فرم سه قالب یا پیام نبود کمپین فعال و سیاست پایان را نشان می‌دهد', !/Fatal error|Warning:/.test(announcements.text) && announcements.text.includes('ساخت و انتشار اطلاعیه') && announcements.text.includes('سیاست پایان کمپین') && (announcementFormOk || announcements.noActive), announcements.text.slice(0, 160));
   check('بدون اسکرول افقی در صفحه اطلاعیه کمپین', announcements.w <= announcements.vw + 2, `${announcements.w}/${announcements.vw}`);
 
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-sync`);

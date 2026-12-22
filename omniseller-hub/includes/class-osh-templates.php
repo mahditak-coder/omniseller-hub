@@ -508,10 +508,12 @@ final class OSH_Templates
             $reason = (string) ($priceInfo['reason'] ?? '');
             $warnings[] = $reason !== '' ? $reason : __('قیمت معتبری برای انتشار این محصول تنظیم نشده است.', 'omniseller-hub');
         }
-        $regular = $priceInfo['regular'] !== null ? (float) $priceInfo['regular'] : null;
+        $regularValue = $priceInfo['regular'] ?? null;
+        $regular = $regularValue !== null ? (float) $regularValue : null;
         $discount = ($regular !== null && $price !== null && $regular > 0 && $price > 0 && $price < $regular)
             ? (string) (int) round((($regular - $price) / $regular) * 100)
             : '';
+        $priceText = !empty($priceInfo['ok']) ? (string) $priceInfo['formatted'] : '';
         $short = self::plain((string) $product->get_short_description());
         if ($short === '') {
             $short = self::plain((string) $product->get_description());
@@ -526,7 +528,7 @@ final class OSH_Templates
             'title' => trim((string) $product->get_name()),
             'short_description' => $short,
             'description' => self::plain((string) $product->get_description()),
-            'price' => $price === null ? '' : $format($price),
+            'price' => $priceText,
             'price_source' => !empty($priceInfo['ok']) ? (string) $priceInfo['label'] : '',
             'regular_price' => $regular === null ? '' : $format($regular),
             'discount_percent' => $discount,

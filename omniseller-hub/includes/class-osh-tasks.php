@@ -119,6 +119,24 @@ final class OSH_Tasks
     public static function process(string $id, int $limit = 100): array
     {
         global $wpdb;
+        $taskLock = OSH_DB::acquireLock('task_' . $id, 0);
+        if ($taskLock === '') {
+            $existing = self::get($id);
+            if ($existing && (string) $existing->status === 'pending') {
+                self::schedule($id, 5);
+            }
+            return ['ok' => false, 'reason' => __('این کار در حال اجراست یا تمام شده است', 'omniseller-hub')];
+        }
+        try {
+            return self::processLocked($id, $limit);
+        } finally {
+            OSH_DB::releaseLock($taskLock);
+        }
+    }
+
+    private static function processLocked(string $id, int $limit): array
+    {
+        global $wpdb;
         if (!self::claim($id)) {
             return ['ok' => false, 'reason' => __('این کار در حال اجراست یا تمام شده است', 'omniseller-hub')];
         }
@@ -133,6 +151,7 @@ final class OSH_Tasks
         } catch (Throwable $error) {
             $result = ['done' => false, 'retry' => true, 'error' => mb_substr(sanitize_text_field($error->getMessage()), 0, 200)];
         }
+        do_action('osh_task_chunk_completed', $id, $result, $task);
         $table = OSH_Plugin::table('tasks');
         $state = is_array($result['state'] ?? null) ? $result['state'] : [];
         if ($state) {
@@ -157,10 +176,14 @@ final class OSH_Tasks
         $backoff = array_values((array) apply_filters('osh_task_backoff', self::BACKOFF));
         $delay = $retry ? max(1, (int) ($result['delay'] ?? ($backoff[min(max(0, $attempts - 1), count($backoff) - 1)] ?? 60))) : 1;
         $current = self::get($id);
-        if ($current && (string) $current->status === 'paused' && !$done) {
-            // Paused while this chunk was in flight: persist the chunk result
-            // and cursor, keep the task paused and do not schedule more work.
-            $status = 'paused';
+        if ($current && in_array((string) $current->status, ['paused', 'cancelled'], true)) {
+            // Paused or cancelled while this chunk was in flight: persist the
+            // chunk result and cursor, but never overwrite the control status
+            // or schedule more work.
+            $status = (string) $current->status;
+            if ($status === 'cancelled') {
+                $done = true;
+            }
         }
         $update = [
             'status' => $status,
@@ -185,7 +208,7 @@ final class OSH_Tasks
         $wpdb->update($table, $update, ['id' => $id], $formats, ['%s']);
         if ($status === 'pending') {
             self::schedule($id, $delay);
-        } elseif ($status !== 'paused') {
+        } elseif (!in_array($status, ['paused', 'cancelled'], true)) {
             self::unschedule($id);
         }
         return [

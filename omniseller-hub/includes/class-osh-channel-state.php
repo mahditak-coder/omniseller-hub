@@ -110,10 +110,15 @@ final class OSH_Channel_State
             $error = trim((string) $row->error);
             $confirmed = (string) ($row->last_confirmed_at ?? '');
             if ($state === 'published') {
-                if ($confirmed > $lastSuccess) {
+                if (trim((string) $row->remote_id) !== '' && $confirmed > $lastSuccess) {
                     $lastSuccess = $confirmed;
                 }
-                if (trim((string) $row->remote_id) !== '' && self::drifted($row)) {
+                if (trim((string) $row->remote_id) === '') {
+                    $counts['needs_review']++;
+                    if ($reviewReason === '') {
+                        $reviewReason = __('شناسهٔ پیام کانال ذخیره نشده است', 'omniseller-hub');
+                    }
+                } elseif (self::drifted($row)) {
                     $counts['needs_review']++;
                     $drift++;
                     if ($reviewReason === '') {
@@ -148,13 +153,16 @@ final class OSH_Channel_State
             "SELECT COUNT(*) FROM {$jobsTable} WHERE channel_key = %s AND action IN ('publish_product','sync_product','unpublish_product') AND status IN ('pending','running')",
             $channel
         ));
-        $latestError = (string) $wpdb->get_var($wpdb->prepare(
-            "SELECT error FROM {$jobsTable} WHERE channel_key = %s AND action IN ('publish_product','sync_product','unpublish_product') AND status IN ('failed','unknown') AND error IS NOT NULL AND error <> '' ORDER BY updated_at DESC, id DESC LIMIT 1",
+        $latestErrorRow = $wpdb->get_row($wpdb->prepare(
+            "SELECT error, updated_at FROM {$jobsTable} WHERE channel_key = %s AND action IN ('publish_product','sync_product','unpublish_product') AND status IN ('failed','unknown') AND error IS NOT NULL AND error <> '' ORDER BY updated_at DESC, id DESC LIMIT 1",
             $channel
         ));
+        $latestError = $latestErrorRow ? (string) $latestErrorRow->error : '';
+        $latestErrorFresh = $latestErrorRow && ($lastSuccess === '' || (string) $latestErrorRow->updated_at >= $lastSuccess);
         // Needs-review reasons (drift / unknown / blocked) are the primary
-        // explanation; a failed item or the latest job error is the fallback.
-        $reason = $reviewReason !== '' ? $reviewReason : ($failureReason !== '' ? $failureReason : $latestError);
+        // explanation; a failed item is the fallback. A stale job error older
+        // than the last confirmed success is never shown.
+        $reason = $reviewReason !== '' ? $reviewReason : $failureReason;
         if ($counts['needs_review'] > 0) {
             $status = 'needs_review';
             $next = ['key' => 'review', 'label' => __('علت خطا یا تغییر سایت را بررسی و آگهی نیازمند بررسی را همگام‌سازی یا تطبیق کنید.', 'omniseller-hub')];
@@ -167,6 +175,9 @@ final class OSH_Channel_State
         } else {
             $status = 'coordinated';
             $next = ['key' => 'none', 'label' => __('هماهنگ است؛ تغییری نیاز نیست.', 'omniseller-hub')];
+        }
+        if ($reason === '' && $latestErrorFresh && in_array($status, ['failed', 'needs_review'], true)) {
+            $reason = $latestError;
         }
         $labels = [
             'coordinated' => __('هماهنگ', 'omniseller-hub'),

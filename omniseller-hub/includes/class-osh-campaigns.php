@@ -323,6 +323,53 @@ final class OSH_Campaigns
     }
 
     /**
+     * Streams campaign target products/variations (id, variation, label,
+     * product) without computing channel prices. Used by independent campaign
+     * announcements which resolve their own per-channel price history.
+     */
+    public static function streamTargets(object $campaign, callable $callback): int
+    {
+        $count = 0;
+        $pageSize = max(1, min(500, (int) apply_filters('osh_campaign_preview_page_size', 100)));
+        $cursor = 0;
+        do {
+            $page = self::chunkTargetProductIds($campaign, $cursor, $pageSize);
+            $cursor = (int) $page['cursor'];
+            $keys = self::expandTargetKeys($campaign, $page['ids']);
+            $prime = [];
+            foreach ($keys as [$productId, $variationId]) {
+                $prime[] = $variationId ?: $productId;
+                if ($variationId) {
+                    $prime[] = $productId;
+                }
+            }
+            OSH_Utils::primeProductCaches($prime);
+            foreach ($keys as [$productId, $variationId]) {
+                $item = wc_get_product($variationId ?: $productId);
+                if (!$item) {
+                    continue;
+                }
+                $label = $item->get_name();
+                if ($variationId) {
+                    $parent = wc_get_product($productId);
+                    $label = ($parent ? $parent->get_name() : '#' . $productId) . ' / ' . $label;
+                }
+                $callback([
+                    'product_id' => $productId,
+                    'variation_id' => $variationId,
+                    'label' => $label,
+                    'item' => $item,
+                ]);
+                $count++;
+            }
+            if (!$page['more']) {
+                break;
+            }
+        } while (true);
+        return $count;
+    }
+
+    /**
      * Streams preview rows page by page without materializing the whole
      * catalog. A zero $limit streams every row (used by campaign announcements).
      */

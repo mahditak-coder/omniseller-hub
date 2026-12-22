@@ -27,6 +27,19 @@ final class OSH_Publication
         };
     }
 
+    public static function taskStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'pending' => __('در انتظار', 'omniseller-hub'),
+            'running' => __('در حال اجرا', 'omniseller-hub'),
+            'paused' => __('متوقف‌شده', 'omniseller-hub'),
+            'done' => __('انجام‌شده', 'omniseller-hub'),
+            'failed' => __('ناموفق', 'omniseller-hub'),
+            'cancelled' => __('لغوشده', 'omniseller-hub'),
+            default => $status,
+        };
+    }
+
     /** @return string[] */
     public static function channels(?string $only = null): array
     {
@@ -57,18 +70,22 @@ final class OSH_Publication
         $activeJob = $latest && in_array((string) $latest->status, ['pending', 'running'], true);
         if ($activeJob || in_array($stateName, ['queued'], true)) {
             $status = 'pending';
+        } elseif ($stateName === 'published' && $remoteId === '') {
+            $status = 'needs_review';
         } elseif ($stateName === 'unknown' || $stateName === 'blocked' || $drift || ($stateName === 'published' && $error !== '')) {
             $status = 'needs_review';
         } elseif ($stateName === 'failed' || ($latest && (string) $latest->status === 'failed')) {
             $status = 'failed';
-        } elseif ($stateName === 'published' && $remoteId !== '') {
+        } elseif ($stateName === 'published') {
             $status = 'published';
         } else {
             $status = 'unpublished';
         }
         $reason = '';
         if ($status === 'needs_review') {
-            if ($drift) {
+            if ($stateName === 'published' && $remoteId === '') {
+                $reason = __('شناسهٔ پیام کانال ذخیره نشده است', 'omniseller-hub');
+            } elseif ($drift) {
                 $reason = __('محصول در سایت تغییر کرده اما پیام کانال هنوز به‌روز نشده است.', 'omniseller-hub');
             } elseif ($stateName === 'unknown') {
                 $reason = $error !== '' ? $error : __('نتیجه آخرین ارسال نامشخص است؛ با بررسی کانال تطبیق دهید.', 'omniseller-hub');
@@ -176,30 +193,19 @@ final class OSH_Publication
             }
             $pages = (int) $wpQuery->max_num_pages;
         } else {
-            // Scan product pages from the first page and keep only matching
-            // pairs in the requested slice. This never materializes the whole
-            // catalog; deep matches beyond the scan window are reported as a
-            // lower-bound total rather than dropping the page.
-            $scanLimit = max(1, min(20, (int) apply_filters('osh_publication_scan_pages', 10)));
+            // Scan every matching product in bounded ID pages so an older match
+            // can never be hidden behind a fixed scan window. Only rows in the
+            // requested slice are kept in memory.
             $offset = ($page - 1) * $perPage;
             $matched = 0;
-            $pageMatched = 0;
-            $exhausted = false;
             $scanArgs = $args;
+            $scanArgs['posts_per_page'] = 200;
             $scanArgs['paged'] = 1;
-            $firstQuery = new WP_Query($scanArgs);
-            $maxPages = max(1, (int) $firstQuery->max_num_pages);
-            $scanLimit = min($scanLimit, $maxPages);
-            for ($p = 1; $p <= $scanLimit; $p++) {
-                if ($p === 1) {
-                    $ids = (array) $firstQuery->posts;
-                } else {
-                    $scanArgs['paged'] = $p;
-                    $query = new WP_Query($scanArgs);
-                    $ids = (array) $query->posts;
-                }
+            $scanArgs['no_found_rows'] = true;
+            do {
+                $query = new WP_Query($scanArgs);
+                $ids = (array) $query->posts;
                 if (!$ids) {
-                    $exhausted = true;
                     break;
                 }
                 foreach ($ids as $productId) {
@@ -215,27 +221,16 @@ final class OSH_Publication
                         $matched++;
                         if ($matched > $offset && count($rows) < $perPage) {
                             $rows[] = $row;
-                            $pageMatched++;
                         }
                     }
                 }
-                if (count($ids) < $perPage) {
-                    $exhausted = true;
+                if (count($ids) < 200) {
                     break;
                 }
-            }
-            if (!$exhausted) {
-                $exhausted = $scanLimit >= $maxPages;
-            }
-            $total = $exhausted ? $matched : max($matched, $offset + count($rows) + 1);
-            if ($exhausted) {
-                $pages = max(1, (int) ceil($matched / $perPage));
-            } else {
-                $pages = max($page, (int) ceil(($offset + count($rows) + 1) / $perPage));
-            }
-            if ($pageMatched === 0 && $page > 1) {
-                $pages = min($pages, $page);
-            }
+                $scanArgs['paged']++;
+            } while (true);
+            $total = $matched;
+            $pages = max(1, (int) ceil($matched / $perPage));
         }
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => max(1, $pages)];
     }
@@ -737,13 +732,13 @@ final class OSH_Publication
                     <tbody>
                         <tr>
                             <td><?php echo esc_html__('اعمال تخفیف سایت', 'omniseller-hub'); ?></td>
-                            <td><span class="osh-pill muted"><?php echo esc_html($latestCampaign ? (string) $latestCampaign->status : __('بدون عملیات', 'omniseller-hub')); ?></span></td>
+                            <td><span class="osh-pill muted"><?php echo esc_html($latestCampaign ? OSH_Campaign_Announcements::campaignStatusLabel((string) $latestCampaign->status) : __('بدون عملیات', 'omniseller-hub')); ?></span></td>
                             <td><?php echo esc_html($latestCampaign ? OSH_Utils::jdate((string) $latestCampaign->updated_at) : '—'); ?></td>
                             <td><a href="<?php echo esc_url(admin_url('admin.php?page=osh-campaigns')); ?>"><?php echo esc_html__('تخفیف‌ها', 'omniseller-hub'); ?></a></td>
                         </tr>
                         <tr>
                             <td><?php echo esc_html__('هماهنگی آگهی‌ها', 'omniseller-hub'); ?></td>
-                            <td><span class="osh-pill muted"><?php echo esc_html($latestSync ? (string) $latestSync->status : ($latestBulk ? (string) $latestBulk->status : __('بدون عملیات', 'omniseller-hub'))); ?></span></td>
+                            <td><span class="osh-pill muted"><?php echo esc_html($latestSync ? self::taskStatusLabel((string) $latestSync->status) : ($latestBulk ? self::taskStatusLabel((string) $latestBulk->status) : __('بدون عملیات', 'omniseller-hub'))); ?></span></td>
                             <td><?php echo esc_html($latestSync ? OSH_Utils::jdate((string) $latestSync->updated_at) : ($latestBulk ? OSH_Utils::jdate((string) $latestBulk->updated_at) : '—')); ?></td>
                             <td><a href="<?php echo esc_url(admin_url('admin.php?page=osh-sync')); ?>"><?php echo esc_html__('Operation Center', 'omniseller-hub'); ?></a></td>
                         </tr>
@@ -770,7 +765,7 @@ final class OSH_Publication
                         ?>
                         <tr>
                             <td><code><?php echo esc_html((string) $task->id); ?></code></td>
-                            <td><span class="osh-pill <?php echo in_array($task->status, ['done'], true) ? 'ok' : ($task->status === 'failed' ? 'danger' : 'muted'); ?>"><?php echo esc_html((string) $task->status); ?></span></td>
+                            <td><span class="osh-pill <?php echo in_array($task->status, ['done'], true) ? 'ok' : ($task->status === 'failed' ? 'danger' : 'muted'); ?>"><?php echo esc_html(self::taskStatusLabel((string) $task->status)); ?></span></td>
                             <td><?php echo esc_html((int) $task->processed . ' / ' . max((int) $task->total, (int) ($taskPayload['total_items'] ?? 0))); ?></td>
                             <td><?php echo esc_html(sprintf(__('%1$d در صف · %2$d ناموفق', 'omniseller-hub'), (int) ($taskPayload['queued'] ?? $task->success), (int) ($taskPayload['failed'] ?? $task->failed))); ?> <?php echo $task->error ? ' — ' . esc_html((string) $task->error) : ''; ?></td>
                             <td>
@@ -811,9 +806,17 @@ final class OSH_Publication
         }
         $preview = self::preview($pairs);
         $token = wp_generate_password(20, false);
+        // Only items shown as publishable/editable are approved by this preview;
+        // blocked items are displayed for explanation but can never be started.
+        $approved = [];
+        foreach ($preview['items'] as $item) {
+            if (in_array((string) $item['action'], ['new', 'edit'], true)) {
+                $approved[] = (string) $item['pair'];
+            }
+        }
         set_transient('osh_pub_preview_' . get_current_user_id(), [
             'token' => $token,
-            'pairs' => array_map(static fn ($item) => (string) $item['pair'], $preview['items']),
+            'pairs' => $approved,
             'items' => $preview['items'],
             'counts' => $preview['counts'],
             'created' => time(),
@@ -827,8 +830,9 @@ final class OSH_Publication
         $stored = get_transient('osh_pub_preview_' . get_current_user_id());
         $token = OSH_Plugin::postText('preview_token');
         $raw = isset($_POST['pairs']) && is_array($_POST['pairs']) ? wp_unslash($_POST['pairs']) : [];
-        $pairs = array_values(array_filter(array_map('sanitize_text_field', $raw)));
-        if (!is_array($stored) || !hash_equals((string) ($stored['token'] ?? ''), $token) || array_diff($pairs, (array) ($stored['pairs'] ?? []))) {
+        $pairs = array_values(array_unique(array_filter(array_map('sanitize_text_field', $raw))));
+        $approved = array_values(array_map('strval', (array) ($stored['pairs'] ?? [])));
+        if (!is_array($stored) || !hash_equals((string) ($stored['token'] ?? ''), $token) || count($pairs) !== count($approved) || array_diff($pairs, $approved) || array_diff($approved, $pairs)) {
             OSH_Plugin::redirect('osh-publication', __('پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید.', 'omniseller-hub'), 'error');
         }
         delete_transient('osh_pub_preview_' . get_current_user_id());

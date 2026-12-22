@@ -6,12 +6,15 @@ namespace OSH\Tests\Integration;
 
 require_once __DIR__ . '/OshIntegrationTestCase.php';
 
+use OSH_Admin_Operations;
 use OSH_Campaign_Announcements;
 use OSH_Campaigns;
 use OSH_Channel_State;
 use OSH_Plugin;
 use OSH_Pricing;
 use OSH_Queue;
+use OSH_Tasks;
+use OSH_Templates;
 use WP_Error;
 
 /** Phase 6: standalone campaign announcements with real prices, confirmed links, per-part states and end policy. */
@@ -196,6 +199,21 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
         }
         if ($this->productIds) {
             $placeholders = implode(',', array_fill(0, count($this->productIds), '%d'));
+            foreach ($this->productIds as $productId) {
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT id FROM {$jobs} WHERE payload LIKE %s OR payload LIKE %s OR payload LIKE %s",
+                    '%"product_id":' . $productId . '%',
+                    '%"product_id":' . $productId . ',%',
+                    '%"product_id":' . $productId . '}%'
+                )) ?: [];
+                foreach ($rows as $row) {
+                    if (function_exists('as_unschedule_action')) {
+                        as_unschedule_action('osh_process_job', [(int) $row->id], 'omniseller-hub');
+                    }
+                    wp_clear_scheduled_hook('osh_process_job', [(int) $row->id]);
+                    $wpdb->delete($jobs, ['id' => (int) $row->id]);
+                }
+            }
             foreach (['channel_prices', 'channel_product_state'] as $table) {
                 $wpdb->query($wpdb->prepare('DELETE FROM ' . OSH_Plugin::table($table) . " WHERE product_id IN ({$placeholders})", ...$this->productIds));
             }
@@ -416,9 +434,14 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
 
             $invalidTemplate = OSH_Campaign_Announcements::create($campaignId, 'nope', ['telegram']);
             $this->assertFalse($invalidTemplate['ok']);
-            $invalidChannel = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['bale']);
+            $invalidChannel = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['unknown']);
             $this->assertFalse($invalidChannel['ok']);
             $this->assertStringContainsString('حداقل یک کانال', $invalidChannel['error']);
+            // Bale is independent from the campaign channel list; without a confirmed post it fails safely.
+            $baleResult = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['bale']);
+            $this->assertTrue($baleResult['ok']);
+            $this->assertSame(0, $baleResult['queued']);
+            $this->trackedAnnouncement($baleResult);
             $missingCampaign = OSH_Campaign_Announcements::create(999999999, 'price_only', ['telegram']);
             $this->assertFalse($missingCampaign['ok']);
         } finally {
@@ -484,6 +507,292 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             remove_all_filters('pre_http_request');
             $this->restoreChannel('telegram', $telegramSnapshot);
             $this->restoreChannel('bale', $baleSnapshot);
+        }
+    }
+
+    public function test_announcement_requires_active_campaign_and_applied_history(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-ANN6', '@osh_phpunit_channel');
+            [$campaignId, $productIds] = $this->setupCampaign(1);
+            $productId = $productIds[0];
+            OSH_Channel_State::record($productId, 0, 'telegram', 'published', [
+                'remote_id' => '55',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($productId), 'telegram'),
+            ]);
+            $ok = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['telegram']);
+            $this->assertTrue($ok['ok']);
+            $this->trackedAnnouncement($ok);
+
+            // A completed campaign is rejected, never announced with stale/recomputed prices.
+            $ended = OSH_Campaigns::end($campaignId, 'COMPLETED');
+            $this->assertTrue((bool) ($ended['ok'] ?? false));
+            $endedResult = OSH_Campaign_Announcements::create($campaignId, 'before_after', ['telegram']);
+            $this->assertFalse($endedResult['ok']);
+            $this->assertStringContainsString('فقط کمپین فعال', $endedResult['error']);
+
+            // Draft campaign is rejected too.
+            $now = current_time('mysql');
+            $wpdb->insert(OSH_Plugin::table('campaigns'), [
+                'name' => 'OSH Draft Campaign ' . wp_generate_password(4, false),
+                'description' => '',
+                'start_at' => wp_date('Y-m-d H:i:s', time() - 60, wp_timezone()),
+                'end_at' => wp_date('Y-m-d H:i:s', time() + 3600, wp_timezone()),
+                'type' => 'percent',
+                'amount' => 10,
+                'round_to' => 1000,
+                'channels' => 'woocommerce',
+                'category_id' => 0,
+                'category_ids' => '',
+                'show_label' => 1,
+                'show_strikethrough' => 1,
+                'status' => 'DRAFT',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $draftId = (int) $wpdb->insert_id;
+            $this->campaignIds[] = $draftId;
+            $draftResult = OSH_Campaign_Announcements::create($draftId, 'price_only', ['telegram']);
+            $this->assertFalse($draftResult['ok']);
+            $this->assertStringContainsString('فقط کمپین فعال', $draftResult['error']);
+        } finally {
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_announcement_site_only_campaign_uses_applied_site_history_and_skips_unapplied_products(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-ANN7', '@osh_phpunit_channel');
+            [$campaignId, $productIds] = $this->setupCampaign(1, 200000, 10, 'woocommerce');
+            $applied = $productIds[0];
+            OSH_Channel_State::record($applied, 0, 'telegram', 'published', [
+                'remote_id' => '55',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($applied), 'telegram'),
+            ]);
+
+            // A product that already has a non-campaign sale was skipped by apply and has no history.
+            $existingSale = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
+            $skippedId = $existingSale->get_id();
+            $this->productIds[] = $skippedId;
+            $existingSale->set_sale_price('50000');
+            $existingSale->save();
+            OSH_Channel_State::record($skippedId, 0, 'telegram', 'published', [
+                'remote_id' => '56',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($skippedId), 'telegram'),
+            ]);
+            $wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $campaignId, 'product_id' => $skippedId, 'variation_id' => 0]);
+            OSH_Campaigns::flushTargetCache();
+
+            $result = OSH_Campaign_Announcements::create($campaignId, 'before_after_percent', ['telegram']);
+            $this->assertTrue($result['ok'], (string) ($result['error'] ?? ''));
+            $this->assertSame(1, $result['parts']);
+            $this->assertSame(1, $result['queued']);
+            $this->assertNotEmpty($result['warnings']);
+            $announcementId = $this->trackedAnnouncement($result);
+            $part = OSH_Campaign_Announcements::part($announcementId, 'telegram', 1);
+            $this->assertStringContainsString((string) wc_get_product($applied)->get_name(), (string) $part->text);
+            $this->assertStringContainsString($this->expectedMoney(200000), (string) $part->text);
+            $this->assertStringContainsString($this->expectedMoney(180000), (string) $part->text);
+            $this->assertStringContainsString('(-10%)', (string) $part->text);
+            $this->assertStringContainsString('https://t.me/osh_phpunit_channel/55', (string) $part->text);
+            $this->assertStringNotContainsString((string) wc_get_product($skippedId)->get_name(), (string) $part->text);
+            $this->assertStringNotContainsString($this->expectedMoney(50000), (string) $part->text);
+            $this->assertStringNotContainsString($this->expectedMoney(45000), (string) $part->text);
+
+            // Duplicate channel input is de-duplicated: one part, one job.
+            $duplicate = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['telegram', 'telegram']);
+            $this->assertTrue($duplicate['ok']);
+            $this->assertSame(1, $duplicate['parts']);
+            $this->assertSame(1, $duplicate['queued']);
+            $duplicateId = $this->trackedAnnouncement($duplicate);
+            $this->assertCount(1, $this->announcementJobs($duplicateId));
+            $this->assertSame(1, (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . OSH_Campaign_Announcements::partsTable() . ' WHERE announcement_id = %d', $duplicateId)));
+        } finally {
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_retrying_superseded_failed_announcement_job_is_rejected(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        $requests = [];
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-ANN8', '@osh_phpunit_channel');
+            [$campaignId, $productIds] = $this->setupCampaign(1);
+            $productId = $productIds[0];
+            OSH_Channel_State::record($productId, 0, 'telegram', 'published', [
+                'remote_id' => '55',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($productId), 'telegram'),
+            ]);
+            $announcementId = $this->trackedAnnouncement(OSH_Campaign_Announcements::create($campaignId, 'before_after', ['telegram']));
+            $oldJob = $this->announcementJobs($announcementId)[0];
+            $oldJobId = (int) $oldJob->id;
+            add_filter('pre_http_request', $this->httpResponses([self::response(400, ['ok' => false, 'description' => 'Bad Request: chat not found'])], $requests), 10, 3);
+            OSH_Plugin::processJob($oldJobId);
+            remove_all_filters('pre_http_request');
+            $this->assertSame('failed', $this->jobRow($oldJobId)->status);
+
+            $part = OSH_Campaign_Announcements::part($announcementId, 'telegram', 1);
+            $retry = OSH_Campaign_Announcements::retryPart((int) $part->id);
+            $this->assertTrue($retry['ok']);
+            $jobs = $this->announcementJobs($announcementId);
+            $this->assertCount(2, $jobs);
+            $newJobId = (int) $jobs[1]->id;
+            add_filter('pre_http_request', $this->httpResponses([self::response(200, ['ok' => true, 'result' => ['message_id' => 9002]])], $requests), 10, 3);
+            OSH_Plugin::processJob($newJobId);
+            remove_all_filters('pre_http_request');
+            $this->assertSame('done', $this->announcementStatus($announcementId));
+            $this->assertSame('9002', OSH_Campaign_Announcements::part($announcementId, 'telegram', 1)->remote_id);
+
+            $requestsBefore = count($requests);
+            $oldRetry = OSH_Queue::retryJob($oldJobId);
+            $this->assertFalse($oldRetry['ok']);
+            $this->assertStringContainsString('جایگزین', (string) $oldRetry['error']);
+            $this->assertSame('failed', $this->jobRow($oldJobId)->status);
+            $this->assertSame(0, OSH_Admin_Operations::syncRetryJobs(50));
+            $this->assertSame('failed', $this->jobRow($oldJobId)->status);
+            $this->assertSame($requestsBefore, count($requests));
+
+            // A superseded failed publish job is rejected too and cannot duplicate the post.
+            $second = $this->makeProduct(['regular_price' => 100000, 'stock' => 5]);
+            $secondId = $second->get_id();
+            $this->productIds[] = $secondId;
+            $failedPublish = (int) OSH_Queue::enqueue('telegram', 'publish_product', ['product_id' => $secondId], 'publish:telegram:' . $secondId);
+            add_filter('pre_http_request', $this->httpResponses([self::response(400, ['ok' => false, 'description' => 'Bad Request: chat not found'])], $requests), 10, 3);
+            OSH_Plugin::processJob($failedPublish);
+            remove_all_filters('pre_http_request');
+            $this->assertSame('failed', $this->jobRow($failedPublish)->status);
+            $successPublish = (int) OSH_Queue::enqueue('telegram', 'publish_product', ['product_id' => $secondId], 'publish:telegram:' . $secondId);
+            add_filter('pre_http_request', $this->httpResponses([self::response(200, ['ok' => true, 'result' => ['message_id' => 9100]])], $requests), 10, 3);
+            OSH_Plugin::processJob($successPublish);
+            remove_all_filters('pre_http_request');
+            $this->assertSame('published', OSH_Channel_State::get($secondId, 0, 'telegram')->state);
+            $publishRetry = OSH_Queue::retryJob($failedPublish);
+            $this->assertFalse($publishRetry['ok']);
+            $this->assertSame('failed', $this->jobRow($failedPublish)->status);
+        } finally {
+            remove_all_filters('pre_http_request');
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_refresh_status_derives_header_from_current_parts(): void
+    {
+        global $wpdb;
+        $now = current_time('mysql');
+        $wpdb->insert(OSH_Campaign_Announcements::table(), [
+            'campaign_id' => 0,
+            'template' => 'before_after',
+            'channels' => 'telegram,bale',
+            'status' => 'pending',
+            'created_by' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $announcementId = (int) $wpdb->insert_id;
+        $this->announcementIds[] = $announcementId;
+        $insertPart = static function (string $channel, string $status) use ($wpdb, $announcementId, $now): void {
+            $wpdb->insert(OSH_Campaign_Announcements::partsTable(), [
+                'announcement_id' => $announcementId,
+                'channel_key' => $channel,
+                'part_no' => 1,
+                'parts_total' => 1,
+                'text' => 'text',
+                'status' => $status,
+                'remote_id' => $status === 'done' ? '55' : '',
+                'job_id' => 0,
+                'error' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        };
+        $insertPart('telegram', 'pending');
+        $insertPart('bale', 'done');
+        OSH_Campaign_Announcements::refreshStatus($announcementId);
+        $this->assertSame('pending', $this->announcementStatus($announcementId));
+        $wpdb->update(OSH_Campaign_Announcements::partsTable(), ['status' => 'done', 'remote_id' => '66'], ['announcement_id' => $announcementId, 'channel_key' => 'telegram']);
+        OSH_Campaign_Announcements::refreshStatus($announcementId);
+        $this->assertSame('done', $this->announcementStatus($announcementId));
+        $wpdb->update(OSH_Campaign_Announcements::partsTable(), ['status' => 'unknown'], ['announcement_id' => $announcementId, 'channel_key' => 'telegram']);
+        OSH_Campaign_Announcements::refreshStatus($announcementId);
+        $this->assertSame('needs_review', $this->announcementStatus($announcementId));
+        $wpdb->update(OSH_Campaign_Announcements::partsTable(), ['status' => 'failed'], ['announcement_id' => $announcementId, 'channel_key' => 'telegram']);
+        OSH_Campaign_Announcements::refreshStatus($announcementId);
+        $this->assertSame('failed', $this->announcementStatus($announcementId));
+        $wpdb->delete(OSH_Campaign_Announcements::partsTable(), ['announcement_id' => $announcementId]);
+        OSH_Campaign_Announcements::refreshStatus($announcementId);
+        $this->assertSame('failed', $this->announcementStatus($announcementId), 'no parts is reported as failed, never stuck pending');
+    }
+
+    public function test_end_notice_on_near_limit_message_stays_under_api_limit_and_long_edit_is_rejected(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        $requests = [];
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-ANN9', '@osh_phpunit_channel');
+            $chunks = OSH_Campaign_Announcements::splitMessage('کمپین طولانی', [str_repeat('متن ', 1200), str_repeat('دیگر ', 1200)]);
+            $this->assertNotEmpty($chunks);
+            $longest = '';
+            foreach ($chunks as $chunk) {
+                $this->assertLessThanOrEqual(OSH_Templates::TEXT_LIMIT, mb_strlen($chunk) + 2 + mb_strlen('⏹ پایان کمپین'));
+                if (mb_strlen($chunk) > mb_strlen($longest)) {
+                    $longest = $chunk;
+                }
+            }
+            [$campaignId, $productIds] = $this->setupCampaign(1);
+            $productId = $productIds[0];
+            OSH_Channel_State::record($productId, 0, 'telegram', 'published', [
+                'remote_id' => '55',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($productId), 'telegram'),
+            ]);
+            $announcementId = $this->trackedAnnouncement(OSH_Campaign_Announcements::create($campaignId, 'price_only', ['telegram']));
+            $sendJob = $this->announcementJobs($announcementId)[0];
+            add_filter('pre_http_request', $this->httpResponses([self::response(200, ['ok' => true, 'result' => ['message_id' => 9005]])], $requests), 10, 3);
+            OSH_Plugin::processJob((int) $sendJob->id);
+            remove_all_filters('pre_http_request');
+            $this->assertSame('done', OSH_Campaign_Announcements::part($announcementId, 'telegram', 1)->status);
+
+            // Simulate the longest split chunk stored on the part before ending.
+            $wpdb->update(OSH_Campaign_Announcements::partsTable(), ['text' => $longest], ['announcement_id' => $announcementId, 'channel_key' => 'telegram']);
+            update_option('osh_campaign_announcement_policy', 'notice', false);
+            OSH_Campaign_Announcements::onCampaignEnd($campaignId);
+            $editJobs = $this->announcementJobs($announcementId, 'announce_campaign_edit');
+            $this->assertCount(1, $editJobs);
+            $editPayload = json_decode((string) $editJobs[0]->payload, true);
+            $this->assertLessThanOrEqual(OSH_Templates::TEXT_LIMIT, mb_strlen((string) $editPayload['text']));
+            $this->assertStringContainsString('پایان کمپین', (string) $editPayload['text']);
+            delete_option('osh_campaign_announcement_policy');
+
+            // The connector refuses an over-limit edit before any HTTP request.
+            $overLimit = str_repeat('x', OSH_Templates::TEXT_LIMIT + 1);
+            $editJobId = (int) OSH_Queue::enqueue('telegram', 'announce_campaign_edit', [
+                'announcement_id' => 0,
+                'part_no' => 0,
+                'channel' => 'telegram',
+                'text' => $overLimit,
+                'remote_id' => '55',
+            ], 'qa:overlimit:' . wp_generate_password(6, false));
+            $requestsBefore = count($requests);
+            OSH_Plugin::processJob($editJobId);
+            $this->assertSame('failed', $this->jobRow($editJobId)->status);
+            $this->assertStringContainsString('محدودیت مجاز', (string) $this->jobRow($editJobId)->error);
+            $this->assertSame($requestsBefore, count($requests));
+            $this->deleteJobRow($editJobId);
+        } finally {
+            remove_all_filters('pre_http_request');
+            $this->restoreChannel('telegram', $snapshot);
         }
     }
 

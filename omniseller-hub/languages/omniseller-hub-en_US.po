@@ -1131,6 +1131,9 @@ msgstr "Publishing failed: "
 msgid "متن نهایی معتبر نیست."
 msgstr "Final text is invalid."
 
+msgid "ثبت انتشار در صف ناموفق بود؛ دوباره تلاش کنید."
+msgstr "Failed to queue the publication; please try again."
+
 msgid "انتشار محصول در "
 msgstr "Product publishing in "
 
@@ -3093,11 +3096,17 @@ msgstr "Before and after price + percent"
 msgid "قالب اطلاعیه نامعتبر است."
 msgstr "The announcement template is invalid."
 
+msgid "فقط کمپین فعال قابل ارسال اطلاعیه است."
+msgstr "Only an active campaign can be announced."
+
 msgid "حداقل یک کانال پیام‌رسان فعال برای این کمپین انتخاب کنید."
 msgstr "Select at least one enabled messaging channel for this campaign."
 
 msgid "برای «%1$s» در %2$s آگهی تأییدشده یا نشانی عمومی معتبر پیدا نشد؛ در اطلاعیه نیامد."
 msgstr "No confirmed ad or valid public URL was found for «%1$s» on %2$s; it was omitted from the announcement."
+
+msgid "قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد."
+msgstr "No applied campaign price was found for “%1$s” in %2$s; omitted from the announcement."
 
 msgid "قیمت جدید"
 msgstr "New price"
@@ -3141,8 +3150,8 @@ msgstr "Create and publish announcement"
 msgid "اطلاعیه فقط برای محصولاتی ساخته می‌شود که آگهی آن‌ها در همان کانال تأییدشده است. این عملیات از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند."
 msgstr "Announcements include only products whose ad is confirmed on the same channel. This operation is independent from site discount application and ad coordination, and failure of one part does not revert the others."
 
-msgid "هنوز کمپینی ثبت نشده است."
-msgstr "No campaign has been created yet."
+msgid "هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد."
+msgstr "There is no active campaign to announce."
 
 msgid "قالب اطلاعیه"
 msgstr "Announcement template"
@@ -3272,6 +3281,9 @@ msgstr "Incomplete campaign end was stopped and can be resumed: "
 
 msgid "وضعیت کمپین اجازه این تغییر را نمی‌دهد."
 msgstr "The campaign status does not allow this change."
+
+msgid "شناسهٔ پیام کانال ذخیره نشده است"
+msgstr "The channel message ID is not stored"
 
 msgid "تغییر سایت بدون به‌روزرسانی آگهی کانال"
 msgstr "Site changed without updating the channel ad"
@@ -3657,6 +3669,12 @@ msgstr "No valid price"
 msgid "منتشرنشده"
 msgstr "Unpublished"
 
+msgid "متوقف‌شده"
+msgstr "Paused"
+
+msgid "انجام‌شده"
+msgstr "Completed"
+
 msgid "محصول در سایت تغییر کرده اما پیام کانال هنوز به‌روز نشده است."
 msgstr "The product changed on the site but the channel message has not been updated yet."
 
@@ -3870,6 +3888,15 @@ msgstr "Sending for this channel is busy."
 msgid "وضعیت کانال یا مالکیت صف کامل نشد؛ تطبیق دستی لازم است."
 msgstr "Channel state or queue ownership could not be finalized; manual reconciliation is required."
 
+msgid "این ارسال با یک تلاش جدیدتر جایگزین شده است؛ تلاش مجدد مجاز نیست."
+msgstr "This send has been superseded by a newer attempt; retrying is not allowed."
+
+msgid "این بخش اطلاعیه در حال حاضر قابل تلاش مجدد از صف نیست؛ از صفحه اطلاعیه کمپین اقدام کنید."
+msgstr "This announcement part cannot be retried from the queue right now; use the Campaign Announcements page."
+
+msgid "این محصول هم‌اکنون در این کانال منتشر شده است؛ تلاش مجدد پیام جدید نمی‌سازد."
+msgstr "This product is already published on this channel; retrying will not create a new message."
+
 msgid "برای این آیتم کار فعال دیگری در صف است."
 msgstr "Another active job is queued for this item."
 
@@ -3911,6 +3938,12 @@ msgstr "Send worker was interrupted; send status is unknown. Verify the channel 
 
 msgid "کارگر ارسال قطع شد؛ وضعیت نامشخص است."
 msgstr "The send worker stopped; the outcome is unknown."
+
+msgid "ارسال در صف لغو شد؛ پیام قبلی در کانال باقی است."
+msgstr "The queued send was cancelled; the previous message remains in the channel."
+
+msgid "ارسال در صف لغو شد."
+msgstr "The queued send was cancelled."
 
 msgid "نوع کار ناشناخته است"
 msgstr "Unknown job type"

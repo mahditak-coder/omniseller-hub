@@ -112,6 +112,10 @@ final class OSH_Tracking
         if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
             return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
         }
+        // Reject non-canonical numeric IPv4 forms (127.1, 0x7f.0.0.1, 0177.0.0.1, 127.000.000.001).
+        if (preg_match('/^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))+$/i', $host)) {
+            return false;
+        }
         // Single-label hostnames resolve on local networks, never a public store.
         return str_contains($host, '.');
     }

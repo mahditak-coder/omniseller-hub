@@ -213,4 +213,75 @@ final class SecurityAccessTest extends OshIntegrationTestCase
         $this->assertStringNotContainsString('register_rest_route', $source);
         $this->assertStringNotContainsString('rest_api_init', $source);
     }
+
+    public function test_new_publication_and_announcement_admin_post_handlers_require_capability_and_nonce(): void
+    {
+        $handlers = [
+            [\OSH_Publication::class, 'previewHandler', 'osh_publication_preview'],
+            [\OSH_Publication::class, 'startHandler', 'osh_publication_start'],
+            [\OSH_Publication::class, 'autoHandler', 'osh_publication_auto'],
+            [\OSH_Publication::class, 'taskHandler', 'osh_publication_task'],
+            [\OSH_Campaign_Announcements::class, 'publishHandler', 'osh_announcement_publish'],
+            [\OSH_Campaign_Announcements::class, 'retryHandler', 'osh_announcement_retry'],
+            [\OSH_Campaign_Announcements::class, 'policyHandler', 'osh_announcement_policy'],
+        ];
+        foreach ($handlers as [$class, $method, $nonce]) {
+            $reflection = new \ReflectionMethod($class, $method);
+            $lines = file($reflection->getFileName()) ?: [];
+            $source = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+            $this->assertStringContainsString("guard('osh_nonce'", $source, $class . '::' . $method);
+            $this->assertStringContainsString("'" . $nonce . "'", $source, $class . '::' . $method);
+        }
+        $suffix = wp_generate_password(6, false);
+        $subscriberId = (int) wp_insert_user([
+            'user_login' => 'osh_phpunit_sub2_' . $suffix,
+            'user_pass' => wp_generate_password(16),
+            'user_email' => 'phpunit_sub2_' . $suffix . '@example.test',
+            'role' => 'subscriber',
+        ]);
+        $oldAutoTg = get_option('osh_auto_publish_new_telegram', '__missing__');
+        $oldAutoBale = get_option('osh_auto_publish_new_bale', '__missing__');
+        delete_transient('osh_pub_preview_' . get_current_user_id());
+        try {
+            [$deniedSub, $statusSub] = $this->invokeGuarded([\OSH_Publication::class, 'autoHandler'], ['osh_nonce' => wp_create_nonce('osh_publication_auto')], $subscriberId);
+            $this->assertTrue($deniedSub);
+            $this->assertSame('wp_die:403', $statusSub);
+            [$deniedPreview] = $this->invokeGuarded([\OSH_Publication::class, 'previewHandler'], ['osh_nonce' => 'forged'], 1);
+            $this->assertTrue($deniedPreview);
+            [$deniedAnnounce] = $this->invokeGuarded([\OSH_Campaign_Announcements::class, 'publishHandler'], ['osh_nonce' => 'forged'], 1);
+            $this->assertTrue($deniedAnnounce);
+
+            [, , $staleRedirect] = $this->invokeGuarded([\OSH_Publication::class, 'startHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_publication_start'),
+                'preview_token' => 'stale-token',
+                'pairs' => ['1:telegram'],
+            ], 1);
+            $this->assertStringContainsString('page=osh-publication', (string) $staleRedirect);
+            $this->assertStringContainsString('osh_type=error', (string) $staleRedirect);
+            $this->assertStringContainsString(rawurlencode('پیش‌نمایش منقضی'), (string) $staleRedirect);
+
+            [, , $autoRedirect] = $this->invokeGuarded([\OSH_Publication::class, 'autoHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_publication_auto'),
+            ], 1);
+            $this->assertStringContainsString('page=osh-publication', (string) $autoRedirect);
+            $this->assertSame('no', get_option('osh_auto_publish_new_telegram'));
+            $this->assertSame('no', get_option('osh_auto_publish_new_bale'));
+        } finally {
+            delete_transient('osh_pub_preview_' . get_current_user_id());
+            if ($oldAutoTg === '__missing__') {
+                delete_option('osh_auto_publish_new_telegram');
+            } else {
+                update_option('osh_auto_publish_new_telegram', $oldAutoTg, false);
+            }
+            if ($oldAutoBale === '__missing__') {
+                delete_option('osh_auto_publish_new_bale');
+            } else {
+                update_option('osh_auto_publish_new_bale', $oldAutoBale, false);
+            }
+            if ($subscriberId > 0) {
+                wp_delete_user($subscriberId);
+            }
+            wp_set_current_user(1);
+        }
+    }
 }

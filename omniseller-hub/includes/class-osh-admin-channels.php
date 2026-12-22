@@ -537,6 +537,10 @@ final class OSH_Admin_Channels
             $payload['caption'] = $caption;
         }
         $jobId = OSH_Queue::enqueue($key, 'publish_product', $payload, 'publish:' . $key . ':' . $product->get_id());
+        if ($jobId < 1) {
+            OSH_Plugin::audit('channel_publish_failed', 'product', $product->get_id(), ['channel' => $key, 'product_id' => $product->get_id(), 'phase' => 'queue', 'error' => 'enqueue_failed']);
+            OSH_Plugin::redirect('osh-channels', __('ثبت انتشار در صف ناموفق بود؛ دوباره تلاش کنید.', 'omniseller-hub'), 'error');
+        }
         OSH_Channel_State::record($product->get_id(), 0, $key, 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, $key)]);
         OSH_Plugin::audit($key . '_publish_queued', 'product', $product->get_id(), ['channel' => $key, 'product_id' => $product->get_id(), 'job' => $jobId, 'template_id' => $templateId, 'manual_caption' => $caption !== '']);
         OSH_Plugin::redirect('osh-channels', __('انتشار محصول در ', 'omniseller-hub') . $label . __(' در صف قرار گرفت (شناسه ', 'omniseller-hub') . $jobId . ').');

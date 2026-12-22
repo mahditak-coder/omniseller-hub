@@ -421,8 +421,11 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             return false;
         }
         $status = (int) ($result['http_status'] ?? 0);
+        $apiCode = (int) ($result['api_error_code'] ?? 0);
+        $definitive = in_array($status, [400, 404, 422], true)
+            || ($status === 200 && in_array($apiCode, [0, 400, 404, 422], true));
         $error = (string) ($result['error'] ?? '');
-        if (!in_array($status, [400, 404, 422], true) || $error === '') {
+        if (!$definitive || $error === '') {
             return false;
         }
         return (bool) preg_match('/reply_markup|inline[_ ]keyboard|inline keyboard|button|BUTTON_URL|keyboard/i', $error);
@@ -471,6 +474,9 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         }
         if ($text === '') {
             return ['ok' => false, 'error' => __('متن ویرایش خالی است', 'omniseller-hub'), 'retryable' => false];
+        }
+        if (mb_strlen($text) > OSH_Templates::TEXT_LIMIT) {
+            return ['ok' => false, 'error' => __('متن اطلاعیه از محدودیت مجاز بیشتر است', 'omniseller-hub'), 'retryable' => false];
         }
         $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/editMessageText', [
             'timeout' => 20,

@@ -63,7 +63,7 @@ final class OSH_Campaign_Announcements
     {
         global $wpdb;
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT product_id, variation_id, channel_key, old_price, new_price FROM ' . OSH_Plugin::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE %s AND status IN ('applied','pending','ending') ORDER BY id ASC",
+            'SELECT product_id, variation_id, channel_key, old_price, new_price FROM ' . OSH_Plugin::table('price_history') . " WHERE rule_id = %d AND batch_id LIKE %s AND status = 'applied' ORDER BY id ASC",
             $campaignId,
             $wpdb->esc_like('cmp_') . '%'
         )) ?: [];
@@ -91,43 +91,63 @@ final class OSH_Campaign_Announcements
         if (!$campaign) {
             return ['ok' => false, 'error' => __('کمپین پیدا نشد.', 'omniseller-hub')];
         }
-        $allowed = array_values(array_intersect(OSH_Plugin::messagingChannelKeys(), OSH_Campaigns::channels($campaign)));
-        $channels = array_values(array_intersect(array_map('sanitize_key', $channels), $allowed));
+        if (OSH_Campaigns::normalizeStatus((string) $campaign->status) !== 'ACTIVE') {
+            return ['ok' => false, 'error' => __('فقط کمپین فعال قابل ارسال اطلاعیه است.', 'omniseller-hub')];
+        }
+        $allowed = OSH_Plugin::messagingChannelKeys();
+        $channels = array_values(array_unique(array_intersect(array_map('sanitize_key', $channels), $allowed)));
         if (!$channels) {
             return ['ok' => false, 'error' => __('حداقل یک کانال پیام‌رسان فعال برای این کمپین انتخاب کنید.', 'omniseller-hub')];
         }
         $linesByChannel = array_fill_keys($channels, []);
         $history = self::appliedPrices($campaignId);
         $warnings = [];
-        OSH_Campaigns::streamPreview($campaign, static function (array $row) use (&$linesByChannel, &$warnings, $channels, $template, $history): void {
-            $channel = (string) $row['channel'];
-            if (!in_array($channel, $channels, true) || !empty($row['skip'])) {
-                return;
+        $warn = static function (string $message) use (&$warnings): void {
+            if (count($warnings) < 50) {
+                $warnings[] = $message;
             }
-            $link = self::confirmedLink((int) $row['product_id'], $channel);
-            if ($link === '') {
-                if (count($warnings) < 50) {
-                    $warnings[] = sprintf(__('برای «%1$s» در %2$s آگهی تأییدشده یا نشانی عمومی معتبر پیدا نشد؛ در اطلاعیه نیامد.', 'omniseller-hub'), (string) $row['label'], OSH_Plugin::channelLabel($channel));
+        };
+        OSH_Campaigns::streamTargets($campaign, static function (array $target) use (&$linesByChannel, $warn, $channels, $template, $history): void {
+            $productId = (int) $target['product_id'];
+            $variationId = (int) $target['variation_id'];
+            $label = (string) $target['label'];
+            foreach ($channels as $channel) {
+                $link = self::confirmedLink($productId, $channel);
+                if ($link === '') {
+                    $warn(sprintf(__('برای «%1$s» در %2$s آگهی تأییدشده یا نشانی عمومی معتبر پیدا نشد؛ در اطلاعیه نیامد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)));
+                    continue;
                 }
-                return;
-            }
-            $base = (float) $row['base'];
-            $new = (float) $row['new'];
-            $historyRow = $history[(int) $row['product_id'] . ':' . (int) $row['variation_id'] . ':' . $channel] ?? null;
-            if ($historyRow && (float) $historyRow->new_price > 0) {
-                $historyOld = (float) $historyRow->old_price;
-                if ($historyOld > 0) {
-                    $base = $historyOld;
+                $base = 0.0;
+                $new = 0.0;
+                $channelHistory = $history[$productId . ':' . $variationId . ':' . $channel] ?? null;
+                if ($channelHistory && (float) $channelHistory->old_price > 0 && (float) $channelHistory->new_price > 0) {
+                    $base = (float) $channelHistory->old_price;
+                    $new = (float) $channelHistory->new_price;
+                } else {
+                    // Site-price campaign: the messaging ad follows the WooCommerce
+                    // effective price, so its old/new price comes from the applied
+                    // woocommerce journal row and the product's regular reference.
+                    $siteHistory = $history[$productId . ':' . $variationId . ':woocommerce'] ?? null;
+                    if ($siteHistory && (float) $siteHistory->new_price > 0) {
+                        $new = (float) $siteHistory->new_price;
+                        $base = (float) $siteHistory->old_price;
+                        if ($base <= 0) {
+                            $base = (float) $target['item']->get_regular_price();
+                        }
+                    }
                 }
-                $new = (float) $historyRow->new_price;
+                if ($base <= 0 || $new <= 0 || $base <= $new) {
+                    $warn(sprintf(__('قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)));
+                    continue;
+                }
+                $percent = (int) round(OSH_Pricing::deltaPercent($base, $new));
+                $line = match ($template) {
+                    'price_only' => sprintf('%s — %s: %s', $label, __('قیمت جدید', 'omniseller-hub'), self::money($new)),
+                    'before_after_percent' => sprintf('%s — %s: %s · %s: %s (%d%%)', $label, __('قبل', 'omniseller-hub'), self::money($base), __('بعد', 'omniseller-hub'), self::money($new), $percent),
+                    default => sprintf('%s — %s: %s · %s: %s', $label, __('قبل', 'omniseller-hub'), self::money($base), __('بعد', 'omniseller-hub'), self::money($new)),
+                };
+                $linesByChannel[$channel][] = $line . "\n" . $link;
             }
-            $percent = (int) round(OSH_Pricing::deltaPercent($base, $new));
-            $line = match ($template) {
-                'price_only' => sprintf('%s — %s: %s', $row['label'], __('قیمت جدید', 'omniseller-hub'), self::money($new)),
-                'before_after_percent' => sprintf('%s — %s: %s · %s: %s (%d%%)', $row['label'], __('قبل', 'omniseller-hub'), self::money($base), __('بعد', 'omniseller-hub'), self::money($new), $percent),
-                default => sprintf('%s — %s: %s · %s: %s', $row['label'], __('قبل', 'omniseller-hub'), self::money($base), __('بعد', 'omniseller-hub'), self::money($new)),
-            };
-            $linesByChannel[$channel][] = $line . "\n" . $link;
         });
         $now = current_time('mysql');
         $inserted = $wpdb->insert(self::table(), [
@@ -271,22 +291,34 @@ final class OSH_Campaign_Announcements
         self::refreshStatus($announcementId);
     }
 
+    /** Derives the header status atomically from the current part rows. */
     public static function refreshStatus(int $announcementId): void
     {
         global $wpdb;
-        $statuses = $wpdb->get_col($wpdb->prepare('SELECT status FROM ' . self::partsTable() . ' WHERE announcement_id = %d', $announcementId)) ?: [];
-        if (!$statuses) {
-            $status = 'failed';
-        } elseif (in_array('pending', $statuses, true)) {
-            $status = 'pending';
-        } elseif (in_array('unknown', $statuses, true) || in_array('needs_review', $statuses, true)) {
-            $status = 'needs_review';
-        } elseif (in_array('failed', $statuses, true)) {
-            $status = 'failed';
-        } else {
-            $status = 'done';
-        }
-        $wpdb->update(self::table(), ['status' => $status, 'updated_at' => current_time('mysql')], ['id' => $announcementId], ['%s', '%s'], ['%d']);
+        $wpdb->query($wpdb->prepare(
+            'UPDATE ' . self::table() . ' a SET a.status = (SELECT CASE '
+            . "WHEN COUNT(*) = 0 THEN 'failed' "
+            . "WHEN SUM(p.status = 'pending') > 0 THEN 'pending' "
+            . "WHEN SUM(p.status IN ('unknown','needs_review')) > 0 THEN 'needs_review' "
+            . "WHEN SUM(p.status = 'failed') > 0 THEN 'failed' "
+            . "ELSE 'done' END FROM " . self::partsTable() . ' p WHERE p.announcement_id = a.id), a.updated_at = %s WHERE a.id = %d',
+            current_time('mysql'),
+            $announcementId
+        ));
+    }
+
+    /** Persian label for a campaign status (used by the announcement form). */
+    public static function campaignStatusLabel(string $status): string
+    {
+        return match (OSH_Campaigns::normalizeStatus($status)) {
+            'DRAFT' => __('پیش‌نویس', 'omniseller-hub'),
+            'SCHEDULED' => __('زمان‌بندی‌شده', 'omniseller-hub'),
+            'ACTIVE' => __('فعال', 'omniseller-hub'),
+            'FAILED' => __('ناموفق', 'omniseller-hub'),
+            'COMPLETED' => __('پایان‌یافته', 'omniseller-hub'),
+            'CANCELLED' => __('لغوشده', 'omniseller-hub'),
+            default => $status,
+        };
     }
 
     public static function part(int $announcementId, string $channel, int $partNo): ?object
@@ -392,7 +424,10 @@ final class OSH_Campaign_Announcements
     /** @param string[] $lines @return string[] */
     public static function splitMessage(string $campaignName, array $lines): array
     {
-        $limit = OSH_Templates::TEXT_LIMIT - self::CHUNK_RESERVE;
+        // Reserve room for the numbered suffix and the optional end marker so
+        // the campaign-end notice edit can never exceed the API limit.
+        $reserve = self::CHUNK_RESERVE + 2 + mb_strlen(self::endMarker());
+        $limit = OSH_Templates::TEXT_LIMIT - $reserve;
         $name = trim($campaignName);
         if (mb_strlen($name) > 80) {
             $name = mb_substr($name, 0, 79) . '…';
@@ -461,6 +496,7 @@ final class OSH_Campaign_Announcements
         OSH_Admin_UI::shell(__('اطلاعیه کمپین', 'omniseller-hub'), __('اطلاعیهٔ مستقل از آگهی محصول، با وضعیت مستقل هر کانال و هر بخش', 'omniseller-hub'), static function (): void {
             global $wpdb;
             $campaigns = $wpdb->get_results('SELECT id, name, status, channels FROM ' . OSH_Plugin::table('campaigns') . ' ORDER BY id DESC LIMIT 100') ?: [];
+            $campaigns = array_values(array_filter($campaigns, static fn ($campaign) => OSH_Campaigns::normalizeStatus((string) $campaign->status) === 'ACTIVE'));
             $announcements = self::recent(10);
             $channelKeys = OSH_Plugin::messagingChannelKeys();
             ?>
@@ -468,7 +504,7 @@ final class OSH_Campaign_Announcements
                 <h2><?php echo esc_html__('ساخت و انتشار اطلاعیه', 'omniseller-hub'); ?></h2>
                 <p class="osh-help"><?php echo esc_html__('اطلاعیه فقط برای محصولاتی ساخته می‌شود که آگهی آن‌ها در همان کانال تأییدشده است. این عملیات از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند.', 'omniseller-hub'); ?></p>
                 <?php if (!$campaigns) : ?>
-                    <div class="osh-empty"><?php echo esc_html__('هنوز کمپینی ثبت نشده است.', 'omniseller-hub'); ?></div>
+                    <div class="osh-empty"><?php echo esc_html__('هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد.', 'omniseller-hub'); ?></div>
                 <?php else : ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
                         <?php wp_nonce_field('osh_announcement_publish', 'osh_nonce'); ?>
@@ -476,7 +512,7 @@ final class OSH_Campaign_Announcements
                         <label><?php echo esc_html__('کمپین', 'omniseller-hub'); ?>
                             <select name="campaign_id" required>
                                 <?php foreach ($campaigns as $campaign) : ?>
-                                    <option value="<?php echo esc_attr((int) $campaign->id); ?>"><?php echo esc_html((string) $campaign->name . ' (' . (string) $campaign->status . ')'); ?></option>
+                                    <option value="<?php echo esc_attr((int) $campaign->id); ?>"><?php echo esc_html((string) $campaign->name . ' (' . self::campaignStatusLabel((string) $campaign->status) . ')'); ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </label>

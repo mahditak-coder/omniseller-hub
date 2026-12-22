@@ -64,6 +64,23 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
         ], ['%d', '%d', '%s', '%f', '%d', '%s', '%d', '%s']);
     }
 
+    private function addHistory(int $productId, string $channel, float $oldPrice, float $newPrice, int $variationId = 0, int $ruleId = 0, string $batch = 'batch_test', string $status = 'applied'): void
+    {
+        global $wpdb;
+        $wpdb->insert(OSH_Plugin::table('price_history'), [
+            'batch_id' => $batch,
+            'created_at' => current_time('mysql'),
+            'user_id' => 1,
+            'channel_key' => $channel,
+            'rule_id' => $ruleId,
+            'product_id' => $productId,
+            'variation_id' => $variationId,
+            'old_price' => $oldPrice,
+            'new_price' => $newPrice,
+            'status' => $status,
+        ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']);
+    }
+
     private function verifyChannel(string $channel, string $token, string $chat): void
     {
         $this->configureChannel($channel, $token, $chat);
@@ -163,6 +180,7 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
         $info = OSH_Admin_Products::effectivePriceInfo($product, 'telegram');
         $this->assertSame('channel', $info['source']);
         $this->assertEqualsWithDelta(150000.0, $info['min'], 0.01);
+        $this->assertNull($info['regular'], 'a channel override must not be compared with the site regular price');
 
         $this->setChannelPrice($productId, 'telegram', 140000, 0, 'rule', 7);
         $info = OSH_Admin_Products::effectivePriceInfo($product, 'telegram');
@@ -173,6 +191,11 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
         $info = OSH_Admin_Products::effectivePriceInfo($product, 'telegram');
         $this->assertSame('campaign', $info['source']);
         $this->assertEqualsWithDelta(120000.0, $info['price'], 0.01);
+        $this->assertNull($info['regular']);
+        // Campaign history supplies the channel's own previous price.
+        $this->addHistory($productId, 'telegram', 150000, 120000, 0, 9, 'cmp_9_test');
+        $info = OSH_Admin_Products::effectivePriceInfo($product, 'telegram');
+        $this->assertEqualsWithDelta(150000.0, $info['regular'], 0.01);
 
         // A zero channel price row is ignored and the effective site price is kept.
         $this->setChannelPrice($productId, 'telegram', 0, 0, 'manual');
@@ -279,10 +302,20 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $requests = [];
             $token = '123456:PHPUNIT-' . strtoupper($channel);
             $chat = $channel === 'telegram' ? '999' : '@bale_phpunit_channel';
-            $mock = static function ($preempt, $args, $url) use (&$requests) {
+            $mock = static function ($preempt, $args, $url) use (&$requests, $channel) {
                 $request = ['url' => (string) $url, 'body' => (array) ($args['body'] ?? [])];
                 $requests[] = $request;
                 if (isset($request['body']['reply_markup'])) {
+                    // Telegram rejects with HTTP 400; Bale is tested with a definitive
+                    // HTTP 200 {ok:false,error_code:400} envelope as well.
+                    if ($channel === 'bale') {
+                        return [
+                            'response' => ['code' => 200, 'message' => 'OK'],
+                            'body' => wp_json_encode(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: inline keyboard is not supported']),
+                            'headers' => [],
+                            'cookies' => [],
+                        ];
+                    }
                     return [
                         'response' => ['code' => 400, 'message' => 'Bad Request'],
                         'body' => wp_json_encode(['ok' => false, 'description' => "Bad Request: can't parse inline keyboard button: reply_markup unsupported"]),
@@ -480,6 +513,18 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $this->jobIds[] = $autoJobId;
             $this->assertGreaterThan(0, $autoJobId, 'a newly published product is auto-queued only when the channel option is explicitly on');
             $this->assertSame(0, OSH_Publication::autoPublishNewProduct($draftId)['telegram'] ?? 0);
+            // A product created directly with publish status goes through woocommerce_new_product.
+            $direct = new \WC_Product_Simple();
+            $direct->set_name('OSH PHPUnit Auto Direct');
+            $direct->set_regular_price('50000');
+            $direct->set_status('publish');
+            $direct->save();
+            $directId = $direct->get_id();
+            $this->productIds[] = $directId;
+            $directJobId = (int) $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare("SELECT id FROM {$jobsTable} WHERE dedupe_key = %s ORDER BY id DESC LIMIT 1", 'publish:telegram:' . $directId));
+            $this->jobIds[] = $directJobId;
+            $this->assertGreaterThan(0, $directJobId, 'woocommerce_new_product auto-queues a directly-created published product when enabled');
+            $this->assertSame(1, (int) $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare("SELECT COUNT(*) FROM {$jobsTable} WHERE dedupe_key = %s", 'publish:telegram:' . $directId)));
         } finally {
             remove_filter('pre_http_request', $mock, 10);
             if ($oldAuto === '__missing__') {
@@ -540,6 +585,38 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $this->assertSame('coordinated', $coord['status']);
             $this->assertSame('هماهنگ', $coord['label']);
             $this->assertSame('none', $coord['next_action']['key']);
+            $this->assertSame('', $coord['reason']);
+
+            // A published state without a stored remote id needs review, matching statusFor.
+            OSH_Channel_State::record($p3, 0, 'telegram', 'published', [
+                'remote_id' => '',
+                'remote_kind' => '',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($p3), 'telegram'),
+            ]);
+            $missingRemote = OSH_Publication::statusFor($p3, 'telegram');
+            $this->assertSame('needs_review', $missingRemote['status']);
+            $this->assertStringContainsString('شناسهٔ پیام', $missingRemote['error']);
+            $coord = OSH_Channel_State::coordination('telegram');
+            $this->assertSame('needs_review', $coord['status']);
+            $this->assertStringContainsString('شناسهٔ پیام', $coord['reason']);
+            OSH_Channel_State::record($p3, 0, 'telegram', 'published', [
+                'remote_id' => '333',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($p3), 'telegram'),
+            ]);
+
+            // A stale failed job error older than the last success is not shown as current.
+            $staleJobId = $this->enqueueTestJob('telegram', 'sync_product', ['product_id' => $p1], 'sync:telegram:' . $p1);
+            $GLOBALS['wpdb']->update(OSH_Plugin::table('jobs'), [
+                'status' => 'failed',
+                'error' => 'stale old failure',
+                'updated_at' => '2020-01-01 00:00:00',
+                'active_dedupe_key' => null,
+            ], ['id' => $staleJobId]);
+            $coord = OSH_Channel_State::coordination('telegram');
+            $this->assertSame('coordinated', $coord['status']);
+            $this->assertSame('', $coord['reason']);
+            $GLOBALS['wpdb']->delete(OSH_Plugin::table('jobs'), ['id' => $staleJobId]);
 
             $oldGet = $_GET;
             $_GET = ['page' => 'osh-publication'];
@@ -759,6 +836,274 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
                 $this->jobIds[] = $jobId;
             }
             $this->assertGreaterThan(0, $jobId, 'a retried task uses the same queue to enqueue the item');
+        } finally {
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_variable_price_range_and_mixed_sale_regular_are_not_fabricated(): void
+    {
+        [$parentId, $variationIds] = $this->makeVariable();
+        $v1 = wc_get_product($variationIds[0]);
+        $v1->set_regular_price('100000');
+        $v1->set_sale_price('');
+        $v1->save();
+        $v2 = wc_get_product($variationIds[1]);
+        $v2->set_regular_price('300000');
+        $v2->set_sale_price('250000');
+        $v2->save();
+        \WC_Product_Variable::sync($parentId);
+        $parent = wc_get_product($parentId);
+
+        $info = OSH_Admin_Products::effectivePriceInfo($parent, 'telegram');
+        $this->assertTrue($info['ok']);
+        $this->assertSame('site', $info['source']);
+        $this->assertEqualsWithDelta(100000.0, $info['min'], 0.01);
+        $this->assertEqualsWithDelta(250000.0, $info['max'], 0.01);
+        $this->assertNull($info['regular'], 'a mixed variable range must not pair min price with another variation regular price');
+
+        $template = OSH_Templates::save([
+            'name' => 'OSH PHPUnit Range',
+            'channel_key' => '',
+            'body' => "{price}\nقیمت قبلی: {regular_price}\nتخفیف: {discount_percent}",
+            'is_active' => 1,
+        ]);
+        $this->assertTrue($template['ok']);
+        $this->templateIds[] = (int) $template['id'];
+        $render = OSH_Templates::renderForProduct($parent, 'telegram', (int) $template['id']);
+        $this->assertTrue($render['ok'], (string) ($render['error'] ?? ''));
+        $this->assertStringContainsString($this->expectedMoney(100000), $render['text']);
+        $this->assertStringContainsString($this->expectedMoney(250000), $render['text']);
+        $this->assertStringNotContainsString($this->expectedMoney(300000), $render['text']);
+        $this->assertStringNotContainsString('قیمت قبلی:', $render['text']);
+        $this->assertStringNotContainsString('تخفیف:', $render['text']);
+
+        // Uniform channel campaign across all variations yields a single correct regular/discount.
+        foreach ($variationIds as $variationId) {
+            $this->setChannelPrice($parentId, 'telegram', 90000, $variationId, 'manual');
+            $this->addHistory($parentId, 'telegram', 100000, 90000, $variationId, 0, 'batch_uniform');
+        }
+        $info = OSH_Admin_Products::effectivePriceInfo(wc_get_product($parentId), 'telegram');
+        $this->assertTrue($info['ok']);
+        $this->assertSame('channel', $info['source']);
+        $this->assertEqualsWithDelta(90000.0, $info['min'], 0.01);
+        $this->assertEqualsWithDelta(90000.0, $info['max'], 0.01);
+        $this->assertEqualsWithDelta(100000.0, $info['regular'], 0.01);
+        $render = OSH_Templates::renderForProduct(wc_get_product($parentId), 'telegram', (int) $template['id']);
+        $this->assertStringContainsString('10', $render['text']);
+
+        // Zero/negative variation rows are ignored rather than disabling the product.
+        $this->setChannelPrice($parentId, 'telegram', 0, $variationIds[0], 'manual');
+        $this->setChannelPrice($parentId, 'telegram', -5, $variationIds[1], 'manual');
+        $info = OSH_Admin_Products::effectivePriceInfo(wc_get_product($parentId), 'telegram');
+        $this->assertTrue($info['ok'], (string) $info['reason']);
+        $this->assertSame('site', $info['source']);
+        $this->assertEqualsWithDelta(100000.0, $info['min'], 0.01);
+        $this->assertEqualsWithDelta(250000.0, $info['max'], 0.01);
+
+        // One valid row without the other variations is a partial set, not an invalid price.
+        $this->setChannelPrice($parentId, 'telegram', 90000, $variationIds[0], 'manual');
+        $this->setChannelPrice($parentId, 'telegram', 0, $variationIds[1], 'manual');
+        $info = OSH_Admin_Products::effectivePriceInfo(wc_get_product($parentId), 'telegram');
+        $this->assertFalse($info['ok']);
+        $this->assertStringContainsString('همه تنوع‌ها', $info['reason']);
+    }
+
+    public function test_preview_only_approves_allowed_items_and_start_rejects_unapproved_pairs(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        delete_transient('osh_pub_preview_' . get_current_user_id());
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-H3', '999');
+            $allowed = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $blocked = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $activeJob = $this->enqueueTestJob('telegram', 'sync_product', ['product_id' => $blocked], 'sync:telegram:' . $blocked);
+            $this->assertGreaterThan(0, $activeJob);
+
+            $previewResponse = $this->post([OSH_Publication::class, 'previewHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_publication_preview'),
+                'pairs' => [$allowed . ':telegram', $blocked . ':telegram'],
+            ]);
+            $this->assertSame('success', $previewResponse['type'], $previewResponse['notice']);
+            $stored = get_transient('osh_pub_preview_' . get_current_user_id());
+            $this->assertIsArray($stored);
+            $this->assertSame([$allowed . ':telegram'], array_values($stored['pairs']), 'blocked items are never stored as approved pairs');
+            $this->assertCount(2, $stored['items']);
+            $blockedItem = array_column($stored['items'], null, 'pair')[$blocked . ':telegram'];
+            $this->assertSame('blocked', $blockedItem['action']);
+
+            // The blocked item becomes allowed before the admin confirms; it still must not start.
+            $this->deleteJobRow($activeJob);
+            $rejected = $this->post([OSH_Publication::class, 'startHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_publication_start'),
+                'preview_token' => $stored['token'],
+                'pairs' => [$allowed . ':telegram', $blocked . ':telegram'],
+            ]);
+            $this->assertSame('error', $rejected['type']);
+            $this->assertStringContainsString('پیش‌نمایش منقضی', $rejected['notice']);
+            $this->assertSame(0, (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('tasks') . " WHERE type = 'bulk_publish'"));
+
+            $accepted = $this->post([OSH_Publication::class, 'startHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_publication_start'),
+                'preview_token' => $stored['token'],
+                'pairs' => [$allowed . ':telegram'],
+            ]);
+            $this->assertSame('success', $accepted['type'], $accepted['notice']);
+            $taskId = (string) $wpdb->get_var("SELECT id FROM " . OSH_Plugin::table('tasks') . " WHERE type = 'bulk_publish' ORDER BY created_at DESC, id DESC LIMIT 1");
+            $this->assertNotSame('', $taskId);
+            $this->taskIds[] = $taskId;
+            $taskPayload = json_decode((string) OSH_Tasks::get($taskId)->payload, true);
+            $this->assertCount(1, $taskPayload['items']);
+            $this->assertSame($allowed . ':telegram', $taskPayload['items'][0]['pair']);
+        } finally {
+            delete_transient('osh_pub_preview_' . get_current_user_id());
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_status_filter_finds_oldest_match_beyond_scan_window(): void
+    {
+        $snapshot = $this->channelSnapshot('telegram');
+        try {
+            $ids = [];
+            for ($i = 0; $i < 12; $i++) {
+                $ids[] = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            }
+            $oldest = $ids[0];
+            OSH_Channel_State::record($oldest, 0, 'telegram', 'published', [
+                'remote_id' => '777',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($oldest), 'telegram'),
+            ]);
+            // per_page=1 previously scanned only 10 products, hiding the oldest match.
+            $result = OSH_Publication::statuses(['channel' => 'telegram', 'status' => 'published', 'per_page' => 1, 'page' => 1]);
+            $this->assertSame(1, $result['total']);
+            $this->assertSame(1, $result['pages']);
+            $this->assertCount(1, $result['rows']);
+            $this->assertSame($oldest, (int) $result['rows'][0]['product_id']);
+
+            $unpublished = OSH_Publication::statuses(['channel' => 'telegram', 'status' => 'unpublished', 'per_page' => 1, 'page' => 11]);
+            $this->assertSame(11, $unpublished['total']);
+            $this->assertSame(11, $unpublished['pages']);
+            $this->assertCount(1, $unpublished['rows']);
+        } finally {
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_cancelling_pending_publish_clears_stale_queued_state(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-L2', '999');
+            $productId = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $product = wc_get_product($productId);
+            OSH_Channel_State::record($productId, 0, 'telegram', 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, 'telegram')]);
+            $jobId = $this->enqueueTestJob('telegram', 'publish_product', ['product_id' => $productId], 'publish:telegram:' . $productId);
+            $this->assertTrue(OSH_Queue::cancelJob($jobId));
+            $state = OSH_Channel_State::get($productId, 0, 'telegram');
+            $this->assertSame('failed', $state->state);
+            $this->assertSame('', (string) $state->remote_id);
+            $this->assertStringContainsString('لغو شد', (string) $state->error);
+            $this->assertSame('failed', OSH_Publication::statusFor($productId, 'telegram')['status']);
+            $this->assertTrue(OSH_Admin_Channels::publishGate('telegram', $productId)['ok']);
+
+            // Cancelling a queued update of an existing post keeps it published with the remote id.
+            $fresh = wc_get_product($productId);
+            OSH_Channel_State::record($productId, 0, 'telegram', 'queued', [
+                'remote_id' => '555',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint($fresh, 'telegram'),
+            ]);
+            $syncId = $this->enqueueTestJob('telegram', 'sync_product', ['product_id' => $productId], 'sync:telegram:' . $productId);
+            $this->assertTrue(OSH_Queue::cancelJob($syncId));
+            $state = OSH_Channel_State::get($productId, 0, 'telegram');
+            $this->assertSame('published', $state->state);
+            $this->assertSame('555', $state->remote_id);
+            $this->assertStringContainsString('لغو شد', (string) $state->error);
+            $this->assertFalse(OSH_Admin_Channels::publishGate('telegram', $productId)['ok'], 'a surviving remote id still blocks duplicate publish');
+        } finally {
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_task_pause_and_cancel_during_inflight_chunk_are_preserved(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-M5', '999');
+            $p1 = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $p2 = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $p3 = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $p4 = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $jobIdsTable = OSH_Plugin::table('jobs');
+
+            $items = static fn (int $a, int $b): array => [
+                'items' => [
+                    ['pair' => $a . ':telegram', 'product_id' => $a, 'channel' => 'telegram', 'action' => 'new'],
+                    ['pair' => $b . ':telegram', 'product_id' => $b, 'channel' => 'telegram', 'action' => 'new'],
+                ],
+                'total_items' => 2,
+                'queued' => 0,
+                'failed' => 0,
+                'skipped' => [],
+                'failed_items' => [],
+            ];
+
+            $pausedTask = OSH_Tasks::enqueue('bulk_publish', $items($p1, $p2), 0);
+            $this->assertNotSame('', $pausedTask);
+            $this->taskIds[] = $pausedTask;
+            $pauseHook = static function (string $id) use ($pausedTask): void {
+                if ($id === $pausedTask) {
+                    OSH_Tasks::pause($pausedTask);
+                }
+            };
+            add_action('osh_task_chunk_completed', $pauseHook, 10, 1);
+            $first = OSH_Tasks::process($pausedTask, 1);
+            remove_action('osh_task_chunk_completed', $pauseHook, 10);
+            $this->assertTrue($first['ok']);
+            $row = OSH_Tasks::get($pausedTask);
+            $this->assertSame('paused', $row->status, 'a pause requested while a chunk is in flight must be preserved');
+            $this->assertSame(1, (int) $row->cursor_pos);
+            $this->assertFalse(OSH_Tasks::process($pausedTask, 1)['ok']);
+            $this->assertTrue(OSH_Tasks::resume($pausedTask)['ok']);
+            $second = OSH_Tasks::process($pausedTask, 1);
+            $this->assertTrue($second['ok']);
+            $this->assertSame('done', OSH_Tasks::get($pausedTask)->status);
+            $this->assertSame(2, (int) OSH_Tasks::get($pausedTask)->cursor_pos);
+
+            $cancelledTask = OSH_Tasks::enqueue('bulk_publish', $items($p3, $p4), 0);
+            $this->assertNotSame('', $cancelledTask);
+            $this->taskIds[] = $cancelledTask;
+            $cancelHook = static function (string $id) use ($cancelledTask): void {
+                if ($id === $cancelledTask) {
+                    OSH_Tasks::cancel($cancelledTask);
+                }
+            };
+            add_action('osh_task_chunk_completed', $cancelHook, 10, 1);
+            $cancelledResult = OSH_Tasks::process($cancelledTask, 1);
+            remove_action('osh_task_chunk_completed', $cancelHook, 10);
+            $this->assertTrue($cancelledResult['ok']);
+            $row = OSH_Tasks::get($cancelledTask);
+            $this->assertSame('cancelled', $row->status, 'a cancel requested while a chunk is in flight must be preserved');
+            $this->assertSame(1, (int) $row->cursor_pos);
+            $this->assertFalse(OSH_Tasks::resume($cancelledTask)['ok']);
+            $this->assertFalse(OSH_Tasks::process($cancelledTask, 1)['ok']);
+
+            $queuedJobs = $wpdb->get_col($wpdb->prepare(
+                "SELECT id FROM {$jobIdsTable} WHERE action = 'publish_product' AND (payload LIKE %s OR payload LIKE %s OR payload LIKE %s OR payload LIKE %s)",
+                '%"product_id":' . $p1 . '%',
+                '%"product_id":' . $p2 . '%',
+                '%"product_id":' . $p3 . '%',
+                '%"product_id":' . $p4 . '%'
+            )) ?: [];
+            foreach ($queuedJobs as $jobId) {
+                $this->jobIds[] = (int) $jobId;
+            }
+            $this->assertCount(3, $queuedJobs, 'one job from paused first chunk + one after resume + one from the cancelled chunk');
         } finally {
             $this->restoreChannel('telegram', $snapshot);
         }

@@ -44,6 +44,10 @@ final class CoordinatedPublishingTest extends TestCase
             'http://10.0.0.5/p',
             'http://192.168.1.10/p',
             'http://172.16.4.1/p',
+            'http://127.1/',
+            'http://0x7f.0.0.1/',
+            'http://0177.0.0.1/',
+            'http://127.000.000.001/',
             'http://intranet/p',
             'https://user:pass@shop.example.com/p',
             'https:///no-host',
@@ -85,6 +89,11 @@ final class CoordinatedPublishingTest extends TestCase
         $this->assertStringNotContainsString($name, $chunks[0]);
         foreach ($chunks as $index => $chunk) {
             $this->assertLessThanOrEqual(OSH_Templates::TEXT_LIMIT, mb_strlen($chunk));
+            $this->assertLessThanOrEqual(
+                OSH_Templates::TEXT_LIMIT,
+                mb_strlen($chunk) + 2 + mb_strlen('⏹ پایان کمپین'),
+                'room must remain for the campaign-end notice on the same message'
+            );
             $this->assertStringEndsWith('(' . ($index + 1) . '/' . $total . ')', $chunk);
             $this->assertStringContainsString('اطلاعیه کمپین', $chunk);
             $this->assertStringContainsString('…', explode("\n", $chunk)[0]);
