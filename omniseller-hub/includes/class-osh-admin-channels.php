@@ -566,10 +566,12 @@ final class OSH_Admin_Channels
                 'sync:' . $key . ':' . $productId,
                 'unpublish:' . $key . ':' . $productId,
             ];
+            $jobsTable = OSH_Plugin::table('jobs');
+            $stateTable = OSH_Plugin::table('channel_product_state');
+            $gateArgs = array_merge([$key], $operationKeys, [$productId, $key]);
             $unresolvedJob = $wpdb->get_var($wpdb->prepare(
-                "SELECT id FROM " . OSH_Plugin::table('jobs') . " WHERE channel_key = %s AND dedupe_key IN (%s, %s, %s) AND (status IN ('pending','running','unknown') OR (status = 'done' AND active_dedupe_key = dedupe_key)) LIMIT 1",
-                $key,
-                ...$operationKeys
+                "SELECT j.id FROM {$jobsTable} j WHERE j.channel_key = %s AND j.dedupe_key IN (%s, %s, %s) AND (j.status IN ('pending','running','unknown') OR (j.status = 'done' AND j.active_dedupe_key = j.dedupe_key AND NOT EXISTS (SELECT 1 FROM {$stateTable} s WHERE s.product_id = %d AND s.variation_id = 0 AND s.channel_key = %s AND ((j.action IN ('publish_product','sync_product') AND s.state = 'published') OR (j.action = 'unpublish_product' AND s.state = 'unpublished'))))) LIMIT 1",
+                ...$gateArgs
             ));
             if ($unresolvedJob) {
                 return ['ok' => false, 'code' => 'publish_pending_or_unknown', 'reason' => sprintf(

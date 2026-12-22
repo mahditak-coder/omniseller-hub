@@ -935,6 +935,7 @@ final class OSH_Plugin
             'inventory_adjusted' => __('تعدیل موجودی', 'omniseller-hub'),
             'inventory_synced' => __('همگام‌سازی موجودی', 'omniseller-hub'),
             'job_processed' => __('پردازش ارسال', 'omniseller-hub'),
+            'job_finalize_warning' => __('هشدار تکمیل رزرو ارسال', 'omniseller-hub'),
             'job_reconciled' => __('تطبیق ارسال', 'omniseller-hub'),
             'job_retried' => __('تلاش مجدد ارسال', 'omniseller-hub'),
             'manual_order_created' => __('ثبت سفارش دستی', 'omniseller-hub'),

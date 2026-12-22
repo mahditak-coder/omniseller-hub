@@ -228,6 +228,10 @@ msgstr "Synchronize stock"
 msgid "پردازش ارسال"
 msgstr "Process submission"
 
+#: omniseller-hub/omniseller-hub.php
+msgid "هشدار تکمیل رزرو ارسال"
+msgstr "Queue lease finalization warning"
+
 #: omniseller-hub/omniseller-hub.php:940
 msgid "تطبیق ارسال"
 msgstr "Match submission"
@@ -4684,10 +4688,6 @@ msgstr "No failed send found with this ID."
 msgid "ارسال برای تلاش مجدد در صف قرار گرفت."
 msgstr "Send queued for retry."
 
-#: omniseller-hub/includes/class-osh-queue.php:328
-msgid "فقط ارسال‌های نامشخص قابل تطبیق‌اند."
-msgstr "Only unknown sends can be matched."
-
 #: omniseller-hub/includes/class-osh-queue.php:333
 msgid "تأیید دستی: ارسال نشد. "
 msgstr "Manual confirmation: not sent. "
@@ -5375,5 +5375,9 @@ msgid "عملیات در حال اجراست؛ کمی بعد دوباره تلا
 msgstr "The operation is in progress; please try again shortly."
 
 #: omniseller-hub/includes/class-osh-queue.php
-msgid "ذخیره وضعیت کانال ناموفق بود؛ تطبیق دستی لازم است."
-msgstr "Saving channel state failed; manual reconciliation is required."
+msgid "وضعیت کانال یا مالکیت صف کامل نشد؛ تطبیق دستی لازم است."
+msgstr "Channel state or queue ownership could not be finalized; manual reconciliation is required."
+
+#: omniseller-hub/includes/class-osh-queue.php
+msgid "فقط ارسال نامشخص یا کار کامل‌شده با کلید فعال قابل تطبیق است."
+msgstr "Only unknown sends or completed jobs with an active lease can be reconciled."
