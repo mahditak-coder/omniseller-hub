@@ -14,9 +14,13 @@ $suffix = wp_generate_password(6, false);
 $maxAuditId = (int) $wpdb->get_var("SELECT COALESCE(MAX(id), 0) FROM {$A}");
 $jobIds = [];
 $barrierDir = '';
+$reconcileRaceBarrier = '';
+$reconcileRaceProc = null;
+$reconcileRaceProductId = 0;
 $telegram = OSH_Plugin::channel('telegram');
 $oldSettings = $telegram ? (json_decode((string) $telegram->settings, true) ?: []) : [];
 $oldStatus = $telegram->status ?? 'inactive';
+$oldVerification = get_option('osh_telegram_verification', null);
 $wpBin = (string) (getenv('OSH_TEST_WP_BIN') ?: trim((string) shell_exec('command -v wp')));
 $wpPath = (string) (getenv('OSH_TEST_WP_PATH') ?: rtrim(ABSPATH, '/\\'));
 $worker = __DIR__ . '/queue-worker.php';
@@ -89,6 +93,37 @@ $runWorkers = static function (array $specs, string $barrier) use ($wpBin, $wpPa
         ];
     }
     return $results;
+};
+
+$startWorker = static function (array $spec, string $barrier) use ($wpBin, $wpPath, $worker) {
+    $baseEnv = getenv();
+    if (!is_array($baseEnv)) {
+        $baseEnv = [];
+    }
+    $env = array_merge($baseEnv, [
+        'OSH_TEST_ALLOW_WRITE' => '1',
+        'OSH_QW_BARRIER' => $barrier,
+        'OSH_QW_SLOT' => 'race',
+    ], $spec);
+    $cmd = [PHP_BINARY, '-d', 'memory_limit=512M', $wpBin, 'eval-file', $worker, '--path=' . $wpPath, '--allow-root'];
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['file', $barrier . '/out-race', 'w'],
+        2 => ['file', $barrier . '/err-race', 'w'],
+    ];
+    $pipes = [];
+    $proc = proc_open($cmd, $descriptors, $pipes, null, $env);
+    if (!is_resource($proc)) {
+        return false;
+    }
+    fclose($pipes[0]);
+    $deadline = microtime(true) + 20;
+    while (!file_exists($barrier . '/ready-race') && microtime(true) < $deadline) {
+        clearstatcache(true, $barrier . '/ready-race');
+        usleep(5000);
+    }
+    file_put_contents($barrier . '/go', '1');
+    return $proc;
 };
 
 try {
@@ -173,9 +208,15 @@ try {
 
     // 3. Parallel process of one job: two workers race; only one HTTP request and one audit row.
     $settings = $oldSettings;
-    $settings['token'] = OSH_Plugin::encrypt('123456:PHASE3TOKEN');
+    $testTelegramToken = '123456:PHASE3TOKEN';
+    $settings['token'] = OSH_Plugin::encrypt($testTelegramToken);
     $settings['chat_id'] = '999';
     OSH_Plugin::updateChannel('telegram', $settings, 'active');
+    update_option('osh_telegram_verification', [
+        'fingerprint' => hash('sha256', 'telegram|' . $testTelegramToken . '|999'),
+        'verified_at' => time(),
+        'access_verified' => true,
+    ], false);
     $procKey = 'phase3:process:' . $suffix;
     $procId = OSH_Plugin::enqueue('telegram', 'unpublish_product', ['remote_id' => '321'], $procKey);
     if ($procId > 0) {
@@ -220,7 +261,80 @@ try {
     $repeatRow = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$J} WHERE id = %d", $procId));
     osh_check('re-running a completed job is a no-op without another network call', $repeatRow && $repeatRow->status === 'done' && (int) $repeatRow->attempts === 1 && $repeatCalls === 0, [$repeatRow, $repeatCalls]);
 
-    // 4. Retrying a failed row cannot create a second active job for the same dedupe key.
+    // 4. Reconciliation cannot race a live worker or let its late result overwrite a newer publish.
+    $raceProduct = osh_make_product(['name' => 'OSH Reconcile Race ' . $suffix]);
+    $reconcileRaceProductId = $raceProduct->get_id();
+    $reconcileRaceKey = 'phase3:reconcile-race:' . $suffix;
+    OSH_Channel_State::record($reconcileRaceProductId, 0, 'telegram', 'published', ['remote_id' => '321', 'remote_kind' => 'text']);
+    $wpdb->insert($J, [
+        'created_at' => current_time('mysql'),
+        'channel_key' => 'telegram',
+        'action' => 'unpublish_product',
+        'payload' => wp_json_encode(['product_id' => $reconcileRaceProductId, 'remote_id' => '321']),
+        'status' => 'pending',
+        'attempts' => 0,
+        'updated_at' => current_time('mysql'),
+        'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()),
+        'actor_id' => 1,
+        'dedupe_key' => $reconcileRaceKey,
+        'active_dedupe_key' => $reconcileRaceKey,
+    ]);
+    $reconcileRaceJobId = (int) $wpdb->insert_id;
+    if ($reconcileRaceJobId > 0) {
+        $jobIds[] = $reconcileRaceJobId;
+    }
+    $reconcileRaceBarrier = trailingslashit(WP_CONTENT_DIR) . 'osh-reconcile-race-' . wp_generate_password(10, false);
+    wp_mkdir_p($reconcileRaceBarrier);
+    $reconcileRaceLog = $reconcileRaceBarrier . '/http.log';
+    $reconcileRaceProc = $startWorker([
+        'OSH_QW_MODE' => 'process',
+        'OSH_QW_JOB_ID' => (string) $reconcileRaceJobId,
+        'OSH_QW_HTTP_LOG' => $reconcileRaceLog,
+        'OSH_QW_HTTP_DELAY_US' => '2000000',
+        'OSH_QW_RELEASE_JOB_LOCK' => '1',
+    ], $reconcileRaceBarrier);
+    $requestDeadline = microtime(true) + 10;
+    while (!file_exists($reconcileRaceLog) && microtime(true) < $requestDeadline) {
+        clearstatcache(true, $reconcileRaceLog);
+        usleep(5000);
+    }
+    $workerInRequest = is_resource($reconcileRaceProc) && file_exists($reconcileRaceLog);
+    $markedUnknown = $workerInRequest && $wpdb->update($J, [
+        'status' => 'unknown',
+        'error' => 'simulated stale worker recovery',
+        'updated_at' => current_time('mysql'),
+    ], ['id' => $reconcileRaceJobId, 'status' => 'running']) === 1;
+    if ($markedUnknown) {
+        OSH_Channel_State::record($reconcileRaceProductId, 0, 'telegram', 'unknown', ['error' => 'simulated stale worker recovery']);
+    }
+    $busyReconcile = $markedUnknown ? OSH_Queue::reconcileJob($reconcileRaceJobId, 'sent', '321', 'worker still in flight') : ['ok' => true];
+    $stateAfterBusyReconcile = OSH_Channel_State::get($reconcileRaceProductId, 0, 'telegram');
+    osh_check('reconciliation cannot clear message ownership while a worker holds the job lock', $workerInRequest && $markedUnknown && empty($busyReconcile['ok']) && $stateAfterBusyReconcile && $stateAfterBusyReconcile->state === 'unknown' && $stateAfterBusyReconcile->remote_id === '321', [$workerInRequest, $markedUnknown, $busyReconcile, $stateAfterBusyReconcile]);
+
+    if ($reconcileRaceBarrier !== '') {
+        file_put_contents($reconcileRaceBarrier . '/release-job-lock', '1');
+    }
+    $raceLockName = 'osh_l_' . substr(md5((defined('DB_NAME') ? DB_NAME : '') . ':' . $wpdb->prefix . ':job_' . $reconcileRaceJobId), 0, 40);
+    $releaseDeadline = microtime(true) + 5;
+    while ((int) $wpdb->get_var($wpdb->prepare('SELECT IS_FREE_LOCK(%s)', $raceLockName)) !== 1 && microtime(true) < $releaseDeadline) {
+        usleep(5000);
+    }
+    $raceLockFree = (int) $wpdb->get_var($wpdb->prepare('SELECT IS_FREE_LOCK(%s)', $raceLockName)) === 1;
+    $sentReconcile = $raceLockFree ? OSH_Queue::reconcileJob($reconcileRaceJobId, 'sent', '321', 'worker lock lost during request') : ['ok' => false];
+    $reconciledState = OSH_Channel_State::get($reconcileRaceProductId, 0, 'telegram');
+    if (!empty($sentReconcile['ok'])) {
+        OSH_Channel_State::record($reconcileRaceProductId, 0, 'telegram', 'published', ['remote_id' => '999', 'remote_kind' => 'text']);
+    }
+    $raceWorkerExit = is_resource($reconcileRaceProc) ? proc_close($reconcileRaceProc) : 1;
+    $reconcileRaceProc = null;
+    $finalRaceState = OSH_Channel_State::get($reconcileRaceProductId, 0, 'telegram');
+    $finalRaceJob = $wpdb->get_row($wpdb->prepare("SELECT status FROM {$J} WHERE id = %d", $reconcileRaceJobId));
+    osh_check('late unpublish worker cannot overwrite newer published state after reconciliation', $raceLockFree && !empty($sentReconcile['ok']) && $reconciledState && $reconciledState->state === 'unpublished' && $raceWorkerExit === 0 && $finalRaceJob && $finalRaceJob->status === 'done' && $finalRaceState && $finalRaceState->state === 'published' && $finalRaceState->remote_id === '999', [$raceLockFree, $sentReconcile, $reconciledState, $raceWorkerExit, $finalRaceJob, $finalRaceState]);
+    $raceRepublishGate = OSH_Admin_Channels::publishGate('telegram', $reconcileRaceProductId);
+    $raceHttpCalls = file_exists($reconcileRaceLog) ? count(array_filter(explode("\n", (string) file_get_contents($reconcileRaceLog)))) : 0;
+    osh_check('re-publish gate blocks a duplicate after the late-worker race (one stubbed HTTP call)', ($raceRepublishGate['code'] ?? '') === 'already_published' && $raceHttpCalls === 1, [$raceRepublishGate, $raceHttpCalls]);
+
+    // 5. Retrying a failed row cannot create a second active job for the same dedupe key.
     $retryKey = 'phase3:retry:' . $suffix;
     $failedId = OSH_Plugin::enqueue('telegram', 'unknown_action', [], $retryKey);
     if ($failedId > 0) {
@@ -236,7 +350,7 @@ try {
     $failedAfter = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$J} WHERE id = %d", $failedId));
     osh_check('failed job clears active key and blocks retry while another active job has the same key', $failedRow && $failedRow->status === 'failed' && $failedRow->active_dedupe_key === null && $freshId > 0 && empty($retryResult['ok']) && $failedAfter && $failedAfter->status === 'failed', [$failedRow, $freshId, $retryResult, $failedAfter]);
 
-    // 5. Stale running job lease expires to unknown; its active dedupe key is preserved.
+    // 6. Stale running job lease expires to unknown; its active dedupe key is preserved.
     $leaseKey = 'phase3:lease:' . $suffix;
     $leaseBase = [
         'created_at' => current_time('mysql'),
@@ -265,7 +379,7 @@ try {
     }
     osh_check('stale running lease becomes unknown and still blocks duplicate enqueue', $recovered >= 1 && $leaseRow && $leaseRow->status === 'unknown' && $leaseRow->active_dedupe_key === $leaseKey && $leaseEnqueue === $leaseId, [$recovered, $leaseRow, $leaseEnqueue]);
 
-    // 6. Migration from a real 1.10.0 schema cleans legacy duplicate active rows safely.
+    // 7. Migration from a real 1.10.0 schema cleans legacy duplicate active rows safely.
     $legacyKey = 'phase3:legacy:' . $suffix;
     $legacyBase = [
         'created_at' => current_time('mysql'),
@@ -308,7 +422,23 @@ try {
     osh_check('migration keeps one legacy active row and cancels its duplicate', $legacyKeepRow && $legacyKeepRow->status === 'pending' && $legacyKeepRow->active_dedupe_key === $legacyKey && $legacyDupRow && $legacyDupRow->status === 'cancelled' && $legacyDupRow->active_dedupe_key === null && str_contains((string) $legacyDupRow->error, 'تکراری'), [$legacyKeepRow, $legacyDupRow]);
 } finally {
     remove_all_filters('pre_http_request');
+    if (is_resource($reconcileRaceProc)) {
+        $procStatus = proc_get_status($reconcileRaceProc);
+        if (!empty($procStatus['running'])) {
+            proc_terminate($reconcileRaceProc);
+        }
+        proc_close($reconcileRaceProc);
+    }
     OSH_Plugin::updateChannel('telegram', $oldSettings, $oldStatus);
+    if ($oldVerification === null) {
+        delete_option('osh_telegram_verification');
+    } else {
+        update_option('osh_telegram_verification', $oldVerification, false);
+    }
+    if ($reconcileRaceProductId > 0) {
+        $wpdb->delete($CS, ['product_id' => $reconcileRaceProductId]);
+        wp_delete_post($reconcileRaceProductId, true);
+    }
     foreach (array_unique(array_filter($jobIds)) as $jobId) {
         if (function_exists('as_unschedule_action')) {
             as_unschedule_action('osh_process_job', [$jobId], 'omniseller-hub');
@@ -318,5 +448,6 @@ try {
     }
     $wpdb->query($wpdb->prepare("DELETE FROM {$A} WHERE id > %d", $maxAuditId));
     $cleanupBarrier($barrierDir);
+    $cleanupBarrier($reconcileRaceBarrier);
 }
 osh_summary();

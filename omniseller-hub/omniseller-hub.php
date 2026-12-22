@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و بله.
- * Version:     1.16.3
+ * Version:     1.16.4
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.16.3');
+define('OSH_VERSION', '1.16.4');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -935,6 +935,7 @@ final class OSH_Plugin
             'inventory_adjusted' => __('تعدیل موجودی', 'omniseller-hub'),
             'inventory_synced' => __('همگام‌سازی موجودی', 'omniseller-hub'),
             'job_processed' => __('پردازش ارسال', 'omniseller-hub'),
+            'job_finalize_warning' => __('هشدار تکمیل رزرو ارسال', 'omniseller-hub'),
             'job_reconciled' => __('تطبیق ارسال', 'omniseller-hub'),
             'job_retried' => __('تلاش مجدد ارسال', 'omniseller-hub'),
             'manual_order_created' => __('ثبت سفارش دستی', 'omniseller-hub'),

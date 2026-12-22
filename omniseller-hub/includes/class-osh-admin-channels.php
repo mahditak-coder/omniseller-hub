@@ -550,6 +550,7 @@ final class OSH_Admin_Channels
      */
     public static function publishGate(string $key, int $productId): array
     {
+        global $wpdb;
         $connector = OSH_Connector_Registry::get($key);
         $label = $connector ? $connector->label() : $key;
         $status = $connector ? $connector->status() : ['configured' => false, 'verified' => false];
@@ -558,6 +559,26 @@ final class OSH_Admin_Channels
         }
         if (empty($status['verified'])) {
             return ['ok' => false, 'code' => 'not_verified', 'reason' => __('اتصال و دسترسی ', 'omniseller-hub') . $label . __(' هنوز با «آزمایش اتصال و دسترسی کانال» تأیید نشده است؛ تا تأیید اتصال، انتشار مجاز نیست.', 'omniseller-hub')];
+        }
+        if ($productId > 0) {
+            $operationKeys = [
+                'publish:' . $key . ':' . $productId,
+                'sync:' . $key . ':' . $productId,
+                'unpublish:' . $key . ':' . $productId,
+            ];
+            $jobsTable = OSH_Plugin::table('jobs');
+            $stateTable = OSH_Plugin::table('channel_product_state');
+            $gateArgs = array_merge([$key], $operationKeys, [$productId, $key]);
+            $unresolvedJob = $wpdb->get_var($wpdb->prepare(
+                "SELECT j.id FROM {$jobsTable} j WHERE j.channel_key = %s AND j.dedupe_key IN (%s, %s, %s) AND (j.status IN ('pending','running','unknown') OR (j.status = 'done' AND j.active_dedupe_key = j.dedupe_key AND NOT EXISTS (SELECT 1 FROM {$stateTable} s WHERE s.product_id = %d AND s.variation_id = 0 AND s.channel_key = %s AND ((j.action IN ('publish_product','sync_product') AND s.state = 'published') OR (j.action = 'unpublish_product' AND s.state = 'unpublished'))))) LIMIT 1",
+                ...$gateArgs
+            ));
+            if ($unresolvedJob) {
+                return ['ok' => false, 'code' => 'publish_pending_or_unknown', 'reason' => sprintf(
+                    __('انتشار این محصول در %s در صف است یا نتیجه ارسال قبلی نامشخص است؛ تا تعیین وضعیت یا تطبیق، ارسال دوباره مجاز نیست.', 'omniseller-hub'),
+                    $label
+                )];
+            }
         }
         $state = $productId > 0 ? OSH_Channel_State::get($productId, 0, $key) : null;
         if ($state) {

@@ -86,7 +86,11 @@ final class OSH_Operations
                 'cancelled' => ['cancelled'],
                 default => [],
             };
-            if ($jobStatuses) {
+            if ($status === 'unknown') {
+                $jobWhere[] = "(status = 'unknown' OR (status = 'done' AND dedupe_key <> '' AND active_dedupe_key = dedupe_key))";
+            } elseif ($status === 'succeeded') {
+                $jobWhere[] = "status = 'done' AND NOT (dedupe_key <> '' AND active_dedupe_key = dedupe_key)";
+            } elseif ($jobStatuses) {
                 $jobWhere[] = 'status IN (' . implode(',', array_fill(0, count($jobStatuses), '%s')) . ')';
                 $jobParams = array_merge($jobParams, $jobStatuses);
             } else {
@@ -121,13 +125,14 @@ final class OSH_Operations
             $batchParams[] = $like;
         }
 
-        $union = "SELECT 'job' kind, id ref, channel_key channel, action title, status raw_status, attempts, created_at, updated_at, correlation_id, actor_id, error, 0 total, 0 success, 0 failed FROM {$jobs} WHERE " . implode(' AND ', $jobWhere)
+        $union = "SELECT 'job' kind, id ref, channel_key channel, action title, CASE WHEN status = 'done' AND dedupe_key <> '' AND active_dedupe_key = dedupe_key THEN 'unknown' ELSE status END raw_status, attempts, created_at, updated_at, correlation_id, actor_id, error, 0 total, 0 success, 0 failed FROM {$jobs} WHERE " . implode(' AND ', $jobWhere)
             . " UNION ALL "
             . "SELECT 'batch' kind, id ref, type channel, type title, status raw_status, 0 attempts, created_at, updated_at, correlation_id, actor_id, message error, total, success, failed FROM {$batches} WHERE " . implode(' AND ', $batchWhere);
         $args = array_merge($jobParams, $batchParams);
         $perPage = max(1, min(100, $perPage));
         $offset = (max(1, $page) - 1) * $perPage;
-        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM ({$union}) operations", ...$args));
+        $countQuery = "SELECT COUNT(*) FROM ({$union}) operations";
+        $total = (int) ($args ? $wpdb->get_var($wpdb->prepare($countQuery, ...$args)) : $wpdb->get_var($countQuery));
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM ({$union}) operations ORDER BY created_at DESC LIMIT %d OFFSET %d", ...array_merge($args, [$perPage, $offset])));
 
         $actorIds = [];

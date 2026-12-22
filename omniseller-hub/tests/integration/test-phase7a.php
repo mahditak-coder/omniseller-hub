@@ -171,6 +171,52 @@ try {
     OSH_Channel_State::record($gateProduct, 0, 'telegram', 'unpublished', ['remote_id' => '']);
     $gateAfterUnpublish = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
     osh_check('unpublished product can be published again', !empty($gateAfterUnpublish['ok']), $gateAfterUnpublish);
+
+    $makeUnknownReconcileJob = function (string $action, int $targetProduct) use ($wpdb, $J, $suffix, &$jobIds): int {
+        $wpdb->insert($J, [
+            'created_at' => current_time('mysql'),
+            'channel_key' => 'telegram',
+            'action' => $action,
+            'payload' => wp_json_encode(['product_id' => $targetProduct]),
+            'status' => 'unknown',
+            'attempts' => 1,
+            'updated_at' => current_time('mysql'),
+            'correlation_id' => 'op_' . str_replace('-', '', wp_generate_uuid4()),
+            'actor_id' => 1,
+            'dedupe_key' => 'reconcile-gate-' . $action . '-' . $targetProduct . '-' . $suffix . '-' . wp_generate_password(4, false),
+        ]);
+        $created = (int) $wpdb->insert_id;
+        $jobIds[] = $created;
+        return $created;
+    };
+    OSH_Channel_State::record($gateProduct, 0, 'telegram', 'published', ['remote_id' => '781', 'remote_kind' => 'text']);
+    $syncNotSentJob = $makeUnknownReconcileJob('sync_product', $gateProduct);
+    $syncNotSent = OSH_Queue::reconcileJob($syncNotSentJob, 'not_sent', '', 'ویرایش ارسال نشد');
+    $syncNotSentState = OSH_Channel_State::get($gateProduct, 0, 'telegram');
+    $syncNotSentGate = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('reconciled not-sent sync keeps original remote id and blocks duplicate publish', !empty($syncNotSent['ok']) && $syncNotSentState && $syncNotSentState->state === 'published' && $syncNotSentState->remote_id === '781' && empty($syncNotSentGate['ok']) && ($syncNotSentGate['code'] ?? '') === 'already_published', [$syncNotSent, $syncNotSentState, $syncNotSentGate]);
+    OSH_Channel_State::record($gateProduct, 0, 'telegram', 'unknown', ['remote_id' => '782', 'remote_kind' => 'text']);
+    $deleteNotSentJob = $makeUnknownReconcileJob('unpublish_product', $gateProduct);
+    $deleteNotSent = OSH_Queue::reconcileJob($deleteNotSentJob, 'not_sent', '', 'پیام حذف نشد');
+    $deleteNotSentState = OSH_Channel_State::get($gateProduct, 0, 'telegram');
+    $deleteNotSentGate = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('reconciled not-sent unpublish keeps message ownership and blocks duplicate publish', !empty($deleteNotSent['ok']) && $deleteNotSentState && $deleteNotSentState->state === 'published' && $deleteNotSentState->remote_id === '782' && empty($deleteNotSentGate['ok']) && ($deleteNotSentGate['code'] ?? '') === 'already_published', [$deleteNotSent, $deleteNotSentState, $deleteNotSentGate]);
+    $deleteSentJob = $makeUnknownReconcileJob('unpublish_product', $gateProduct);
+    $deleteSent = OSH_Queue::reconcileJob($deleteSentJob, 'sent', '', 'پیام حذف شد');
+    $deleteSentState = OSH_Channel_State::get($gateProduct, 0, 'telegram');
+    $deleteSentGate = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('reconciled sent unpublish clears remote id and allows later publish', !empty($deleteSent['ok']) && $deleteSentState && $deleteSentState->state === 'unpublished' && $deleteSentState->remote_id === '' && !empty($deleteSentGate['ok']), [$deleteSent, $deleteSentState, $deleteSentGate]);
+    OSH_Channel_State::record($gateProduct, 0, 'telegram', 'unknown', ['remote_id' => '783', 'remote_kind' => 'text']);
+    $syncSentJob = $makeUnknownReconcileJob('sync_product', $gateProduct);
+    $syncSent = OSH_Queue::reconcileJob($syncSentJob, 'sent', '783', 'ویرایش اعمال شد');
+    $syncSentState = OSH_Channel_State::get($gateProduct, 0, 'telegram');
+    osh_check('reconciled sent sync keeps published remote id', !empty($syncSent['ok']) && $syncSentState && $syncSentState->state === 'published' && $syncSentState->remote_id === '783', [$syncSent, $syncSentState]);
+    OSH_Channel_State::record($gateProduct, 0, 'telegram', 'unknown', ['remote_id' => '784', 'remote_kind' => 'text']);
+    $publishNotSentJob = $makeUnknownReconcileJob('publish_product', $gateProduct);
+    $publishNotSent = OSH_Queue::reconcileJob($publishNotSentJob, 'not_sent', '', 'ارسال نشد');
+    $publishNotSentState = OSH_Channel_State::get($gateProduct, 0, 'telegram');
+    $publishNotSentGate = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
+    osh_check('reconciled not-sent publish never erases a pre-existing remote message', !empty($publishNotSent['ok']) && $publishNotSentState && $publishNotSentState->state === 'published' && $publishNotSentState->remote_id === '784' && empty($publishNotSentGate['ok']), [$publishNotSent, $publishNotSentState, $publishNotSentGate]);
     OSH_Plugin::updateChannel('telegram', ['token' => OSH_Plugin::encrypt('123456:TESTTOKEN'), 'chat_id' => '@osh_gate_unverified'], 'active');
     $gateUnverified = OSH_Admin_Channels::publishGate('telegram', $gateProduct);
     osh_check('unverified Telegram destination is blocked by publish gate', empty($gateUnverified['ok']) && ($gateUnverified['code'] ?? '') === 'not_verified', $gateUnverified);
