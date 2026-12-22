@@ -5369,3 +5369,7 @@ msgstr "Manual confirmation: sync was not sent."
 #: omniseller-hub/includes/class-osh-queue.php
 msgid "تأیید دستی: حذف پیام ارسال نشد."
 msgstr "Manual confirmation: message deletion was not sent."
+
+#: omniseller-hub/includes/class-osh-queue.php
+msgid "عملیات در حال اجراست؛ کمی بعد دوباره تلاش کن."
+msgstr "The operation is in progress; please try again shortly."

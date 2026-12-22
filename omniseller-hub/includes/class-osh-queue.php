@@ -122,7 +122,7 @@ final class OSH_Queue
                 return;
             }
             if ((string) $job->external_id !== '') {
-                $wpdb->update($table, ['status' => 'done', 'active_dedupe_key' => null, 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => $id]);
+                $wpdb->update($table, ['status' => 'done', 'active_dedupe_key' => null, 'next_attempt_at' => null, 'updated_at' => current_time('mysql')], ['id' => $id, 'status' => 'running'], ['%s', '%s', '%s', '%s'], ['%d', '%s']);
                 return;
             }
             $payload = json_decode((string) $job->payload, true) ?: [];
@@ -149,14 +149,17 @@ final class OSH_Queue
             $finalStatus = 'done';
             $productId = (int) ($payload['product_id'] ?? 0);
             if (!empty($result['ok'])) {
-                $wpdb->update($table, [
+                $updated = $wpdb->update($table, [
                     'status' => 'done',
                     'error' => null,
                     'external_id' => (string) ($result['external_id'] ?? ''),
                     'active_dedupe_key' => null,
                     'next_attempt_at' => null,
                     'updated_at' => current_time('mysql')
-                ], ['id' => $id]);
+                ], ['id' => $id, 'status' => 'running'], ['%s', '%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
+                if ($updated !== 1) {
+                    return;
+                }
             } else {
                 $max = max(1, (int) apply_filters('osh_job_max_attempts', 3));
                 $ambiguous = !empty($result['ambiguous'])
@@ -181,7 +184,10 @@ final class OSH_Queue
                 if ($finalStatus === 'failed') {
                     $update['active_dedupe_key'] = null;
                 }
-                $wpdb->update($table, $update, ['id' => $id]);
+                $updated = $wpdb->update($table, $update, ['id' => $id, 'status' => 'running'], null, ['%d', '%s']);
+                if ($updated !== 1) {
+                    return;
+                }
                 if ($retry) {
                     self::scheduleJob($id, $delay);
                 }
@@ -326,6 +332,20 @@ final class OSH_Queue
      * @return array{ok: bool, status?: string, error?: string}
      */
     public static function reconcileJob(int $id, string $outcome, string $remoteId = '', string $note = ''): array
+    {
+        $jobLock = OSH_DB::acquireLock('job_' . $id, 0);
+        if ($jobLock === '') {
+            return ['ok' => false, 'error' => __('عملیات در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub')];
+        }
+        try {
+            return self::reconcileJobLocked($id, $outcome, $remoteId, $note);
+        } finally {
+            OSH_DB::releaseLock($jobLock);
+        }
+    }
+
+    /** @return array{ok: bool, status?: string, error?: string} */
+    private static function reconcileJobLocked(int $id, string $outcome, string $remoteId, string $note): array
     {
         global $wpdb;
         $table = OSH_Plugin::table('jobs');
