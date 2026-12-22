@@ -1,21 +1,20 @@
 # پوشش تست OmniSeller Hub
 
-## رفع ایراد دوم ممیزی مستقل (جریان تطبیق) — نسخه 1.16.4 (۲۱ دسامبر ۲۰۲۶)
+## بررسی race در جریان تطبیق — شاخه 1.16.4 (۲۲ دسامبر ۲۰۲۶)
 
 | لایه | نتیجه |
 |---|---|
 | Lint + PHPCS متمرکز | **PASS — 26/26** |
-| تحلیل ایستا PHPStan سطح ۵ | **PASS — ۰ خطا** |
-| PHPUnit unit | **PASS — 51 تست، 25337 assertion** |
+| PHPStan سطح ۵ | **PASS — ۰ خطا** (هشدار startup افزونه native ناسازگار با Termux؛ تحلیل انجام و بدون خطا تمام شد) |
+| PHPUnit unit | **PASS — 51 تست، 25,357 assertion** |
 | Legacy unit | **PASS — ۵ فایل، ۹۵ بررسی، ۰ شکست** |
-| PHPUnit integration | **PASS — 48 تست، 769 assertion** |
-| WP-CLI integration (HPOS فعال) | **PASS — 31 مجموعه، 631 بررسی، ۰ شکست (phase7a: 75 بررسی شامل ۵ تست رگرسیون تطبیق)** |
-| POT/PO/MO | **PASS — 1228 رشته POT، 1229 ورودی MO؛ `build-pot.php --check` و I18nTest** |
-| بسته Runtime | **PASS — `build/omniseller-hub-1.16.4.zip`، ۳۸ فایل، 476,045 بایت، SHA-256: `3b21e556162fbdead9fae6b029bab0447f12f450b1b172677af366db47fe232f`** |
-| نصب روی Jungle QA | **NOT RUN — طبق دستورالعمل محلی هیچ deploy انجام نمی‌شود؛ آخرین نصب تأییدشده QA نسخه 1.16.3 است** |
-| ممیزی مستقل | **1.16.2 و 1.16.3 REJECT شدند؛ اصلاح 1.16.4 تحت CI سبز و تست محلی استاتیک/unit تأیید شده؛ ممیزی مستقل مجدد 1.16.4 NOT VERIFIED** |
-| وضعیت PR/Release | **PR #7 باز است؛ این نشست push/merge/tag/release انجام نمی‌دهد** |
-| PHPUnit integration — اجرای مجدد محلی | **BLOCKED — MySQL آزمایشی روی 127.0.0.1:3307 در دسترس نبود؛ اجرای موفق قبلی 48/769 و CI PR #7 سبز است** |
+| PHPUnit integration | **BLOCKED — MySQL روی 127.0.0.1:3307 connection refused؛ تست concurrency جدید اجرا نشد** |
+| WP-CLI integration قبلی | **آخرین اجرای موفق پیش از تغییر جدید: 31 مجموعه/631 بررسی؛ اجرای مجدد این شاخه به‌دلیل DB در دسترس نبود** |
+| POT/PO/MO | **PASS — 1,229 رشته POT، 1,230 ورودی MO شامل header؛ build-pot check و I18nTest** |
+| بسته Runtime | **PASS محلی — `build/omniseller-hub-1.16.4.zip`، ۳۸ فایل، 476,388 بایت، SHA-256: `bf20beb48a94785697b3f2fc6671bc79d18ff99290a421cf854e584ef16b1c4a`** |
+| ممیزی مستقل | **fe19733: REJECT — race میان worker دیررس و reconcile؛ اصلاح محلی شامل lock مشترک و شرط CAS هست، اما ممیزی مستقل اصلاح جدید و integration test هنوز انجام نشده‌اند** |
+| Jungle QA | **نسخه 1.16.4 نصب نشد (AGENTS.md منع deploy دارد)؛ پشتیبان فایل افزونه 1.16.3 گرفته شد؛ dump تازه DB به‌علت سرویس MySQL خاموش تهیه نشد** |
+| PR/Release | **PR #7 همچنان روی fe19733 است؛ تغییرات محلی جدید push/merge/tag/release نشده‌اند و این نشست مجاز به این کارها نیست** |
 
 ## رفع ایراد مسدودکننده ممیزی مستقل — نسخه 1.16.3 (۲۱ دسامبر ۲۰۲۶)
 
