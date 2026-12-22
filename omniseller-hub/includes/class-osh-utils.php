@@ -212,6 +212,34 @@ final class OSH_Utils
         return $local;
     }
 
+    /**
+     * Shared Jalali date input with a calendar picker trigger.
+     * Keeps the existing field name/value contract so stored campaigns and
+     * server-side validation remain unchanged.
+     *
+     * @param array{name:string,id?:string,value?:string,required?:bool,placeholder?:string} $args
+     */
+    public static function jalaliField(array $args): string
+    {
+        $name = (string) ($args['name'] ?? '');
+        $id = (string) ($args['id'] ?? $name);
+        $value = (string) ($args['value'] ?? '');
+        $placeholder = (string) ($args['placeholder'] ?? '1405/01/01');
+        $required = !empty($args['required']);
+        $html = '<span class="osh-jalali">';
+        $html .= '<input type="text" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '"'
+            . ' value="' . esc_attr($value) . '" inputmode="numeric" autocomplete="off"'
+            . ' placeholder="' . esc_attr($placeholder) . '"'
+            . ' data-osh-jalali="1"'
+            . ($required ? ' required data-osh-req="1"' : '') . '>';
+        $html .= '<button type="button" class="button osh-jalali-toggle" data-osh-jalali-open="' . esc_attr($id) . '"'
+            . ' aria-label="' . esc_attr__('باز کردن تقویم شمسی', 'omniseller-hub') . '"'
+            . ' aria-haspopup="dialog" aria-expanded="false">'
+            . '<span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span></button>';
+        $html .= '</span>';
+        return $html;
+    }
+
     /** Stored local datetime -> Jalali numeric input value (YYYY/MM/DD). */
     public static function mysqlToJalaliDate(?string $mysql): string
     {

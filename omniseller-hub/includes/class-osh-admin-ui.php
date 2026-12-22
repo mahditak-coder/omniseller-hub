@@ -105,6 +105,24 @@ final class OSH_Admin_UI
             'chooseVideo' => __('انتخاب ویدیو', 'omniseller-hub'),
             'choosePhoto' => __('انتخاب عکس', 'omniseller-hub'),
             'batchSummary' => __('%1$d موفق · %2$d ناموفق · %3$d کل', 'omniseller-hub'),
+            'jalaliMonths' => OSH_Utils::months(),
+            'jalaliWeekdays' => [
+                __('ش', 'omniseller-hub'),
+                __('ی', 'omniseller-hub'),
+                __('د', 'omniseller-hub'),
+                __('س', 'omniseller-hub'),
+                __('چ', 'omniseller-hub'),
+                __('پ', 'omniseller-hub'),
+                __('ج', 'omniseller-hub'),
+            ],
+            'jalaliToday' => OSH_Utils::mysqlToJalaliDate(current_time('mysql')),
+            'jalaliInvalid' => __('تاریخ شمسی نامعتبر است؛ روز و ماه و سال کبیسه را بررسی کنید.', 'omniseller-hub'),
+            'jalaliPrevMonth' => __('ماه قبل', 'omniseller-hub'),
+            'jalaliNextMonth' => __('ماه بعد', 'omniseller-hub'),
+            'jalaliPrevYear' => __('سال قبل', 'omniseller-hub'),
+            'jalaliNextYear' => __('سال بعد', 'omniseller-hub'),
+            'jalaliChoose' => __('انتخاب تاریخ', 'omniseller-hub'),
+            'jalaliClose' => __('بستن تقویم', 'omniseller-hub'),
         ]);
     }
 
