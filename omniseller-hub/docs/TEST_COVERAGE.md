@@ -1,24 +1,30 @@
 # پوشش تست OmniSeller Hub
 
-## رفع شکست ذخیره وضعیت انتشار — شاخه 1.16.4 (۲۲ دسامبر ۲۰۲۶)
+## نهایی‌سازی 1.16.4 — نسخه بازیابی‌شده از پشتیبان (۲۲ دسامبر ۲۰۲۶)
 
-بازآزمایی روی MariaDB ایزوله و دیتابیس‌های موقت مستقل انجام شد. تست HTTP انتشار فقط از پاسخ stub استفاده کرد؛ هیچ پیام واقعی Telegram ارسال نشد. نصب QA، Production، push، merge و Release انجام نشد.
+پیکربندی Jungle WP به `127.0.0.1:3307` و `http://127.0.0.1:8098` اشاره می‌کند. سرویس فعال MariaDB متعلق به datadir موقت ایزوله بود و `osh_qa_1319` نداشت؛ datadir قدیمی `runtime/mysql` شامل چند schema است، پس سرویس آن بدون اثبات جداسازی راه‌اندازی نشد. dump پیش از 1.16.2 سالم بود (gzip OK، ۷۳ جدول) و بدون overwrite در MariaDB کاملاً جدا با نام `osh_qa_1319_recovered_final_20261222` بازیابی شد. این محیط **نسخه بازیابی‌شده از پشتیبان است، نه همان Jungle قبلی**. فایل‌های WP اصلی و Production تغییر نکردند.
 
 | لایه | نتیجه |
 |---|---|
 | Lint + PHPCS متمرکز | **PASS — 26/26** |
-| PHPStan سطح ۵ | **PASS — ۰ خطا** (هشدار startup افزونه native ناسازگار با Termux؛ تحلیل بدون خطا تمام شد) |
-| PHPUnit unit | **PASS — 51 تست، 25,377 assertion** |
+| PHPStan سطح ۵ | **PASS — ۰ خطا** (هشدار startup افزونه native ناسازگار با Termux، غیرمسدودکننده) |
+| Orchestrator `composer check` | **NOT RUN** — فرمان `composer` در PATH نیست؛ همه اجزای lint/POT/PHPStan/unit/legacy/build جداگانه اجرا و PASS شدند. |
+| PHPUnit unit | **PASS — 51 تست، 25,398 assertion** |
+| PHPUnit integration | **PASS — 51 تست، 814 assertion** |
 | Legacy unit | **PASS — ۵ فایل، ۹۵ بررسی، ۰ شکست** |
-| PHPUnit integration | **PASS — 49 تست، 787 assertion** |
-| WP-CLI concurrency integration | **PASS — 19/19**؛ شامل race تطبیق/worker دیررس و gate انتشار؛ فقط یک HTTP stub فراخوانی شد |
-| Regression خطای نوشتن state | **PASS**؛ Job به `unknown` می‌ماند، remote ID و active dedupe حفظ می‌شوند، gate انتشار بسته است؛ reconciliation تا ذخیره موفق state خطا می‌دهد |
-| POT/PO/MO | **PASS — 1,230 رشته POT، 1,231 ورودی MO با header؛ build-pot check و I18nTest** |
-| بسته Runtime | **PASS محلی — `build/omniseller-hub-1.16.4.zip`، ۳۸ فایل، 476,963 بایت، SHA-256: `2b8a2739356c400dc871a39c2aab662f8c9ab94c4b6437fa3c3e1eaa8e9c5f1a`** |
-| Jungle QA | **نصب نشد؛ مجوز صریح نصب و بکاپ تازه DB پیش‌نیاز است. QA و Production در این مرحله تغییر نکردند.** |
-| Git/Release | **تغییرات فقط محلی‌اند؛ push، merge، tag و Release انجام نشد.** |
+| WP-CLI integration | **PASS — 31 مجموعه، 634 بررسی، ۰ شکست**؛ شامل pricing/preview/apply/undo، campaign scheduling/end/cancel/manual-price, HPOS, 10k scale و queue concurrency (19/19) |
+| Regression queue | **PASS**؛ state-write failure، محصول حذف‌شده بین HTTP mock و ذخیره state، خطای آزادسازی dedupe، شناسه و active key، reconcile/recovery و جلوگیری از انتشار تکراری |
+| Browser واقعی Chromium/CDP | **PASS — 65/65** روی clone بازیابی‌شده؛ ۰ خطای کنسول/شبکه، ۱۵۰ محصول؛ کانال‌ها غیرفعال و credentialها پاک شدند |
+| POT/PO/MO | **PASS — 1,231 رشته POT، 1,232 ورودی MO با header؛ build-pot check و I18nTest** |
+| بسته محلی 1.16.4 | **PASS — ۳۸ فایل، 478,433 بایت، SHA-256: `3f8022e6cba80550501630e920cdfe6e014edb4c568f7a7243e308aa36d3e313`** |
+| پشتیبان پیش از نصب روی clone | **PASS — DB gzip قابل‌بازیابی و افزونه 1.16.3؛ فایل‌ها در مسیر موقت مجزا با مجوز محدود نگهداری شدند** |
+| بازیابی و نصب clone | **PASS — نسخه 1.16.4 فعال، دیتابیس InnoDB سالم، اسکیمای 1.14.0؛ بسته محلی از طریق WP-CLI نصب شد** |
+| سلامت داده clone نهایی | **PASS — شمارش‌های پایه دقیقاً حفظ شد:** 150 محصول، 1 سفارش، 8 کمپین، 6 Job، 2 وضعیت کانال، 136 قیمت کانال، 325 تاریخچه قیمت، 8 batch، 2 task |
+| پاک‌سازی fixtureها | **PASS — سه DB موقت تستی حذف شدند؛ DB نهاییِ بازیابی‌شده از پشتیبان حفظ شد. هش قیمت عادی/حراج محصولات در cloneهای تست با baseline یکسان بود.** |
+| انتشار زنده Telegram/Bale | **BLOCKED/NOT TESTED**؛ مقصد خصوصی آزمایشی تأییدشده در دسترس نبود. همه درخواست‌های تست queue با HTTP mock اجرا شدند و هیچ پیام واقعی ارسال نشد. |
+| Jungle اصلی / GitHub | **Jungle اصلی هنوز DB/service در دسترس ندارد؛ نصب فقط روی clone بازیابی‌شده انجام شد. PR #7، push/merge/tag/Release تا ممیزی و CI نهایی در انتظار است.** |
 
-اصلاح این regression و وضعیت آزمون‌ها در همین شاخه ثبت شده؛ محدودیت‌های تاریخیِ امنیت مستقل، تراکنش/پرداخت واقعی، سرویس زنده و سایر موارد خارج از دامنه همچنان برقرارند.
+در اجرای Browser smoke یک batch قیمت ۱۲ردیفی با وضعیت `pending` در DB موقت دیده شد؛ batch اجرا نشد، قیمت‌های WooCommerce/قیمت کانال و تاریخچه نسبت به baseline تغییر نکردند، و DB تستی حذف شد. برای اقدام‌های انتشار، نسخه نهایی هنوز منوط به ممیزی مستقل آخرین commit و CI سبز است.
 
 ## رفع ایراد مسدودکننده ممیزی مستقل — نسخه 1.16.3 (۲۱ دسامبر ۲۰۲۶)
 
