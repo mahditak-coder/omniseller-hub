@@ -38,7 +38,7 @@ if ($mode === 'process') {
     $log = (string) getenv('OSH_QW_HTTP_LOG');
     $delay = (int) getenv('OSH_QW_HTTP_DELAY_US');
     $releaseJobLock = getenv('OSH_QW_RELEASE_JOB_LOCK') === '1';
-    add_filter('pre_http_request', static function ($preempt, $args, $url) use ($log, $delay, $releaseJobLock, $jobId) {
+    add_filter('pre_http_request', static function ($preempt, $args, $url) use ($log, $delay, $releaseJobLock, $jobId, $barrier) {
         if ($preempt !== false) {
             return $preempt;
         }
