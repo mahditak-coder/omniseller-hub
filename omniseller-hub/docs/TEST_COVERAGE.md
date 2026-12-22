@@ -7,7 +7,7 @@
 | Lint + PHPCS متمرکز | **PASS — 26/26** |
 | تحلیل ایستا PHPStan سطح ۵ | **PASS — ۰ خطا** |
 | PHPUnit unit | **PASS — 51 تست، 25337 assertion** |
-| Legacy unit | **PASS — ۵ فایل، ۱۵ بررسی، ۰ شکست** |
+| Legacy unit | **PASS — ۵ فایل، ۹۵ بررسی، ۰ شکست** |
 | PHPUnit integration | **PASS — 48 تست، 769 assertion** |
 | WP-CLI integration (HPOS فعال) | **PASS — 31 مجموعه، 631 بررسی، ۰ شکست (phase7a: 75 بررسی شامل ۵ تست رگرسیون تطبیق)** |
 | POT/PO/MO | **PASS — 1228 رشته POT، 1229 ورودی MO؛ `build-pot.php --check` و I18nTest** |
