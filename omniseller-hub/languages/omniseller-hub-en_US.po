@@ -5373,3 +5373,7 @@ msgstr "Manual confirmation: message deletion was not sent."
 #: omniseller-hub/includes/class-osh-queue.php
 msgid "عملیات در حال اجراست؛ کمی بعد دوباره تلاش کن."
 msgstr "The operation is in progress; please try again shortly."
+
+#: omniseller-hub/includes/class-osh-queue.php
+msgid "ذخیره وضعیت کانال ناموفق بود؛ تطبیق دستی لازم است."
+msgstr "Saving channel state failed; manual reconciliation is required."

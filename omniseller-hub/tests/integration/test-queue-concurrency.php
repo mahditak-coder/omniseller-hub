@@ -20,6 +20,7 @@ $reconcileRaceProductId = 0;
 $telegram = OSH_Plugin::channel('telegram');
 $oldSettings = $telegram ? (json_decode((string) $telegram->settings, true) ?: []) : [];
 $oldStatus = $telegram->status ?? 'inactive';
+$oldVerification = get_option('osh_telegram_verification', null);
 $wpBin = (string) (getenv('OSH_TEST_WP_BIN') ?: trim((string) shell_exec('command -v wp')));
 $wpPath = (string) (getenv('OSH_TEST_WP_PATH') ?: rtrim(ABSPATH, '/\\'));
 $worker = __DIR__ . '/queue-worker.php';
@@ -207,9 +208,15 @@ try {
 
     // 3. Parallel process of one job: two workers race; only one HTTP request and one audit row.
     $settings = $oldSettings;
-    $settings['token'] = OSH_Plugin::encrypt('123456:PHASE3TOKEN');
+    $testTelegramToken = '123456:PHASE3TOKEN';
+    $settings['token'] = OSH_Plugin::encrypt($testTelegramToken);
     $settings['chat_id'] = '999';
     OSH_Plugin::updateChannel('telegram', $settings, 'active');
+    update_option('osh_telegram_verification', [
+        'fingerprint' => hash('sha256', 'telegram|' . $testTelegramToken . '|999'),
+        'verified_at' => time(),
+        'access_verified' => true,
+    ], false);
     $procKey = 'phase3:process:' . $suffix;
     $procId = OSH_Plugin::enqueue('telegram', 'unpublish_product', ['remote_id' => '321'], $procKey);
     if ($procId > 0) {
@@ -323,6 +330,9 @@ try {
     $finalRaceState = OSH_Channel_State::get($reconcileRaceProductId, 0, 'telegram');
     $finalRaceJob = $wpdb->get_row($wpdb->prepare("SELECT status FROM {$J} WHERE id = %d", $reconcileRaceJobId));
     osh_check('late unpublish worker cannot overwrite newer published state after reconciliation', $raceLockFree && !empty($sentReconcile['ok']) && $reconciledState && $reconciledState->state === 'unpublished' && $raceWorkerExit === 0 && $finalRaceJob && $finalRaceJob->status === 'done' && $finalRaceState && $finalRaceState->state === 'published' && $finalRaceState->remote_id === '999', [$raceLockFree, $sentReconcile, $reconciledState, $raceWorkerExit, $finalRaceJob, $finalRaceState]);
+    $raceRepublishGate = OSH_Admin_Channels::publishGate('telegram', $reconcileRaceProductId);
+    $raceHttpCalls = file_exists($reconcileRaceLog) ? count(array_filter(explode("\n", (string) file_get_contents($reconcileRaceLog)))) : 0;
+    osh_check('re-publish gate blocks a duplicate after the late-worker race (one stubbed HTTP call)', ($raceRepublishGate['code'] ?? '') === 'already_published' && $raceHttpCalls === 1, [$raceRepublishGate, $raceHttpCalls]);
 
     // 5. Retrying a failed row cannot create a second active job for the same dedupe key.
     $retryKey = 'phase3:retry:' . $suffix;
@@ -420,6 +430,11 @@ try {
         proc_close($reconcileRaceProc);
     }
     OSH_Plugin::updateChannel('telegram', $oldSettings, $oldStatus);
+    if ($oldVerification === null) {
+        delete_option('osh_telegram_verification');
+    } else {
+        update_option('osh_telegram_verification', $oldVerification, false);
+    }
     if ($reconcileRaceProductId > 0) {
         $wpdb->delete($CS, ['product_id' => $reconcileRaceProductId]);
         wp_delete_post($reconcileRaceProductId, true);

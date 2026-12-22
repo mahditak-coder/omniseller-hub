@@ -153,10 +153,9 @@ final class OSH_Queue
                     'status' => 'done',
                     'error' => null,
                     'external_id' => (string) ($result['external_id'] ?? ''),
-                    'active_dedupe_key' => null,
                     'next_attempt_at' => null,
                     'updated_at' => current_time('mysql')
-                ], ['id' => $id, 'status' => 'running'], ['%s', '%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
+                ], ['id' => $id, 'status' => 'running'], ['%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
                 if ($updated !== 1) {
                     return;
                 }
@@ -198,19 +197,20 @@ final class OSH_Queue
                 'sync_product', 'unpublish_product' => $job->action,
                 default => '',
             };
+            $channelStateSaved = null;
             if ($stateProduct && $connector && $stateCapability !== '' && in_array($stateCapability, $connector->capabilities(), true)) {
                 if ($finalStatus === 'done') {
                     $resultState = (string) ($result['state'] ?? 'published');
                     if ($resultState === 'unpublished') {
                         OSH_Media::forgetRemoteIdentity($productId, (string) $job->channel_key);
-                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'unpublished', [
+                        $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'unpublished', [
                             'remote_id' => '',
                             'remote_kind' => '',
                             'fingerprint' => OSH_Channel_State::fingerprint($stateProduct, $job->channel_key),
                             'error' => null
                         ]);
                     } else {
-                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
+                        $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
                             'remote_id' => (string) ($result['external_id'] ?? ''),
                             'remote_kind' => (string) ($result['remote_kind'] ?? ''),
                             'fingerprint' => (string) ($result['fingerprint'] ?? OSH_Channel_State::fingerprint($stateProduct, $job->channel_key)),
@@ -223,9 +223,9 @@ final class OSH_Queue
                         }
                     }
                 } elseif ($finalStatus === 'pending') {
-                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['error' => (string) ($result['error'] ?? '')]);
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'queued', ['error' => (string) ($result['error'] ?? '')]);
                 } elseif ($finalStatus === 'unknown') {
-                    OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['error' => (string) ($result['error'] ?? '')]);
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'unknown', ['error' => (string) ($result['error'] ?? '')]);
                 } else {
                     // A failed caption edit leaves the already-published remote
                     // message in place and stale: keep it published (with the error
@@ -233,11 +233,30 @@ final class OSH_Queue
                     // manager removes/re-publishes it.
                     $previousState = OSH_Channel_State::get($productId, 0, $job->channel_key);
                     if ($job->action === 'sync_product' && $previousState && $previousState->state === 'published' && (string) $previousState->remote_id !== '') {
-                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['error' => (string) ($result['error'] ?? '')]);
+                        $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['error' => (string) ($result['error'] ?? '')]);
                     } else {
-                        OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
+                        $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
                     }
                 }
+            }
+            if ($channelStateSaved === false && $finalStatus === 'done') {
+                $stateError = __('ذخیره وضعیت کانال ناموفق بود؛ تطبیق دستی لازم است.', 'omniseller-hub');
+                $reopened = $wpdb->update($table, [
+                    'status' => 'unknown',
+                    'error' => $stateError,
+                    'next_attempt_at' => null,
+                    'updated_at' => current_time('mysql')
+                ], ['id' => $id, 'status' => 'done'], ['%s', '%s', '%s', '%s'], ['%d', '%s']);
+                if ($reopened === 1) {
+                    $finalStatus = 'unknown';
+                    $retry = false;
+                    $result['ok'] = false;
+                    $result['error'] = $stateError;
+                    $result['ambiguous'] = true;
+                }
+            }
+            if ($finalStatus === 'done' && $channelStateSaved !== false) {
+                $wpdb->update($table, ['active_dedupe_key' => null, 'updated_at' => current_time('mysql')], ['id' => $id, 'status' => 'done'], ['%s', '%s'], ['%d', '%s']);
             }
             self::auditChannelOutcome($id, (string) $job->channel_key, (string) $job->action, $payload, $result, $finalStatus, $retry, (int) $job->attempts, $productId);
             OSH_Plugin::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'product_id' => $productId, 'variation_id' => (int) ($payload['variation_id'] ?? 0), 'ok' => !empty($result['ok']), 'retry' => $retry, 'status' => $finalStatus, 'external_id' => $result['external_id'] ?? '']);
@@ -358,7 +377,6 @@ final class OSH_Queue
             'status' => $sent ? 'done' : 'failed',
             'error' => $sent ? null : __('تأیید دستی: ارسال نشد. ', 'omniseller-hub') . mb_substr($note, 0, 180),
             'external_id' => $sent ? substr($remoteId, 0, 190) : '',
-            'active_dedupe_key' => null,
             'next_attempt_at' => null,
             'updated_at' => current_time('mysql')
         ], ['id' => $id, 'status' => 'unknown'], ['%s', '%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
@@ -368,6 +386,7 @@ final class OSH_Queue
         $payload = json_decode((string) $job->payload, true) ?: [];
         $productId = (int) ($payload['product_id'] ?? 0);
         $product = $productId ? wc_get_product($productId) : null;
+        $channelStateSaved = null;
         if ($product) {
             $channel = (string) $job->channel_key;
             $action = (string) $job->action;
@@ -380,7 +399,7 @@ final class OSH_Queue
             if ($action === 'unpublish_product') {
                 if ($sent) {
                     // The operator confirmed deletion from the channel.
-                    OSH_Channel_State::record($productId, 0, $channel, 'unpublished', [
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $channel, 'unpublished', [
                         'remote_id' => '',
                         'remote_kind' => '',
                         'fingerprint' => $freshFingerprint,
@@ -389,7 +408,7 @@ final class OSH_Queue
                 } else {
                     // Deletion did not happen; the previous message still exists. Keep
                     // its remote id and published ownership so publishing cannot duplicate it.
-                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $channel, 'published', [
                         'remote_id' => $oldRemoteId !== '' ? $oldRemoteId : $remoteId,
                         'remote_kind' => $oldKind,
                         'fingerprint' => $oldFingerprint !== '' ? $oldFingerprint : $freshFingerprint,
@@ -398,7 +417,7 @@ final class OSH_Queue
                 }
             } elseif ($action === 'sync_product') {
                 if ($sent) {
-                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $channel, 'published', [
                         'remote_id' => $remoteId !== '' ? $remoteId : $oldRemoteId,
                         'remote_kind' => $oldKind,
                         'fingerprint' => $freshFingerprint,
@@ -407,7 +426,7 @@ final class OSH_Queue
                 } else {
                     // The old channel message remains untouched; keep its id/fingerprint
                     // so drift stays visible and a duplicate publish is blocked.
-                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $channel, 'published', [
                         'remote_id' => $oldRemoteId !== '' ? $oldRemoteId : $remoteId,
                         'remote_kind' => $oldKind,
                         'fingerprint' => $oldFingerprint !== '' ? $oldFingerprint : $freshFingerprint,
@@ -417,7 +436,7 @@ final class OSH_Queue
             } else {
                 $hasPriorMessage = $oldRemoteId !== '' && $oldStateName !== 'unpublished';
                 if ($sent) {
-                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $channel, 'published', [
                         'remote_id' => $remoteId !== '' ? $remoteId : $oldRemoteId,
                         'remote_kind' => $oldKind,
                         'fingerprint' => $freshFingerprint,
@@ -426,14 +445,14 @@ final class OSH_Queue
                 } elseif ($hasPriorMessage) {
                     // Never erase an existing remote message when a later job is
                     // reconciled as not sent; keep blocking publish until it is removed.
-                    OSH_Channel_State::record($productId, 0, $channel, 'published', [
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $channel, 'published', [
                         'remote_id' => $oldRemoteId,
                         'remote_kind' => $oldKind,
                         'fingerprint' => $oldFingerprint !== '' ? $oldFingerprint : $freshFingerprint,
                         'error' => __('تأیید دستی: ارسال نشد.', 'omniseller-hub')
                     ]);
                 } else {
-                    OSH_Channel_State::record($productId, 0, $channel, 'failed', [
+                    $channelStateSaved = OSH_Channel_State::record($productId, 0, $channel, 'failed', [
                         'remote_id' => '',
                         'fingerprint' => $freshFingerprint,
                         'error' => __('تأیید دستی: ارسال نشد.', 'omniseller-hub')
@@ -441,6 +460,19 @@ final class OSH_Queue
                 }
             }
         }
+        if ($channelStateSaved === false) {
+            $stateError = __('ذخیره وضعیت کانال ناموفق بود؛ تطبیق دستی لازم است.', 'omniseller-hub');
+            $expectedStatus = $sent ? 'done' : 'failed';
+            $wpdb->update($table, [
+                'status' => 'unknown',
+                'error' => $stateError,
+                'external_id' => $sent ? substr($remoteId, 0, 190) : (string) $job->external_id,
+                'next_attempt_at' => null,
+                'updated_at' => current_time('mysql')
+            ], ['id' => $id, 'status' => $expectedStatus], ['%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
+            return ['ok' => false, 'error' => $stateError];
+        }
+        $wpdb->update($table, ['active_dedupe_key' => null, 'updated_at' => current_time('mysql')], ['id' => $id, 'status' => $sent ? 'done' : 'failed'], ['%s', '%s'], ['%d', '%s']);
         OSH_Plugin::audit('job_reconciled', 'job', $id, ['outcome' => $sent ? 'sent' : 'not_sent', 'remote_id' => $remoteId, 'note' => $note, 'channel' => (string) $job->channel_key, 'action' => (string) $job->action, 'product_id' => $productId, 'variation_id' => (int) ($payload['variation_id'] ?? 0), 'status' => $sent ? 'done' : 'failed']);
         return ['ok' => true, 'status' => $sent ? 'done' : 'failed'];
     }

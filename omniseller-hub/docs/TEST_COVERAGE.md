@@ -1,20 +1,24 @@
 # پوشش تست OmniSeller Hub
 
-## بررسی race در جریان تطبیق — شاخه 1.16.4 (۲۲ دسامبر ۲۰۲۶)
+## رفع شکست ذخیره وضعیت انتشار — شاخه 1.16.4 (۲۲ دسامبر ۲۰۲۶)
+
+بازآزمایی روی MariaDB ایزوله و دیتابیس‌های موقت مستقل انجام شد. تست HTTP انتشار فقط از پاسخ stub استفاده کرد؛ هیچ پیام واقعی Telegram ارسال نشد. نصب QA، Production، push، merge و Release انجام نشد.
 
 | لایه | نتیجه |
 |---|---|
 | Lint + PHPCS متمرکز | **PASS — 26/26** |
-| PHPStan سطح ۵ | **PASS — ۰ خطا** (هشدار startup افزونه native ناسازگار با Termux؛ تحلیل انجام و بدون خطا تمام شد) |
-| PHPUnit unit | **PASS — 51 تست، 25,357 assertion** |
+| PHPStan سطح ۵ | **PASS — ۰ خطا** (هشدار startup افزونه native ناسازگار با Termux؛ تحلیل بدون خطا تمام شد) |
+| PHPUnit unit | **PASS — 51 تست، 25,377 assertion** |
 | Legacy unit | **PASS — ۵ فایل، ۹۵ بررسی، ۰ شکست** |
-| PHPUnit integration | **BLOCKED — MySQL روی 127.0.0.1:3307 connection refused؛ تست concurrency جدید اجرا نشد** |
-| WP-CLI integration قبلی | **آخرین اجرای موفق پیش از تغییر جدید: 31 مجموعه/631 بررسی؛ اجرای مجدد این شاخه به‌دلیل DB در دسترس نبود** |
-| POT/PO/MO | **PASS — 1,229 رشته POT، 1,230 ورودی MO شامل header؛ build-pot check و I18nTest** |
-| بسته Runtime | **PASS محلی — `build/omniseller-hub-1.16.4.zip`، ۳۸ فایل، 476,388 بایت، SHA-256: `bf20beb48a94785697b3f2fc6671bc79d18ff99290a421cf854e584ef16b1c4a`** |
-| ممیزی مستقل | **fe19733: REJECT؛ اصلاح `76dcc6c` و regression اصلاح‌شده در `39ce063`: PASS استاتیک مستقل؛ اجرای integration/runtime به‌علت MySQL در دسترس نبودن BLOCKED است** |
-| Jungle QA | **نسخه 1.16.4 نصب نشد (AGENTS.md منع deploy دارد)؛ پشتیبان فایل افزونه 1.16.3 گرفته شد؛ dump تازه DB به‌علت سرویس MySQL خاموش تهیه نشد** |
-| PR/Release | **PR #7 همچنان روی fe19733 است؛ تغییرات محلی جدید push/merge/tag/release نشده‌اند و این نشست مجاز به این کارها نیست** |
+| PHPUnit integration | **PASS — 49 تست، 787 assertion** |
+| WP-CLI concurrency integration | **PASS — 19/19**؛ شامل race تطبیق/worker دیررس و gate انتشار؛ فقط یک HTTP stub فراخوانی شد |
+| Regression خطای نوشتن state | **PASS**؛ Job به `unknown` می‌ماند، remote ID و active dedupe حفظ می‌شوند، gate انتشار بسته است؛ reconciliation تا ذخیره موفق state خطا می‌دهد |
+| POT/PO/MO | **PASS — 1,230 رشته POT، 1,231 ورودی MO با header؛ build-pot check و I18nTest** |
+| بسته Runtime | **PASS محلی — `build/omniseller-hub-1.16.4.zip`، ۳۸ فایل، 476,963 بایت، SHA-256: `2b8a2739356c400dc871a39c2aab662f8c9ab94c4b6437fa3c3e1eaa8e9c5f1a`** |
+| Jungle QA | **نصب نشد؛ مجوز صریح نصب و بکاپ تازه DB پیش‌نیاز است. QA و Production در این مرحله تغییر نکردند.** |
+| Git/Release | **تغییرات فقط محلی‌اند؛ push، merge، tag و Release انجام نشد.** |
+
+اصلاح این regression و وضعیت آزمون‌ها در همین شاخه ثبت شده؛ محدودیت‌های تاریخیِ امنیت مستقل، تراکنش/پرداخت واقعی، سرویس زنده و سایر موارد خارج از دامنه همچنان برقرارند.
 
 ## رفع ایراد مسدودکننده ممیزی مستقل — نسخه 1.16.3 (۲۱ دسامبر ۲۰۲۶)
 
