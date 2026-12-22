@@ -434,6 +434,120 @@ final class QueueProcessingTest extends OshIntegrationTestCase
         }
     }
 
+    public function test_reconciling_stale_unpublish_lease_keeps_newer_published_state(): void
+    {
+        global $wpdb;
+        $jobs = OSH_Plugin::table('jobs');
+        $states = OSH_Plugin::table('channel_product_state');
+        $channelSnapshot = $this->channelSnapshot('telegram');
+        $verificationSnapshot = get_option('osh_telegram_verification', null);
+        $productId = 0;
+        $jobId = 0;
+        $newerJobId = 0;
+        $sendCalls = 0;
+        $suppressErrors = $wpdb->suppress_errors(true);
+        $failFinalizationWrites = static function (string $query) use ($jobs): string {
+            if (stripos($query, $jobs) === false) {
+                return $query;
+            }
+            if ((stripos($query, 'active_dedupe_key') !== false && stripos($query, 'NULL') !== false) || preg_match("/SET\\s+`?status`?\\s*=\\s*'unknown'/i", $query)) {
+                return 'UPDATE osh_intentionally_missing_queue_table SET status = \'unknown\'';
+            }
+            return $query;
+        };
+        $fakeTelegram = static function ($pre, $args, $url) use (&$sendCalls) {
+            if ($pre !== false) {
+                return $pre;
+            }
+            if (!is_string($url) || !str_contains($url, '/bot')) {
+                return new \WP_Error('osh_test_unexpected_http', 'Unexpected outbound HTTP request blocked in integration test.');
+            }
+            $sendCalls++;
+            return [
+                'response' => ['code' => 200, 'message' => 'OK'],
+                'body' => wp_json_encode(['ok' => true, 'result' => true]),
+                'headers' => [],
+                'cookies' => [],
+            ];
+        };
+
+        try {
+            $token = '123456:PHPUNIT-STALE-LEASE-NEWER-STATE';
+            $chat = '999';
+            $this->configureChannel('telegram', $token, $chat);
+            update_option('osh_telegram_verification', [
+                'fingerprint' => hash('sha256', 'telegram|' . $token . '|' . $chat),
+                'verified_at' => time(),
+                'access_verified' => true,
+            ], false);
+            $product = $this->makeProduct(['stock' => 4]);
+            $productId = $product->get_id();
+            OSH_Channel_State::record($productId, 0, 'telegram', 'published', [
+                'remote_id' => '777',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint($product, 'telegram'),
+            ]);
+            $jobId = (int) OSH_Plugin::enqueue('telegram', 'unpublish_product', [
+                'product_id' => $productId,
+                'remote_id' => '777',
+            ], 'unpublish:telegram:' . $productId);
+            $this->assertGreaterThan(0, $jobId);
+
+            add_filter('query', $failFinalizationWrites, 999);
+            add_filter('pre_http_request', $fakeTelegram, 10, 3);
+            OSH_Plugin::processJob($jobId);
+            $staleJob = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$jobs} WHERE id = %d", $jobId));
+            $this->assertSame('done', $staleJob->status);
+            $this->assertSame('unpublish:telegram:' . $productId, $staleJob->active_dedupe_key);
+            $this->assertSame('unpublished', OSH_Channel_State::get($productId, 0, 'telegram')->state);
+            remove_filter('query', $failFinalizationWrites, 999);
+
+            // A newer publish finished after this stale unpublish lease; its
+            // published state (888) must survive reconciling the old job.
+            $newerJobId = (int) OSH_Plugin::enqueue('telegram', 'publish_product', [
+                'product_id' => $productId,
+            ], 'publish:telegram:' . $productId);
+            $this->assertGreaterThan($jobId, $newerJobId);
+            $wpdb->update($jobs, ['status' => 'done', 'active_dedupe_key' => null, 'updated_at' => current_time('mysql')], ['id' => $newerJobId]);
+            OSH_Channel_State::record($productId, 0, 'telegram', 'published', [
+                'remote_id' => '888',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint($product, 'telegram'),
+            ]);
+
+            $reconciled = OSH_Queue::reconcileJob($jobId, 'sent', '777', 'stale lease cleanup after newer publish');
+            $staleAfter = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$jobs} WHERE id = %d", $jobId));
+            $stateAfter = OSH_Channel_State::get($productId, 0, 'telegram');
+            $gate = OSH_Admin_Channels::publishGate('telegram', $productId);
+            $this->assertTrue($reconciled['ok']);
+            $this->assertNull($staleAfter->active_dedupe_key, 'the stale lease must still be released');
+            $this->assertSame('published', $stateAfter->state, 'reconciling an older job must not overwrite newer state');
+            $this->assertSame('888', (string) $stateAfter->remote_id);
+            $this->assertFalse($gate['ok'], 'a duplicate publish must stay blocked while the newer message exists');
+            $this->assertSame('already_published', $gate['code']);
+            $this->assertSame(1, $sendCalls, 'reconciliation must not call Telegram again');
+        } finally {
+            remove_filter('query', $failFinalizationWrites, 999);
+            remove_filter('pre_http_request', $fakeTelegram, 10);
+            $wpdb->suppress_errors($suppressErrors);
+            if ($verificationSnapshot === null) {
+                delete_option('osh_telegram_verification');
+            } else {
+                update_option('osh_telegram_verification', $verificationSnapshot, false);
+            }
+            $this->restoreChannel('telegram', $channelSnapshot);
+            foreach ([$jobId, $newerJobId] as $cleanupJobId) {
+                if ($cleanupJobId > 0) {
+                    $this->deleteJobRow($cleanupJobId);
+                }
+            }
+            if ($productId > 0) {
+                $wpdb->delete($states, ['product_id' => $productId]);
+                $this->deleteProduct($productId);
+            }
+        }
+    }
+
     public function test_batch_retries_dead_letters_and_never_duplicates_history(): void
     {
         global $wpdb;

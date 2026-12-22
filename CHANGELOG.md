@@ -15,11 +15,14 @@
 - تطبیق «ارسال نشده» برای انتشار نیز هرگز پیام قبلی موجود را پاک نمی‌کند؛ فقط اولین انتشار قطعی‌ناموفق بدون پیام قبلی قابل تلاش مجدد است.
 - ارسال موفق بدون ذخیره پایدار state یا بدون وجود محصول، در وضعیت `unknown` با `external_id` و active dedupe باقی می‌ماند؛ خطای آزادسازی lease به‌عنوان کار قابل تطبیق در مرکز عملیات نمایش داده می‌شود.
 - Job کامل‌شده با state قطعی اما lease آزاد‌نشده از گیت انتشار به‌عنوان نتیجه حل‌شده استفاده می‌کند و از مسیر reconcile دستی قابل بازیابی است؛ شکست ذخیره state همچنان gate را fail-closed نگه می‌دارد.
+- ممیزی مستقل: reconcile یک Job قدیمی با lease باقی‌مانده دیگر وضعیت منتشرشدهٔ یک Job جدیدتر را overwrite نمی‌کند و فقط lease قدیمی را آزاد می‌کند؛ اگر حذف پیام ناموفق باشد و ردیف state وجود نداشته باشد، `remote_id`/وضعیت منتشرشده حفظ می‌شود.
+- شکست fallback بازگردانی وضعیت Job/lease و خطای تطبیق با رویداد Audit `job_finalize_warning` ثبت می‌شود؛ آرگومان اضافی format در UPDATE تطبیق حذف شد.
 
 ### Tests
 
-- Regressionهای integration برای شکست write وضعیت، حذف محصول هنگام HTTP mock، شکست آزادسازی lease و reconcile بدون ارسال مجدد افزوده شدند.
-- اجرای محلی: PHPUnit unit **51/25,398**، integration **51/814**، legacy **95 بررسی**، WP-CLI integration **31 مجموعه/634 بررسی**، concurrency **19/19**، Browser Chromium **65/65**، lint **26/26** و PHPStan **۰ خطا**. جزئیات و محدودیت نصب در `omniseller-hub/docs/TEST_COVERAGE.md` ثبت شده‌اند؛ این نتایج به‌تنهایی تست زنده Telegram/Bale یا نصب روی Jungle اصلی را اثبات نمی‌کنند.
+- Regressionهای integration برای شکست write وضعیت، حذف محصول هنگام HTTP mock، شکست آزادسازی lease، reconcile بدون ارسال مجدد و حفظ وضعیت منتشرشدهٔ جدیدتر هنگام reconcile Job قدیمی افزوده شدند.
+- ممیزی مستقل HEAD `6002904` بدون ایراد مسدودکننده PASS شد (M1/MINORهای گزارش‌شده در همین نسخه اصلاح شدند).
+- اجرای محلی: PHPUnit unit **51/25,398**، integration **52/826**، legacy **95 بررسی**، WP-CLI integration **31 مجموعه/634 بررسی**، concurrency **19/19**، Browser Chromium **65/65**، lint **26/26** و PHPStan **۰ خطا**. جزئیات و محدودیت نصب در `omniseller-hub/docs/TEST_COVERAGE.md` ثبت شده‌اند؛ این نتایج به‌تنهایی تست زنده Telegram/Bale یا نصب روی Jungle اصلی را اثبات نمی‌کنند.
 
 ## [1.16.3] — 2026-12-21
 

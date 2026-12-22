@@ -264,6 +264,13 @@ final class OSH_Queue
                     $previousState = OSH_Channel_State::get($productId, 0, $job->channel_key);
                     if ($job->action === 'sync_product' && $previousState && $previousState->state === 'published' && (string) $previousState->remote_id !== '') {
                         $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', ['error' => (string) ($result['error'] ?? '')]);
+                    } elseif ($job->action === 'unpublish_product' && !$previousState) {
+                        // A failed delete may have left the remote message in place;
+                        // keep its id and published ownership when no state row exists.
+                        $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'published', [
+                            'remote_id' => (string) ($payload['remote_id'] ?? $job->external_id),
+                            'error' => (string) ($result['error'] ?? '')
+                        ]);
                     } else {
                         $channelStateSaved = OSH_Channel_State::record($productId, 0, $job->channel_key, 'failed', ['error' => (string) ($result['error'] ?? '')]);
                     }
@@ -287,6 +294,18 @@ final class OSH_Queue
                     $result['ok'] = false;
                     $result['error'] = $stateError;
                     $result['ambiguous'] = true;
+                } else {
+                    $finalStatus = 'unknown';
+                    $retry = false;
+                    $result['ok'] = false;
+                    $result['error'] = $stateError;
+                    $result['ambiguous'] = true;
+                    OSH_Plugin::audit('job_finalize_warning', 'job', $id, [
+                        'channel' => (string) $job->channel_key,
+                        'action' => (string) $job->action,
+                        'product_id' => $productId,
+                        'reason' => $stateError,
+                    ]);
                 }
             }
             $shouldReleaseDedupe = $channelStateSaved !== false
@@ -439,13 +458,36 @@ final class OSH_Queue
         }
         $sourceStatus = (string) $job->status;
         $sent = $outcome === 'sent';
+        $payload = json_decode((string) $job->payload, true) ?: [];
+        $productId = (int) ($payload['product_id'] ?? 0);
+        if ($staleCompletedLease && self::hasNewerChannelJob((int) $job->id, (string) $job->channel_key, $productId)) {
+            // A newer job for this product/channel already owns the channel state.
+            // Only release this finished job's stale dedupe lease so it cannot
+            // overwrite the newer state and reopen a duplicate publish.
+            $released = $wpdb->update($table, ['active_dedupe_key' => null, 'updated_at' => current_time('mysql')], [
+                'id' => $id,
+                'status' => 'done',
+                'active_dedupe_key' => (string) $job->dedupe_key,
+            ], ['%s', '%s'], ['%d', '%s', '%s']);
+            if ($released === false) {
+                return ['ok' => false, 'error' => __('ثبت تطبیق ناموفق بود.', 'omniseller-hub')];
+            }
+            if ($released === 0) {
+                $currentKey = (string) $wpdb->get_var($wpdb->prepare("SELECT active_dedupe_key FROM {$table} WHERE id = %d AND status = 'done'", $id));
+                if ($currentKey === (string) $job->dedupe_key) {
+                    return ['ok' => false, 'error' => __('ثبت تطبیق ناموفق بود.', 'omniseller-hub')];
+                }
+            }
+            OSH_Plugin::audit('job_reconciled', 'job', $id, ['outcome' => $sent ? 'sent' : 'not_sent', 'remote_id' => $remoteId, 'note' => $note, 'channel' => (string) $job->channel_key, 'action' => (string) $job->action, 'product_id' => $productId, 'variation_id' => (int) ($payload['variation_id'] ?? 0), 'status' => 'done', 'state_untouched' => true]);
+            return ['ok' => true, 'status' => 'done'];
+        }
         $updated = $wpdb->update($table, [
             'status' => $sent ? 'done' : 'failed',
             'error' => $sent ? null : __('تأیید دستی: ارسال نشد. ', 'omniseller-hub') . mb_substr($note, 0, 180),
             'external_id' => $sent ? substr($remoteId, 0, 190) : '',
             'next_attempt_at' => null,
             'updated_at' => current_time('mysql')
-        ], ['id' => $id, 'status' => $sourceStatus], ['%s', '%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
+        ], ['id' => $id, 'status' => $sourceStatus], ['%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
         if ($updated !== 1) {
             $activeKey = $staleCompletedLease && $updated === 0
                 ? (string) $wpdb->get_var($wpdb->prepare("SELECT active_dedupe_key FROM {$table} WHERE id = %d AND status = 'done'", $id))
@@ -454,8 +496,6 @@ final class OSH_Queue
                 return ['ok' => false, 'error' => __('ثبت تطبیق ناموفق بود.', 'omniseller-hub')];
             }
         }
-        $payload = json_decode((string) $job->payload, true) ?: [];
-        $productId = (int) ($payload['product_id'] ?? 0);
         $product = $productId ? wc_get_product($productId) : null;
         $action = (string) $job->action;
         $channelStateRequired = in_array($action, ['publish_product', 'sync_product'], true)
@@ -566,29 +606,56 @@ final class OSH_Queue
         if ($channelStateSaved === false) {
             $stateError = __('وضعیت کانال یا مالکیت صف کامل نشد؛ تطبیق دستی لازم است.', 'omniseller-hub');
             $expectedStatus = $sent ? 'done' : 'failed';
-            $wpdb->update($table, [
+            $reverted = $wpdb->update($table, [
                 'status' => 'unknown',
                 'error' => $stateError,
                 'external_id' => $sent ? substr($remoteId, 0, 190) : (string) $job->external_id,
                 'next_attempt_at' => null,
                 'updated_at' => current_time('mysql')
             ], ['id' => $id, 'status' => $expectedStatus], ['%s', '%s', '%s', '%s', '%s'], ['%d', '%s']);
+            if ($reverted !== 1) {
+                OSH_Plugin::audit('job_finalize_warning', 'job', $id, ['channel' => (string) $job->channel_key, 'action' => (string) $job->action, 'product_id' => $productId, 'reason' => $stateError]);
+            }
             return ['ok' => false, 'error' => $stateError];
         }
         $finalStatus = $sent ? 'done' : 'failed';
         $dedupeReleased = $wpdb->update($table, ['active_dedupe_key' => null, 'updated_at' => current_time('mysql')], ['id' => $id, 'status' => $finalStatus], ['%s', '%s'], ['%d', '%s']);
         if ($dedupeReleased === false) {
             $stateError = __('وضعیت کانال یا مالکیت صف کامل نشد؛ تطبیق دستی لازم است.', 'omniseller-hub');
-            $wpdb->update($table, [
+            $reverted = $wpdb->update($table, [
                 'status' => 'unknown',
                 'error' => $stateError,
                 'next_attempt_at' => null,
                 'updated_at' => current_time('mysql')
             ], ['id' => $id, 'status' => $finalStatus], ['%s', '%s', '%s', '%s'], ['%d', '%s']);
+            if ($reverted !== 1) {
+                OSH_Plugin::audit('job_finalize_warning', 'job', $id, ['channel' => (string) $job->channel_key, 'action' => (string) $job->action, 'product_id' => $productId, 'reason' => $stateError]);
+            }
             return ['ok' => false, 'error' => $stateError];
         }
         OSH_Plugin::audit('job_reconciled', 'job', $id, ['outcome' => $sent ? 'sent' : 'not_sent', 'remote_id' => $remoteId, 'note' => $note, 'channel' => (string) $job->channel_key, 'action' => (string) $job->action, 'product_id' => $productId, 'variation_id' => (int) ($payload['variation_id'] ?? 0), 'status' => $finalStatus]);
         return ['ok' => true, 'status' => $sent ? 'done' : 'failed'];
+    }
+
+    /** Whether another non-cancelled job for the same product/channel was queued after this one. */
+    private static function hasNewerChannelJob(int $id, string $channel, int $productId): bool
+    {
+        if ($productId <= 0 || $channel === '') {
+            return false;
+        }
+        global $wpdb;
+        $table = OSH_Plugin::table('jobs');
+        $found = $wpdb->get_var($wpdb->prepare(
+            "SELECT id FROM {$table} WHERE id > %d AND dedupe_key IN (%s, %s, %s) AND status <> 'cancelled' LIMIT 1",
+            $id,
+            'publish:' . $channel . ':' . $productId,
+            'sync:' . $channel . ':' . $productId,
+            'unpublish:' . $channel . ':' . $productId
+        ));
+        if ((string) $wpdb->last_error !== '') {
+            return true;
+        }
+        return !empty($found);
     }
 
     public static function reconcileJobHandler(): void

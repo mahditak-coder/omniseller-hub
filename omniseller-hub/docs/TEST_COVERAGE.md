@@ -10,21 +10,23 @@
 | PHPStan سطح ۵ | **PASS — ۰ خطا** (هشدار startup افزونه native ناسازگار با Termux، غیرمسدودکننده) |
 | Orchestrator `composer check` | **NOT RUN** — فرمان `composer` در PATH نیست؛ همه اجزای lint/POT/PHPStan/unit/legacy/build جداگانه اجرا و PASS شدند. |
 | PHPUnit unit | **PASS — 51 تست، 25,398 assertion** |
-| PHPUnit integration | **PASS — 51 تست، 814 assertion** |
+| PHPUnit integration | **PASS — 52 تست، 826 assertion** |
 | Legacy unit | **PASS — ۵ فایل، ۹۵ بررسی، ۰ شکست** |
 | WP-CLI integration | **PASS — 31 مجموعه، 634 بررسی، ۰ شکست**؛ شامل pricing/preview/apply/undo، campaign scheduling/end/cancel/manual-price, HPOS, 10k scale و queue concurrency (19/19) |
-| Regression queue | **PASS**؛ state-write failure، محصول حذف‌شده بین HTTP mock و ذخیره state، خطای آزادسازی dedupe، شناسه و active key، reconcile/recovery و جلوگیری از انتشار تکراری |
+| Regression queue | **PASS**؛ state-write failure، محصول حذف‌شده بین HTTP mock و ذخیره state، خطای آزادسازی dedupe، شناسه و active key، reconcile/recovery، جلوگیری از انتشار تکراری و حفظ وضعیت Job جدیدتر هنگام reconcile Job قدیمی |
 | Browser واقعی Chromium/CDP | **PASS — 65/65** روی clone بازیابی‌شده؛ ۰ خطای کنسول/شبکه، ۱۵۰ محصول؛ کانال‌ها غیرفعال و credentialها پاک شدند |
 | POT/PO/MO | **PASS — 1,231 رشته POT، 1,232 ورودی MO با header؛ build-pot check و I18nTest** |
-| بسته محلی 1.16.4 | **PASS — ۳۸ فایل، 478,433 بایت، SHA-256: `3f8022e6cba80550501630e920cdfe6e014edb4c568f7a7243e308aa36d3e313`** |
+| بسته محلی 1.16.4 | **PASS — ۳۸ فایل، 478,987 بایت، SHA-256: `bcdcc8b64e19ba34e0b3ebdf659ae4f01b08646ede93fd3c739db1394555916b`** |
 | پشتیبان پیش از نصب روی clone | **PASS — DB gzip قابل‌بازیابی و افزونه 1.16.3؛ فایل‌ها در مسیر موقت مجزا با مجوز محدود نگهداری شدند** |
 | بازیابی و نصب clone | **PASS — نسخه 1.16.4 فعال، دیتابیس InnoDB سالم، اسکیمای 1.14.0؛ بسته محلی از طریق WP-CLI نصب شد** |
 | سلامت داده clone نهایی | **PASS — شمارش‌های پایه دقیقاً حفظ شد:** 150 محصول، 1 سفارش، 8 کمپین، 6 Job، 2 وضعیت کانال، 136 قیمت کانال، 325 تاریخچه قیمت، 8 batch، 2 task |
 | پاک‌سازی fixtureها | **PASS — سه DB موقت تستی حذف شدند؛ DB نهاییِ بازیابی‌شده از پشتیبان حفظ شد. هش قیمت عادی/حراج محصولات در cloneهای تست با baseline یکسان بود.** |
 | انتشار زنده Telegram/Bale | **BLOCKED/NOT TESTED**؛ مقصد خصوصی آزمایشی تأییدشده در دسترس نبود. همه درخواست‌های تست queue با HTTP mock اجرا شدند و هیچ پیام واقعی ارسال نشد. |
-| Jungle اصلی / GitHub | **Jungle اصلی هنوز DB/service در دسترس ندارد؛ نصب فقط روی clone بازیابی‌شده انجام شد. PR #7، push/merge/tag/Release تا ممیزی و CI نهایی در انتظار است.** |
+| ممیزی مستقل | **PASS — HEAD `6002904` بدون ایراد مسدودکننده؛ M1 (overwrite وضعیت جدیدتر در reconcile) و MINORها اصلاح و regression اضافه شد.** |
+| CI / GitHub | **CI PR #7 سبز (PHP 8.1/8.3 + WordPress integration/browser). merge/tag/Release تا مجوز صریح مالک انجام نشده است.** |
+| Jungle اصلی / GitHub | **Jungle اصلی هنوز DB/service در دسترس ندارد؛ نصب فقط روی clone بازیابی‌شده انجام شد.** |
 
-در اجرای Browser smoke یک batch قیمت ۱۲ردیفی با وضعیت `pending` در DB موقت دیده شد؛ batch اجرا نشد، قیمت‌های WooCommerce/قیمت کانال و تاریخچه نسبت به baseline تغییر نکردند، و DB تستی حذف شد. برای اقدام‌های انتشار، نسخه نهایی هنوز منوط به ممیزی مستقل آخرین commit و CI سبز است.
+در اجرای Browser smoke یک batch قیمت ۱۲ردیفی با وضعیت `pending` در DB موقت دیده شد؛ batch اجرا نشد، قیمت‌های WooCommerce/قیمت کانال و تاریخچه نسبت به baseline تغییر نکردند، و DB تستی حذف شد. ممیزی مستقل و CI برای commit `6002904` PASS شد؛ نسخهٔ با اصلاحات ممیزی پس از commit/CI دوباره بررسی و برای merge/Tag/Release به مجوز صریح مالک نیاز دارد.
 
 ## رفع ایراد مسدودکننده ممیزی مستقل — نسخه 1.16.3 (۲۱ دسامبر ۲۰۲۶)
 

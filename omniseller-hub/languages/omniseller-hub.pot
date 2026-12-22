@@ -840,7 +840,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-products.php:694
 #: omniseller-hub/includes/class-osh-admin-products.php:701
 #: omniseller-hub/includes/class-osh-admin-reports.php:410
-#: omniseller-hub/includes/class-osh-queue.php:857
+#: omniseller-hub/includes/class-osh-queue.php:924
 msgid "محصول"
 msgstr ""
 
@@ -2502,7 +2502,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-operations.php:405
 #: omniseller-hub/includes/class-osh-admin-products.php:257
 #: omniseller-hub/includes/class-osh-admin-products.php:302
-#: omniseller-hub/includes/class-osh-queue.php:857
+#: omniseller-hub/includes/class-osh-queue.php:924
 msgid "دسته‌بندی"
 msgstr ""
 
@@ -3562,7 +3562,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-products.php:1376
 #: omniseller-hub/includes/class-osh-automation.php:195
-#: omniseller-hub/includes/class-osh-queue.php:781
+#: omniseller-hub/includes/class-osh-queue.php:848
 msgid "ووکامرس فعال نیست"
 msgstr ""
 
@@ -3993,7 +3993,7 @@ msgid "تنظیمات"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-ui.php:23
-#: omniseller-hub/includes/class-osh-queue.php:857
+#: omniseller-hub/includes/class-osh-queue.php:924
 msgid "عمومی"
 msgstr ""
 
@@ -4947,77 +4947,79 @@ msgstr ""
 msgid "ارسال این کانال مشغول است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:275
-#: omniseller-hub/includes/class-osh-queue.php:297
-#: omniseller-hub/includes/class-osh-queue.php:483
-#: omniseller-hub/includes/class-osh-queue.php:567
-#: omniseller-hub/includes/class-osh-queue.php:581
+#: omniseller-hub/includes/class-osh-queue.php:282
+#: omniseller-hub/includes/class-osh-queue.php:316
+#: omniseller-hub/includes/class-osh-queue.php:523
+#: omniseller-hub/includes/class-osh-queue.php:607
+#: omniseller-hub/includes/class-osh-queue.php:624
 msgid "وضعیت کانال یا مالکیت صف کامل نشد؛ تطبیق دستی لازم است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:389
+#: omniseller-hub/includes/class-osh-queue.php:408
 msgid "برای این آیتم کار فعال دیگری در صف است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:391
+#: omniseller-hub/includes/class-osh-queue.php:410
 msgid "ارسال ناموفقی با این شناسه پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:405
+#: omniseller-hub/includes/class-osh-queue.php:424
 msgid "ارسال برای تلاش مجدد در صف قرار گرفت."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:418
+#: omniseller-hub/includes/class-osh-queue.php:437
 msgid "عملیات در حال اجراست؛ کمی بعد دوباره تلاش کن."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:438
+#: omniseller-hub/includes/class-osh-queue.php:457
 msgid "فقط ارسال نامشخص یا کار کامل‌شده با کلید فعال قابل تطبیق است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:444
-msgid "تأیید دستی: ارسال نشد. "
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-queue.php:454
+#: omniseller-hub/includes/class-osh-queue.php:473
+#: omniseller-hub/includes/class-osh-queue.php:478
+#: omniseller-hub/includes/class-osh-queue.php:496
 msgid "ثبت تطبیق ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:479
-#: omniseller-hub/includes/class-osh-queue.php:518
+#: omniseller-hub/includes/class-osh-queue.php:486
+msgid "تأیید دستی: ارسال نشد. "
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-queue.php:519
+#: omniseller-hub/includes/class-osh-queue.php:558
 msgid "تأیید دستی: حذف پیام ارسال نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:536
+#: omniseller-hub/includes/class-osh-queue.php:576
 msgid "تأیید دستی: همگام‌سازی ارسال نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:555
-#: omniseller-hub/includes/class-osh-queue.php:561
+#: omniseller-hub/includes/class-osh-queue.php:595
+#: omniseller-hub/includes/class-osh-queue.php:601
 msgid "تأیید دستی: ارسال نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:602
+#: omniseller-hub/includes/class-osh-queue.php:669
 msgid "تطبیق ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:602
+#: omniseller-hub/includes/class-osh-queue.php:669
 msgid "نتیجه ارسال تطبیق داده شد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:618
+#: omniseller-hub/includes/class-osh-queue.php:685
 msgid "کارگر ارسال قطع شد؛ وضعیت ارسال نامشخص است. با بررسی کانال تطبیق دهید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:751
+#: omniseller-hub/includes/class-osh-queue.php:818
 msgid "نوع کار ناشناخته است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:855
+#: omniseller-hub/includes/class-osh-queue.php:922
 msgid "قانون #%d (%s، اولویت %d)"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-queue.php:863
+#: omniseller-hub/includes/class-osh-queue.php:930
 msgid "کمپین فعال مالک قیمت این کانال است"
 msgstr ""
 
