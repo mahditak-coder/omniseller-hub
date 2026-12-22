@@ -156,6 +156,12 @@ final class OSH_Tasks
         }
         $backoff = array_values((array) apply_filters('osh_task_backoff', self::BACKOFF));
         $delay = $retry ? max(1, (int) ($result['delay'] ?? ($backoff[min(max(0, $attempts - 1), count($backoff) - 1)] ?? 60))) : 1;
+        $current = self::get($id);
+        if ($current && (string) $current->status === 'paused' && !$done) {
+            // Paused while this chunk was in flight: persist the chunk result
+            // and cursor, keep the task paused and do not schedule more work.
+            $status = 'paused';
+        }
         $update = [
             'status' => $status,
             'cursor_pos' => $cursor,
@@ -179,7 +185,7 @@ final class OSH_Tasks
         $wpdb->update($table, $update, ['id' => $id], $formats, ['%s']);
         if ($status === 'pending') {
             self::schedule($id, $delay);
-        } else {
+        } elseif ($status !== 'paused') {
             self::unschedule($id);
         }
         return [
@@ -261,10 +267,42 @@ final class OSH_Tasks
         return ['recovered' => $recovered, 'rescheduled' => $rescheduled];
     }
 
+    /** Pauses a pending task so its cursor is kept for a later resume. */
+    public static function pause(string $id): array
+    {
+        global $wpdb;
+        $changed = $wpdb->query($wpdb->prepare(
+            "UPDATE " . OSH_Plugin::table('tasks') . " SET status = 'paused', updated_at = %s WHERE id = %s AND status IN ('pending','running')",
+            current_time('mysql'),
+            $id
+        ));
+        if ($changed === 1) {
+            self::unschedule($id);
+            return ['ok' => true, 'status' => 'paused'];
+        }
+        return ['ok' => false, 'error' => __('فقط کار در انتظار یا در حال اجرا قابل توقف است.', 'omniseller-hub')];
+    }
+
+    /** Resumes a paused task from its persisted cursor. */
+    public static function resume(string $id): array
+    {
+        global $wpdb;
+        $changed = $wpdb->query($wpdb->prepare(
+            "UPDATE " . OSH_Plugin::table('tasks') . " SET status = 'pending', next_attempt_at = NULL, updated_at = %s WHERE id = %s AND status = 'paused'",
+            current_time('mysql'),
+            $id
+        ));
+        if ($changed === 1) {
+            self::schedule($id);
+            return ['ok' => true, 'status' => 'pending'];
+        }
+        return ['ok' => false, 'error' => __('فقط کار متوقف‌شده قابل ادامه است.', 'omniseller-hub')];
+    }
+
     public static function cancel(string $id): void
     {
         global $wpdb;
-        $changed = $wpdb->query($wpdb->prepare("UPDATE " . OSH_Plugin::table('tasks') . " SET status = 'cancelled', updated_at = %s WHERE id = %s AND status IN ('pending','running')", current_time('mysql'), $id));
+        $changed = $wpdb->query($wpdb->prepare("UPDATE " . OSH_Plugin::table('tasks') . " SET status = 'cancelled', updated_at = %s WHERE id = %s AND status IN ('pending','running','paused')", current_time('mysql'), $id));
         if ($changed) {
             self::unschedule($id);
         }

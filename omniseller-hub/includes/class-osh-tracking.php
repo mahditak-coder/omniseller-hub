@@ -56,6 +56,66 @@ final class OSH_Tracking
         return add_query_arg($args, $url);
     }
 
+    /**
+     * Public product link for publication. Returns an empty string when the
+     * real permalink is not a valid public URL (never a local/private host).
+     * A local URL is allowed only when the explicit QA switch is enabled.
+     */
+    public static function publicLink($product, string $channel, array $extra = []): string
+    {
+        $url = self::link($product, $channel, $extra);
+        return self::isPublicUrl($url) ? $url : '';
+    }
+
+    /** Explicit QA-only switch; default off so local URLs never publish. */
+    public static function allowPrivateLinks(): bool
+    {
+        $option = (string) get_option('osh_allow_private_links', 'no');
+        return (bool) apply_filters('osh_allow_private_links', $option === 'yes');
+    }
+
+    /**
+     * True only for an absolute http(s) URL with a public host. Loopback,
+     * private, reserved, single-label and local-only names are rejected unless
+     * the explicit QA switch is on.
+     */
+    public static function isPublicUrl(string $url, ?bool $allowPrivate = null): bool
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return false;
+        }
+        $parts = function_exists('wp_parse_url') ? wp_parse_url($url) : parse_url($url);
+        if (!is_array($parts)) {
+            return false;
+        }
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower(rtrim(trim((string) ($parts['host'] ?? '')), '.'));
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+            return false;
+        }
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+        if ($allowPrivate === null) {
+            $allowPrivate = self::allowPrivateLinks();
+        }
+        if ($allowPrivate) {
+            return true;
+        }
+        if ($host === 'localhost' || str_ends_with($host, '.localhost') || str_ends_with($host, '.local')
+            || str_ends_with($host, '.test') || str_ends_with($host, '.invalid')
+            || str_ends_with($host, '.internal') || str_ends_with($host, '.lan') || str_ends_with($host, '.home')) {
+            return false;
+        }
+        $ip = trim($host, '[]');
+        if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+        // Single-label hostnames resolve on local networks, never a public store.
+        return str_contains($host, '.');
+    }
+
     /** Captures a valid channel marker from a landing URL. Frontend only. */
     public static function capture(): void
     {

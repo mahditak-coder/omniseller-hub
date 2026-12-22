@@ -130,6 +130,7 @@ final class OSH_Queue
             $actionCapability = match ($job->action) {
                 'publish_product' => 'push_product',
                 'sync_product', 'unpublish_product' => $job->action,
+                'announce_campaign', 'announce_campaign_edit' => 'push_announcement',
                 default => '',
             };
             $result = ['ok' => false, 'error' => __('اقدام ناشناخته: ', 'omniseller-hub') . $job->channel_key . '/' . $job->action, 'retryable' => false];
@@ -338,6 +339,9 @@ final class OSH_Queue
                     }
                 }
             }
+            if (in_array((string) $job->action, ['announce_campaign', 'announce_campaign_edit'], true)) {
+                OSH_Campaign_Announcements::jobFinalized($job, $result, $finalStatus);
+            }
             self::auditChannelOutcome($id, (string) $job->channel_key, (string) $job->action, $payload, $result, $finalStatus, $retry, (int) $job->attempts, $productId);
             OSH_Plugin::audit('job_processed', 'job', $id, ['channel' => $job->channel_key, 'action' => $job->action, 'product_id' => $productId, 'variation_id' => (int) ($payload['variation_id'] ?? 0), 'ok' => !empty($result['ok']), 'retry' => $retry, 'status' => $finalStatus, 'external_id' => $result['external_id'] ?? '']);
         } finally {
@@ -498,6 +502,12 @@ final class OSH_Queue
         }
         $product = $productId ? wc_get_product($productId) : null;
         $action = (string) $job->action;
+        if (in_array($action, ['announce_campaign', 'announce_campaign_edit'], true)) {
+            $wpdb->update($table, ['active_dedupe_key' => null, 'updated_at' => current_time('mysql')], ['id' => $id], ['%s', '%s'], ['%d']);
+            OSH_Campaign_Announcements::jobFinalized($job, ['external_id' => $remoteId, 'error' => $sent ? '' : mb_substr($note, 0, 200)], $sent ? 'done' : 'failed');
+            OSH_Plugin::audit('job_reconciled', 'job', $id, ['outcome' => $sent ? 'sent' : 'not_sent', 'remote_id' => $remoteId, 'note' => $note, 'channel' => (string) $job->channel_key, 'action' => $action, 'status' => $sent ? 'done' : 'failed', 'announcement' => (int) ($payload['announcement_id'] ?? 0)]);
+            return ['ok' => true, 'status' => $sent ? 'done' : 'failed'];
+        }
         $channelStateRequired = in_array($action, ['publish_product', 'sync_product'], true)
             || ($action === 'unpublish_product' && $productId > 0);
         $channelStateSaved = null;
@@ -679,7 +689,7 @@ final class OSH_Queue
         set_transient('osh_job_recover', 1, 5 * MINUTE_IN_SECONDS);
         $stale = wp_date('Y-m-d H:i:s', time() - 900);
         $jobsTable = OSH_Plugin::table('jobs');
-        $staleRows = $wpdb->get_results($wpdb->prepare("SELECT id, channel_key, payload FROM {$jobsTable} WHERE status = 'running' AND (updated_at IS NULL OR updated_at < %s) ORDER BY id ASC LIMIT 100", $stale)) ?: [];
+        $staleRows = $wpdb->get_results($wpdb->prepare("SELECT id, channel_key, action, payload FROM {$jobsTable} WHERE status = 'running' AND (updated_at IS NULL OR updated_at < %s) ORDER BY id ASC LIMIT 100", $stale)) ?: [];
         $updated = $wpdb->query($wpdb->prepare(
             "UPDATE {$jobsTable} SET status = 'unknown', error = %s, next_attempt_at = NULL, updated_at = %s WHERE status = 'running' AND (updated_at IS NULL OR updated_at < %s)",
             __('کارگر ارسال قطع شد؛ وضعیت ارسال نامشخص است. با بررسی کانال تطبیق دهید.', 'omniseller-hub'),
@@ -691,6 +701,10 @@ final class OSH_Queue
             foreach ($staleRows as $row) {
                 $payload = json_decode((string) $row->payload, true) ?: [];
                 $summary[] = ['job' => (int) $row->id, 'channel' => (string) $row->channel_key, 'product_id' => (int) ($payload['product_id'] ?? 0)];
+                if (in_array((string) $row->action, ['announce_campaign', 'announce_campaign_edit'], true) && isset($payload['announcement_id'])) {
+                    $jobRow = (object) ['id' => (int) $row->id, 'channel_key' => (string) $row->channel_key, 'action' => (string) $row->action, 'payload' => wp_json_encode($payload, JSON_UNESCAPED_UNICODE)];
+                    OSH_Campaign_Announcements::jobFinalized($jobRow, ['error' => __('کارگر ارسال قطع شد؛ وضعیت نامشخص است.', 'omniseller-hub')], 'unknown');
+                }
             }
             OSH_Plugin::audit('jobs_marked_unknown', 'system', 0, ['count' => (int) $updated, 'jobs' => $summary]);
         }
@@ -815,6 +829,7 @@ final class OSH_Queue
             'campaign_sync' => self::taskCampaignSync($payload, $cursor, $limit),
             'automation_rule' => OSH_Automation::processRuleTask($payload, $cursor, $limit),
             'notification_drain' => OSH_Automation::processNotificationTask($payload, $cursor, $limit),
+            'bulk_publish' => OSH_Publication::processTask($payload, $cursor, $limit),
             default => ['done' => true, 'processed' => 0, 'success' => 0, 'failed' => 0, 'error' => __('نوع کار ناشناخته است', 'omniseller-hub')],
         };
     }

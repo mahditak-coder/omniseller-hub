@@ -36,6 +36,8 @@ require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
 require_once OSH_DIR . 'includes/class-osh-tasks.php';
+require_once OSH_DIR . 'includes/class-osh-publication.php';
+require_once OSH_DIR . 'includes/class-osh-campaign-announcements.php';
 require_once OSH_DIR . 'includes/class-osh-utils.php';
 require_once OSH_DIR . 'includes/class-osh-reports.php';
 require_once OSH_DIR . 'includes/class-osh-tracking.php';
@@ -131,6 +133,15 @@ final class OSH_Plugin
         add_action('admin_post_osh_sync_repair', [self::class, 'syncRepairHandler']);
         add_action('admin_post_osh_sync_retry_jobs', [self::class, 'syncRetryJobsHandler']);
         add_action('admin_post_osh_sync_recover', [self::class, 'syncRecoverHandler']);
+        add_action('admin_post_osh_publication_preview', [OSH_Publication::class, 'previewHandler']);
+        add_action('admin_post_osh_publication_start', [OSH_Publication::class, 'startHandler']);
+        add_action('admin_post_osh_publication_auto', [OSH_Publication::class, 'autoHandler']);
+        add_action('admin_post_osh_publication_task', [OSH_Publication::class, 'taskHandler']);
+        add_action('admin_post_osh_announcement_publish', [OSH_Campaign_Announcements::class, 'publishHandler']);
+        add_action('admin_post_osh_announcement_retry', [OSH_Campaign_Announcements::class, 'retryHandler']);
+        add_action('admin_post_osh_announcement_policy', [OSH_Campaign_Announcements::class, 'policyHandler']);
+        add_action('transition_post_status', [OSH_Publication::class, 'transitionPostStatus'], 20, 3);
+        add_action('woocommerce_new_product', [OSH_Publication::class, 'autoPublishNewProductHook'], 30, 2);
         add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
         add_action('wp_ajax_osh_product_search', [self::class, 'ajaxProductSearch']);
         add_action('admin_post_osh_preview_bale', [self::class, 'previewBale']);
@@ -528,6 +539,36 @@ final class OSH_Plugin
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY slug_channel (slug, channel_key), KEY active (is_active)
+        ) $charset;
+        CREATE TABLE {$p}campaign_announcements (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            campaign_id bigint(20) unsigned NOT NULL,
+            template varchar(32) NOT NULL DEFAULT 'before_after',
+            channels varchar(190) NOT NULL DEFAULT '',
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            KEY campaign (campaign_id),
+            KEY status (status)
+        ) $charset;
+        CREATE TABLE {$p}campaign_announcement_parts (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            announcement_id bigint(20) unsigned NOT NULL,
+            channel_key varchar(64) NOT NULL,
+            part_no int(11) NOT NULL DEFAULT 1,
+            parts_total int(11) NOT NULL DEFAULT 1,
+            text longtext NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            remote_id varchar(190) NOT NULL DEFAULT '',
+            job_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            error text NULL,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY announcement_part (announcement_id, channel_key, part_no),
+            KEY status (status)
         ) $charset;";
         // dbDelta parses exactly one index per line.
         OSH_Upgrades::applySchema(str_replace([', UNIQUE KEY ', ', KEY '], [",\n UNIQUE KEY ", ",\n KEY "], $schema));
@@ -967,6 +1008,14 @@ final class OSH_Plugin
             'automation_run' => __('اجرای قواعد خودکار', 'omniseller-hub'),
             'automation_unblocked' => __('رفع مسدودی خودکار', 'omniseller-hub'),
             'campaign_applied' => __('اعمال کمپین', 'omniseller-hub'),
+            'campaign_announcement_created' => __('ایجاد اطلاعیه کمپین', 'omniseller-hub'),
+            'campaign_announcement_end_failed' => __('خطای پایان اطلاعیه کمپین', 'omniseller-hub'),
+            'campaign_announcement_end_policy' => __('اعمال سیاست پایان اطلاعیه', 'omniseller-hub'),
+            'campaign_announcement_policy' => __('ذخیره سیاست اطلاعیه کمپین', 'omniseller-hub'),
+            'campaign_announcement_retry' => __('تلاش مجدد اطلاعیه کمپین', 'omniseller-hub'),
+            'publication_auto_saved' => __('ذخیره انتشار خودکار محصول جدید', 'omniseller-hub'),
+            'publication_bulk_queued' => __('صف انتشار گروهی', 'omniseller-hub'),
+            'publication_task_action' => __('اقدام کار انتشار گروهی', 'omniseller-hub'),
             'campaign_ended' => __('پایان کمپین', 'omniseller-hub'),
             'stock_sync_failed' => __('خطای همگام‌سازی موجودی', 'omniseller-hub'),
         ];
@@ -1011,6 +1060,8 @@ final class OSH_Plugin
             'sync_stock' => __('ارسال موجودی', 'omniseller-hub'),
             'push_stock' => __('ارسال موجودی', 'omniseller-hub'),
             'sync_inventory' => __('همگام‌سازی موجودی', 'omniseller-hub'),
+            'announce_campaign' => __('انتشار اطلاعیه کمپین', 'omniseller-hub'),
+            'announce_campaign_edit' => __('ویرایش اطلاعیه کمپین', 'omniseller-hub'),
             'noop' => __('آزمایشی', 'omniseller-hub'),
         ][$action] ?? $action;
     }

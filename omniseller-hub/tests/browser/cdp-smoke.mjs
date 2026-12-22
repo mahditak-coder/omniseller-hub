@@ -430,6 +430,65 @@ async function main() {
   check('فرم کمپین ورودی‌های تاریخ شمسی، ساعت/دقیقه، دسته/محصول چندتایی و گام‌های جادوگر دارد', campaignUi.found && campaignUi.dateFields === 6 && campaignUi.multiCategories && campaignUi.multiProducts && campaignUi.help && campaignUi.moved && campaignUi.back, JSON.stringify(campaignUi));
   check('فهرست/تقویم کمپین برچسب وضعیت استاندارد را نشان می‌دهد', campaignUi.labels, JSON.stringify(campaignUi));
 
+  // coordinated publishing pages and the shared Jalali calendar picker
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-publication`);
+  const publication = await evaluate(`(() => {
+    const text = document.body.innerText;
+    const master = document.querySelector('[data-osh-check-all="osh-publication-items"]');
+    const boxes = Array.from(document.querySelectorAll('[data-osh-check-group="osh-publication-items"]'));
+    let allChecked = null;
+    let allUnchecked = null;
+    if (master && boxes.length) {
+      master.click();
+      allChecked = boxes.every((box) => box.checked);
+      master.click();
+      allUnchecked = boxes.every((box) => !box.checked);
+    }
+    return { text, w: document.documentElement.scrollWidth, vw: window.innerWidth, master: !!master, boxes: boxes.length, allChecked, allUnchecked };
+  })()`);
+  check('صفحه وضعیت انتشار بدون خطای PHP بخش‌های وضعیت، انتشار خودکار و سه عملیات را نشان می‌دهد', !/Fatal error|Warning:/.test(publication.text) && publication.text.includes('وضعیت محصولات در کانال‌ها') && publication.text.includes('انتشار خودکار محصول جدید') && publication.text.includes('وضعیت مستقل سه عملیات هماهنگ'), publication.text.slice(0, 160));
+  check('انتخاب همه در جدول وضعیت انتشار کار می‌کند', publication.master && publication.boxes > 0 && publication.allChecked && publication.allUnchecked, JSON.stringify({ master: publication.master, boxes: publication.boxes, allChecked: publication.allChecked, allUnchecked: publication.allUnchecked }));
+  check('بدون اسکرول افقی در صفحه وضعیت انتشار', publication.w <= publication.vw + 2, `${publication.w}/${publication.vw}`);
+
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-announcements`);
+  const announcements = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('صفحه اطلاعیه کمپین فرم سه قالب و سیاست پایان را نشان می‌دهد', !/Fatal error|Warning:/.test(announcements.text) && announcements.text.includes('ساخت و انتشار اطلاعیه') && announcements.text.includes('سیاست پایان کمپین') && announcements.text.includes('فقط قیمت جدید') && announcements.text.includes('قیمت قبل و بعد + درصد'), announcements.text.slice(0, 160));
+  check('بدون اسکرول افقی در صفحه اطلاعیه کمپین', announcements.w <= announcements.vw + 2, `${announcements.w}/${announcements.vw}`);
+
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-sync`);
+  const coordination = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+  check('Operation Center پنل هماهنگی آگهی‌ها در کانال‌ها را نشان می‌دهد', !/Fatal error|Warning:/.test(coordination.text) && coordination.text.includes('هماهنگی آگهی‌ها در کانال‌ها') && coordination.text.includes('وضعیت هماهنگی') && coordination.text.includes('اقدام مجاز بعدی'), coordination.text.slice(0, 160));
+  check('بدون اسکرول افقی در هماهنگی Operation Center', coordination.w <= coordination.vw + 2, `${coordination.w}/${coordination.vw}`);
+
+  await navigate(`${BASE}/wp-admin/admin.php?page=osh-campaigns`);
+  const jalaliCalendar = await evaluate(`(() => {
+    const step = document.querySelector('[data-osh-step="3"]');
+    if (step) step.click();
+    const input = document.getElementById('start_jdate');
+    const opener = document.querySelector('[data-osh-jalali-open="start_jdate"]');
+    if (!input || !opener) return { found: false };
+    opener.click();
+    const wrap = input.closest('.osh-jalali');
+    const pop = wrap ? wrap.querySelector('.osh-jalali-pop') : null;
+    const visible = !!pop && !pop.hidden;
+    const days = pop ? pop.querySelectorAll('.osh-jalali-day').length : 0;
+    const day = pop ? pop.querySelector('.osh-jalali-day') : null;
+    if (day) day.click();
+    const picked = input.value;
+    const closed = !!pop && pop.hidden;
+    input.value = '۱۴۰۵/۱۰/۰۵';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    const persianConverted = input.value;
+    const persianValid = input.getAttribute('aria-invalid') !== 'true';
+    input.value = '1404/12/30';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    const invalidDay = input.getAttribute('aria-invalid') === 'true';
+    input.value = '1405/10/05';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return { found: true, visible, days, picked, closed, persianConverted, persianValid, invalidDay };
+  })()`);
+  check('تقویم شمسی باز می‌شود، روز انتخاب می‌کند و ورود دستی فارسی و روز نامعتبر را بررسی می‌کند', jalaliCalendar.found && jalaliCalendar.visible && jalaliCalendar.days >= 29 && /^\d{4}\/\d{2}\/\d{2}$/.test(jalaliCalendar.picked || '') && jalaliCalendar.closed && jalaliCalendar.persianConverted === '1405/10/05' && jalaliCalendar.persianValid && jalaliCalendar.invalidDay, JSON.stringify(jalaliCalendar));
+
   // automation notification UI states real email action, history and transport disclaimer
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-automation`);
   const autoCollapsed = await evaluate("Array.from(document.querySelectorAll('details.osh-advanced')).every((d) => !d.open)");
@@ -467,6 +526,11 @@ async function main() {
     return { found: true, row: getComputedStyle(row).display, td: getComputedStyle(td).display, left: rect.left, right: rect.right, width: rect.width, vw: window.innerWidth };
   })()`);
   check('ستون اقدام جدول در موبایل قابل‌مشاهده است', mobileTable.found && mobileTable.row === 'block' && mobileTable.td === 'flex' && mobileTable.width > 0 && mobileTable.left >= -1 && mobileTable.right <= mobileTable.vw + 1, JSON.stringify(mobileTable));
+  for (const [slug, title] of [['osh-publication', 'وضعیت محصولات در کانال‌ها'], ['osh-announcements', 'ساخت و انتشار اطلاعیه'], ['osh-sync', 'هماهنگی آگهی‌ها در کانال‌ها']]) {
+    await navigate(`${BASE}/wp-admin/admin.php?page=${slug}`);
+    const mobilePage = await evaluate("({ text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth })");
+    check(`موبایل بدون اسکرول افقی در صفحه ${slug}`, mobilePage.w <= mobilePage.vw + 2 && mobilePage.text.includes(title) && !/Fatal error|Warning:/.test(mobilePage.text), `${mobilePage.w}/${mobilePage.vw}`);
+  }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 
   check('بدون خطای JavaScript', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));

@@ -28,7 +28,8 @@ final class OSH_Templates
             'title' => __('عنوان محصول', 'omniseller-hub'),
             'short_description' => __('توضیح کوتاه محصول', 'omniseller-hub'),
             'description' => __('توضیح کامل محصول', 'omniseller-hub'),
-            'price' => __('قیمت نهایی کانال (هرگز از قیمت ووکامرس جایگزین نمی‌شود)', 'omniseller-hub'),
+            'price' => __('قیمت نهایی انتشار (قیمت کمپین یا قیمت اختصاصی کانال؛ در نبود آن‌ها قیمت مؤثر سایت)', 'omniseller-hub'),
+            'price_source' => __('منبع قیمت نهایی (کمپین، کانال یا قیمت مؤثر سایت)', 'omniseller-hub'),
             'regular_price' => __('قیمت پیش از تخفیف، فقط اگر تخفیف معتبر باشد', 'omniseller-hub'),
             'discount_percent' => __('درصد تخفیف معتبر', 'omniseller-hub'),
             'stock_status' => __('وضعیت موجودی', 'omniseller-hub'),
@@ -398,6 +399,8 @@ final class OSH_Templates
             'limit' => $limit,
             'mode' => $mode,
             'media' => $media,
+            'link' => (string) ($built['values']['link'] ?? ''),
+            'price_source' => (string) ($built['values']['price_source'] ?? ''),
         ];
     }
 
@@ -482,6 +485,8 @@ final class OSH_Templates
                 'limit' => $limit,
                 'mode' => $mode,
                 'media' => $media,
+                'link' => self::linkFor($product, $channel),
+                'price_source' => '',
                 'error' => $error,
             ];
         }
@@ -497,11 +502,13 @@ final class OSH_Templates
         $warnings = [];
         $parent = $product->get_parent_id() ? wc_get_product($product->get_parent_id()) : $product;
         $parent = $parent instanceof WC_Product ? $parent : $product;
-        $price = self::channelPrice($product, $channel);
+        $priceInfo = OSH_Admin_Products::effectivePriceInfo($product, $channel);
+        $price = !empty($priceInfo['ok']) ? (float) $priceInfo['min'] : null;
         if ($price === null) {
-            $warnings[] = __('قیمت کانال برای این محصول تنظیم نشده است.', 'omniseller-hub');
+            $reason = (string) ($priceInfo['reason'] ?? '');
+            $warnings[] = $reason !== '' ? $reason : __('قیمت معتبری برای انتشار این محصول تنظیم نشده است.', 'omniseller-hub');
         }
-        $regular = self::regularPrice($product, $price);
+        $regular = $priceInfo['regular'] !== null ? (float) $priceInfo['regular'] : null;
         $discount = ($regular !== null && $price !== null && $regular > 0 && $price > 0 && $price < $regular)
             ? (string) (int) round((($regular - $price) / $regular) * 100)
             : '';
@@ -520,6 +527,7 @@ final class OSH_Templates
             'short_description' => $short,
             'description' => self::plain((string) $product->get_description()),
             'price' => $price === null ? '' : $format($price),
+            'price_source' => !empty($priceInfo['ok']) ? (string) $priceInfo['label'] : '',
             'regular_price' => $regular === null ? '' : $format($regular),
             'discount_percent' => $discount,
             'stock_status' => $product->is_in_stock() ? __('موجود', 'omniseller-hub') : __('ناموجود', 'omniseller-hub'),
@@ -546,42 +554,16 @@ final class OSH_Templates
         return ['values' => $values, 'warnings' => $warnings];
     }
 
-    private static function channelPrice($product, string $channel): ?float
+    /** Real product permalink with channel attribution, used for links and buttons. */
+    public static function linkFor($product, string $channel): string
     {
-        global $wpdb;
-        if ($product->is_type('variable')) {
-            $prices = $wpdb->get_col($wpdb->prepare(
-                'SELECT price FROM ' . OSH_Plugin::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s ORDER BY price',
-                $product->get_id(),
-                $channel
-            ));
-            if (!$prices) {
-                return null;
-            }
-            return (float) min($prices);
+        if (!$product instanceof WC_Product) {
+            return '';
         }
-        $price = OSH_Plugin::channelPrice((int) $product->get_id(), $channel);
-        return $price !== null && $price > 0 ? $price : null;
-    }
-
-    private static function regularPrice($product, ?float $channelPrice): ?float
-    {
-        if ($channelPrice === null) {
-            return null;
-        }
-        if ($product->is_type('variable')) {
-            $regulars = [];
-            foreach ($product->get_children() as $variationId) {
-                $variation = wc_get_product($variationId);
-                if ($variation && (float) $variation->get_regular_price() > 0) {
-                    $regulars[] = (float) $variation->get_regular_price();
-                }
-            }
-            $regular = $regulars ? min($regulars) : 0.0;
-        } else {
-            $regular = (float) $product->get_regular_price();
-        }
-        return $regular > $channelPrice ? $regular : null;
+        $parent = $product->get_parent_id() ? wc_get_product($product->get_parent_id()) : $product;
+        $parent = $parent instanceof WC_Product ? $parent : $product;
+        $campaign = self::campaignFor((int) $parent->get_id(), $channel);
+        return OSH_Tracking::link($parent, $channel, ['campaign' => $campaign ? (int) $campaign->id : 0]);
     }
 
     private static function attributeMap($product): array

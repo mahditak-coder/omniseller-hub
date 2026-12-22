@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.14.0';
+    public const VERSION = '1.15.0';
 
     public static function ensure(bool $force = false): bool
     {
@@ -33,7 +33,7 @@ final class OSH_Upgrades
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue', '1.13.0' => 'queryPerformance', '1.14.0' => 'canonicalCampaignStatuses'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue', '1.13.0' => 'queryPerformance', '1.14.0' => 'canonicalCampaignStatuses', '1.15.0' => 'campaignAnnouncements'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -101,6 +101,7 @@ final class OSH_Upgrades
             'templates' => ['slug_channel', 'slug,channel_key', []],
             'jobs' => ['active_dedupe', 'active_dedupe_key', []],
             'notifications' => ['active_dedupe', 'active_dedupe_key', []],
+            'campaign_announcement_parts' => ['announcement_part', 'announcement_id,channel_key,part_no', []],
         ];
         foreach ($keys as $name => [$key, $columns, $obsolete]) {
             $table = OSH_Plugin::table($name);
@@ -397,6 +398,31 @@ final class OSH_Upgrades
         }
         if ($wpdb->query("UPDATE {$table} SET category_ids = CAST(category_id AS CHAR) WHERE category_ids = '' AND category_id > 0") === false) {
             throw new RuntimeException('campaign category backfill');
+        }
+    }
+
+    /** v1.15.0: independent campaign announcement headers and per-channel parts. */
+    private static function campaignAnnouncements(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        foreach (['campaign_announcements' => ['campaign_id', 'template', 'channels', 'status'], 'campaign_announcement_parts' => ['announcement_id', 'channel_key', 'part_no', 'parts_total', 'text', 'status', 'remote_id', 'job_id']] as $name => $columns) {
+            $actual = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table($name), 0);
+            foreach ($columns as $column) {
+                if (!in_array($column, $actual, true)) {
+                    throw new RuntimeException('announcement columns');
+                }
+            }
+        }
+        $indexes = $wpdb->get_results('SHOW INDEX FROM ' . OSH_Plugin::table('campaign_announcement_parts')) ?: [];
+        $unique = false;
+        foreach ($indexes as $index) {
+            if ((string) $index->Key_name === 'announcement_part' && (int) $index->Non_unique === 0) {
+                $unique = true;
+            }
+        }
+        if (!$unique) {
+            throw new RuntimeException('announcement index');
         }
     }
 

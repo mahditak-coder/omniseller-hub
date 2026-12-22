@@ -88,6 +88,24 @@ final class OSH_Admin_Operations
             </section>
 
             <section class="osh-panel">
+                <h2><?php echo esc_html__('هماهنگی آگهی‌ها در کانال‌ها', 'omniseller-hub'); ?></h2>
+                <table class="osh-table"><thead><tr><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت هماهنگی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت‌ها', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تغییر سایت بدون به‌روزرسانی آگهی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('دلیل خطا', 'omniseller-hub'); ?></th><th><?php echo esc_html__('آخرین موفقیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('اقدام مجاز بعدی', 'omniseller-hub'); ?></th></tr></thead><tbody>
+                <?php foreach (OSH_Plugin::messagingChannelKeys() as $coordChannel) : $coord = OSH_Channel_State::coordination($coordChannel); $coordPill = $coord['status'] === 'coordinated' ? 'ok' : ($coord['status'] === 'pending' ? 'muted' : 'danger'); ?>
+                    <tr>
+                        <td><strong><?php echo esc_html(OSH_Plugin::channelLabel($coordChannel)); ?></strong></td>
+                        <td><span class="osh-pill <?php echo esc_attr($coordPill); ?>"><?php echo esc_html($coord['label']); ?></span></td>
+                        <td><?php echo esc_html(sprintf(__('هماهنگ %1$d · در انتظار %2$d · ناموفق %3$d · نیازمند بررسی %4$d', 'omniseller-hub'), (int) $coord['counts']['published'], (int) $coord['counts']['pending'], (int) $coord['counts']['failed'], (int) $coord['counts']['needs_review'])); ?></td>
+                        <td><?php echo esc_html(number_format_i18n((int) $coord['drift'])); ?></td>
+                        <td><?php echo esc_html($coord['reason'] !== '' ? $coord['reason'] : '—'); ?></td>
+                        <td><?php echo esc_html($coord['last_success'] !== '' ? OSH_Utils::jdate($coord['last_success']) : '—'); ?></td>
+                        <td><?php echo esc_html((string) $coord['next_action']['label']); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <p class="osh-help"><?php echo esc_html__('این وضعیت از حالت ذخیره‌شده هر محصول/کانال و صف موجود محاسبه می‌شود؛ تغییر سایت بدون همگام‌سازی آگهی به‌صورت «نیازمند بررسی» و با شمارنده تغییر سایت نمایش داده می‌شود.', 'omniseller-hub'); ?></p>
+            </section>
+
+            <section class="osh-panel">
                 <h2><?php echo esc_html__('مغایرت‌های داده', 'omniseller-hub'); ?></h2>
                 <table class="osh-table"><thead><tr><th><?php echo esc_html__('بررسی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تعداد', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('توضیح', 'omniseller-hub'); ?></th></tr></thead><tbody>
                     <tr><td><?php echo esc_html__('موجودی مرکزی با ووکامرس', 'omniseller-hub'); ?></td><td><?php echo esc_html($invMismatchCount); ?></td><td><span class="osh-pill <?php echo $invMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $invMismatchCount ? esc_html__('نیازمند اصلاح', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('جدول موجودی باید آینه', 'omniseller-hub'); ?> <code>_stock</code> <?php echo esc_html__('ووکامرس باشد.', 'omniseller-hub'); ?></td></tr>

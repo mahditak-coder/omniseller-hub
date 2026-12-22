@@ -619,6 +619,9 @@ final class OSH_Admin_Channels
         if (!get_permalink($productId)) {
             return ['ok' => false, 'reason' => __('لینک مستقیم محصول معتبر نیست', 'omniseller-hub')];
         }
+        if (OSH_Tracking::publicLink($product, $channel) === '') {
+            return ['ok' => false, 'reason' => __('نشانی عمومی محصول معتبر نیست؛ در محیط واقعی بدون نشانی عمومی قابل انتشار، ارسال متوقف می‌شود.', 'omniseller-hub')];
+        }
         if (!$product->is_in_stock()) {
             return ['ok' => false, 'reason' => __('محصول ناموجود است؛ ابتدا موجودی را ثبت کنید.', 'omniseller-hub')];
         }
@@ -626,35 +629,29 @@ final class OSH_Admin_Channels
         if ($channelState && $channelState->state === 'blocked') {
             return ['ok' => false, 'reason' => __('انتشار در این کانال توسط قاعده خودکار مسدود شده است؛ قیمت‌ها حفظ شده‌اند.', 'omniseller-hub')];
         }
-        if ($product->is_type('variable')) {
-            $prices = $wpdb->get_col($wpdb->prepare(
-                'SELECT price FROM ' . OSH_Plugin::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s',
-                $productId,
-                $channel
-            ));
-            if (!$prices) {
-                return ['ok' => false, 'reason' => __('هیچ تنوعی قیمت کانال ندارد', 'omniseller-hub')];
-            }
-            $invalid = array_filter($prices, static fn ($price) => (float) $price <= 0);
-            if ($invalid) {
-                return ['ok' => false, 'reason' => __('قیمت تنوع نامعتبر است', 'omniseller-hub')];
-            }
-            $templateCheck = $checkTemplate ? self::templateCheck($product, $channel) : ['ok' => true];
-            if (!$templateCheck['ok']) {
-                return $templateCheck;
-            }
-            return ['ok' => true, 'reason' => sprintf(__('%d تنوع قیمت معتبر دارند', 'omniseller-hub'), count($prices))];
-        }
-        $price = OSH_Admin_Products::channelPrice($productId, $channel);
-        $resolved = OSH_Pricing::resolvePrice((float) $product->get_regular_price(), $price, null, true);
-        if (!$resolved['publishable']) {
-            return ['ok' => false, 'reason' => $price === null ? __('قیمت کانال تنظیم نشده است', 'omniseller-hub') : __('قیمت کانال نامعتبر است', 'omniseller-hub')];
+        $priceInfo = OSH_Admin_Products::effectivePriceInfo($product, $channel);
+        if (empty($priceInfo['ok'])) {
+            $reason = (string) ($priceInfo['reason'] ?? '');
+            return ['ok' => false, 'reason' => $reason !== '' ? $reason : __('قیمت مؤثر سایت یا قیمت کانال برای این محصول تنظیم نشده است', 'omniseller-hub')];
         }
         $templateCheck = $checkTemplate ? self::templateCheck($product, $channel) : ['ok' => true];
         if (!$templateCheck['ok']) {
             return $templateCheck;
         }
-        return ['ok' => true, 'reason' => __('آماده انتشار', 'omniseller-hub'), 'source' => $resolved['source']];
+        if ($product->is_type('variable')) {
+            return [
+                'ok' => true,
+                'reason' => sprintf(__('%d تنوع قیمت معتبر دارند', 'omniseller-hub'), count($product->get_children())),
+                'source' => (string) $priceInfo['source'],
+                'price_source' => (string) $priceInfo['label'],
+            ];
+        }
+        return [
+            'ok' => true,
+            'reason' => __('آماده انتشار', 'omniseller-hub'),
+            'source' => (string) $priceInfo['source'],
+            'price_source' => (string) $priceInfo['label'],
+        ];
     }
 
     /** The rendered template must be valid and fit the real channel limit. */
@@ -664,6 +661,9 @@ final class OSH_Admin_Channels
         if (!empty($render['ok'])) {
             if (!preg_match('#https?://#iu', (string) $render['text'])) {
                 return ['ok' => false, 'reason' => __('قالب پیام لینک مستقیم محصول ندارد؛ هر پیام باید به صفحه محصول وصل شود.', 'omniseller-hub')];
+            }
+            if (OSH_Tracking::publicLink($product, $channel) === '') {
+                return ['ok' => false, 'reason' => __('نشانی عمومی محصول معتبر نیست؛ بدون نشانی عمومی قابل انتشار، ارسال متوقف می‌شود.', 'omniseller-hub')];
             }
             return ['ok' => true, 'reason' => __('قالب آماده است', 'omniseller-hub')];
         }
@@ -685,7 +685,9 @@ final class OSH_Admin_Channels
         if (!$product) {
             return [['key' => 'product', 'ok' => false, 'warning' => false, 'label' => __('محصول پیدا نشد', 'omniseller-hub')]];
         }
-        $price = OSH_Admin_Products::channelPriceText($product, $channel);
+        $priceInfo = OSH_Admin_Products::effectivePriceInfo($product, $channel);
+        $price = !empty($priceInfo['ok']) ? (string) $priceInfo['formatted'] . ' · ' . (string) $priceInfo['label'] : __('قیمت معتبر تنظیم نشده', 'omniseller-hub');
+        $publicLink = OSH_Tracking::publicLink($product, $channel);
         $render = OSH_Templates::renderForProduct($product, $channel);
         $media = is_array($render['media'] ?? null) ? $render['media'] : OSH_Media::mediaFor($product);
         $mode = (string) ($media['mode'] ?? 'text');
@@ -696,9 +698,9 @@ final class OSH_Admin_Channels
         };
         $checks = [
             ['key' => 'status', 'ok' => $product->get_status() === 'publish', 'warning' => false, 'label' => __('وضعیت محصول: ', 'omniseller-hub') . $product->get_status()],
-            ['key' => 'price', 'ok' => $price !== __('قیمت کانال تنظیم نشده', 'omniseller-hub'), 'warning' => false, 'label' => __('قیمت کانال: ', 'omniseller-hub') . $price],
+            ['key' => 'price', 'ok' => !empty($priceInfo['ok']), 'warning' => false, 'label' => __('قیمت انتشار: ', 'omniseller-hub') . $price . (!empty($priceInfo['reason']) ? ' — ' . (string) $priceInfo['reason'] : '')],
             ['key' => 'stock', 'ok' => $product->is_in_stock(), 'warning' => false, 'label' => $product->is_in_stock() ? __('موجودی: موجود', 'omniseller-hub') : __('موجودی: ناموجود', 'omniseller-hub')],
-            ['key' => 'link', 'ok' => (bool) get_permalink($productId), 'warning' => false, 'label' => __('لینک مستقیم محصول', 'omniseller-hub')],
+            ['key' => 'link', 'ok' => $publicLink !== '', 'warning' => false, 'label' => $publicLink !== '' ? __('لینک عمومی محصول معتبر است', 'omniseller-hub') : __('نشانی عمومی محصول معتبر نیست (نشانی محلی فقط با گزینه صریح QA مجاز است)', 'omniseller-hub')],
             ['key' => 'image', 'ok' => $mode !== 'text', 'warning' => true, 'label' => __('رسانه پیام: ', 'omniseller-hub') . $mediaLabel],
         ];
         foreach ((array) ($media['warnings'] ?? []) as $mediaWarning) {

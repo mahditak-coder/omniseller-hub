@@ -316,7 +316,20 @@ final class OSH_Campaigns
     public static function preview(object $campaign, int $limit = 40): array
     {
         $rows = [];
-        $limit = max(1, min(200, $limit));
+        self::streamPreview($campaign, static function (array $row) use (&$rows): void {
+            $rows[] = $row;
+        }, max(1, min(200, $limit)));
+        return $rows;
+    }
+
+    /**
+     * Streams preview rows page by page without materializing the whole
+     * catalog. A zero $limit streams every row (used by campaign announcements).
+     */
+    public static function streamPreview(object $campaign, callable $callback, int $limit = 0): int
+    {
+        $count = 0;
+        $limit = max(0, $limit);
         $channels = self::channels($campaign);
         $ownershipPolicy = self::ownershipPolicy((int) $campaign->id);
         $pageSize = max(1, min(500, (int) apply_filters('osh_campaign_preview_page_size', 100)));
@@ -372,7 +385,9 @@ final class OSH_Campaigns
                     if ($new <= 0) {
                         continue;
                     }
-                    $rows[] = [
+                    $callback([
+                        'product_id' => $productId,
+                        'variation_id' => $variationId,
                         'label' => $label,
                         'variation' => $variationId,
                         'channel' => $channel,
@@ -380,10 +395,11 @@ final class OSH_Campaigns
                         'new' => $new,
                         'delta' => $base > 0 ? round((($new - $base) / $base) * 100, 2) : 0.0,
                         'old_sale' => $oldSale,
-                        'skip' => $skip
-                    ];
-                    if (count($rows) >= $limit) {
-                        return $rows;
+                        'skip' => $skip,
+                    ]);
+                    $count++;
+                    if ($limit > 0 && $count >= $limit) {
+                        return $count;
                     }
                 }
             }
@@ -391,7 +407,7 @@ final class OSH_Campaigns
                 break;
             }
         } while (true);
-        return $rows;
+        return $count;
     }
 
     /**
@@ -1074,7 +1090,17 @@ final class OSH_Campaigns
             return ['ok' => false, 'error' => __('عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub'), 'busy' => true];
         }
         try {
-            return self::endLocked($campaignId, $status);
+            $result = self::endLocked($campaignId, $status);
+            if (!empty($result['ok']) && class_exists('OSH_Campaign_Announcements')) {
+                // Announcement end policy is independent: a failure here never
+                // reverts the campaign prices/status already finalized above.
+                try {
+                    OSH_Campaign_Announcements::onCampaignEnd($campaignId);
+                } catch (Throwable $announcementError) {
+                    OSH_Plugin::audit('campaign_announcement_end_failed', 'campaign', $campaignId, ['error' => mb_substr(sanitize_text_field($announcementError->getMessage()), 0, 200)]);
+                }
+            }
+            return $result;
         } catch (Throwable $error) {
             $safe = mb_substr(sanitize_text_field($error->getMessage()), 0, 200);
             OSH_Plugin::audit('campaign_failed', 'campaign', $campaignId, ['phase' => 'end', 'error' => $safe, 'resumable' => true]);

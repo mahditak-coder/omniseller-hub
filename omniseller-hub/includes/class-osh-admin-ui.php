@@ -16,9 +16,9 @@ final class OSH_Admin_UI
     {
         return [
             'omniseller-hub' => ['label' => __('خانه', 'omniseller-hub'), 'icon' => 'dashicons-dashboard', 'pages' => ['omniseller-hub' => __('خانه', 'omniseller-hub')]],
-            'osh-pricing' => ['label' => __('محصولات', 'omniseller-hub'), 'icon' => 'dashicons-tag', 'pages' => ['osh-pricing' => __('محصولات و قیمت', 'omniseller-hub'), 'osh-campaigns' => __('تخفیف‌ها', 'omniseller-hub'), 'osh-inventory' => __('موجودی', 'omniseller-hub')]],
+            'osh-pricing' => ['label' => __('محصولات', 'omniseller-hub'), 'icon' => 'dashicons-tag', 'pages' => ['osh-pricing' => __('محصولات و قیمت', 'omniseller-hub'), 'osh-campaigns' => __('تخفیف‌ها', 'omniseller-hub'), 'osh-inventory' => __('موجودی', 'omniseller-hub'), 'osh-announcements' => __('اطلاعیه کمپین', 'omniseller-hub')]],
             'osh-orders' => ['label' => __('سفارش‌ها', 'omniseller-hub'), 'icon' => 'dashicons-list-view', 'pages' => ['osh-orders' => __('سفارش‌ها', 'omniseller-hub')]],
-            'osh-channels' => ['label' => __('کانال‌ها', 'omniseller-hub'), 'icon' => 'dashicons-share', 'pages' => ['osh-channels' => __('اتصال و انتشار', 'omniseller-hub'), 'osh-templates' => __('قالب پیام‌ها', 'omniseller-hub')]],
+            'osh-channels' => ['label' => __('کانال‌ها', 'omniseller-hub'), 'icon' => 'dashicons-share', 'pages' => ['osh-channels' => __('اتصال و انتشار', 'omniseller-hub'), 'osh-publication' => __('وضعیت انتشار', 'omniseller-hub'), 'osh-templates' => __('قالب پیام‌ها', 'omniseller-hub')]],
             'osh-reports' => ['label' => __('گزارش‌ها', 'omniseller-hub'), 'icon' => 'dashicons-chart-area', 'pages' => ['osh-reports' => __('فروش و منبع', 'omniseller-hub'), 'osh-history' => __('تاریخچه قیمت', 'omniseller-hub')]],
             'osh-settings' => ['label' => __('تنظیمات', 'omniseller-hub'), 'icon' => 'dashicons-admin-generic', 'pages' => ['osh-settings' => __('عمومی', 'omniseller-hub'), 'osh-automation' => __('اتوماسیون', 'omniseller-hub'), 'osh-sync' => __('بررسی و تعمیر', 'omniseller-hub')]],
         ];
@@ -68,6 +68,8 @@ final class OSH_Admin_UI
             'osh-inventory' => [OSH_Plugin::class, 'pageInventory'],
             'osh-campaigns' => [OSH_Plugin::class, 'pageCampaigns'],
             'osh-templates' => [OSH_Plugin::class, 'pageTemplates'],
+            'osh-publication' => [OSH_Publication::class, 'page'],
+            'osh-announcements' => [OSH_Campaign_Announcements::class, 'page'],
             'osh-history' => [OSH_Plugin::class, 'pageHistory'],
             'osh-automation' => [OSH_Plugin::class, 'pageAutomation'],
             'osh-sync' => [OSH_Plugin::class, 'pageSync'],

@@ -85,6 +85,107 @@ final class OSH_Channel_State
         return $wpdb->get_results('SELECT channel_key, state, COUNT(*) n FROM ' . OSH_Plugin::table(self::TABLE) . ' GROUP BY channel_key, state ORDER BY channel_key, state');
     }
 
+    /**
+     * Channel-level coordination summary for operation dashboards:
+     * coordinated / pending / failed / needs_review, with reason, last
+     * confirmed publication and the allowed next action. Drift means the site
+     * changed while the channel post has not been updated yet.
+     *
+     * @return array{status:string,label:string,reason:string,last_success:string,next_action:array{key:string,label:string},counts:array<string,int>,drift:int,active_jobs:int}
+     */
+    public static function coordination(string $channel): array
+    {
+        global $wpdb;
+        $counts = ['published' => 0, 'pending' => 0, 'failed' => 0, 'needs_review' => 0, 'unpublished' => 0];
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . OSH_Plugin::table(self::TABLE) . ' WHERE channel_key = %s AND variation_id = 0',
+            $channel
+        )) ?: [];
+        $lastSuccess = '';
+        $drift = 0;
+        $reviewReason = '';
+        $failureReason = '';
+        foreach ($rows as $row) {
+            $state = (string) $row->state;
+            $error = trim((string) $row->error);
+            $confirmed = (string) ($row->last_confirmed_at ?? '');
+            if ($state === 'published') {
+                if ($confirmed > $lastSuccess) {
+                    $lastSuccess = $confirmed;
+                }
+                if (trim((string) $row->remote_id) !== '' && self::drifted($row)) {
+                    $counts['needs_review']++;
+                    $drift++;
+                    if ($reviewReason === '') {
+                        $reviewReason = __('تغییر سایت بدون به‌روزرسانی آگهی کانال', 'omniseller-hub');
+                    }
+                } elseif ($error !== '') {
+                    $counts['needs_review']++;
+                    if ($reviewReason === '') {
+                        $reviewReason = $error;
+                    }
+                } else {
+                    $counts['published']++;
+                }
+            } elseif ($state === 'failed') {
+                $counts['failed']++;
+                if ($failureReason === '' && $error !== '') {
+                    $failureReason = $error;
+                }
+            } elseif (in_array($state, ['unknown', 'blocked'], true)) {
+                $counts['needs_review']++;
+                if ($reviewReason === '' && $error !== '') {
+                    $reviewReason = $error;
+                }
+            } elseif ($state === 'queued') {
+                $counts['pending']++;
+            } else {
+                $counts['unpublished']++;
+            }
+        }
+        $jobsTable = OSH_Plugin::table('jobs');
+        $activeJobs = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$jobsTable} WHERE channel_key = %s AND action IN ('publish_product','sync_product','unpublish_product') AND status IN ('pending','running')",
+            $channel
+        ));
+        $latestError = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT error FROM {$jobsTable} WHERE channel_key = %s AND action IN ('publish_product','sync_product','unpublish_product') AND status IN ('failed','unknown') AND error IS NOT NULL AND error <> '' ORDER BY updated_at DESC, id DESC LIMIT 1",
+            $channel
+        ));
+        // Needs-review reasons (drift / unknown / blocked) are the primary
+        // explanation; a failed item or the latest job error is the fallback.
+        $reason = $reviewReason !== '' ? $reviewReason : ($failureReason !== '' ? $failureReason : $latestError);
+        if ($counts['needs_review'] > 0) {
+            $status = 'needs_review';
+            $next = ['key' => 'review', 'label' => __('علت خطا یا تغییر سایت را بررسی و آگهی نیازمند بررسی را همگام‌سازی یا تطبیق کنید.', 'omniseller-hub')];
+        } elseif ($counts['failed'] > 0) {
+            $status = 'failed';
+            $next = ['key' => 'retry', 'label' => __('ارسال‌های ناموفق را از Operation Center بررسی و پس از رفع علت دوباره تلاش کنید.', 'omniseller-hub')];
+        } elseif ($counts['pending'] > 0 || $activeJobs > 0) {
+            $status = 'pending';
+            $next = ['key' => 'wait', 'label' => __('صبر کنید تا صف تمام شود؛ در صورت طولانی شدن، لاک‌های کهنه را بازیابی کنید.', 'omniseller-hub')];
+        } else {
+            $status = 'coordinated';
+            $next = ['key' => 'none', 'label' => __('هماهنگ است؛ تغییری نیاز نیست.', 'omniseller-hub')];
+        }
+        $labels = [
+            'coordinated' => __('هماهنگ', 'omniseller-hub'),
+            'pending' => __('در انتظار', 'omniseller-hub'),
+            'failed' => __('ناموفق', 'omniseller-hub'),
+            'needs_review' => __('نیازمند بررسی', 'omniseller-hub'),
+        ];
+        return [
+            'status' => $status,
+            'label' => $labels[$status],
+            'reason' => $reason,
+            'last_success' => $lastSuccess,
+            'next_action' => $next,
+            'counts' => $counts,
+            'drift' => $drift,
+            'active_jobs' => $activeJobs,
+        ];
+    }
+
     /** Stable fingerprint of what a channel post represents, including price, template and media. */
     public static function fingerprint($product, string $channel = ''): string
     {
@@ -95,7 +196,7 @@ final class OSH_Channel_State
         $template = $channel !== '' ? (int) get_post_meta((int) $product->get_id(), '_osh_template_' . $channel, true) : 0;
         $caption = $channel !== '' ? (string) get_post_meta((int) $product->get_id(), '_osh_caption_' . $channel, true) : '';
         $media = class_exists('OSH_Media') ? OSH_Media::identity($product) : 'text';
-        return md5(implode('|', [
+        $parts = [
             $product->get_id(),
             $product->get_regular_price(),
             $product->get_sale_price(),
@@ -106,7 +207,32 @@ final class OSH_Channel_State
             $template,
             $caption,
             $media,
-        ]));
+        ];
+        // Variable products represent a variation price/stock range, so a
+        // variation edit must make the published parent post visibly stale.
+        if ($product->is_type('variable')) {
+            $children = array_map('intval', $product->get_children());
+            sort($children);
+            foreach ($children as $variationId) {
+                $variation = wc_get_product($variationId);
+                if (!$variation) {
+                    $parts[] = 'v' . $variationId . ':missing';
+                    continue;
+                }
+                $variationChannel = $channel !== '' ? OSH_Plugin::channelPrice((int) $product->get_id(), $channel, $variationId) : null;
+                $parts[] = implode(':', [
+                    'v' . $variationId,
+                    $variation->get_regular_price(),
+                    $variation->get_sale_price(),
+                    $variation->get_price(),
+                    $variation->get_stock_quantity(),
+                    $variation->get_stock_status(),
+                    $variation->get_date_modified() ? $variation->get_date_modified()->getTimestamp() : 0,
+                    $variationChannel === null ? '' : $variationChannel,
+                ]);
+            }
+        }
+        return md5(implode('|', $parts));
     }
 
     /** The product changed after the channel last confirmed this state. */

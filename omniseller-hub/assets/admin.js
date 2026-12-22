@@ -549,10 +549,10 @@
   var l10n = window.OSH_L10N || {};
   var months = Array.isArray(l10n.jalaliMonths) && l10n.jalaliMonths.length === 12
     ? l10n.jalaliMonths
-    : ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+    : ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'];
   var weekdays = Array.isArray(l10n.jalaliWeekdays) && l10n.jalaliWeekdays.length === 7
     ? l10n.jalaliWeekdays
-    : ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+    : ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr'];
 
   function toLatin(value) {
     return String(value == null ? '' : value).replace(/[\u06F0-\u06F9]/g, function (ch) {
@@ -821,3 +821,13 @@
     }
   }, true);
 })();
+
+// Generic select-all for server-rendered checkbox groups (publication tables).
+document.addEventListener('change', function (event) {
+  var master = event.target && event.target.closest ? event.target.closest('[data-osh-check-all]') : null;
+  if (!master) return;
+  var group = master.getAttribute('data-osh-check-all');
+  document.querySelectorAll('[data-osh-check-group="' + group + '"]').forEach(function (box) {
+    box.checked = master.checked;
+  });
+});

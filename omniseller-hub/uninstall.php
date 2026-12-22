@@ -49,10 +49,10 @@ if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $oshActions)) === $oshA
     }
 }
 
-foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'stock_ledger', 'price_rules', 'channel_prices', 'price_history', 'rules', 'campaigns', 'campaign_products', 'batches', 'batch_items', 'tasks', 'notifications', 'market_rates', 'product_market', 'channel_allocations', 'channel_product_state', 'templates'] as $table) {
+foreach (['channels', 'audit', 'jobs', 'inventory', 'reservations', 'stock_ledger', 'price_rules', 'channel_prices', 'price_history', 'rules', 'campaigns', 'campaign_products', 'campaign_announcements', 'campaign_announcement_parts', 'batches', 'batch_items', 'tasks', 'notifications', 'market_rates', 'product_market', 'channel_allocations', 'channel_product_state', 'templates'] as $table) {
     $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}osh_{$table}");
 }
-foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_last_price_batch', 'osh_last_batch_id', 'osh_last_channel_batch_id', 'osh_currency_rates', 'osh_automation_interval', 'osh_delete_data_on_uninstall', 'osh_campaign_ownership_policies', 'osh_telegram_verification', 'osh_bale_verification', 'osh_last_channel_owner_backfill', 'osh_legacy_ambiguous_jobs_marked', 'osh_template_cta', 'osh_template_default_telegram', 'osh_template_default_bale'] as $option) {
+foreach (['osh_db_version', 'osh_upgrade_failure', 'osh_last_reconcile', 'osh_last_price_batch', 'osh_last_batch_id', 'osh_last_channel_batch_id', 'osh_currency_rates', 'osh_automation_interval', 'osh_delete_data_on_uninstall', 'osh_campaign_ownership_policies', 'osh_telegram_verification', 'osh_bale_verification', 'osh_last_channel_owner_backfill', 'osh_legacy_ambiguous_jobs_marked', 'osh_template_cta', 'osh_template_default_telegram', 'osh_template_default_bale', 'osh_auto_publish_new_telegram', 'osh_auto_publish_new_bale', 'osh_allow_private_links', 'osh_campaign_announcement_policy'] as $option) {
     delete_option($option);
 }
 // Product-level template choices, per-product captions and attribution meta.

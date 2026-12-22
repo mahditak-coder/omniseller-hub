@@ -31,6 +31,10 @@ if (getenv('OSH_TEST_ALLOW_WRITE') !== '1') {
     exit(5);
 }
 
+// Disposable QA databases run on a local URL (127.0.0.1). The explicit QA
+// switch is required by the public-link gate; production defaults remain off.
+update_option('osh_allow_private_links', 'yes', false);
+
 $GLOBALS['osh_test'] = ['checks' => 0, 'failures' => 0];
 
 function osh_check(string $name, bool $ok, $detail = null): void

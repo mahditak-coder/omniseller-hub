@@ -1576,29 +1576,164 @@ final class OSH_Admin_Products
         return self::channelCaption($product, 'telegram');
     }
 
-    /** Final channel price text. Never falls back to the WooCommerce price. */
-    public static function channelPriceText($product, string $channel): string
+    /**
+     * Effective publish price for a channel with an explicit source label.
+     * Default follows the WooCommerce effective (sale-aware) price; an explicit
+     * channel price row (manual/rule/campaign) overrides it. Variable products
+     * use all variation channel rows when present, otherwise the site range.
+     * A partial channel-price set is reported as invalid instead of mixing
+     * channel and site prices silently.
+     *
+     * @return array{ok:bool, min:float, max:float, price:float, regular:?float, source:string, owner_type:string, owner_id:int, label:string, formatted:string, reason:string}
+     */
+    public static function effectivePriceInfo($product, string $channel): array
     {
         global $wpdb;
-        $format = static fn ($value) => html_entity_decode(wp_strip_all_tags(wc_price($value)), ENT_QUOTES, 'UTF-8');
+        $missing = static fn (string $reason): array => [
+            'ok' => false, 'min' => 0.0, 'max' => 0.0, 'price' => 0.0, 'regular' => null,
+            'source' => 'missing', 'owner_type' => '', 'owner_id' => 0,
+            'label' => OSH_Pricing::sourceLabel('missing'), 'formatted' => __('قیمت معتبر تنظیم نشده', 'omniseller-hub'),
+            'reason' => $reason,
+        ];
+        if (!$product instanceof WC_Product) {
+            return $missing(__('محصول موجود نیست', 'omniseller-hub'));
+        }
+        $format = static fn ($value) => html_entity_decode(wp_strip_all_tags(wc_price((float) $value)), ENT_QUOTES, 'UTF-8');
+        $min = 0.0;
+        $max = 0.0;
+        $regular = null;
+        $source = 'site';
+        $ownerType = '';
+        $ownerId = 0;
         if ($product->is_type('variable')) {
-            $prices = $wpdb->get_col($wpdb->prepare(
-                'SELECT price FROM ' . OSH_Plugin::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s ORDER BY price',
+            $children = array_map('intval', $product->get_children());
+            if (!$children) {
+                return $missing(__('محصول متغیر تنوع فعال ندارد', 'omniseller-hub'));
+            }
+            $rows = $wpdb->get_results($wpdb->prepare(
+                'SELECT variation_id, price, owner_type, owner_id FROM ' . OSH_Plugin::table('channel_prices') . ' WHERE product_id = %d AND variation_id > 0 AND channel_key = %s',
                 $product->get_id(),
                 $channel
-            ));
-            if (!$prices) {
-                return __('قیمت کانال تنظیم نشده', 'omniseller-hub');
+            )) ?: [];
+            $byVariation = [];
+            foreach ($rows as $row) {
+                $byVariation[(int) $row->variation_id] = $row;
             }
-            $min = (float) min($prices);
-            $max = (float) max($prices);
-            return $min === $max ? $format($min) : $format($min) . __(' تا ', 'omniseller-hub') . $format($max);
+            if ($byVariation) {
+                $channelPrices = [];
+                $owners = [];
+                foreach ($children as $variationId) {
+                    if (!isset($byVariation[$variationId])) {
+                        return $missing(__('قیمت اختصاصی کانال برای همه تنوع‌های محصول تنظیم نشده است', 'omniseller-hub'));
+                    }
+                    $price = (float) $byVariation[$variationId]->price;
+                    if ($price <= 0) {
+                        return $missing(__('قیمت یکی از تنوع‌های کانال نامعتبر است', 'omniseller-hub'));
+                    }
+                    $channelPrices[] = $price;
+                    $owners[] = (string) $byVariation[$variationId]->owner_type;
+                }
+                $min = (float) min($channelPrices);
+                $max = (float) max($channelPrices);
+                $uniqueOwners = array_values(array_unique($owners));
+                $firstOwner = $uniqueOwners[0] ?? 'manual';
+                if (count($uniqueOwners) === 1 && $firstOwner === 'campaign') {
+                    $source = 'campaign';
+                    $ownerType = 'campaign';
+                    $ownerId = (int) ($byVariation[$children[0]]->owner_id ?? 0);
+                } elseif (count($uniqueOwners) === 1 && $firstOwner === 'rule') {
+                    $source = 'rule';
+                    $ownerType = 'rule';
+                    $ownerId = (int) ($byVariation[$children[0]]->owner_id ?? 0);
+                } else {
+                    $source = 'channel';
+                    $ownerType = $firstOwner !== '' ? $firstOwner : 'manual';
+                }
+                $regulars = [];
+                foreach ($children as $variationId) {
+                    $variation = wc_get_product($variationId);
+                    if ($variation && (float) $variation->get_regular_price() > 0) {
+                        $regulars[] = (float) $variation->get_regular_price();
+                    }
+                }
+                if ($regulars) {
+                    $candidate = (float) min($regulars);
+                    $regular = $candidate > $min ? $candidate : null;
+                }
+            } else {
+                $sitePrices = [];
+                $regulars = [];
+                foreach ($children as $variationId) {
+                    $variation = wc_get_product($variationId);
+                    if (!$variation) {
+                        return $missing(__('تنوع محصول پیدا نشد', 'omniseller-hub'));
+                    }
+                    $price = (float) $variation->get_price();
+                    if ($price <= 0) {
+                        return $missing(__('قیمت مؤثر سایت برای همه تنوع‌ها معتبر نیست', 'omniseller-hub'));
+                    }
+                    $sitePrices[] = $price;
+                    if ((float) $variation->get_regular_price() > $price) {
+                        $regulars[] = (float) $variation->get_regular_price();
+                    }
+                }
+                $min = (float) min($sitePrices);
+                $max = (float) max($sitePrices);
+                $source = 'site';
+                if ($regulars) {
+                    $candidate = (float) min($regulars);
+                    $regular = $candidate > $min ? $candidate : null;
+                }
+            }
+        } else {
+            $lookupProductId = (int) $product->get_id();
+            $lookupVariationId = 0;
+            if ($product->is_type('variation') && (int) $product->get_parent_id() > 0) {
+                $lookupProductId = (int) $product->get_parent_id();
+                $lookupVariationId = (int) $product->get_id();
+            }
+            $row = self::channelPriceRow($lookupProductId, $channel, $lookupVariationId);
+            if ($row && (float) $row->price > 0) {
+                $min = $max = (float) $row->price;
+                $ownerType = (string) $row->owner_type;
+                $ownerId = (int) $row->owner_id;
+                if ($ownerType === 'campaign') {
+                    $source = 'campaign';
+                } elseif ($ownerType === 'rule') {
+                    $source = 'rule';
+                } else {
+                    $source = 'channel';
+                    $ownerType = $ownerType !== '' ? $ownerType : 'manual';
+                }
+                $baseRegular = (float) $product->get_regular_price();
+                $regular = $baseRegular > $min ? $baseRegular : null;
+            } else {
+                $site = (float) $product->get_price();
+                if ($site <= 0) {
+                    return $missing(__('قیمت مؤثر سایت تنظیم نشده است', 'omniseller-hub'));
+                }
+                $min = $max = $site;
+                $source = 'site';
+                $baseRegular = (float) $product->get_regular_price();
+                $regular = $baseRegular > $min ? $baseRegular : null;
+            }
         }
-        $price = self::channelPrice($product->get_id(), $channel);
-        if ($price === null || $price <= 0) {
-            return __('قیمت کانال تنظیم نشده', 'omniseller-hub');
+        $formatted = $min === $max ? $format($min) : $format($min) . __(' تا ', 'omniseller-hub') . $format($max);
+        return [
+            'ok' => true, 'min' => $min, 'max' => $max, 'price' => $min, 'regular' => $regular,
+            'source' => $source, 'owner_type' => $ownerType, 'owner_id' => $ownerId,
+            'label' => OSH_Pricing::sourceLabel($source), 'formatted' => $formatted, 'reason' => '',
+        ];
+    }
+
+    /** Final publish price text; follows the site effective price unless an explicit channel price exists. */
+    public static function channelPriceText($product, string $channel): string
+    {
+        $info = self::effectivePriceInfo($product, $channel);
+        if (empty($info['ok'])) {
+            return __('قیمت معتبر تنظیم نشده', 'omniseller-hub');
         }
-        return $format($price);
+        return (string) $info['formatted'];
     }
 
     /** Restores one channel-price batch, never overwriting newer changes. */

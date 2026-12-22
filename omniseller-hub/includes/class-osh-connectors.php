@@ -96,7 +96,7 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
 
     public function capabilities(): array
     {
-        return ['push_product', 'sync_product', 'unpublish_product', 'test'];
+        return ['push_product', 'sync_product', 'unpublish_product', 'push_announcement', 'inline_link_button', 'test'];
     }
 
     protected function settings(): array
@@ -309,6 +309,8 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             'publish_product' => $this->publish($payload),
             'sync_product' => $this->sync($payload),
             'unpublish_product' => $this->unpublish($payload),
+            'announce_campaign' => $this->announce($payload),
+            'announce_campaign_edit' => $this->editAnnouncement($payload),
             default => parent::deliver($action, $payload),
         };
     }
@@ -338,14 +340,35 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         $fingerprint = OSH_Channel_State::fingerprint($product, $this->key());
         $media = OSH_Media::mediaFor($product);
         $mode = (string) $media['mode'];
-        $response = $this->sendDelivery($mode, $media, $token, $chat, $caption);
+        $buttonUrl = OSH_Tracking::publicLink($product, $this->key());
+        $buttonFallback = false;
+        $response = $this->sendDelivery($mode, $media, $token, $chat, $caption, $buttonUrl);
         $result = $this->classify($response, false, '', '', $mode, $fingerprint, $token);
+        // A definitive inline-button rejection (for example a channel API that
+        // refuses reply_markup) is retried once without the button. The first
+        // request was definitively rejected, so no duplicate message is created.
+        if (empty($result['ok']) && $buttonUrl !== '' && $this->definitiveButtonFailure($result)) {
+            $response = $this->sendDelivery($mode, $media, $token, $chat, $caption, '');
+            $result = $this->classify($response, false, '', '', $mode, $fingerprint, $token);
+            $buttonFallback = !empty($result['ok']);
+            if ($buttonFallback) {
+                $result['button_fallback'] = true;
+            }
+        }
         // A definitive media rejection (for example a video link the host
         // refused) safely falls back to a plain text message. Ambiguous
         // outcomes never retry as text because the first send may have won.
         if (empty($result['ok']) && $mode !== 'text' && $this->definitiveMediaFailure($result)) {
-            $fallback = $this->sendDelivery('text', $media, $token, $chat, $caption);
+            $fallback = $this->sendDelivery('text', $media, $token, $chat, $caption, $buttonFallback ? '' : $buttonUrl);
             $result = $this->classify($fallback, false, '', '', 'text', $fingerprint, $token);
+            if (empty($result['ok']) && !$buttonFallback && $buttonUrl !== '' && $this->definitiveButtonFailure($result)) {
+                $fallback = $this->sendDelivery('text', $media, $token, $chat, $caption, '');
+                $result = $this->classify($fallback, false, '', '', 'text', $fingerprint, $token);
+                $buttonFallback = !empty($result['ok']);
+                if ($buttonFallback) {
+                    $result['button_fallback'] = true;
+                }
+            }
             if (!empty($result['ok'])) {
                 $result['media_fallback'] = true;
             }
@@ -356,25 +379,108 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         return $result;
     }
 
-    /** Sends the rendered caption with the chosen media mode. */
-    protected function sendDelivery(string $mode, array $media, string $token, string $chat, string $caption)
+    /** Inline URL button payload shared by Telegram and Bale. */
+    protected function replyMarkup(string $url): string
     {
+        return (string) wp_json_encode([
+            'inline_keyboard' => [[
+                ['text' => __('مشاهده محصول و ثبت سفارش', 'omniseller-hub'), 'url' => $url],
+            ]],
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    /** Sends the rendered caption with the chosen media mode and optional URL button. */
+    protected function sendDelivery(string $mode, array $media, string $token, string $chat, string $caption, string $buttonUrl = '')
+    {
+        $markup = $buttonUrl !== '' && in_array('inline_link_button', $this->capabilities(), true)
+            ? $this->replyMarkup($buttonUrl)
+            : '';
+        $extra = $markup !== '' ? ['reply_markup' => $markup] : [];
         if ($mode === 'video' && !empty($media['video']['ok'])) {
             return wp_remote_post($this->apiBase() . '/bot' . $token . '/sendVideo', [
                 'timeout' => 45,
-                'body' => ['chat_id' => $chat, 'video' => (string) $media['video']['url'], 'caption' => $caption, 'supports_streaming' => true]
+                'body' => ['chat_id' => $chat, 'video' => (string) $media['video']['url'], 'caption' => $caption, 'supports_streaming' => true] + $extra
             ]);
         }
         if ($mode === 'photo' && !empty($media['photo']['ok'])) {
             return wp_remote_post($this->apiBase() . '/bot' . $token . '/sendPhoto', [
                 'timeout' => 30,
-                'body' => ['chat_id' => $chat, 'photo' => (string) $media['photo']['url'], 'caption' => $caption]
+                'body' => ['chat_id' => $chat, 'photo' => (string) $media['photo']['url'], 'caption' => $caption] + $extra
             ]);
         }
         return wp_remote_post($this->apiBase() . '/bot' . $token . '/sendMessage', [
             'timeout' => 20,
-            'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false]
+            'body' => ['chat_id' => $chat, 'text' => $caption, 'disable_web_page_preview' => false] + $extra
         ]);
+    }
+
+    /** True only when the API clearly rejected reply_markup and sent nothing. */
+    protected function definitiveButtonFailure(array $result): bool
+    {
+        if (!empty($result['ambiguous']) || !empty($result['retryable'])) {
+            return false;
+        }
+        $status = (int) ($result['http_status'] ?? 0);
+        $error = (string) ($result['error'] ?? '');
+        if (!in_array($status, [400, 404, 422], true) || $error === '') {
+            return false;
+        }
+        return (bool) preg_match('/reply_markup|inline[_ ]keyboard|inline keyboard|button|BUTTON_URL|keyboard/i', $error);
+    }
+
+    /** Sends a standalone campaign announcement text as a plain message. */
+    protected function announce(array $payload): array
+    {
+        [$token, $chat] = $this->credentials();
+        $text = trim((string) ($payload['text'] ?? ''));
+        if ($token === '' || $chat === '') {
+            return ['ok' => false, 'error' => __('توکن یا کانال مقصد موجود نیست', 'omniseller-hub'), 'retryable' => false];
+        }
+        if ($text === '') {
+            return ['ok' => false, 'error' => __('متن اطلاعیه خالی است', 'omniseller-hub'), 'retryable' => false];
+        }
+        if (mb_strlen($text) > OSH_Templates::TEXT_LIMIT) {
+            return ['ok' => false, 'error' => __('متن اطلاعیه از محدودیت مجاز بیشتر است', 'omniseller-hub'), 'retryable' => false];
+        }
+        $buttonUrl = trim((string) ($payload['button_url'] ?? ''));
+        if ($buttonUrl !== '' && !OSH_Tracking::isPublicUrl($buttonUrl)) {
+            $buttonUrl = '';
+        }
+        $buttonFallback = false;
+        $response = $this->sendDelivery('text', [], $token, $chat, $text, $buttonUrl);
+        $result = $this->classify($response, false, '', '', 'text', '', $token);
+        if (empty($result['ok']) && $buttonUrl !== '' && $this->definitiveButtonFailure($result)) {
+            $response = $this->sendDelivery('text', [], $token, $chat, $text, '');
+            $result = $this->classify($response, false, '', '', 'text', '', $token);
+            $buttonFallback = !empty($result['ok']);
+            if ($buttonFallback) {
+                $result['button_fallback'] = true;
+            }
+        }
+        return $result;
+    }
+
+    /** Edits an existing announcement message; never creates a second message. */
+    protected function editAnnouncement(array $payload): array
+    {
+        [$token, $chat] = $this->credentials();
+        $remoteId = trim((string) ($payload['remote_id'] ?? ''));
+        $text = trim((string) ($payload['text'] ?? ''));
+        if ($token === '' || $chat === '' || $remoteId === '') {
+            return ['ok' => false, 'error' => __('پیام موجود یا مقصد برای ویرایش پیدا نشد', 'omniseller-hub'), 'retryable' => false];
+        }
+        if ($text === '') {
+            return ['ok' => false, 'error' => __('متن ویرایش خالی است', 'omniseller-hub'), 'retryable' => false];
+        }
+        $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/editMessageText', [
+            'timeout' => 20,
+            'body' => ['chat_id' => $chat, 'message_id' => $remoteId, 'text' => $text, 'disable_web_page_preview' => false],
+        ]);
+        $result = $this->classify($response, true, $remoteId, 'text', 'text', '', $token);
+        if (!empty($result['ok'])) {
+            $result['external_id'] = $remoteId;
+        }
+        return $result;
     }
 
     /** True only when the API clearly rejected the media payload and sent nothing. */
@@ -405,6 +511,10 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         $settings = $this->settings();
         if (!$product->is_in_stock() && ($settings['stock_action'] ?? 'update') === 'unpublish') {
             return $this->unpublish(['remote_id' => (string) $state->remote_id]);
+        }
+        $publicLink = OSH_Tracking::publicLink($product, $this->key());
+        if ($publicLink === '') {
+            return ['ok' => false, 'error' => __('نشانی عمومی محصول معتبر نیست؛ در محیط واقعی بدون نشانی عمومی قابل انتشار، ارسال متوقف می‌شود.', 'omniseller-hub'), 'retryable' => false];
         }
         $render = OSH_Templates::renderForProduct(
             $product,
@@ -450,8 +560,20 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
             $body['disable_web_page_preview'] = false;
             $method = 'editMessageText';
         }
+        $withMarkup = in_array('inline_link_button', $this->capabilities(), true);
+        if ($withMarkup) {
+            $body['reply_markup'] = $this->replyMarkup($publicLink);
+        }
         $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/' . $method, ['timeout' => 20, 'body' => $body]);
         $result = $this->classify($response, true, (string) $state->remote_id, $kind, $kind, $fingerprint, $token);
+        if (empty($result['ok']) && $withMarkup && $this->definitiveButtonFailure($result)) {
+            unset($body['reply_markup']);
+            $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/' . $method, ['timeout' => 20, 'body' => $body]);
+            $result = $this->classify($response, true, (string) $state->remote_id, $kind, $kind, $fingerprint, $token);
+            if (!empty($result['ok'])) {
+                $result['button_fallback'] = true;
+            }
+        }
         if (!empty($result['ok'])) {
             OSH_Media::rememberRemoteIdentity($productId, $this->key(), $localMode === 'text' ? 'text' : (string) $media['identity']);
         }
