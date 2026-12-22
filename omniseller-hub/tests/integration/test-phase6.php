@@ -41,7 +41,8 @@ try {
     ob_start(); OSH_Plugin::pagePricing(); $workspace = ob_get_clean();
     osh_check('workspace renders without errors', !str_contains($workspace, 'Fatal error') && !str_contains($workspace, 'Warning:') && !str_contains($workspace, 'Notice:'));
     osh_check('workspace shows the product and base price', str_contains($workspace, 'جزئیات محصول: OSH Workspace ' . $suffix));
-    osh_check('workspace shows channel price and state', str_contains($workspace, '123,000') && str_contains($workspace, 'منتشرشده') && str_contains($workspace, '777'));
+    $expectedChannelPrice = '123' . wc_get_price_thousand_separator() . '000';
+    osh_check('workspace shows channel price and state', str_contains($workspace, $expectedChannelPrice) && str_contains($workspace, 'منتشرشده') && str_contains($workspace, '777'), ['expected_price' => $expectedChannelPrice]);
     osh_check('workspace shows the active campaign', str_contains($workspace, 'OSH6 Campaign ' . $suffix));
     osh_check('workspace shows both operation kinds', str_contains($workspace, 'J#' . $jobId) && str_contains($workspace, 'B#' . $batchId));
 
