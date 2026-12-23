@@ -742,6 +742,24 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $this->assertSame('130000', (string) wc_get_product($p1)->get_regular_price(), 'site/WooCommerce price is the source of truth and unaffected by a failed messenger');
             $this->assertSame('needs_review', OSH_Publication::statusFor($p1, 'telegram')['status']);
             $this->assertSame('published', OSH_Publication::statusFor($p1, 'bale')['status']);
+
+            // Stock change follows the exact same affected-product sync path.
+            $maxBeforeStock = (int) $wpdb->get_var("SELECT COALESCE(MAX(id),0) FROM {$jobsTable}");
+            $stockProduct = wc_get_product($p1);
+            $stockProduct->set_stock_quantity(3);
+            $stockProduct->save();
+            $stockJobs = $wpdb->get_results($wpdb->prepare(
+                "SELECT * FROM {$jobsTable} WHERE id > %d AND action = 'sync_product' ORDER BY id ASC",
+                $maxBeforeStock
+            )) ?: [];
+            $this->assertCount(2, $stockJobs);
+            foreach ($stockJobs as $job) {
+                $this->assertStringContainsString(':' . $p1, (string) $job->dedupe_key);
+                $this->jobIds[] = (int) $job->id;
+                OSH_Plugin::processJob((int) $job->id);
+            }
+            $this->assertCount(4, $requests, 'stock sync edits the existing message, never sends a new one');
+            $this->assertSame(3, (int) wc_get_product($p1)->get_stock_quantity());
         } finally {
             remove_filter('pre_http_request', $mock, 10);
             $this->restoreChannel('telegram', $telegramSnapshot);
@@ -1145,23 +1163,27 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
     public function test_announcement_migration_is_versioned_idempotent_and_rollback_safe(): void
     {
         global $wpdb;
-        $this->assertSame('1.15.0', OSH_Upgrades::VERSION);
+        $schema = OSH_Upgrades::SCHEMA_VERSION;
+        $this->assertSame('1.16.0', $schema);
+        $this->assertSame($schema, OSH_Upgrades::VERSION);
         $this->assertTrue(OSH_Upgrades::ensure(true), 'ensure must be idempotent on the current schema');
-        $this->assertSame('1.15.0', get_option('osh_db_version'));
+        $this->assertSame($schema, get_option('osh_db_version'));
 
         $parts = OSH_Campaign_Announcements::partsTable();
         $head = OSH_Campaign_Announcements::table();
         $this->assertSame($parts, $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $parts)));
         $this->assertSame($head, $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $head)));
         $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . $parts, 0);
-        foreach (['announcement_id', 'channel_key', 'part_no', 'parts_total', 'text', 'status', 'remote_id', 'job_id'] as $column) {
+        foreach (['announcement_id', 'channel_key', 'part_no', 'parts_total', 'text', 'buttons', 'status', 'remote_id', 'job_id'] as $column) {
             $this->assertContains($column, $columns);
         }
+        $headColumns = $wpdb->get_col('SHOW COLUMNS FROM ' . $head, 0);
+        $this->assertContains('link_mode', $headColumns);
 
-        // Run the 1.14.0 -> 1.15.0 step against an isolated table prefix to
-        // prove the step creates the new tables/index without touching old ones.
+        // Run the 1.14.0 -> 1.16.0 steps against an isolated table prefix to
+        // prove new tables/columns/index are created without touching old ones.
         $oldPrefix = $wpdb->prefix;
-        $oldVersion = (string) get_option('osh_db_version', '1.15.0');
+        $oldVersion = (string) get_option('osh_db_version', $schema);
         $testPrefix = 'oshmig_';
         $prefixTables = static function (string $prefix): array {
             global $wpdb;
@@ -1174,10 +1196,12 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             }
             $wpdb->prefix = $testPrefix;
             update_option('osh_db_version', '1.14.0', false);
-            $this->assertTrue(OSH_Upgrades::ensure(true), '1.14.0 must upgrade to 1.15.0');
-            $this->assertSame('1.15.0', get_option('osh_db_version'));
+            $this->assertTrue(OSH_Upgrades::ensure(true), '1.14.0 must upgrade to 1.16.0');
+            $this->assertSame($schema, get_option('osh_db_version'));
             $this->assertSame(OSH_Plugin::table('campaign_announcements'), $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table('campaign_announcements'))));
             $this->assertSame(OSH_Plugin::table('campaign_announcement_parts'), $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table('campaign_announcement_parts'))));
+            $this->assertContains('link_mode', $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcements'), 0));
+            $this->assertContains('buttons', $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcement_parts'), 0));
             $indexes = $wpdb->get_results('SHOW INDEX FROM ' . OSH_Plugin::table('campaign_announcement_parts')) ?: [];
             $unique = array_filter($indexes, static fn ($index) => (string) $index->Key_name === 'announcement_part' && (int) $index->Non_unique === 0);
             $this->assertNotEmpty($unique);
@@ -1185,14 +1209,36 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $this->assertContains(OSH_Plugin::table('campaigns'), $preExisting);
             $this->assertContains(OSH_Plugin::table('channel_prices'), $preExisting);
 
-            // Rollback = dropping only the two new tables; existing tables stay intact.
-            $wpdb->query('DROP TABLE IF EXISTS `' . OSH_Plugin::table('campaign_announcement_parts') . '`');
-            $wpdb->query('DROP TABLE IF EXISTS `' . OSH_Plugin::table('campaign_announcements') . '`');
-            $this->assertContains(OSH_Plugin::table('campaigns'), $prefixTables($testPrefix));
-            $this->assertNotContains(OSH_Plugin::table('campaign_announcements'), $prefixTables($testPrefix));
+            // Rollback refuses to run without explicit confirmation.
+            $unconfirmed = OSH_Upgrades::rollbackSchema('1.14.0', false);
+            $this->assertFalse($unconfirmed['ok']);
+            $this->assertTrue((bool) ($unconfirmed['needs_confirmation'] ?? false));
+            $this->assertSame($schema, get_option('osh_db_version'));
+            $this->assertContains(OSH_Plugin::table('campaign_announcements'), $prefixTables($testPrefix));
 
-            update_option('osh_db_version', '1.14.0', false);
+            // Partial rollback to 1.15.0 removes only the link columns and updates the schema version.
+            $to115 = OSH_Upgrades::rollbackSchema('1.15.0', true);
+            $this->assertTrue($to115['ok'], (string) ($to115['error'] ?? ''));
+            $this->assertSame('1.15.0', get_option('osh_db_version'));
+            $this->assertNotContains('link_mode', $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcements'), 0));
+            $this->assertNotContains('buttons', $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcement_parts'), 0));
+            $this->assertTrue(OSH_Upgrades::ensure(true), '1.15.0 must upgrade back to 1.16.0');
+            $this->assertSame($schema, get_option('osh_db_version'));
+            $this->assertContains('link_mode', $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcements'), 0));
+
+            // Full rollback to 1.14.0 drops only the new tables and leaves the DB version consistent.
+            $to114 = OSH_Upgrades::rollbackSchema('1.14.0', true);
+            $this->assertTrue($to114['ok'], (string) ($to114['error'] ?? ''));
+            $this->assertSame('1.14.0', get_option('osh_db_version'));
+            $this->assertNotContains(OSH_Plugin::table('campaign_announcements'), $prefixTables($testPrefix));
+            $this->assertNotContains(OSH_Plugin::table('campaign_announcement_parts'), $prefixTables($testPrefix));
+            $this->assertContains(OSH_Plugin::table('campaigns'), $prefixTables($testPrefix));
+            $this->assertContains(OSH_Plugin::table('channel_prices'), $prefixTables($testPrefix));
+            $this->assertContains(OSH_Plugin::table('templates'), $prefixTables($testPrefix));
+
+            // Re-upgrade after rollback is repeatable.
             $this->assertTrue(OSH_Upgrades::ensure(true), 'the migration must be repeatable after rollback');
+            $this->assertSame($schema, get_option('osh_db_version'));
             $this->assertSame(OSH_Plugin::table('campaign_announcement_parts'), $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table('campaign_announcement_parts'))));
         } finally {
             $wpdb->prefix = $oldPrefix;
@@ -1201,6 +1247,6 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
                 $wpdb->query("DROP TABLE IF EXISTS `{$table}`");
             }
         }
-        $this->assertSame('1.15.0', get_option('osh_db_version'));
+        $this->assertSame($schema, get_option('osh_db_version'));
     }
 }

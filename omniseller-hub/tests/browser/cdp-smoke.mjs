@@ -449,20 +449,48 @@ async function main() {
   check('صفحه وضعیت انتشار بدون خطای PHP بخش‌های وضعیت، انتشار خودکار و سه عملیات را نشان می‌دهد', !/Fatal error|Warning:/.test(publication.text) && publication.text.includes('وضعیت محصولات در کانال‌ها') && publication.text.includes('انتشار خودکار محصول جدید') && publication.text.includes('وضعیت مستقل سه عملیات هماهنگ'), publication.text.slice(0, 160));
   check('انتخاب همه در جدول وضعیت انتشار کار می‌کند', publication.master && publication.boxes > 0 && publication.allChecked && publication.allUnchecked, JSON.stringify({ master: publication.master, boxes: publication.boxes, allChecked: publication.allChecked, allUnchecked: publication.allUnchecked }));
   check('بدون اسکرول افقی در صفحه وضعیت انتشار', publication.w <= publication.vw + 2, `${publication.w}/${publication.vw}`);
+  const bulkReady = await evaluate(`(() => {
+    const box = document.querySelector('[data-osh-check-group="osh-publication-items"]');
+    const form = box ? box.closest('form') : null;
+    const button = form ? Array.from(form.querySelectorAll('button')).find((b) => (b.textContent || '').includes('پیش‌نمایش موارد انتخاب‌شده')) : null;
+    return { ok: !!(box && button) };
+  })()`);
+  if (bulkReady.ok) {
+    const bulkLoaded = cdp.waitFor('Page.loadEventFired', 30000);
+    await evaluate(`(() => {
+      const box = document.querySelector('[data-osh-check-group="osh-publication-items"]');
+      if (box) box.click();
+      const form = box ? box.closest('form') : null;
+      const button = form ? Array.from(form.querySelectorAll('button')).find((b) => (b.textContent || '').includes('پیش‌نمایش موارد انتخاب‌شده')) : null;
+      if (button) button.click();
+      return !!button;
+    })()`);
+    await bulkLoaded;
+    await sleep(350);
+    const bulkPreview = await evaluate("(() => { const panel = document.getElementById('osh-publication-preview'); return { found: !!panel, text: document.body.innerText, w: document.documentElement.scrollWidth, vw: window.innerWidth }; })()");
+    check('bulk preview shows the server-side preview panel without sending', bulkPreview.found && bulkPreview.text.includes('پیش‌نمایش انتشار گروهی') && !/Fatal error|Warning:/.test(bulkPreview.text), bulkPreview.text.slice(0, 160));
+    check('bulk preview has no horizontal overflow', bulkPreview.w <= bulkPreview.vw + 2, `${bulkPreview.w}/${bulkPreview.vw}`);
+    await navigate(`${BASE}/wp-admin/admin.php?page=osh-publication`);
+  }
 
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-announcements`);
   const announcements = await evaluate(`(() => {
     const select = document.querySelector('select[name="template"]');
+    const linkMode = document.querySelector('select[name="link_mode"]');
+    const form = select ? select.closest('form') : null;
     return {
       text: document.body.innerText,
       w: document.documentElement.scrollWidth,
       vw: window.innerWidth,
       templates: select ? Array.from(select.options).map((o) => o.textContent) : [],
+      linkModes: linkMode ? Array.from(linkMode.options).map((o) => o.value) : [],
+      previewAction: form ? (form.querySelector('input[name="action"]')?.value || '') : '',
+      previewButton: form ? (form.querySelector('button.button-primary')?.textContent || '') : '',
       noActive: document.body.innerText.includes('هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد.')
     };
   })()`);
-  const announcementFormOk = announcements.templates.length === 3 && announcements.templates.includes('فقط قیمت جدید') && announcements.templates.includes('قیمت قبل و بعد + درصد');
-  check('صفحه اطلاعیه کمپین فرم سه قالب یا پیام نبود کمپین فعال و سیاست پایان را نشان می‌دهد', !/Fatal error|Warning:/.test(announcements.text) && announcements.text.includes('ساخت و انتشار اطلاعیه') && announcements.text.includes('سیاست پایان کمپین') && (announcementFormOk || announcements.noActive), announcements.text.slice(0, 160));
+  const announcementFormOk = announcements.templates.length === 3 && announcements.templates.includes('فقط قیمت جدید') && announcements.templates.includes('قیمت قبل و بعد + درصد') && announcements.linkModes.join(',') === 'channel,site' && announcements.previewAction === 'osh_announcement_preview' && announcements.previewButton.includes('پیش‌نمایش اعلان');
+  check('صفحه اطلاعیه کمپین فرم سه قالب، انتخاب لینک و پیش‌نمایش یا پیام نبود کمپین فعال را نشان می‌دهد', !/Fatal error|Warning:/.test(announcements.text) && announcements.text.includes('ساخت و انتشار اطلاعیه') && announcements.text.includes('سیاست پایان کمپین') && (announcementFormOk || announcements.noActive), JSON.stringify({ templates: announcements.templates, linkModes: announcements.linkModes, previewAction: announcements.previewAction }));
   check('بدون اسکرول افقی در صفحه اطلاعیه کمپین', announcements.w <= announcements.vw + 2, `${announcements.w}/${announcements.vw}`);
 
   await navigate(`${BASE}/wp-admin/admin.php?page=osh-sync`);

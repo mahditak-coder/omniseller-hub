@@ -221,6 +221,7 @@ final class SecurityAccessTest extends OshIntegrationTestCase
             [\OSH_Publication::class, 'startHandler', 'osh_publication_start'],
             [\OSH_Publication::class, 'autoHandler', 'osh_publication_auto'],
             [\OSH_Publication::class, 'taskHandler', 'osh_publication_task'],
+            [\OSH_Campaign_Announcements::class, 'previewHandler', 'osh_announcement_preview'],
             [\OSH_Campaign_Announcements::class, 'publishHandler', 'osh_announcement_publish'],
             [\OSH_Campaign_Announcements::class, 'retryHandler', 'osh_announcement_retry'],
             [\OSH_Campaign_Announcements::class, 'policyHandler', 'osh_announcement_policy'],
@@ -250,6 +251,8 @@ final class SecurityAccessTest extends OshIntegrationTestCase
             $this->assertTrue($deniedPreview);
             [$deniedAnnounce] = $this->invokeGuarded([\OSH_Campaign_Announcements::class, 'publishHandler'], ['osh_nonce' => 'forged'], 1);
             $this->assertTrue($deniedAnnounce);
+            [$deniedAnnouncePreview] = $this->invokeGuarded([\OSH_Campaign_Announcements::class, 'previewHandler'], ['osh_nonce' => 'forged'], 1);
+            $this->assertTrue($deniedAnnouncePreview);
 
             [, , $staleRedirect] = $this->invokeGuarded([\OSH_Publication::class, 'startHandler'], [
                 'osh_nonce' => wp_create_nonce('osh_publication_start'),

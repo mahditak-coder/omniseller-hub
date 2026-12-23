@@ -163,6 +163,12 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
         return (string) $wpdb->get_var($wpdb->prepare('SELECT status FROM ' . OSH_Campaign_Announcements::table() . ' WHERE id = %d', $announcementId));
     }
 
+    private function partButtons(?object $part): array
+    {
+        $decoded = json_decode((string) ($part->buttons ?? ''), true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
     private function expectedMoney(float $amount): string
     {
         return html_entity_decode(wp_strip_all_tags(wc_price($amount)), ENT_QUOTES, 'UTF-8');
@@ -268,12 +274,12 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertSame('https://t.me/osh_phpunit_channel/55', OSH_Campaign_Announcements::confirmedLink($first, 'telegram'));
             $this->assertSame('', OSH_Campaign_Announcements::confirmedLink($second, 'telegram'), 'a product without a confirmed post has no link');
 
-            // A numeric chat id has no guessed post URL; the real product link is used instead.
+            // A numeric chat id has no guessed post URL and never silently falls back to the site link.
             $this->configureChannel('telegram', '123456:PHPUNIT-ANN', '999');
-            $numericLink = OSH_Campaign_Announcements::confirmedLink($first, 'telegram');
-            $this->assertStringContainsString('osh_channel=telegram', $numericLink);
-            $this->assertStringContainsString('osh_product=' . $first, $numericLink);
-            $this->assertStringNotContainsString('t.me/', $numericLink);
+            $this->assertSame('', OSH_Campaign_Announcements::confirmedLink($first, 'telegram'));
+            $explicitSiteLink = OSH_Campaign_Announcements::publicProductLink($first, 'telegram');
+            $this->assertStringContainsString('osh_channel=telegram', $explicitSiteLink);
+            $this->assertStringContainsString('osh_product=' . $first, $explicitSiteLink);
             $this->configureChannel('telegram', '123456:PHPUNIT-ANN', '@osh_phpunit_channel');
 
             $pricesBefore = (string) wc_get_product($first)->get_price();
@@ -287,14 +293,19 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertStringContainsString($expectedNew, (string) $firstPart->text);
             $this->assertStringNotContainsString($expectedOld, (string) $firstPart->text);
             $this->assertStringNotContainsString('قبل:', (string) $firstPart->text);
-            $this->assertStringContainsString('https://t.me/osh_phpunit_channel/55', (string) $firstPart->text);
+            $this->assertStringNotContainsString('https://t.me/', (string) $firstPart->text);
             $this->assertStringContainsString('(1/1)', (string) $firstPart->text);
+            $firstButtons = $this->partButtons($firstPart);
+            $this->assertCount(1, $firstButtons);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $firstButtons[0]['url']);
+            $this->assertStringContainsString('مشاهده آگهی', $firstButtons[0]['text']);
 
             $beforeAfter = $this->trackedAnnouncement(OSH_Campaign_Announcements::create($campaignId, 'before_after', ['telegram']));
             $beforeAfterPart = OSH_Campaign_Announcements::part($beforeAfter, 'telegram', 1);
             $this->assertStringContainsString('قبل: ' . $expectedOld, (string) $beforeAfterPart->text);
             $this->assertStringContainsString('بعد: ' . $expectedNew, (string) $beforeAfterPart->text);
             $this->assertStringNotContainsString('(-10%)', (string) $beforeAfterPart->text);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $this->partButtons($beforeAfterPart)[0]['url']);
 
             $percent = $this->trackedAnnouncement(OSH_Campaign_Announcements::create($campaignId, 'before_after_percent', ['telegram']));
             $percentPart = OSH_Campaign_Announcements::part($percent, 'telegram', 1);
@@ -303,8 +314,14 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertStringContainsString('(' . (int) round(OSH_Pricing::deltaPercent(200000, 180000)) . '%)', (string) $percentPart->text);
             $this->assertStringContainsString('(-10%)', (string) $percentPart->text);
 
-            // The unpublished product is omitted with a warning, never linked to a guessed post.
-            $this->assertStringNotContainsString((string) wc_get_product($second)->get_name(), (string) $percentPart->text);
+            // A product without a confirmed channel post is shown with a status line,
+            // never silently linked to the site and never dropped from the announcement.
+            $this->assertStringContainsString((string) wc_get_product($second)->get_name(), (string) $percentPart->text);
+            $this->assertStringContainsString('لینک پیام قبلی این محصول در کانال تلگرام موجود نیست؛ لینک سایت استفاده نشد.', (string) $percentPart->text);
+            $this->assertStringNotContainsString((string) $this->expectedMoney(180000) . ' تا', (string) $percentPart->text);
+            $percentButtons = $this->partButtons($percentPart);
+            $this->assertCount(1, $percentButtons, 'only the confirmed product has a button');
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $percentButtons[0]['url']);
             $this->assertStringContainsString((string) wc_get_product($first)->get_name(), (string) $percentPart->text);
 
             // Announcements never mutate product prices or channel states.
@@ -436,7 +453,7 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
         }
     }
 
-    public function test_announcement_without_confirmed_posts_fails_safely_and_rejects_invalid_input(): void
+    public function test_announcement_without_confirmed_posts_marks_status_and_rejects_invalid_input(): void
     {
         $snapshot = $this->channelSnapshot('telegram');
         try {
@@ -445,25 +462,30 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $result = OSH_Campaign_Announcements::create($campaignId, 'before_after', ['telegram']);
             $this->assertTrue($result['ok']);
             $this->assertSame(1, $result['parts']);
-            $this->assertSame(0, $result['queued']);
+            $this->assertSame(1, $result['queued']);
             $this->assertNotEmpty($result['warnings']);
             $announcementId = $this->trackedAnnouncement($result);
             $part = OSH_Campaign_Announcements::part($announcementId, 'telegram', 1);
-            $this->assertSame('failed', $part->status);
-            $this->assertStringContainsString('هیچ محصول منتشرشده', (string) $part->error);
-            $this->assertSame('failed', $this->announcementStatus($announcementId));
-            $this->assertCount(0, $this->announcementJobs($announcementId));
+            $this->assertSame('pending', $part->status);
+            $this->assertSame([], $this->partButtons($part));
+            $this->assertStringContainsString('⚠️', (string) $part->text);
+            $this->assertStringContainsString('لینک سایت استفاده نشد.', (string) $part->text);
+            $this->assertSame('pending', $this->announcementStatus($announcementId));
+            $this->assertCount(1, $this->announcementJobs($announcementId));
 
             $invalidTemplate = OSH_Campaign_Announcements::create($campaignId, 'nope', ['telegram']);
             $this->assertFalse($invalidTemplate['ok']);
             $invalidChannel = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['unknown']);
             $this->assertFalse($invalidChannel['ok']);
             $this->assertStringContainsString('حداقل یک کانال', $invalidChannel['error']);
-            // Bale is independent from the campaign channel list; without a confirmed post it fails safely.
+            // Bale is independent from the campaign channel list; without a confirmed post it is shown with a status.
             $baleResult = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['bale']);
             $this->assertTrue($baleResult['ok']);
-            $this->assertSame(0, $baleResult['queued']);
-            $this->trackedAnnouncement($baleResult);
+            $this->assertSame(1, $baleResult['queued']);
+            $baleAnnouncementId = $this->trackedAnnouncement($baleResult);
+            $balePart = OSH_Campaign_Announcements::part($baleAnnouncementId, 'bale', 1);
+            $this->assertSame([], $this->partButtons($balePart));
+            $this->assertStringContainsString('کانال بله', (string) $balePart->text);
             $missingCampaign = OSH_Campaign_Announcements::create(999999999, 'price_only', ['telegram']);
             $this->assertFalse($missingCampaign['ok']);
         } finally {
@@ -498,8 +520,10 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertSame(2, $result['queued']);
             $telegramPart = OSH_Campaign_Announcements::part($announcementId, 'telegram', 1);
             $balePart = OSH_Campaign_Announcements::part($announcementId, 'bale', 1);
-            $this->assertStringContainsString('https://t.me/osh_phpunit_channel/55', (string) $telegramPart->text);
-            $this->assertStringContainsString('https://ble.ir/osh_phpunit_bale/65', (string) $balePart->text);
+            $this->assertStringNotContainsString('https://t.me/', (string) $telegramPart->text);
+            $this->assertStringNotContainsString('https://ble.ir/', (string) $balePart->text);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $this->partButtons($telegramPart)[0]['url']);
+            $this->assertSame('https://ble.ir/osh_phpunit_bale/65', $this->partButtons($balePart)[0]['url']);
             $this->assertSame('pending', $telegramPart->status);
             $this->assertSame('pending', $balePart->status);
 
@@ -637,7 +661,8 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertStringContainsString($this->expectedMoney(200000), (string) $part->text);
             $this->assertStringContainsString($this->expectedMoney(180000), (string) $part->text);
             $this->assertStringContainsString('(-10%)', (string) $part->text);
-            $this->assertStringContainsString('https://t.me/osh_phpunit_channel/55', (string) $part->text);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $this->partButtons($part)[0]['url']);
+            $this->assertStringNotContainsString('https://t.me/', (string) $part->text);
             $this->assertStringNotContainsString((string) wc_get_product($skippedId)->get_name(), (string) $part->text);
             $this->assertStringNotContainsString($this->expectedMoney(50000), (string) $part->text);
             $this->assertStringNotContainsString($this->expectedMoney(45000), (string) $part->text);
@@ -754,10 +779,125 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             foreach ($variationNames as $name) {
                 $this->assertStringContainsString($name, $text);
             }
-            $this->assertSame(2, substr_count($text, 'https://t.me/osh_phpunit_channel/55'));
+            $varButtons = $this->partButtons(OSH_Campaign_Announcements::part($announcementId, 'telegram', 1));
+            $this->assertCount(2, $varButtons);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $varButtons[0]['url']);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $varButtons[1]['url']);
+            $this->assertStringNotContainsString('https://t.me/', $text);
             $this->assertStringContainsString($this->expectedMoney(200000), $text);
             $this->assertStringContainsString($this->expectedMoney(180000), $text);
         } finally {
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_preview_shows_text_and_buttons_and_explicit_site_mode_requires_confirmation(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        delete_transient('osh_announcement_preview_' . get_current_user_id());
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-ANN11', '@osh_phpunit_channel');
+            [$campaignId, $productIds] = $this->setupCampaign(1);
+            $productId = $productIds[0];
+            OSH_Channel_State::record($productId, 0, 'telegram', 'published', [
+                'remote_id' => '55',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($productId), 'telegram'),
+            ]);
+            $beforeCount = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Campaign_Announcements::table());
+            $beforeJobs = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('jobs') . " WHERE action LIKE 'announce%'");
+
+            $channelPreview = OSH_Campaign_Announcements::preview($campaignId, 'before_after_percent', ['telegram'], 'channel');
+            $this->assertTrue($channelPreview['ok'], (string) ($channelPreview['error'] ?? ''));
+            $this->assertSame('channel', $channelPreview['link_mode']);
+            $channelPart = $channelPreview['channels']['telegram']['parts'][0];
+            $this->assertStringContainsString($this->expectedMoney(180000), (string) $channelPart['text']);
+            $this->assertStringContainsString('(-10%)', (string) $channelPart['text']);
+            $this->assertCount(1, $channelPart['buttons']);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', $channelPart['buttons'][0]['url']);
+            $this->assertStringNotContainsString('t.me/', (string) $channelPart['text']);
+            $this->assertSame($beforeCount, (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Campaign_Announcements::table()), 'preview writes no announcement');
+            $this->assertSame($beforeJobs, (int) $wpdb->get_var("SELECT COUNT(*) FROM " . OSH_Plugin::table('jobs') . " WHERE action LIKE 'announce%'"), 'preview queues no job');
+
+            $sitePreview = OSH_Campaign_Announcements::preview($campaignId, 'before_after', ['telegram'], 'site');
+            $this->assertTrue($sitePreview['ok']);
+            $this->assertSame('site', $sitePreview['link_mode']);
+            $siteButtons = $sitePreview['channels']['telegram']['parts'][0]['buttons'];
+            $this->assertCount(1, $siteButtons);
+            $this->assertStringContainsString('osh_channel=telegram', $siteButtons[0]['url']);
+            $this->assertStringContainsString('osh_product=' . $productId, $siteButtons[0]['url']);
+            $this->assertStringContainsString('مشاهده محصول', $siteButtons[0]['text']);
+            $this->assertStringNotContainsString('http', (string) $sitePreview['channels']['telegram']['parts'][0]['text']);
+
+            // In channel mode a missing channel post is shown as a status, never replaced by the site link.
+            $this->configureChannel('telegram', '123456:PHPUNIT-ANN11', '999');
+            $missingPreview = OSH_Campaign_Announcements::preview($campaignId, 'before_after', ['telegram'], 'channel');
+            $this->assertTrue($missingPreview['ok']);
+            $missingPart = $missingPreview['channels']['telegram']['parts'][0];
+            $this->assertStringContainsString('⚠️', (string) $missingPart['text']);
+            $this->assertStringContainsString('لینک سایت استفاده نشد.', (string) $missingPart['text']);
+            $this->assertSame([], $missingPart['buttons']);
+            $this->assertNotEmpty($missingPreview['warnings']);
+            $this->configureChannel('telegram', '123456:PHPUNIT-ANN11', '@osh_phpunit_channel');
+
+            // Real preview handler stores only the selected parameters and renders both text and buttons.
+            $previewResponse = $this->post([OSH_Campaign_Announcements::class, 'previewHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_announcement_preview'),
+                'campaign_id' => (string) $campaignId,
+                'template' => 'before_after_percent',
+                'link_mode' => 'site',
+                'channels' => ['telegram'],
+            ]);
+            $this->assertSame('success', $previewResponse['type'], $previewResponse['notice']);
+            $stored = get_transient('osh_announcement_preview_' . get_current_user_id());
+            $this->assertIsArray($stored);
+            $this->assertSame('site', $stored['link_mode']);
+            $storedButtons = $stored['preview']['channels']['telegram']['parts'][0]['buttons'] ?? [];
+            $this->assertCount(1, $storedButtons);
+            $this->assertStringContainsString('osh_product=' . $productId, (string) $storedButtons[0]['url']);
+            $oldGet = $_GET;
+            $_GET = ['page' => 'osh-announcements'];
+            try {
+                ob_start();
+                OSH_Campaign_Announcements::page();
+                $html = (string) ob_get_clean();
+            } finally {
+                $_GET = $oldGet;
+            }
+            $this->assertStringContainsString('پیش‌نمایش اعلان کمپین قبل از ارسال', $html);
+            $this->assertStringContainsString('تأیید و ارسال اعلان', $html);
+            $this->assertStringContainsString($this->expectedMoney(180000), $html);
+            $this->assertStringContainsString('osh_channel=telegram', $html);
+            $this->assertStringContainsString('مشاهده محصول', $html);
+            $this->assertStringNotContainsString('Fatal error', $html);
+
+            // A forged preview token is rejected and sends nothing.
+            $badPublish = $this->post([OSH_Campaign_Announcements::class, 'publishHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_announcement_publish'),
+                'preview_token' => 'forged-token',
+            ]);
+            $this->assertSame('error', $badPublish['type']);
+            $this->assertStringContainsString('پیش‌نمایش منقضی', $badPublish['notice']);
+            $this->assertSame($beforeCount, (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . OSH_Campaign_Announcements::table()));
+
+            // Confirming the real preview creates the announcement with the explicit link mode and buttons.
+            $goodPublish = $this->post([OSH_Campaign_Announcements::class, 'publishHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_announcement_publish'),
+                'preview_token' => (string) $stored['token'],
+            ]);
+            $this->assertSame('success', $goodPublish['type'], $goodPublish['notice']);
+            $latestId = (int) $wpdb->get_var('SELECT id FROM ' . OSH_Campaign_Announcements::table() . ' ORDER BY id DESC LIMIT 1');
+            $this->announcementIds[] = $latestId;
+            $this->assertGreaterThan(0, $latestId);
+            $latestAnnouncement = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Campaign_Announcements::table() . ' WHERE id = %d', $latestId));
+            $this->assertSame('site', (string) $latestAnnouncement->link_mode);
+            $createdPart = OSH_Campaign_Announcements::part($latestId, 'telegram', 1);
+            $this->assertCount(1, $this->partButtons($createdPart));
+            $this->assertStringContainsString('osh_channel=telegram', $this->partButtons($createdPart)[0]['url']);
+            $this->assertFalse(get_transient('osh_announcement_preview_' . get_current_user_id()));
+        } finally {
+            delete_transient('osh_announcement_preview_' . get_current_user_id());
             $this->restoreChannel('telegram', $snapshot);
         }
     }
@@ -926,6 +1066,9 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertCount(1, $editRequests);
             $this->assertSame('9001', (string) $editRequests[0]['body']['message_id']);
             $this->assertStringContainsString('پایان کمپین', (string) $editRequests[0]['body']['text']);
+            $editMarkup = json_decode((string) ($editRequests[0]['body']['reply_markup'] ?? ''), true);
+            $this->assertSame('https://t.me/osh_phpunit_channel/55', (string) ($editMarkup['inline_keyboard'][0][0]['url'] ?? ''));
+            $this->assertStringContainsString('مشاهده آگهی', (string) ($editMarkup['inline_keyboard'][0][0]['text'] ?? ''));
 
             // Repeating the end hook never edits or posts again.
             OSH_Campaign_Announcements::onCampaignEnd($campaignId);
