@@ -418,7 +418,14 @@ async function main() {
     const next = form.querySelector('[data-osh-wizard-next]');
     let moved = false;
     let back = false;
+    let step1InvalidBlocked = false;
     if (next) {
+      // Required fields of the current step must be valid before the wizard advances.
+      steps[0].querySelectorAll('[required]').forEach((field) => {
+        if (field.type === 'checkbox') field.checked = true;
+        else if (!field.value) field.value = field.type === 'number' ? '10' : 'کمپین تست مرورگر';
+      });
+      step1InvalidBlocked = (() => { const name = steps[0].querySelector('input[name="name"]'); if (!name) return false; const saved = name.value; name.value = ''; next.click(); const blocked = steps[0].classList.contains('is-active'); name.value = saved; return blocked; })();
       next.click();
       moved = steps[1] && steps[1].classList.contains('is-active') && indicators[1] && indicators[1].classList.contains('is-active');
       const prev = form.querySelector('[data-osh-wizard-back]');
@@ -426,9 +433,9 @@ async function main() {
     }
     const text = document.body.innerText;
     const formText = form.textContent || '';
-    return { found: true, dateFields: dateFields.length, multiCategories: !!categories && categories.multiple, multiProducts: !!products && products.multiple, help: formText.includes('تقویم شمسی'), moved, back, labels: ['زمان‌بندی‌شده', 'پایان‌یافته', 'لغوشده', 'فعال', 'ناموفق'].some((label) => text.includes(label)) };
+    return { found: true, dateFields: dateFields.length, multiCategories: !!categories && categories.multiple, multiProducts: !!products && products.multiple, help: formText.includes('تقویم شمسی'), moved, back, step1InvalidBlocked, labels: ['زمان‌بندی‌شده', 'پایان‌یافته', 'لغوشده', 'فعال', 'ناموفق'].some((label) => text.includes(label)) };
   })()`);
-  check('فرم کمپین ورودی‌های تاریخ شمسی، ساعت/دقیقه، دسته/محصول چندتایی و گام‌های جادوگر دارد', campaignUi.found && campaignUi.dateFields === 6 && campaignUi.multiCategories && campaignUi.multiProducts && campaignUi.help && campaignUi.moved && campaignUi.back, JSON.stringify(campaignUi));
+  check('فرم کمپین ورودی‌های تاریخ شمسی، ساعت/دقیقه، دسته/محصول چندتایی و گام‌های جادوگر دارد', campaignUi.found && campaignUi.dateFields === 6 && campaignUi.multiCategories && campaignUi.multiProducts && campaignUi.help && campaignUi.step1InvalidBlocked && campaignUi.moved && campaignUi.back, JSON.stringify(campaignUi));
   check('فهرست/تقویم کمپین برچسب وضعیت استاندارد را نشان می‌دهد', campaignUi.labels, JSON.stringify(campaignUi));
 
   // coordinated publishing pages and the shared Jalali calendar picker
