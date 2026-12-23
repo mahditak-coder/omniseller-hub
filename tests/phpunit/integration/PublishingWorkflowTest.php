@@ -1323,7 +1323,7 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $this->assertTrue(OSH_Upgrades::ensure(true), '1.14.0 must upgrade to 1.16.0');
             $this->assertSame($schema, get_option('osh_db_version'));
             $migratedTables = $prefixTables($testPrefix);
-            $diag = 'tables=' . implode(',', $migratedTables) . ' prefix=' . $wpdb->prefix . ' options=' . $wpdb->options . ' all_oshmig=' . implode(',', array_filter(array_map('strval', (array) $wpdb->get_col('SHOW TABLES')), static fn ($t) => str_contains($t, 'oshmig')));
+            $diag = 'tables=' . implode(',', $migratedTables) . ' prefix=' . $wpdb->prefix . ' options=' . $wpdb->options . ' all_oshmig=' . implode(',', array_filter(array_map('strval', (array) $wpdb->get_col('SHOW TABLES')), static fn ($t) => str_contains($t, 'oshmig'))) . ' debug=' . wp_json_encode($GLOBALS['osh_upgrade_debug'] ?? []);
             if (!$migratedTables) {
                 try {
                     $m = new \ReflectionMethod(OSH_Upgrades::class, 'campaignAnnouncements');
