@@ -31,7 +31,6 @@ final class OSH_Upgrades
         $previous = $wpdb->suppress_errors();
         try {
             $version = (string) $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'osh_db_version'");
-            $GLOBALS['osh_upgrade_debug'][] = ['db_version' => $version, 'prefix' => $wpdb->prefix, 'options' => $wpdb->options, 'force' => $force];
             if ($wpdb->last_error || version_compare($version, self::SCHEMA_VERSION, '>')) {
                 return false;
             }
