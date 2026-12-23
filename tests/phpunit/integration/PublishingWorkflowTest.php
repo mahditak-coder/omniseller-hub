@@ -1309,8 +1309,9 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
         $testPrefix = 'oshmig_';
         $prefixTables = static function (string $prefix): array {
             global $wpdb;
-            $like = $wpdb->esc_like($prefix . 'osh_') . '%';
-            return array_map('strval', $wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s', $like)));
+            $all = array_map('strval', (array) $wpdb->get_col('SHOW TABLES'));
+            $match = $prefix . 'osh_';
+            return array_values(array_filter($all, static fn (string $table): bool => str_starts_with($table, $match)));
         };
         try {
             foreach ($prefixTables($testPrefix) as $table) {
@@ -1318,10 +1319,24 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             }
             $wpdb->prefix = $testPrefix;
             update_option('osh_db_version', '1.14.0', false);
+            $this->assertSame('1.14.0', (string) $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'osh_db_version'"), 'db option after update_option');
             $this->assertTrue(OSH_Upgrades::ensure(true), '1.14.0 must upgrade to 1.16.0');
             $this->assertSame($schema, get_option('osh_db_version'));
-            $this->assertSame(OSH_Plugin::table('campaign_announcements'), $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table('campaign_announcements'))));
-            $this->assertSame(OSH_Plugin::table('campaign_announcement_parts'), $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table('campaign_announcement_parts'))));
+            $migratedTables = $prefixTables($testPrefix);
+            $diag = 'tables=' . implode(',', $migratedTables) . ' prefix=' . $wpdb->prefix . ' options=' . $wpdb->options . ' all_oshmig=' . implode(',', array_filter(array_map('strval', (array) $wpdb->get_col('SHOW TABLES')), static fn ($t) => str_contains($t, 'oshmig')));
+            if (!$migratedTables) {
+                try {
+                    $m = new \ReflectionMethod(OSH_Upgrades::class, 'campaignAnnouncements');
+                    $m->setAccessible(true);
+                    $m->invoke(null);
+                    $diag .= ' reflection=ok';
+                } catch (\Throwable $e) {
+                    $diag .= ' reflection_err=' . $e->getMessage();
+                }
+                $diag .= ' after_reflection=' . implode(',', $prefixTables($testPrefix));
+            }
+            $this->assertContains(OSH_Plugin::table('campaign_announcements'), $migratedTables, $diag);
+            $this->assertContains(OSH_Plugin::table('campaign_announcement_parts'), $migratedTables);
             $this->assertContains('link_mode', $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcements'), 0));
             $this->assertContains('buttons', $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcement_parts'), 0));
             $indexes = $wpdb->get_results('SHOW INDEX FROM ' . OSH_Plugin::table('campaign_announcement_parts')) ?: [];
@@ -1361,7 +1376,7 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             // Re-upgrade after rollback is repeatable.
             $this->assertTrue(OSH_Upgrades::ensure(true), 'the migration must be repeatable after rollback');
             $this->assertSame($schema, get_option('osh_db_version'));
-            $this->assertSame(OSH_Plugin::table('campaign_announcement_parts'), $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table('campaign_announcement_parts'))));
+            $this->assertContains(OSH_Plugin::table('campaign_announcement_parts'), $prefixTables($testPrefix));
         } finally {
             $wpdb->prefix = $oldPrefix;
             update_option('osh_db_version', $oldVersion, false);
