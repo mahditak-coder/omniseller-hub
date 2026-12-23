@@ -589,6 +589,18 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
                 'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($skippedId), 'telegram'),
             ]);
             $wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $campaignId, 'product_id' => $skippedId, 'variation_id' => 0]);
+
+            // Explicit channel price that this site-only campaign did not discount is not announced with site prices.
+            $explicit = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
+            $explicitId = $explicit->get_id();
+            $this->productIds[] = $explicitId;
+            $this->setChannelPrice($explicitId, 'telegram', 190000);
+            OSH_Channel_State::record($explicitId, 0, 'telegram', 'published', [
+                'remote_id' => '57',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($explicitId), 'telegram'),
+            ]);
+            $wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $campaignId, 'product_id' => $explicitId, 'variation_id' => 0]);
             OSH_Campaigns::flushTargetCache();
 
             $result = OSH_Campaign_Announcements::create($campaignId, 'before_after_percent', ['telegram']);
@@ -606,6 +618,8 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertStringNotContainsString((string) wc_get_product($skippedId)->get_name(), (string) $part->text);
             $this->assertStringNotContainsString($this->expectedMoney(50000), (string) $part->text);
             $this->assertStringNotContainsString($this->expectedMoney(45000), (string) $part->text);
+            $this->assertStringNotContainsString((string) wc_get_product($explicitId)->get_name(), (string) $part->text);
+            $this->assertStringNotContainsString($this->expectedMoney(190000), (string) $part->text);
 
             // Duplicate channel input is de-duplicated: one part, one job.
             $duplicate = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['telegram', 'telegram']);

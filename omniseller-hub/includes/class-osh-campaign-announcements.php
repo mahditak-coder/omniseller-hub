@@ -124,10 +124,13 @@ final class OSH_Campaign_Announcements
                     $base = (float) $channelHistory->old_price;
                     $new = (float) $channelHistory->new_price;
                 } else {
-                    // Site-price campaign: the messaging ad follows the WooCommerce
-                    // effective price, so its old/new price comes from the applied
-                    // woocommerce journal row and the product's regular reference.
-                    $siteHistory = $history[$productId . ':' . $variationId . ':woocommerce'] ?? null;
+                    // Site-price campaign: only an ad that follows the site price (no
+                    // explicit channel price row) reflects this campaign. A channel
+                    // override that the campaign did not touch is never announced
+                    // with site prices.
+                    $channelRow = OSH_Plugin::channelPriceRow($productId, $channel, $variationId);
+                    $explicitChannelPrice = $channelRow && (float) $channelRow->price > 0;
+                    $siteHistory = $explicitChannelPrice ? null : ($history[$productId . ':' . $variationId . ':woocommerce'] ?? null);
                     if ($siteHistory && (float) $siteHistory->new_price > 0) {
                         $new = (float) $siteHistory->new_price;
                         $base = (float) $siteHistory->old_price;

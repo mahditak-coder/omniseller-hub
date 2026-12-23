@@ -220,6 +220,7 @@ final class OSH_Plugin
 
     public static function activate(): void
     {
+        self::loadTranslations();
         if (!OSH_Upgrades::ensure(true)) {
             wp_die(esc_html(OSH_Upgrades::message()));
         }

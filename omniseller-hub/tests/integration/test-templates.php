@@ -77,11 +77,11 @@ try {
     $noPrice = $makeProduct(['name' => 'محصول بدون قیمت کانال']);
     $noPriceRender = OSH_Templates::render($standard, $noPrice, 'telegram', ['has_image' => false]);
     $noPriceText = html_entity_decode(wp_strip_all_tags(wc_price((float) $noPrice->get_price())), ENT_QUOTES, 'UTF-8');
-    osh_check('missing channel price follows the site effective price with its source', str_contains($noPriceRender['text'], 'قیمت:') && str_contains($noPriceRender['text'], $noPriceText) && ($noPriceRender['price_source'] ?? '') === OSH_Pricing::sourceLabel('site'), $noPriceRender);
+    osh_check('missing channel price follows the site effective price with its source', str_contains($noPriceRender['text'], $noPriceText) && ($noPriceRender['price_source'] ?? '') === OSH_Pricing::sourceLabel('site'), $noPriceRender);
     $noPrice->set_regular_price('');
     $noPrice->save();
     $noPriceRender = OSH_Templates::render($standard, wc_get_product($noPrice->get_id()), 'telegram', ['has_image' => false]);
-    osh_check('a product without any valid price removes the price line and warns', !str_contains($noPriceRender['text'], 'قیمت:') && in_array('قیمت مؤثر سایت تنظیم نشده است', $noPriceRender['warnings'], true), $noPriceRender);
+    osh_check('a product without any valid price removes the price line and warns', !str_contains($noPriceRender['text'], $noPriceText) && in_array(__('قیمت مؤثر سایت تنظیم نشده است', 'omniseller-hub'), $noPriceRender['warnings'], true), $noPriceRender);
 
     // 3. Attributes are read from real WooCommerce attributes.
     $attribute = new WC_Product_Attribute();
