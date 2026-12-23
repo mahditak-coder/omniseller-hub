@@ -60,7 +60,7 @@ try {
     osh_check('bale connector is registered', $connector !== null);
     osh_check('bale is labelled in Persian', $connector && $connector->label() === 'بله', $connector ? $connector->label() : null);
     osh_check('torob connector is removed from the registry', OSH_Connector_Registry::get('torob') === null);
-    osh_check('bale declares publish, sync, remove and test capabilities', $connector && $connector->capabilities() === ['push_product', 'sync_product', 'unpublish_product', 'test'], $connector ? $connector->capabilities() : null);
+    osh_check('bale declares publish, sync, remove, announcement, inline button and test capabilities', $connector && $connector->capabilities() === ['push_product', 'sync_product', 'unpublish_product', 'push_announcement', 'inline_link_button', 'test'], $connector ? $connector->capabilities() : null);
 
     // 2. Saving through the real admin-post handler encrypts the token.
     $save = osh_post([OSH_Plugin::class, 'saveBale'], [
@@ -110,14 +110,11 @@ try {
     $productIds[] = $pid;
     $wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'telegram', 'price' => 999000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     $telegramPriceText = html_entity_decode(wp_strip_all_tags(wc_price(999000)), ENT_QUOTES, 'UTF-8');
-    // Without a Bale price the readiness gate refuses to publish and invents nothing.
-    $blockedJob = OSH_Plugin::enqueue('bale', 'publish_product', ['product_id' => $pid], 'publish:bale:' . $pid);
-    $jobIds[] = $blockedJob;
-    OSH_Plugin::processJob($blockedJob);
-    $blockedState = OSH_Channel_State::get($pid, 0, 'bale');
-    $blockedError = (string) $wpdb->get_var($wpdb->prepare("SELECT error FROM {$J} WHERE id = %d", $blockedJob));
-    osh_check('Bale publish without a Bale price is refused', !$blockedState || $blockedState->state !== 'published', $blockedState);
-    osh_check('refusal explains the missing channel price', str_contains($blockedError, 'قیمت کانال'), $blockedError);
+    // Without a Bale price the default follows the site effective price, never Telegram's price.
+    $sitePriceText = html_entity_decode(wp_strip_all_tags(wc_price(200000)), ENT_QUOTES, 'UTF-8');
+    $siteInfo = OSH_Admin_Products::effectivePriceInfo($product, 'bale');
+    $siteRender = OSH_Templates::renderForProduct($product, 'bale');
+    osh_check('Bale publish without a Bale price follows the site effective price', !empty($siteInfo['ok']) && $siteInfo['source'] === 'site' && !empty($siteRender['ok']) && str_contains((string) $siteRender['text'], $sitePriceText) && !str_contains((string) $siteRender['text'], $telegramPriceText), [$siteInfo, $siteRender['text'] ?? null]);
     $wpdb->replace($CP, ['product_id' => $pid, 'variation_id' => 0, 'channel_key' => 'bale', 'price' => 123000, 'rule_id' => 0, 'owner_type' => 'manual', 'owner_id' => 0, 'updated_at' => current_time('mysql')]);
     $balePriceText = html_entity_decode(wp_strip_all_tags(wc_price(123000)), ENT_QUOTES, 'UTF-8');
     $captured = [];

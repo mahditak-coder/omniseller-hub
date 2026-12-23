@@ -55,6 +55,10 @@ final class PerformanceMetadataTest extends TestCase
         $this->assertStringContainsString('KEY campaign_lookup (rule_id, batch_id, status)', $main);
         $this->assertStringContainsString('KEY created_at (created_at)', $main);
         $this->assertStringContainsString("'1.14.0' => 'canonicalCampaignStatuses'", $upgrades);
-        $this->assertStringContainsString("public const VERSION = '1.14.0'", $upgrades);
+        $this->assertStringContainsString("'1.15.0' => 'campaignAnnouncements'", $upgrades);
+        $this->assertStringContainsString("'1.16.0' => 'announcementLinks'", $upgrades);
+        $this->assertStringContainsString("public const SCHEMA_VERSION = '1.16.0'", $upgrades);
+        $this->assertStringContainsString("public const VERSION = '1.16.0'", $upgrades);
+        $this->assertStringContainsString('function rollbackSchema', $upgrades);
     }
 }

@@ -315,4 +315,86 @@ final class AutomationNotificationsTest extends OshIntegrationTestCase
             $this->restoreChannel('telegram', $telegramSnapshot);
         }
     }
+
+    public function test_low_stock_notification_evaluates_variable_product_variation_stock(): void
+    {
+        global $wpdb;
+        $rules = OSH_Plugin::table('rules');
+        $prices = OSH_Plugin::table('channel_prices');
+        $history = OSH_Plugin::table('price_history');
+        $states = OSH_Plugin::table('channel_product_state');
+        $audit = OSH_Plugin::table('audit');
+        $maxAuditId = (int) $wpdb->get_var("SELECT COALESCE(MAX(id), 0) FROM {$audit}");
+        $telegramSnapshot = $this->channelSnapshot('telegram');
+        $pausedRules = [];
+        $ruleId = 0;
+        $termId = 0;
+        $productId = 0;
+        $suffix = wp_generate_password(6, false);
+        try {
+            $pausedRules = $wpdb->get_results("SELECT id, active FROM {$rules} WHERE active = 1");
+            $wpdb->query("UPDATE {$rules} SET active = 0 WHERE active = 1");
+            $this->configureChannel('telegram', '123456:PHPUNITTOKEN', '999', 'inactive');
+            $term = wp_insert_term('OSH PHPUnit Variable Cat ' . $suffix, 'product_cat');
+            $this->assertNotWPError($term);
+            $termId = (int) $term['term_id'];
+            $variable = $this->makeVariableProduct([2, 10]);
+            $productId = $variable->get_id();
+            wp_set_object_terms($productId, [$termId], 'product_cat');
+            $wpdb->insert($rules, [
+                'name' => 'OSH PHPUnit Variable Notify ' . $suffix,
+                'channel_key' => 'telegram',
+                'category_id' => $termId,
+                'operator' => 'lte',
+                'threshold' => 5,
+                'action' => 'notify',
+                'active' => 1,
+                'created_at' => current_time('mysql'),
+            ]);
+            $ruleId = (int) $wpdb->insert_id;
+            $attempts = 0;
+            add_filter('pre_wp_mail', static function ($pre, $atts) use (&$attempts) {
+                if ($pre !== null) {
+                    return $pre;
+                }
+                $attempts++;
+                return true;
+            }, 10, 2);
+            $run = OSH_Automation::run();
+            $this->assertSame(1, (int) ($run['notifications_accepted'] ?? -1));
+            $this->assertSame(1, $attempts);
+            $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('notifications') . ' WHERE rule_id = %d ORDER BY id DESC LIMIT 1', $ruleId));
+            $this->assertNotNull($row);
+            $this->assertSame($productId, (int) $row->product_id);
+            $this->assertSame('accepted', $row->status);
+        } finally {
+            remove_all_filters('pre_wp_mail');
+            remove_all_filters('osh_notification_cooldown');
+            remove_all_filters('osh_notification_backoff');
+            remove_all_filters('osh_notification_max_attempts');
+            foreach ($pausedRules as $pausedRule) {
+                $wpdb->update($rules, ['active' => (int) $pausedRule->active], ['id' => (int) $pausedRule->id]);
+            }
+            if ($ruleId > 0) {
+                $wpdb->delete(OSH_Plugin::table('notifications'), ['rule_id' => $ruleId]);
+                $wpdb->delete($rules, ['id' => $ruleId]);
+                $wpdb->query($wpdb->prepare(
+                    "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                    '_transient_osh_n_' . $ruleId . '_%',
+                    '_transient_timeout_osh_n_' . $ruleId . '_%'
+                ));
+            }
+            if ($productId > 0) {
+                $wpdb->delete($states, ['product_id' => $productId]);
+                $wpdb->delete($prices, ['product_id' => $productId]);
+                $wpdb->delete($history, ['product_id' => $productId]);
+                $this->deleteProduct($productId);
+            }
+            if ($termId > 0) {
+                wp_delete_term($termId, 'product_cat');
+            }
+            $wpdb->query($wpdb->prepare("DELETE FROM {$audit} WHERE id > %d", $maxAuditId));
+            $this->restoreChannel('telegram', $telegramSnapshot);
+        }
+    }
 }

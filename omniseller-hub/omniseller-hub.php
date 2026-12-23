@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و بله.
- * Version:     1.16.4
+ * Version:     1.17.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.16.4');
+define('OSH_VERSION', '1.17.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -36,6 +36,8 @@ require_once OSH_DIR . 'includes/class-osh-automation.php';
 require_once OSH_DIR . 'includes/class-osh-campaigns.php';
 require_once OSH_DIR . 'includes/class-osh-batches.php';
 require_once OSH_DIR . 'includes/class-osh-tasks.php';
+require_once OSH_DIR . 'includes/class-osh-publication.php';
+require_once OSH_DIR . 'includes/class-osh-campaign-announcements.php';
 require_once OSH_DIR . 'includes/class-osh-utils.php';
 require_once OSH_DIR . 'includes/class-osh-reports.php';
 require_once OSH_DIR . 'includes/class-osh-tracking.php';
@@ -59,6 +61,9 @@ final class OSH_Plugin
         if (!OSH_Upgrades::ensure()) {
             add_action('admin_notices', [OSH_Upgrades::class, 'notice']);
             return;
+        }
+        if (get_option('osh_legacy_secrets_cleaned') !== '1') {
+            self::scrubLegacyChannelSecrets();
         }
         add_action('admin_menu', [self::class, 'menu']);
         add_filter('parent_file', [self::class, 'menuParent']);
@@ -131,6 +136,16 @@ final class OSH_Plugin
         add_action('admin_post_osh_sync_repair', [self::class, 'syncRepairHandler']);
         add_action('admin_post_osh_sync_retry_jobs', [self::class, 'syncRetryJobsHandler']);
         add_action('admin_post_osh_sync_recover', [self::class, 'syncRecoverHandler']);
+        add_action('admin_post_osh_publication_preview', [OSH_Publication::class, 'previewHandler']);
+        add_action('admin_post_osh_publication_start', [OSH_Publication::class, 'startHandler']);
+        add_action('admin_post_osh_publication_auto', [OSH_Publication::class, 'autoHandler']);
+        add_action('admin_post_osh_publication_task', [OSH_Publication::class, 'taskHandler']);
+        add_action('admin_post_osh_announcement_preview', [OSH_Campaign_Announcements::class, 'previewHandler']);
+        add_action('admin_post_osh_announcement_publish', [OSH_Campaign_Announcements::class, 'publishHandler']);
+        add_action('admin_post_osh_announcement_retry', [OSH_Campaign_Announcements::class, 'retryHandler']);
+        add_action('admin_post_osh_announcement_policy', [OSH_Campaign_Announcements::class, 'policyHandler']);
+        add_action('transition_post_status', [OSH_Publication::class, 'transitionPostStatus'], 20, 3);
+        add_action('woocommerce_new_product', [OSH_Publication::class, 'autoPublishNewProductHook'], 30, 2);
         add_action('wp_ajax_osh_batch_status', [self::class, 'ajaxBatchStatus']);
         add_action('wp_ajax_osh_product_search', [self::class, 'ajaxProductSearch']);
         add_action('admin_post_osh_preview_bale', [self::class, 'previewBale']);
@@ -147,12 +162,21 @@ final class OSH_Plugin
         add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
         add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
         add_action('admin_init', static function (): void {
+            if (!current_user_can(self::CAP)) {
+                return;
+            }
             OSH_Batches::recover();
         });
         add_action('admin_init', static function (): void {
+            if (!current_user_can(self::CAP)) {
+                return;
+            }
             OSH_Tasks::recover();
         });
         add_action('admin_init', static function (): void {
+            if (!current_user_can(self::CAP)) {
+                return;
+            }
             self::recoverJobs();
         });
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
@@ -209,9 +233,13 @@ final class OSH_Plugin
 
     public static function activate(): void
     {
+        self::loadTranslations();
         if (!OSH_Upgrades::ensure(true)) {
             wp_die(esc_html(OSH_Upgrades::message()));
         }
+        self::scrubLegacyChannelSecrets();
+        OSH_Queue::reschedulePending();
+        OSH_Admin_Operations::scheduleAutomation();
     }
 
     /** Plugin Action Scheduler hooks registered by this plugin. @return string[] */
@@ -528,6 +556,38 @@ final class OSH_Plugin
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY (id), UNIQUE KEY slug_channel (slug, channel_key), KEY active (is_active)
+        ) $charset;
+        CREATE TABLE {$p}campaign_announcements (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            campaign_id bigint(20) unsigned NOT NULL,
+            template varchar(32) NOT NULL DEFAULT 'before_after',
+            channels varchar(190) NOT NULL DEFAULT '',
+            link_mode varchar(20) NOT NULL DEFAULT 'channel',
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            KEY campaign (campaign_id),
+            KEY status (status)
+        ) $charset;
+        CREATE TABLE {$p}campaign_announcement_parts (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            announcement_id bigint(20) unsigned NOT NULL,
+            channel_key varchar(64) NOT NULL,
+            part_no int(11) NOT NULL DEFAULT 1,
+            parts_total int(11) NOT NULL DEFAULT 1,
+            text longtext NULL,
+            buttons longtext NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            remote_id varchar(190) NOT NULL DEFAULT '',
+            job_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            error text NULL,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY announcement_part (announcement_id, channel_key, part_no),
+            KEY status (status)
         ) $charset;";
         // dbDelta parses exactly one index per line.
         OSH_Upgrades::applySchema(str_replace([', UNIQUE KEY ', ', KEY '], [",\n UNIQUE KEY ", ",\n KEY "], $schema));
@@ -813,10 +873,18 @@ final class OSH_Plugin
         if (str_starts_with($stored, 'plain:') || !str_starts_with($stored, 'enc:') || !function_exists('sodium_crypto_secretbox_open') || self::key() === '') {
             return ''; // legacy plaintext tokens are rejected and must be re-entered
         }
-        $raw = (string) base64_decode(substr($stored, 4));
+        $raw = base64_decode(substr($stored, 4), true);
+        $macBytes = defined('SODIUM_CRYPTO_SECRETBOX_MACBYTES') ? (int) SODIUM_CRYPTO_SECRETBOX_MACBYTES : 16;
+        if (!is_string($raw) || strlen($raw) < SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + $macBytes) {
+            return '';
+        }
         $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $box = substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $plain = sodium_crypto_secretbox_open($box, $nonce, self::key());
+        try {
+            $plain = sodium_crypto_secretbox_open($box, $nonce, self::key());
+        } catch (Throwable $error) {
+            return '';
+        }
         return $plain === false ? '' : $plain;
     }
 
@@ -830,6 +898,44 @@ final class OSH_Plugin
     public static function telegramToken(): string
     {
         return self::channelToken('telegram');
+    }
+
+    /**
+     * Removes legacy plaintext or undecryptable channel tokens and deactivates
+     * those channels. Runs once after upgrade/activation.
+     *
+     * @return string[] channel keys that were cleaned
+     */
+    public static function scrubLegacyChannelSecrets(): array
+    {
+        $changed = [];
+        foreach (['telegram', 'bale'] as $key) {
+            $channel = self::channel($key);
+            if (!$channel) {
+                continue;
+            }
+            $settings = json_decode((string) $channel->settings, true);
+            $settings = is_array($settings) ? $settings : [];
+            $token = (string) ($settings['token'] ?? '');
+            if ($token === '') {
+                continue;
+            }
+            $invalid = !str_starts_with($token, 'enc:');
+            if (!$invalid && function_exists('sodium_crypto_secretbox_open') && self::key() !== '') {
+                $invalid = self::decrypt($token) === '';
+            }
+            if ($invalid) {
+                unset($settings['token']);
+                self::updateChannel($key, $settings, 'inactive');
+                delete_option('osh_' . $key . '_verification');
+                $changed[] = $key;
+            }
+        }
+        update_option('osh_legacy_secrets_cleaned', '1', false);
+        if ($changed) {
+            self::audit('legacy_channel_secrets_removed', 'channel', 0, ['channels' => $changed]);
+        }
+        return $changed;
     }
 
     public static function channel(string $key): ?object
@@ -853,6 +959,14 @@ final class OSH_Plugin
     public static function wooActive(): bool
     {
         return class_exists('WooCommerce');
+    }
+
+    /** Outputs a nonce field with a unique DOM id so multiple forms on one page stay valid HTML. */
+    public static function nonceField(string $action, string $name = 'osh_nonce'): void
+    {
+        static $counter = 0;
+        $counter++;
+        echo '<input type="hidden" id="' . esc_attr($name . '_' . $counter) . '" name="' . esc_attr($name) . '" value="' . esc_attr(wp_create_nonce($action)) . '" />';
     }
 
     public static function guard(string $nonce, string $action): void
@@ -880,6 +994,30 @@ final class OSH_Plugin
 
 
     /** Persian label for a channel key shown anywhere in the admin UI. */
+    /** Persian label for a WooCommerce stock status. */
+    public static function stockStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'instock' => __('موجود', 'omniseller-hub'),
+            'outofstock' => __('ناموجود', 'omniseller-hub'),
+            'onbackorder' => __('پیش‌سفارش', 'omniseller-hub'),
+            default => $status,
+        };
+    }
+
+    /** Persian label for a WooCommerce product status. */
+    public static function productStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'publish' => __('منتشرشده', 'omniseller-hub'),
+            'draft' => __('پیش‌نویس', 'omniseller-hub'),
+            'pending' => __('در انتظار', 'omniseller-hub'),
+            'private' => __('خصوصی', 'omniseller-hub'),
+            'future' => __('زمان‌بندی‌شده', 'omniseller-hub'),
+            default => $status,
+        };
+    }
+
     public static function channelLabel(string $key): string
     {
         return [
@@ -964,9 +1102,19 @@ final class OSH_Plugin
             'allocation_set' => __('ثبت سهم کانال', 'omniseller-hub'),
             'automation_blocked' => __('مسدودسازی خودکار', 'omniseller-hub'),
             'automation_notify' => __('اعلان ایمیل خودکار', 'omniseller-hub'),
+            'automation_notify_recovered' => __('بازیابی اعلان ایمیل نیمه‌کاره', 'omniseller-hub'),
             'automation_run' => __('اجرای قواعد خودکار', 'omniseller-hub'),
             'automation_unblocked' => __('رفع مسدودی خودکار', 'omniseller-hub'),
             'campaign_applied' => __('اعمال کمپین', 'omniseller-hub'),
+            'campaign_announcement_created' => __('ایجاد اطلاعیه کمپین', 'omniseller-hub'),
+            'campaign_announcement_end_failed' => __('خطای پایان اطلاعیه کمپین', 'omniseller-hub'),
+            'campaign_announcement_end_policy' => __('اعمال سیاست پایان اطلاعیه', 'omniseller-hub'),
+            'campaign_announcement_policy' => __('ذخیره سیاست اطلاعیه کمپین', 'omniseller-hub'),
+            'campaign_announcement_retry' => __('تلاش مجدد اطلاعیه کمپین', 'omniseller-hub'),
+            'publication_auto_saved' => __('ذخیره انتشار خودکار محصول جدید', 'omniseller-hub'),
+            'publication_bulk_queued' => __('صف انتشار گروهی', 'omniseller-hub'),
+            'publication_task_action' => __('اقدام کار انتشار گروهی', 'omniseller-hub'),
+            'legacy_channel_secrets_removed' => __('حذف توکن‌های قدیمی ناامن کانال‌ها', 'omniseller-hub'),
             'campaign_ended' => __('پایان کمپین', 'omniseller-hub'),
             'stock_sync_failed' => __('خطای همگام‌سازی موجودی', 'omniseller-hub'),
         ];
@@ -1011,6 +1159,8 @@ final class OSH_Plugin
             'sync_stock' => __('ارسال موجودی', 'omniseller-hub'),
             'push_stock' => __('ارسال موجودی', 'omniseller-hub'),
             'sync_inventory' => __('همگام‌سازی موجودی', 'omniseller-hub'),
+            'announce_campaign' => __('انتشار اطلاعیه کمپین', 'omniseller-hub'),
+            'announce_campaign_edit' => __('ویرایش اطلاعیه کمپین', 'omniseller-hub'),
             'noop' => __('آزمایشی', 'omniseller-hub'),
         ][$action] ?? $action;
     }
@@ -1638,14 +1788,14 @@ final class OSH_Plugin
         OSH_Admin_Channels::publishMessagingChannel($key);
     }
 
-    public static function canPublish(int $productId, string $channel, bool $checkTemplate = true): array
+    public static function canPublish(int $productId, string $channel, bool $checkTemplate = true, int $templateId = 0): array
     {
-        return OSH_Admin_Channels::canPublish($productId, $channel, $checkTemplate);
+        return OSH_Admin_Channels::canPublish($productId, $channel, $checkTemplate, $templateId);
     }
 
-    public static function readiness(int $productId, string $channel): array
+    public static function readiness(int $productId, string $channel, int $templateId = 0): array
     {
-        return OSH_Admin_Channels::readiness($productId, $channel);
+        return OSH_Admin_Channels::readiness($productId, $channel, $templateId);
     }
 
     public static function pageSync(): void

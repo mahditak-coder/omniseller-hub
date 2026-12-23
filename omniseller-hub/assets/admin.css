@@ -250,13 +250,14 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
 .osh-wrap .osh-panel h4 { margin: var(--osh-space-2) 0; font-size: var(--osh-text-base); font-weight: var(--osh-weight-semibold); }
 .osh-wrap .osh-grid { display: grid; gap: var(--osh-space-4); }
 .osh-wrap .osh-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.osh-wrap .osh-panel.is-collapsible > h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; user-select: none; }
-.osh-wrap .osh-panel.is-collapsible > h2::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--osh-muted); border-bottom: 2px solid var(--osh-muted); transform: rotate(45deg); transition: transform var(--osh-transition); }
-.osh-wrap .osh-panel.is-collapsible.is-collapsed > h2::after { transform: rotate(135deg); }
+.osh-wrap .osh-panel.is-collapsible > h2 { margin: 0; }
+.osh-wrap .osh-panel.is-collapsible > h2 > .osh-collapse-toggle { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; cursor: pointer; font: inherit; color: inherit; user-select: none; }
+.osh-wrap .osh-panel.is-collapsible > h2 > .osh-collapse-toggle::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--osh-muted); border-bottom: 2px solid var(--osh-muted); transform: rotate(45deg); transition: transform var(--osh-transition); }
+.osh-wrap .osh-panel.is-collapsible.is-collapsed > h2 > .osh-collapse-toggle::after { transform: rotate(135deg); }
 .osh-wrap .osh-panel.is-collapsed { padding-block: 11px; }
 .osh-wrap .osh-panel.is-collapsed > h2 { margin-bottom: 0; }
 .osh-wrap .osh-panel.is-collapsed > *:not(h2) { display: none; }
-.osh-wrap .osh-panel.is-collapsible > h2:focus-visible { outline: var(--osh-focus-width) solid var(--osh-accent); outline-offset: 2px; }
+.osh-wrap .osh-panel.is-collapsible > h2 > .osh-collapse-toggle:focus-visible { outline: var(--osh-focus-width) solid var(--osh-accent); outline-offset: 2px; }
 
 /* ---------- stats and alerts ---------- */
 .osh-wrap .osh-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--osh-space-3); margin-bottom: var(--osh-space-4); }
@@ -448,6 +449,26 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
 .osh-wrap .osh-wizard.is-ready .osh-wizard-step.is-active { display: block; }
 .osh-wrap .button-small { min-height: 28px; padding: 0 9px; font-size: var(--osh-text-xs); }
 
+/* ---------- Jalali date picker ---------- */
+.osh-wrap .osh-jalali { position: relative; display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; width: 100%; }
+.osh-wrap .osh-jalali input { flex: 1 1 auto; min-width: 0; }
+.osh-wrap .osh-jalali-toggle { flex: none; width: 38px; padding: 0; }
+.osh-wrap .osh-jalali-toggle .dashicons { font-size: 18px; width: 18px; height: 18px; }
+.osh-wrap .osh-jalali input[aria-invalid="true"] { border-color: var(--osh-danger); }
+.osh-wrap .osh-jalali-error { flex-basis: 100%; color: var(--osh-danger); font-size: var(--osh-text-xs); font-weight: var(--osh-weight-semibold); }
+.osh-wrap .osh-jalali-pop { position: absolute; z-index: 1000; top: calc(100% + 4px); inset-inline-start: 0; width: 280px; max-width: min(92vw, 320px); padding: 10px; border: 1px solid var(--osh-line-strong); border-radius: var(--osh-radius); background: var(--osh-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .16); }
+.osh-wrap .osh-jalali-pop[hidden] { display: none; }
+.osh-wrap .osh-jalali-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 8px; }
+.osh-wrap .osh-jalali-title { flex: 1; text-align: center; font-size: var(--osh-text-sm); white-space: nowrap; }
+.osh-wrap .osh-jalali-nav { width: 30px; min-height: 30px; padding: 0; border: 1px solid var(--osh-line); border-radius: var(--osh-radius-sm); background: var(--osh-surface); color: var(--osh-ink); font-family: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.osh-wrap .osh-jalali-nav:hover, .osh-wrap .osh-jalali-nav:focus-visible { border-color: var(--osh-primary); color: var(--osh-primary); }
+.osh-wrap .osh-jalali-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.osh-wrap .osh-jalali-weekday { padding: 4px 0; color: var(--osh-muted); font-size: var(--osh-text-xs); text-align: center; }
+.osh-wrap .osh-jalali-day { min-height: 34px; padding: 0; border: 1px solid transparent; border-radius: var(--osh-radius-sm); background: transparent; color: var(--osh-ink); font-family: inherit; font-size: var(--osh-text-sm); cursor: pointer; }
+.osh-wrap .osh-jalali-day:hover { background: var(--osh-surface-alt); border-color: var(--osh-line); }
+.osh-wrap .osh-jalali-day.is-today { border-color: var(--osh-line-strong); }
+.osh-wrap .osh-jalali-day.is-selected { background: var(--osh-primary); border-color: var(--osh-primary); color: var(--osh-on-primary); font-weight: var(--osh-weight-bold); }
+
 /* ---------- operation center ---------- */
 .osh-wrap .osh-op-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
 .osh-wrap .osh-op-actions select, .osh-wrap .osh-op-actions input[type="text"] { min-height: var(--osh-control-sm); font-size: var(--osh-text-xs); }
@@ -515,3 +536,55 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
 .osh-wrap [data-osh-price-preview].is-stale [data-osh-price-apply] { opacity: 0.55; }
 .osh-wrap .osh-price-step { border: 0; margin: 0; padding: 0; }
 .osh-wrap .osh-price-step legend { font-weight: var(--osh-weight-bold); margin-bottom: 10px; }
+
+/* Campaign announcement preview (text and inline buttons before sending). */
+.osh-wrap .osh-preview-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 8px 0;
+    padding: 12px;
+    border: 1px solid var(--osh-line);
+    border-radius: 8px;
+    background: var(--osh-surface);
+    font-family: inherit;
+    line-height: 1.9;
+}
+.osh-wrap .osh-preview-buttons {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+}
+.osh-wrap .osh-preview-buttons li {
+    padding: 8px 10px;
+    border: 1px solid var(--osh-line);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 782px) {
+    .osh-wrap .osh-preview-text {
+        font-size: 13px;
+        padding: 10px;
+    }
+}
+
+/* Jalali picker close control and mobile discoverability */
+.osh-wrap .osh-jalali-close { width: 30px; min-height: 30px; padding: 0; border: 1px solid var(--osh-line); border-radius: var(--osh-radius-sm); background: var(--osh-surface); color: var(--osh-ink); font-family: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.osh-wrap .osh-jalali-close:hover, .osh-wrap .osh-jalali-close:focus-visible { border-color: var(--osh-primary); color: var(--osh-primary); }
+@media (max-width: 700px) {
+    .osh-wrap .osh-subtabs { flex-wrap: wrap; overflow-x: visible; white-space: normal; }
+    .osh-wrap .osh-jalali-nav, .osh-wrap .osh-jalali-close { width: 36px; min-height: 36px; }
+    .osh-wrap .osh-jalali-day { min-height: 40px; }
+    .osh-wrap .button-small { min-height: 36px; }
+}
+
+/* Higher-contrast link hover in dark mode */
+:root[data-osh-theme="dark"] .osh-wrap a:hover,
+:root[data-osh-theme="dark"] .osh-wrap .osh-quick-item:hover,
+:root[data-osh-theme="dark"] .osh-wrap .osh-subtab:hover { color: var(--osh-accent); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-osh-theme="light"]) .osh-wrap a:hover,
+    :root:not([data-osh-theme="light"]) .osh-wrap .osh-quick-item:hover,
+    :root:not([data-osh-theme="light"]) .osh-wrap .osh-subtab:hover { color: var(--osh-accent); }
+}

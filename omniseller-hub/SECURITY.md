@@ -1,6 +1,6 @@
 # OmniSeller Hub — چک‌لیست امنیتی
 
-- **نسخه افزونه:** `1.16.4` (اسکیمای دیتابیس `1.14.0`؛ بازنشستگی چند انبار و تخصیص سهم کانال)
+- **نسخه افزونه:** `1.17.0` (اسکیمای دیتابیس `1.16.0`؛ مدیریت هماهنگ انتشار و اطلاعیهٔ کمپین)
 - **تاریخ بازبینی:** 2026-12-20
 - **دامنه:** کد Runtime افزونه (`omniseller-hub.php`، `uninstall.php`، `includes/`، `assets/`) و تست‌های این مخزن.
 - **ماهیت بازبینی:** خودارزیابی کد و آزمون‌های خودکار محلی؛ **جای تست نفوذ مستقل را نمی‌گیرد.**
@@ -13,7 +13,7 @@
 |---|---|---|---|
 | 1 | اعتبارسنجی/پاک‌سازی همه ورودی‌ها | PASS | لایه مشترک `scalarInput`/`getInput`/`postInput`/`postText`/`postKey`/`getInt`/`postInt`/`postAbsint`/`postFiniteNumber`/`postArray`/`postIdList`/`postKeyList` در `omniseller-hub.php`. ورودی آرایه‌ای به‌جای تبدیل به رشته/عدد، رد یا خالی می‌شود. `reportFilters()` و `OSH_Orders::createManual()` نیز ورودی غیراسکالر را رد می‌کنند. اعداد با `parseFiniteNumber()` فقط متناهی پذیرفته می‌شوند. |
 | 2 | Escape همه خروجی‌ها | PASS | خروجی‌های HTML با `esc_html`، `esc_attr`، `esc_url`، `esc_textarea` و `wp_kses_post` تولید می‌شوند. `notice()` فقط نوع `success`/`error` را می‌پذیرد، `rawurldecode` را با `sanitize_text_field` پاک و با `esc_html` چاپ می‌کند. PHPCS sniff `WordPress.Security.EscapeOutput` روی کد Runtime خطا ندارد. |
-| 3 | Nonce + Capability روی همه Actionها | PASS | `guard()` ابتدا `current_user_can(self::CAP)` (`manage_woocommerce`) و سپس `check_admin_referer()` را اجرا می‌کند. هر ۴۷ هوک `admin_post_osh_*` مستقیم یا از طریق متد واسط به `guard()` می‌رسند (آزمون static در PHPUnit و مجموعه legacy). |
+| 3 | Nonce + Capability روی همه Actionها | PASS | `guard()` ابتدا `current_user_can(self::CAP)` (`manage_woocommerce`) و سپس `check_admin_referer()` را اجرا می‌کند. هر ۵۵ هوک `admin_post_osh_*` مستقیم یا از طریق متد واسط به `guard()` می‌رسند (آزمون static در PHPUnit و مجموعه legacy). |
 | 4 | AJAX فقط برای مدیر و با Nonce | PASS | فقط دو اکشن `wp_ajax_osh_batch_status` و `wp_ajax_osh_product_search` وجود دارد؛ هر دو `check_ajax_referer` + `current_user_can(self::CAP)` دارند. هیچ `wp_ajax_nopriv_*` ثبت نشده است. |
 | 5 | REST / Webhook / Authentication سفارشی | PASS (سطح کد) | هیچ `register_rest_route`، `rest_api_init`، Webhook عمومی یا endpoint ورود/احراز هویت سفارشی در کد افزونه وجود ندارد. مسیرهای عمومی فقط خواندن نشانگر first-party در `OSH_Tracking::capture()` است. |
 | 6 | SQL پارامتری / Prepared Statements | PASS | کوئری‌های وابسته به ورودی با `$wpdb->prepare()` یا `insert`/`update`/`delete` با format معتبر اجرا می‌شوند. درج مستقیم متغیر در SQL فقط برای نام جدول‌های داخلی، قطعات ثابت وضعیت، نام lock/savepoint داخلی یا لیست شناسه‌های cast‌شده به `int` است. `uninstall.php` با `WP_UNINSTALL_PLUGIN` و گزینه صریح محافظت می‌شود. |

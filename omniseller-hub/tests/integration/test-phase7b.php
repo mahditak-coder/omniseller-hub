@@ -320,9 +320,10 @@ try {
     osh_check('wp_mail false is stored as failed with sanitized error', ($failedDetails['status'] ?? '') === 'failed' && ($failedDetails['transport_accepted'] ?? true) === false && str_contains((string) ($failedDetails['error'] ?? ''), 'wp_mail') && (int) ($runFailed['notifications_failed'] ?? -1) === 1, [$runFailed, $failedDetails]);
     remove_filter('pre_wp_mail', $reject, 10);
 
+    $wpdb->query($wpdb->prepare('UPDATE ' . OSH_Plugin::table('notifications') . " SET next_attempt_at = %s WHERE rule_id = %d AND product_id = %d AND status = 'pending'", wp_date('Y-m-d H:i:s', time() - 5), $notifyRule, $notifyProductId));
     $dirtyError = static fn ($pre, $atts) => $pre !== null ? $pre : new WP_Error('mail_failed', '<b>SMTP</b> refused <script>alert(1)</script>');
     add_filter('pre_wp_mail', $dirtyError, 10, 2);
-    OSH_Automation::run();
+    OSH_Automation::drainNotificationQueue(20, 15);
     remove_filter('pre_wp_mail', $dirtyError, 10);
     $sanitizedAudit = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$A} WHERE action = 'automation_notify' AND object_id = %d AND id > %d ORDER BY id DESC LIMIT 1", $notifyProductId, $maxAuditId));
     $sanitizedDetails = $sanitizedAudit ? (json_decode((string) $sanitizedAudit->details, true) ?: []) : [];

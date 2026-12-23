@@ -88,6 +88,24 @@ final class OSH_Admin_Operations
             </section>
 
             <section class="osh-panel">
+                <h2><?php echo esc_html__('هماهنگی آگهی‌ها در کانال‌ها', 'omniseller-hub'); ?></h2>
+                <table class="osh-table"><thead><tr><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت هماهنگی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت‌ها', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تغییر سایت بدون به‌روزرسانی آگهی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('دلیل خطا', 'omniseller-hub'); ?></th><th><?php echo esc_html__('آخرین موفقیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('اقدام مجاز بعدی', 'omniseller-hub'); ?></th></tr></thead><tbody>
+                <?php foreach (OSH_Plugin::messagingChannelKeys() as $coordChannel) : $coord = OSH_Channel_State::coordination($coordChannel); $coordPill = $coord['status'] === 'coordinated' ? 'ok' : ($coord['status'] === 'pending' ? 'muted' : 'danger'); ?>
+                    <tr>
+                        <td><strong><?php echo esc_html(OSH_Plugin::channelLabel($coordChannel)); ?></strong></td>
+                        <td><span class="osh-pill <?php echo esc_attr($coordPill); ?>"><?php echo esc_html($coord['label']); ?></span></td>
+                        <td><?php echo esc_html(sprintf(__('هماهنگ %1$d · در انتظار %2$d · ناموفق %3$d · نیازمند بررسی %4$d', 'omniseller-hub'), (int) $coord['counts']['published'], (int) $coord['counts']['pending'], (int) $coord['counts']['failed'], (int) $coord['counts']['needs_review'])); ?></td>
+                        <td><?php echo esc_html(number_format_i18n((int) $coord['drift'])); ?></td>
+                        <td><?php echo esc_html($coord['reason'] !== '' ? $coord['reason'] : '—'); ?></td>
+                        <td><?php echo esc_html($coord['last_success'] !== '' ? OSH_Utils::jdate($coord['last_success']) : '—'); ?></td>
+                        <td><?php echo esc_html((string) $coord['next_action']['label']); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody></table>
+                <p class="osh-help"><?php echo esc_html__('این وضعیت از حالت ذخیره‌شده هر محصول/کانال و صف موجود محاسبه می‌شود؛ تغییر سایت بدون همگام‌سازی آگهی به‌صورت «نیازمند بررسی» و با شمارنده تغییر سایت نمایش داده می‌شود.', 'omniseller-hub'); ?></p>
+            </section>
+
+            <section class="osh-panel">
                 <h2><?php echo esc_html__('مغایرت‌های داده', 'omniseller-hub'); ?></h2>
                 <table class="osh-table"><thead><tr><th><?php echo esc_html__('بررسی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تعداد', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('توضیح', 'omniseller-hub'); ?></th></tr></thead><tbody>
                     <tr><td><?php echo esc_html__('موجودی مرکزی با ووکامرس', 'omniseller-hub'); ?></td><td><?php echo esc_html($invMismatchCount); ?></td><td><span class="osh-pill <?php echo $invMismatchCount ? 'muted' : 'ok'; ?>"><?php echo $invMismatchCount ? esc_html__('نیازمند اصلاح', 'omniseller-hub') : esc_html__('هم‌تراز', 'omniseller-hub'); ?></span></td><td><?php echo esc_html__('جدول موجودی باید آینه', 'omniseller-hub'); ?> <code>_stock</code> <?php echo esc_html__('ووکامرس باشد.', 'omniseller-hub'); ?></td></tr>
@@ -121,9 +139,9 @@ final class OSH_Admin_Operations
             <section class="osh-panel">
                 <h2><?php echo esc_html__('اقدامات امن', 'omniseller-hub'); ?></h2>
                 <div class="osh-inline">
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_sync_repair', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_sync_repair"><button class="button button-primary"><?php echo esc_html__('اصلاح مغایرت موجودی و رزرو', 'omniseller-hub'); ?></button></form>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_sync_retry_jobs', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_sync_retry_jobs"><button class="button"><?php echo esc_html__('تلاش مجدد تا ۲۰ ارسال ناموفق', 'omniseller-hub'); ?></button></form>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_sync_recover', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_sync_recover"><button class="button"><?php echo esc_html__('بازیابی کارگرهای متوقف', 'omniseller-hub'); ?></button></form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('مغایرت‌های موجودی و رزرو اصلاح شوند؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_sync_repair'); ?><input type="hidden" name="action" value="osh_sync_repair"><button class="button button-primary"><?php echo esc_html__('اصلاح مغایرت موجودی و رزرو', 'omniseller-hub'); ?></button></form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('تلاش مجدد تا ۲۰ ارسال ناموفق در صف قرار بگیرد؟ ممکن است پیام تکراری در کانال ایجاد شود؛ پیش از تأیید وضعیت کانال را بررسی کنید.', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_sync_retry_jobs'); ?><input type="hidden" name="action" value="osh_sync_retry_jobs"><button class="button"><?php echo esc_html__('تلاش مجدد تا ۲۰ ارسال ناموفق', 'omniseller-hub'); ?></button></form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('کارگرهای متوقف بازیابی شوند؟ ارسال‌های نامشخص دوباره ارسال نمی‌شوند.', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_sync_recover'); ?><input type="hidden" name="action" value="osh_sync_recover"><button class="button"><?php echo esc_html__('بازیابی کارگرهای متوقف', 'omniseller-hub'); ?></button></form>
                 </div>
                 <p class="osh-help"><?php echo esc_html__('اصلاح مغایرت فقط ردیف‌های متفاوت را تغییر می‌دهد و هر تغییر در دفتر گردش ثبت می‌شود. تلاش مجدد ارسال، پیش از بررسی کانال می‌تواند پیام تکراری بسازد.', 'omniseller-hub'); ?></p>
             </section>
@@ -156,9 +174,9 @@ final class OSH_Admin_Operations
                         <?php if ($op->kind === 'batch') : ?>
                             <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-pricing', 'batch_id' => $op->ref], admin_url('admin.php'))); ?>"><?php echo esc_html__('جزئیات', 'omniseller-hub'); ?></a>
                         <?php elseif ($op->raw_status === 'failed') : ?>
-                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_retry_job', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_retry_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($op->ref); ?>"><button class="button"><?php echo esc_html__('تلاش مجدد', 'omniseller-hub'); ?></button></form>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این ارسال ناموفق دوباره در صف قرار بگیرد؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_retry_job'); ?><input type="hidden" name="action" value="osh_retry_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($op->ref); ?>"><input type="hidden" name="return_to" value="osh-sync"><button class="button"><?php echo esc_html__('تلاش مجدد', 'omniseller-hub'); ?></button></form>
                         <?php elseif ($op->raw_status === 'unknown') : ?>
-                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-reconcile"><?php wp_nonce_field('osh_reconcile_job', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_reconcile_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($op->ref); ?>"><select name="outcome" aria-label="<?php echo esc_attr__('نتیجه ارسال', 'omniseller-hub'); ?>"><option value="sent"><?php echo esc_html__('ارسال شده', 'omniseller-hub'); ?></option><option value="not_sent"><?php echo esc_html__('ارسال نشده', 'omniseller-hub'); ?></option></select><input type="text" name="remote_id" placeholder="<?php echo esc_attr__('شناسه پیام', 'omniseller-hub'); ?>" dir="ltr" class="osh-input-compact" aria-label="<?php echo esc_attr__('شناسه پیام', 'omniseller-hub'); ?>"><button class="button"><?php echo esc_html__('تطبیق', 'omniseller-hub'); ?></button></form>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-reconcile"><?php OSH_Plugin::nonceField('osh_reconcile_job'); ?><input type="hidden" name="action" value="osh_reconcile_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($op->ref); ?>"><select name="outcome" required aria-label="<?php echo esc_attr__('نتیجه ارسال', 'omniseller-hub'); ?>"><option value=""><?php echo esc_html__('انتخاب نتیجه', 'omniseller-hub'); ?></option><option value="sent"><?php echo esc_html__('ارسال شده', 'omniseller-hub'); ?></option><option value="not_sent"><?php echo esc_html__('ارسال نشده', 'omniseller-hub'); ?></option></select><input type="text" name="remote_id" placeholder="<?php echo esc_attr__('شناسه پیام', 'omniseller-hub'); ?>" dir="ltr" class="osh-input-compact" aria-label="<?php echo esc_attr__('شناسه پیام', 'omniseller-hub'); ?>"><button class="button"><?php echo esc_html__('تطبیق', 'omniseller-hub'); ?></button></form>
                         <?php else : ?>—<?php endif; ?>
                         </td>
                     </tr>
@@ -238,7 +256,10 @@ final class OSH_Admin_Operations
             }
             $status = OSH_Plugin::getKey('status');
             $source = OSH_Plugin::getKey('source');
-            $args = ['limit' => 30, 'orderby' => 'date', 'order' => 'DESC', 'paginate' => true];
+            $orderPage = max(1, OSH_Plugin::getInt('order_page', 1));
+            $perPage = 30;
+            $scanTruncated = false;
+            $args = ['limit' => $perPage, 'page' => $orderPage, 'orderby' => 'date', 'order' => 'DESC', 'paginate' => true];
             if ($status !== '') {
                 $args['status'] = $status;
             }
@@ -248,30 +269,37 @@ final class OSH_Admin_Operations
                 // bounded set of canonical orders instead so HPOS and legacy
                 // both filter by the stored order source through CRUD meta.
                 $matches = [];
-                $pageSize = 100;
+                $scanPageSize = 100;
                 $maxScanPages = 10;
-                for ($page = 1; $page <= $maxScanPages && count($matches) < 30; $page++) {
+                for ($scanPage = 1; $scanPage <= $maxScanPages; $scanPage++) {
                     $scanArgs = $args;
-                    $scanArgs['limit'] = $pageSize;
-                    $scanArgs['page'] = $page;
+                    $scanArgs['limit'] = $scanPageSize;
+                    $scanArgs['page'] = $scanPage;
                     $scan = wc_get_orders($scanArgs);
                     $scanOrders = is_object($scan) && isset($scan->orders) && is_array($scan->orders) ? $scan->orders : [];
                     foreach ($scanOrders as $scanOrder) {
                         if ($scanOrder instanceof WC_Order && OSH_Orders::source($scanOrder) === $source) {
                             $matches[] = $scanOrder;
-                            if (count($matches) >= 30) {
-                                break;
-                            }
                         }
                     }
-                    if (count($scanOrders) < $pageSize) {
+                    if (count($scanOrders) < $scanPageSize) {
+                        $scanTruncated = false;
                         break;
                     }
-                    if (isset($scan->max_num_pages) && $page >= (int) $scan->max_num_pages) {
+                    if (isset($scan->max_num_pages) && $scanPage >= (int) $scan->max_num_pages) {
+                        $scanTruncated = false;
                         break;
+                    }
+                    if ($scanPage === $maxScanPages) {
+                        $scanTruncated = true;
                     }
                 }
-                $result = (object) ['orders' => $matches, 'max_num_pages' => 1, 'total' => count($matches)];
+                $totalMatches = count($matches);
+                $result = (object) [
+                    'orders' => array_slice($matches, ($orderPage - 1) * $perPage, $perPage),
+                    'max_num_pages' => max(1, (int) ceil($totalMatches / $perPage)),
+                    'total' => $totalMatches,
+                ];
             } else {
                 $result = wc_get_orders($args);
             }
@@ -285,12 +313,15 @@ final class OSH_Admin_Operations
             }
             $all = wc_get_order_statuses();
             echo '<div class="osh-inline">';
-            echo '<a class="button' . ($status === '' ? ' button-primary' : '') . '" href="' . esc_url(admin_url('admin.php?page=osh-orders')) . esc_html__('">همه</a>', 'omniseller-hub');
+            echo '<a class="button' . ($status === '' ? ' button-primary' : '') . '" href="' . esc_url(admin_url('admin.php?page=osh-orders')) . '">' . esc_html__('همه', 'omniseller-hub') . '</a>';
             foreach ($all as $key => $label) {
                 $slug = str_replace('wc-', '', $key);
                 echo '<a class="button' . ($status === $slug ? ' button-primary' : '') . '" href="' . esc_url(add_query_arg(['page' => 'osh-orders', 'status' => $slug], admin_url('admin.php'))) . '">' . esc_html($label) . '</a>';
             }
             echo '</div>';
+            if ($scanTruncated) {
+                echo '<div class="osh-state is-warning"><strong>' . esc_html__('فقط ۱۰۰۰ سفارش اخیر اسکن شد؛ ممکن است سفارش‌های قدیمی‌تر منطبق در این فهرست نباشند. برای گزارش کامل به صفحه گزارش‌ها مراجعه کنید.', 'omniseller-hub') . '</strong></div>';
+            }
             ?>
             <form method="get" class="osh-filters">
                 <input type="hidden" name="page" value="osh-orders">
@@ -305,7 +336,7 @@ final class OSH_Admin_Operations
                 <h2><?php echo esc_html__('ثبت سفارش دستی (تلفنی/حضوری)', 'omniseller-hub'); ?></h2>
                 <p class="osh-help"><?php echo esc_html__('این فرم یک سفارش واقعی ووکامرس می‌سازد. با وضعیت «در حال انجام» موجودی دقیقاً از چرخه خود ووکامرس کم می‌شود، نه به‌صورت موازی.', 'omniseller-hub'); ?></p>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_create_manual_order', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_create_manual_order'); ?>
                     <input type="hidden" name="action" value="osh_create_manual_order">
                     <input type="search" class="osh-search" placeholder="<?php echo esc_attr__('جست‌وجوی محصول…', 'omniseller-hub'); ?>" aria-label="<?php echo esc_attr__('جست‌وجوی محصول', 'omniseller-hub'); ?>" data-osh-filter-select="osh-manual-product">
                     <div class="osh-fields">
@@ -340,14 +371,14 @@ final class OSH_Admin_Operations
                             <td><span class="osh-pill <?php echo $stockReduced ? 'ok' : 'muted'; ?>"><?php echo $stockReduced ? esc_html__('کاهش‌یافته', 'omniseller-hub') : esc_html__('کاهش‌نیافته', 'omniseller-hub'); ?></span><?php if ($held) : ?> <span class="osh-pill muted"><?php echo esc_html__('رزرو', 'omniseller-hub'); ?> <?php echo esc_html($held); ?></span><?php endif; ?></td>
                             <td>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-order-form">
-                                    <?php wp_nonce_field('osh_update_order', 'osh_nonce'); ?>
+                                    <?php OSH_Plugin::nonceField('osh_update_order'); ?>
                                     <input type="hidden" name="action" value="osh_update_order">
                                     <input type="hidden" name="order_id" value="<?php echo esc_attr($order->get_id()); ?>">
                                     <select name="status" aria-label="<?php echo esc_attr__('وضعیت سفارش', 'omniseller-hub'); ?>"><?php foreach ($all as $key => $label) : ?><option value="<?php echo esc_attr(str_replace('wc-', '', $key)); ?>" <?php selected($order->get_status(), str_replace('wc-', '', $key)); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select>
                                     <button class="button"><?php echo esc_html__('تغییر', 'omniseller-hub'); ?></button>
                                 </form>
                                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-order-form">
-                                    <?php wp_nonce_field('osh_reconcile_order', 'osh_nonce'); ?>
+                                    <?php OSH_Plugin::nonceField('osh_reconcile_order'); ?>
                                     <input type="hidden" name="action" value="osh_reconcile_order">
                                     <input type="hidden" name="order_id" value="<?php echo esc_attr($order->get_id()); ?>">
                                     <button class="button"><?php echo esc_html__('هم‌ترازی موجودی', 'omniseller-hub'); ?></button>
@@ -358,6 +389,13 @@ final class OSH_Admin_Operations
                     </tbody>
                 </table>
                 <p class="osh-help"><?php echo esc_html__('هم‌ترازی، موجودی هر قلم را از ووکامرس می‌خواند و رزروهای مصرف‌شده همان سفارش را آزاد می‌کند؛ قیمت‌ها را تغییر نمی‌دهد. بازپرداخت‌ها از پنل ووکامرس انجام می‌شود و در تاریخچه عملیات ثبت می‌شوند.', 'omniseller-hub'); ?></p>
+                <?php $maxOrderPages = max(1, (int) ($result->max_num_pages ?? 1)); if ($maxOrderPages > 1) : ?>
+                    <div class="osh-inline">
+                        <?php if ($orderPage > 1) : ?><a class="button" href="<?php echo esc_url(add_query_arg(array_filter(['page' => 'osh-orders', 'status' => $status, 'source' => $source, 'order_page' => $orderPage - 1]), admin_url('admin.php'))); ?>"><?php echo esc_html__('صفحه قبل', 'omniseller-hub'); ?></a><?php endif; ?>
+                        <span class="osh-help"><?php echo esc_html(sprintf(__('صفحه %1$d از %2$d', 'omniseller-hub'), $orderPage, $maxOrderPages)); ?></span>
+                        <?php if ($orderPage < $maxOrderPages) : ?><a class="button" href="<?php echo esc_url(add_query_arg(array_filter(['page' => 'osh-orders', 'status' => $status, 'source' => $source, 'order_page' => $orderPage + 1]), admin_url('admin.php'))); ?>"><?php echo esc_html__('صفحه بعد', 'omniseller-hub'); ?></a><?php endif; ?>
+                    </div>
+                <?php endif; ?>
             </section>
             <?php
         });
@@ -378,9 +416,9 @@ final class OSH_Admin_Operations
             <?php $interval = get_option('osh_automation_interval', 'off'); $nextRun = function_exists('as_next_scheduled_action') ? as_next_scheduled_action('osh_run_automation', [], 'omniseller-hub') : false; ?>
             <section class="osh-panel">
                 <h2><?php echo esc_html__('زمان‌بندی اجرای خودکار', 'omniseller-hub'); ?></h2>
-                <p class="osh-help"><?php echo esc_html__('اجرای بعدی:', 'omniseller-hub'); ?> <strong><?php echo esc_html($nextRun ? wp_date('Y-m-d H:i', (int) $nextRun) : esc_html__('زمان‌بندی نشده', 'omniseller-hub')); ?></strong></p>
+                <p class="osh-help"><?php echo esc_html__('اجرای بعدی:', 'omniseller-hub'); ?> <strong><?php echo esc_html($nextRun ? OSH_Utils::jdate(wp_date('Y-m-d H:i:s', (int) $nextRun)) : esc_html__('زمان‌بندی نشده', 'omniseller-hub')); ?></strong></p>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_save_automation_schedule', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_save_automation_schedule'); ?>
                     <input type="hidden" name="action" value="osh_save_automation_schedule">
                     <div class="osh-fields">
                         <label><?php echo esc_html__('فاصله اجرا', 'omniseller-hub'); ?><select name="interval">
@@ -397,7 +435,7 @@ final class OSH_Admin_Operations
             <section class="osh-panel">
                 <h2><?php echo esc_html__('قاعده جدید', 'omniseller-hub'); ?></h2>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_save_rule', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_save_rule'); ?>
                     <input type="hidden" name="action" value="osh_save_rule">
                     <div class="osh-fields">
                         <label><?php echo esc_html__('نام قاعده', 'omniseller-hub'); ?><input type="text" name="name" required placeholder="<?php echo esc_attr__('مثلاً توقف تلگرام برای کالای کم‌موجود', 'omniseller-hub'); ?>"></label>
@@ -421,17 +459,17 @@ final class OSH_Admin_Operations
                         <td><?php echo esc_html(OSH_Plugin::channelLabel((string) $rule->channel_key)); ?></td>
                         <td><?php echo esc_html__('موجودی', 'omniseller-hub'); ?> <?php echo esc_html($rule->operator === 'eq' ? '=' : '≤'); ?> <?php echo esc_html($rule->threshold); ?></td>
                         <td><?php echo esc_html($rule->action === 'block_channel' ? esc_html__('توقف انتشار', 'omniseller-hub') : esc_html__('ایمیل هشدار', 'omniseller-hub')); ?></td>
-                        <td><?php echo esc_html($rule->last_run ?: '—'); ?></td>
+                        <td><?php echo esc_html($rule->last_run ? OSH_Utils::jdate((string) $rule->last_run) : '—'); ?></td>
                         <td><?php echo esc_html($rule->last_actions); ?></td>
                         <td class="osh-row-actions">
-                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_toggle_rule', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_toggle_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button"><?php echo $rule->active ? esc_html__('غیرفعال', 'omniseller-hub') : esc_html__('فعال', 'omniseller-hub'); ?></button></form>
-                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_rule', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button"><?php echo esc_html__('حذف', 'omniseller-hub'); ?></button></form>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php OSH_Plugin::nonceField('osh_toggle_rule'); ?><input type="hidden" name="action" value="osh_toggle_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button"><?php echo $rule->active ? esc_html__('غیرفعال', 'omniseller-hub') : esc_html__('فعال', 'omniseller-hub'); ?></button></form>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این قاعدهٔ اتوماسیون حذف شود؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_delete_rule'); ?><input type="hidden" name="action" value="osh_delete_rule"><input type="hidden" name="rule_id" value="<?php echo esc_attr($rule->id); ?>"><button class="button"><?php echo esc_html__('حذف', 'omniseller-hub'); ?></button></form>
                         </td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody></table>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
-                    <?php wp_nonce_field('osh_run_rules', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_run_rules'); ?>
                     <input type="hidden" name="action" value="osh_run_rules">
                     <button class="button button-primary"><?php echo esc_html__('اجرای همه قواعد', 'omniseller-hub'); ?></button>
                 </form>

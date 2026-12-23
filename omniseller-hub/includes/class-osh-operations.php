@@ -150,7 +150,7 @@ final class OSH_Operations
                 : self::normalizeBatch((object) ['status' => $row->raw_status, 'success' => $row->success, 'failed' => $row->failed]);
             $row->progress = $row->kind === 'batch'
                 ? ((int) $row->total > 0 ? (int) round((($row->success + $row->failed) / $row->total) * 100) : 0)
-                : (in_array($row->raw_status, ['pending', 'running'], true) ? 0 : 100);
+                : ($row->raw_status === 'done' ? 100 : 0);
             $user = (int) $row->actor_id ? get_userdata((int) $row->actor_id) : null;
             $row->actor = $user ? $user->display_name : '—';
         }

@@ -4,6 +4,32 @@
 
 تاریخچه کامل نسخه‌های قدیمی‌تر (از `1.0.0` تا `1.11.1`) در [`omniseller-hub/readme.txt`](omniseller-hub/readme.txt) آمده است.
 
+## [1.17.0] — 2026-12-23
+
+### Added
+
+- مدیریت هماهنگ انتشار محصولات در کانال‌های ووکامرس، تلگرام و بله: صفحهٔ «وضعیت انتشار»، فیلتر کانال/دسته/وضعیت، پیش‌نمایش سمت سرور، تأیید مدیر، انتشار گروهی بر پایهٔ `OSH_Tasks`/`OSH_Queue` و همان `publishGate` انتشار تکی، توقف/ادامه/لغو/تلاش مجدد و انتشار خودکار محصول جدید per-channel با پیش‌فرض خاموش.
+- اطلاعیه کمپین مستقل از آگهی محصول (`OSH_Campaign_Announcements`) با جدول‌های `campaign_announcements` و `campaign_announcement_parts`، سه قالب، پیش‌نمایش متن و دکمه‌ها، انتخاب صریح لینک پیام کانال یا لینک عمومی سایت، تقسیم شماره‌دار پیام طولانی، وضعیت مستقل هر بخش، dedupe، مدیریت `unknown` و سیاست پایان `keep`/`notice`.
+- پنل هماهنگی کانال‌ها در Operation Center و `OSH_Channel_State::coordination()`.
+- تقویم شمسی مشترک موبایل/دسکتاپ در `OSH_Utils::jalaliField()` و `assets/admin.js`.
+- `OSH_Tracking::publicLink()` / `isPublicUrl()` / `allowPrivateLinks()` برای گیت نشانی عمومی معتبر.
+
+### Changed
+
+- قیمت پیش‌فرض انتشار از قیمت مؤثر WooCommerce (شامل حراج) پیروی می‌کند؛ قیمت اختصاصی کانال فقط با ردیف مثبت صریح اعمال می‌شود. منبع قیمت با `{price_source}` و در UI نمایش داده می‌شود.
+- محصولات متغیر: بازه قیمت در `{price}`، تخفیف فقط در حالت یکنواخت، رد مجموعه ناقص قیمت تنوع‌ها، نادیده‌گرفتن ردیف صفر/منفی و variationهای حذف‌شده.
+- لینک محصول در پیام‌ها فقط تک‌کانال و از شناسه/لینک همان کانال؛ در نبود لینک عمومی معتبر انتشار متوقف می‌شود مگر گزینه صریح QA روشن باشد.
+- اسکیمای `1.16.0` با گام‌های migration `1.15.0` (`campaignAnnouncements`) و `1.16.0` (`announcementLinks`) و متد `OSH_Upgrades::rollbackSchema()` با تأیید صریح.
+- نسخهٔ افزونه به `1.17.0` ارتقا یافت؛ Tag/Release نسخهٔ پایدار `v1.16.4` دست‌نخورده است.
+
+### Fixed
+
+- جلوگیری از ارسال تکراری هنگام تلاش مجدد Job قدیمی و superseded (اطلاعیه و انتشار)، اعتبارسنجی دقیق پیش‌نمایش تأییدشده، پشتیبانی از رد دکمه در HTTP 200 با `ok:false`، محاسبه اتمیک وضعیت سرِ اطلاعیه و حفظ control status تسک‌ها در حین اجرای chunk.
+
+### Tests
+
+- PHPUnit unit **56/29,170 assertion**، integration **78/1,389 assertion**، legacy unit **95 بررسی**، WP-CLI integration **31 مجموعه/634 بررسی** (شامل queue-concurrency 19/19 و automation-concurrency 4/4)، Browser CDP **76/76 روی Jungle QA**، Jungle functional با HTTP mock **27/27**، lint/PHPCS، PHPStan ۰ خطا، POT ۱۴۴۰ رشته.
+
 ## [1.16.4] — 2026-12-22 (release candidate; verification pending)
 
 ### Fixed

@@ -47,7 +47,10 @@ final class OSH_Admin_Campaigns
             $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
             if (is_array($preview) && isset($preview['campaign']) && (int) ($preview['campaign']->id ?? 0) > 0) {
                 $previewId = (int) $preview['campaign']->id;
-                if (!hash_equals(self::previewFingerprint($previewId), (string) ($preview['token'] ?? ''))) {
+                $previewStillValid = !empty($preview['in_memory'])
+                    ? (isset($preview['base_fingerprint']) && hash_equals(self::previewFingerprint($previewId), (string) $preview['base_fingerprint']))
+                    : hash_equals(self::previewFingerprint($previewId), (string) ($preview['token'] ?? ''));
+                if (!$previewStillValid) {
                     delete_transient('osh_campaign_preview_' . get_current_user_id());
                     $preview = false;
                 }
@@ -83,7 +86,11 @@ final class OSH_Admin_Campaigns
                 'CANCELLED' => __('لغوشده', 'omniseller-hub'),
                 'FAILED' => __('ناموفق (قابل تلاش مجدد)', 'omniseller-hub'),
             ];
-            $conflictMap = OSH_Campaigns::conflictMap(array_merge($campaigns, $activeCampaigns));
+            $conflictSource = [];
+            foreach (array_merge($campaigns, $activeCampaigns) as $conflictCampaign) {
+                $conflictSource[(int) $conflictCampaign->id] = $conflictCampaign;
+            }
+            $conflictMap = OSH_Campaigns::conflictMap(array_values($conflictSource));
             $calendarDays = [];
             for ($dayOffset = 0; $dayOffset < 30; $dayOffset++) {
                 $day = wp_date('Y-m-d', strtotime("+{$dayOffset} days"));
@@ -104,7 +111,7 @@ final class OSH_Admin_Campaigns
             <section class="osh-panel">
                 <h2><?php echo $editing ? esc_html__('ویرایش کمپین', 'omniseller-hub') : esc_html__('کمپین جدید', 'omniseller-hub'); ?></h2>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form osh-wizard">
-                    <?php wp_nonce_field('osh_save_campaign', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_save_campaign'); ?>
                     <input type="hidden" name="action" value="osh_save_campaign">
                     <input type="hidden" name="campaign_id" value="<?php echo esc_attr($editing->id ?? 0); ?>">
                     <div class="osh-wizard-steps">
@@ -134,19 +141,19 @@ final class OSH_Admin_Campaigns
                         <input type="search" class="osh-search" placeholder="<?php echo esc_attr__('جست‌وجوی محصول…', 'omniseller-hub'); ?>" aria-label="<?php echo esc_attr__('جست‌وجوی محصول', 'omniseller-hub'); ?>" data-osh-filter-select="osh-campaign-products">
                         <div class="osh-fields">
                             <label class="osh-wide"><?php echo esc_html__('محصولات (چندتایی)', 'omniseller-hub'); ?><select id="osh-campaign-products" name="products[]" multiple size="8" data-osh-ajax-search="1" data-osh-ajax-status="publish"><?php foreach ($products as $campaignProduct) : ?><option value="<?php echo esc_attr($campaignProduct->get_id()); ?>" <?php selected(in_array($campaignProduct->get_id(), $editingProducts, true)); ?>><?php echo esc_html($campaignProduct->get_name()); ?></option><?php endforeach; ?></select></label>
-                            <label class="osh-wide"><?php echo esc_html__('تنوع‌های خاص (اختیاری؛ اگر انتخاب شوند فقط همان‌ها مشمول‌اند)', 'omniseller-hub'); ?><select name="variations[]" multiple size="5"><?php foreach ($availableVariations as $availableVariation) : ?><option value="<?php echo esc_attr($availableVariation['pair']); ?>" <?php selected(in_array((int) explode(':', $availableVariation['pair'])[1], $editingVariations, true)); ?>><?php echo esc_html($availableVariation['label']); ?></option><?php endforeach; ?></select></label>
+                            <label class="osh-wide"><?php echo esc_html__('تنوع‌های خاص (اختیاری؛ اگر انتخاب شوند فقط همان‌ها مشمول‌اند)', 'omniseller-hub'); ?><select name="variations[]" multiple size="5" data-osh-variations-for="osh-campaign-products"><?php foreach ($availableVariations as $availableVariation) : ?><option value="<?php echo esc_attr($availableVariation['pair']); ?>" <?php selected(in_array((int) explode(':', $availableVariation['pair'])[1], $editingVariations, true)); ?>><?php echo esc_html($availableVariation['label']); ?></option><?php endforeach; ?></select></label>
                             <label><?php echo esc_html__('کانال‌ها', 'omniseller-hub'); ?><select name="channels[]" multiple size="3"><?php foreach ($channels as $channel) : ?><option value="<?php echo esc_attr($channel->channel_key); ?>" <?php selected(in_array($channel->channel_key, $editingChannels, true)); ?>><?php echo esc_html($channel->label); ?></option><?php endforeach; ?></select></label>
                         </div>
                         <div class="osh-inline"><button type="button" class="button" data-osh-wizard-back><?php echo esc_html__('مرحله قبل', 'omniseller-hub'); ?></button><button type="button" class="button button-primary" data-osh-wizard-next><?php echo esc_html__('مرحله بعد', 'omniseller-hub'); ?></button></div>
                     </fieldset>
                     <fieldset class="osh-wizard-step" data-step="3">
                         <legend><?php echo esc_html__('زمان و گزینه‌های نمایش', 'omniseller-hub'); ?></legend>
-                        <p class="osh-help"><?php echo esc_html__('تاریخ‌ها بر پایه تقویم شمسی و منطقه زمانی سایت ثبت و نمایش داده می‌شوند (ارقام فارسی هم پذیرفته می‌شود).', 'omniseller-hub'); ?></p>
+                        <p class="osh-help"><?php echo esc_html__('تاریخ‌ها بر پایه تقویم شمسی و منطقه زمانی سایت ثبت و نمایش داده می‌شوند؛ ورود دستی (مثل ۱۴۰۵/۱۰/۰۵) یا انتخاب از تقویم هر دو پشتیبانی می‌شود.', 'omniseller-hub'); ?></p>
                         <div class="osh-fields">
-                            <label><?php echo esc_html__('تاریخ شروع (شمسی)', 'omniseller-hub'); ?><input type="text" name="start_jdate" inputmode="numeric" required data-osh-req="1" placeholder="1405/01/01" value="<?php echo esc_attr(OSH_Utils::mysqlToJalaliDate((string) ($editing->start_at ?? ''))); ?>"></label>
+                            <label><?php echo esc_html__('تاریخ شروع (شمسی)', 'omniseller-hub'); ?><?php echo OSH_Utils::jalaliField(['name' => 'start_jdate', 'id' => 'start_jdate', 'value' => OSH_Utils::mysqlToJalaliDate((string) ($editing->start_at ?? '')), 'required' => true]); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Helper escapes every attribute and text. ?></label>
                             <label><?php echo esc_html__('ساعت شروع', 'omniseller-hub'); ?><input type="number" name="start_hour" min="0" max="23" required data-osh-req="1" value="<?php echo esc_attr((string) ($startParts['hour'] ?? 0)); ?>"></label>
                             <label><?php echo esc_html__('دقیقه شروع', 'omniseller-hub'); ?><input type="number" name="start_minute" min="0" max="59" required data-osh-req="1" value="<?php echo esc_attr((string) ($startParts['minute'] ?? 0)); ?>"></label>
-                            <label><?php echo esc_html__('تاریخ پایان (شمسی)', 'omniseller-hub'); ?><input type="text" name="end_jdate" inputmode="numeric" required data-osh-req="1" placeholder="1405/01/01" value="<?php echo esc_attr(OSH_Utils::mysqlToJalaliDate((string) ($editing->end_at ?? ''))); ?>"></label>
+                            <label><?php echo esc_html__('تاریخ پایان (شمسی)', 'omniseller-hub'); ?><?php echo OSH_Utils::jalaliField(['name' => 'end_jdate', 'id' => 'end_jdate', 'value' => OSH_Utils::mysqlToJalaliDate((string) ($editing->end_at ?? '')), 'required' => true]); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Helper escapes every attribute and text. ?></label>
                             <label><?php echo esc_html__('ساعت پایان', 'omniseller-hub'); ?><input type="number" name="end_hour" min="0" max="23" required data-osh-req="1" value="<?php echo esc_attr((string) ($endParts['hour'] ?? 0)); ?>"></label>
                             <label><?php echo esc_html__('دقیقه پایان', 'omniseller-hub'); ?><input type="number" name="end_minute" min="0" max="59" required data-osh-req="1" value="<?php echo esc_attr((string) ($endParts['minute'] ?? 0)); ?>"></label>
                         </div>
@@ -170,7 +177,7 @@ final class OSH_Admin_Campaigns
                     <p class="osh-help"><?php echo esc_html__('فقط نمایش است؛ هیچ قیمتی تغییر نکرده. برای اعمال، دکمه «اعمال همین کمپین» را بزن.', 'omniseller-hub'); ?></p>
                     <div class="osh-inline">
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                            <?php wp_nonce_field('osh_apply_campaign', 'osh_nonce'); ?>
+                            <?php OSH_Plugin::nonceField('osh_apply_campaign'); ?>
                             <input type="hidden" name="action" value="osh_apply_campaign">
                             <input type="hidden" name="campaign_id" value="<?php echo esc_attr((int) $preview['campaign']->id); ?>">
                             <input type="hidden" name="from_preview" value="1">
@@ -205,7 +212,7 @@ final class OSH_Admin_Campaigns
                             <td><?php echo esc_html(OSH_Utils::jdate($historyRow->created_at)); ?></td>
                             <td><?php echo esc_html($historyProduct ? $historyProduct->get_name() : '#' . $historyRow->product_id); ?></td>
                             <td><?php echo esc_html($historyRow->variation_id ?: '—'); ?></td>
-                            <td><?php echo esc_html($historyRow->channel_key); ?></td>
+                            <td><?php echo esc_html(OSH_Plugin::channelLabel((string) $historyRow->channel_key)); ?></td>
                             <td><?php echo wp_kses_post(wc_price((float) $historyRow->old_price)); ?></td>
                             <td><?php echo wp_kses_post(wc_price((float) $historyRow->new_price)); ?></td>
                             <td><span class="osh-pill <?php echo $historyRow->status === 'applied' ? 'ok' : ($historyRow->status === 'failed' ? 'danger' : ($historyRow->status === 'skipped' ? 'warn' : ($historyRow->status === 'undone' ? 'ok' : 'muted'))); ?>"><?php echo esc_html(OSH_Reports::historyStatusLabel((string) $historyRow->status)); ?></span></td>
@@ -218,32 +225,32 @@ final class OSH_Admin_Campaigns
             <section class="osh-panel">
                 <h2><?php echo esc_html__('کمپین‌ها', 'omniseller-hub'); ?></h2>
                 <p class="osh-help"><?php echo esc_html__('سیاست عدم انباشت: دو کمپین که هم‌زمان روی یک محصول/تنوع و کانال مشترک اثر بگذارند اعمال نمی‌شوند. کمپین دسته‌محور هم در این بررسی شمرده می‌شود. پیش‌فرض مالکیت: قیمت‌های کانال متعلق به قاعده یا تنظیم دستی حفظ و در پیش‌نمایش/اجرا «ردشده» گزارش می‌شوند؛ بازنویسی فقط با تیک صریح همین کمپین انجام می‌شود.', 'omniseller-hub'); ?></p>
-                <table class="osh-table"><thead><tr><th><?php echo esc_html__('نام', 'omniseller-hub'); ?></th><th><?php echo esc_html__('بازه', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تخفیف', 'omniseller-hub'); ?></th><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('محصولات', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تداخل', 'omniseller-hub'); ?></th><th><?php echo esc_html__('اقدامات', 'omniseller-hub'); ?></th></tr></thead><tbody>
+                <table class="osh-table"><thead><tr><th><?php echo esc_html__('نام', 'omniseller-hub'); ?></th><th><?php echo esc_html__('بازه', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تخفیف', 'omniseller-hub'); ?></th><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('انتخاب‌های صریح', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تداخل', 'omniseller-hub'); ?></th><th><?php echo esc_html__('اقدامات', 'omniseller-hub'); ?></th></tr></thead><tbody>
                 <?php if (!$campaigns) : ?><tr class="osh-empty-row"><td colspan="8"><div class="osh-empty is-compact"><?php echo esc_html__('کمپینی ساخته نشده است.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
                 <?php foreach ($campaigns as $campaign) : $campaignStatus = OSH_Campaigns::normalizeStatus($campaign->status); ?>
                     <tr>
                         <td><?php echo esc_html($campaign->name); ?></td>
                         <td><?php echo esc_html(OSH_Utils::jdate($campaign->start_at)); ?> <?php echo esc_html__('تا', 'omniseller-hub'); ?> <?php echo esc_html(OSH_Utils::jdate($campaign->end_at)); ?></td>
-                        <td><?php echo esc_html($campaign->type === 'percent' ? $campaign->amount . esc_html__('٪', 'omniseller-hub') : ($campaign->type === 'fixed' ? number_format_i18n($campaign->amount) . esc_html__(' تومان', 'omniseller-hub') : esc_html__('قیمت ', 'omniseller-hub') . number_format_i18n($campaign->amount))); ?></td>
+                        <td><?php if ($campaign->type === 'percent') : ?><?php echo esc_html($campaign->amount); ?><?php echo esc_html__('٪', 'omniseller-hub'); ?><?php elseif ($campaign->type === 'fixed') : ?><?php echo wp_kses_post(wc_price((float) $campaign->amount)); ?><?php else : ?><?php echo esc_html__('قیمت فروش: ', 'omniseller-hub'); ?><?php echo wp_kses_post(wc_price((float) $campaign->amount)); ?><?php endif; ?></td>
                         <td><?php echo esc_html(implode(esc_html__('، ', 'omniseller-hub'), array_map([OSH_Plugin::class, 'channelLabel'], array_filter(array_map('trim', explode(',', (string) $campaign->channels)))))); ?><br><small class="muted"><?php echo esc_html__('مالکیت غیرکمپینی:', 'omniseller-hub'); ?> <?php echo esc_html(OSH_Campaigns::ownershipPolicy((int) $campaign->id) === 'overwrite' ? esc_html__('بازنویسی صریح', 'omniseller-hub') : esc_html__('حفظ', 'omniseller-hub')); ?></small></td>
                         <td><?php echo esc_html($counts[(int) $campaign->id] ?? 0); ?></td>
                         <td><span class="osh-pill <?php echo $campaignStatus === 'ACTIVE' ? 'ok' : ($campaignStatus === 'FAILED' ? 'danger' : ($campaignStatus === 'SCHEDULED' ? 'warn' : 'muted')); ?>"><?php echo esc_html($statusLabels[$campaignStatus] ?? $campaignStatus); ?></span></td>
                         <td><?php $rowConflicts = $conflictMap[(int) $campaign->id] ?? []; ?><?php if ($rowConflicts) : ?><span class="osh-pill muted" title="<?php echo esc_attr(implode(esc_html__('، ', 'omniseller-hub'), array_map(static fn ($conflictRow) => $conflictRow['name'] . ' (' . $conflictRow['items'] . ')', $rowConflicts))); ?>">⚠️ <?php echo esc_html(count($rowConflicts)); ?> <?php echo esc_html__('تداخل', 'omniseller-hub'); ?></span><?php else : ?>—<?php endif; ?></td>
                         <td class="osh-row-actions">
                             <?php if (in_array($campaignStatus, ['DRAFT', 'SCHEDULED', 'FAILED'], true)) : ?>
-                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_apply_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_apply_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button"><?php echo esc_html__('اعمال', 'omniseller-hub'); ?></button></form>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این کمپین اعمال شود؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_apply_campaign'); ?><input type="hidden" name="action" value="osh_apply_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button"><?php echo esc_html__('اعمال', 'omniseller-hub'); ?></button></form>
                             <?php endif; ?>
                             <?php if (in_array($campaignStatus, ['ACTIVE', 'FAILED', 'SCHEDULED'], true)) : ?>
-                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_end_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="COMPLETED"><button class="button"><?php echo esc_html__('پایان و بازگردانی', 'omniseller-hub'); ?></button></form>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('کمپین پایان یابد و قیمت‌های اعمال‌شده بازگردانی شوند؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_end_campaign'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="COMPLETED"><button class="button"><?php echo esc_html__('پایان و بازگردانی', 'omniseller-hub'); ?></button></form>
                             <?php endif; ?>
                             <?php if (in_array($campaignStatus, ['DRAFT', 'SCHEDULED', 'ACTIVE', 'FAILED'], true)) : ?>
-                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_end_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="CANCELLED"><button class="button"><?php echo esc_html__('لغو', 'omniseller-hub'); ?></button></form>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این کمپین لغو و قیمت‌های اعمال‌شده بازگردانی شوند؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_end_campaign'); ?><input type="hidden" name="action" value="osh_end_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><input type="hidden" name="mode" value="CANCELLED"><button class="button"><?php echo esc_html__('لغو', 'omniseller-hub'); ?></button></form>
                             <?php endif; ?>
                             <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'campaign_id' => (int) $campaign->id], admin_url('admin.php'))); ?>"><?php echo esc_html__('ویرایش', 'omniseller-hub'); ?></a>
                             <a class="button" href="<?php echo esc_url(add_query_arg(['page' => 'osh-campaigns', 'history_id' => (int) $campaign->id], admin_url('admin.php'))); ?>"><?php echo esc_html__('تاریخچه', 'omniseller-hub'); ?></a>
                             <?php $deleteCheck = OSH_Campaigns::canDelete((int) $campaign->id); ?>
                             <?php if ($deleteCheck['ok']) : ?>
-                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_delete_campaign', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_delete_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button"><?php echo esc_html__('حذف', 'omniseller-hub'); ?></button></form>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این کمپین حذف شود؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_delete_campaign'); ?><input type="hidden" name="action" value="osh_delete_campaign"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign->id); ?>"><button class="button"><?php echo esc_html__('حذف', 'omniseller-hub'); ?></button></form>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -404,7 +411,8 @@ final class OSH_Admin_Campaigns
         if (!$productIds && !$categoryIds) {
             OSH_Plugin::redirect('osh-campaigns', __('حداقل یک محصول یا یک دسته‌بندی انتخاب کن.', 'omniseller-hub'), 'error');
         }
-        $data['updated_at'] = current_time('mysql');
+        $phase = OSH_Plugin::postInput('phase', 'save');
+        $overwrite = OSH_Plugin::postHas('overwrite_owned');
         if ($id) {
             $existing = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $id));
             if (!$existing) {
@@ -414,53 +422,112 @@ final class OSH_Admin_Campaigns
             if ($existingStatus === 'ACTIVE') {
                 OSH_Plugin::redirect('osh-campaigns', __('کمپین در حال اجراست؛ اول آن را پایان بده.', 'omniseller-hub'), 'error');
             }
+            if (OSH_Campaigns::hasAppliedState($id)) {
+                OSH_Plugin::redirect('osh-campaigns', __('این کمپین قیمت اعمال‌شده دارد؛ ابتدا آن را پایان و بازگردانی کنید و سپس ویرایش کنید.', 'omniseller-hub'), 'error');
+            }
             if (!OSH_Campaigns::canTransition($existing->status, 'SCHEDULED')) {
                 OSH_Plugin::redirect('osh-campaigns', __('وضعیت فعلی کمپین اجازه ذخیره دوباره را نمی‌دهد.', 'omniseller-hub'), 'error');
             }
-            $data['status'] = 'SCHEDULED';
+        }
+        if ($phase === 'preview') {
+            // Preview is strictly read-only: no campaign row, no selection rows,
+            // no schedule and no price change until the manager confirms.
+            $previewData = $data;
+            $previewData['updated_at'] = current_time('mysql');
+            $previewCampaign = (object) array_merge($previewData, [
+                'id' => $id,
+                'status' => $id ? (string) ($existing->status ?? 'SCHEDULED') : 'DRAFT',
+            ]);
+            $rows = OSH_Campaigns::previewSelection(
+                $previewCampaign,
+                $productIds,
+                $variationPairs,
+                40,
+                $overwrite ? 'overwrite' : 'skip'
+            );
+            set_transient('osh_campaign_preview_' . get_current_user_id(), [
+                'campaign' => $previewCampaign,
+                'rows' => $rows,
+                'token' => wp_generate_password(20, false),
+                'fingerprint' => md5((string) wp_json_encode([$previewData, $productIds, $variationPairs, $overwrite])),
+                'base_fingerprint' => $id > 0 ? self::previewFingerprint($id) : '',
+                'in_memory' => true,
+                'editing_id' => $id,
+                'data' => $previewData,
+                'product_ids' => $productIds,
+                'variation_pairs' => $variationPairs,
+                'overwrite_owned' => $overwrite,
+            ], 10 * MINUTE_IN_SECONDS);
+            OSH_Plugin::redirect('osh-campaigns', __('پیش‌نمایش آماده است؛ هنوز هیچ قیمتی تغییر نکرده و کمپین ذخیره یا زمان‌بندی نشده است.', 'omniseller-hub'));
+        }
+        $engineLock = OSH_Campaigns::acquireEngineLock();
+        if ($engineLock === '') {
+            OSH_Plugin::redirect('osh-campaigns', __('عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub'), 'error');
+        }
+        $saved = self::persistCampaign($data, $productIds, $variationPairs, $overwrite, $id);
+        OSH_Campaigns::releaseEngineLock($engineLock);
+        if (empty($saved['ok'])) {
+            OSH_Plugin::redirect('osh-campaigns', (string) ($saved['error'] ?? __('ذخیره کمپین ناموفق بود.', 'omniseller-hub')), 'error');
+        }
+        delete_transient('osh_campaign_preview_' . get_current_user_id());
+        OSH_Plugin::redirect('osh-campaigns', __('کمپین ذخیره شد.', 'omniseller-hub'));
+    }
+
+    /**
+     * Persists a campaign and its explicit selection (used by save and by
+     * confirmed preview/apply).
+     *
+     * @param int[] $productIds
+     * @param array<int, array{0:int,1:int}> $variationPairs
+     * @return array{ok:bool,id?:int,error?:string}
+     */
+    private static function persistCampaign(array $data, array $productIds, array $variationPairs, bool $overwrite, int $id = 0): array
+    {
+        global $wpdb;
+        $data['updated_at'] = current_time('mysql');
+        $data['status'] = 'SCHEDULED';
+        if ($id > 0) {
+            $existing = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $id));
+            if (!$existing) {
+                return ['ok' => false, 'error' => __('کمپین برای ویرایش پیدا نشد.', 'omniseller-hub')];
+            }
+            if (OSH_Campaigns::hasAppliedState($id)) {
+                return ['ok' => false, 'error' => __('این کمپین قیمت اعمال‌شده دارد؛ ابتدا آن را پایان و بازگردانی کنید و سپس ویرایش کنید.', 'omniseller-hub')];
+            }
             if ($wpdb->update(OSH_Plugin::table('campaigns'), $data, ['id' => $id]) === false) {
-                OSH_Plugin::redirect('osh-campaigns', __('ذخیره کمپین ناموفق بود.', 'omniseller-hub'), 'error');
+                return ['ok' => false, 'error' => __('ذخیره کمپین ناموفق بود.', 'omniseller-hub')];
             }
         } else {
             $data['created_at'] = current_time('mysql');
-            // Saving a valid campaign always enters the scheduling lifecycle; it is
-            // never falsely marked COMPLETED before its window is reached or applied.
-            $data['status'] = 'SCHEDULED';
             if (!$wpdb->insert(OSH_Plugin::table('campaigns'), $data) || (int) $wpdb->insert_id <= 0) {
-                OSH_Plugin::redirect('osh-campaigns', __('ثبت کمپین ناموفق بود.', 'omniseller-hub'), 'error');
+                return ['ok' => false, 'error' => __('ثبت کمپین ناموفق بود.', 'omniseller-hub')];
             }
             $id = (int) $wpdb->insert_id;
         }
-        OSH_Campaigns::setOwnershipPolicy($id, OSH_Plugin::postHas('overwrite_owned') ? 'overwrite' : 'skip');
+        OSH_Campaigns::setOwnershipPolicy($id, $overwrite ? 'overwrite' : 'skip');
         if ($wpdb->delete(OSH_Plugin::table('campaign_products'), ['campaign_id' => $id], ['%d']) === false) {
-            OSH_Plugin::redirect('osh-campaigns', __('به‌روزرسانی محصولات کمپین ناموفق بود.', 'omniseller-hub'), 'error');
+            return ['ok' => false, 'id' => $id, 'error' => __('به‌روزرسانی محصولات کمپین ناموفق بود.', 'omniseller-hub')];
         }
         foreach ($productIds as $productId) {
             if ($wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $productId, 'variation_id' => 0], ['%d', '%d', '%d']) === false) {
-                OSH_Plugin::redirect('osh-campaigns', __('ذخیره محصولات کمپین ناموفق بود.', 'omniseller-hub'), 'error');
+                return ['ok' => false, 'id' => $id, 'error' => __('ذخیره محصولات کمپین ناموفق بود.', 'omniseller-hub')];
             }
         }
         foreach ($variationPairs as [$parentId, $variationId]) {
             if ($wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $id, 'product_id' => $parentId, 'variation_id' => $variationId], ['%d', '%d', '%d']) === false) {
-                OSH_Plugin::redirect('osh-campaigns', __('ذخیره تنوع‌های کمپین ناموفق بود.', 'omniseller-hub'), 'error');
+                return ['ok' => false, 'id' => $id, 'error' => __('ذخیره تنوع‌های کمپین ناموفق بود.', 'omniseller-hub')];
             }
         }
         OSH_Campaigns::flushTargetCache();
-        OSH_Plugin::audit('campaign_saved', 'campaign', $id, ['name' => $data['name'], 'products' => count($productIds), 'variations' => count($variationPairs), 'channels' => $data['channels'], 'categories' => $categoryIds]);
+        OSH_Plugin::audit('campaign_saved', 'campaign', $id, [
+            'name' => (string) ($data['name'] ?? ''),
+            'products' => count($productIds),
+            'variations' => count($variationPairs),
+            'channels' => (string) ($data['channels'] ?? ''),
+            'categories' => array_values(array_filter(array_map('intval', explode(',', (string) ($data['category_ids'] ?? ''))))),
+        ]);
         self::rescheduleCampaign($id);
-        if (OSH_Plugin::postInput('phase', 'save') === 'preview') {
-            $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $id));
-            if ($campaign) {
-                set_transient('osh_campaign_preview_' . get_current_user_id(), [
-                    'campaign' => $campaign,
-                    'rows' => OSH_Campaigns::preview($campaign),
-                    'token' => self::previewFingerprint($id),
-                ], 10 * MINUTE_IN_SECONDS);
-            }
-            OSH_Plugin::redirect('osh-campaigns', __('پیش‌نمایش آماده است.', 'omniseller-hub'));
-        }
-        delete_transient('osh_campaign_preview_' . get_current_user_id());
-        OSH_Plugin::redirect('osh-campaigns', __('کمپین ذخیره شد.', 'omniseller-hub'));
+        return ['ok' => true, 'id' => $id];
     }
 
     /** Stable snapshot fingerprint: anything that changes targets, dates or discounts invalidates the shown preview. */
@@ -533,6 +600,9 @@ final class OSH_Admin_Campaigns
 
     public static function adminCatchUpCampaigns(): void
     {
+        if (!current_user_can(OSH_Plugin::CAP)) {
+            return;
+        }
         if (get_transient('osh_campaign_admin_catchup')) {
             return;
         }
@@ -545,24 +615,49 @@ final class OSH_Admin_Campaigns
         OSH_Plugin::guard('osh_nonce', 'osh_apply_campaign');
         global $wpdb;
         $id = OSH_Plugin::postInt('campaign_id', 0);
-        $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $id));
-        if (!$campaign) {
-            OSH_Plugin::redirect('osh-campaigns', __('کمپین پیدا نشد.', 'omniseller-hub'), 'error');
-        }
-        if (OSH_Plugin::postInput('from_preview', '') === '1') {
-            $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
+        $fromPreview = OSH_Plugin::postInput('from_preview', '') === '1';
+        $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
+        if ($fromPreview) {
             $postedToken = OSH_Plugin::postInput('preview_token', '');
+            $expectedFingerprint = is_array($preview) ? md5((string) wp_json_encode([
+                (array) ($preview['data'] ?? []),
+                array_values(array_map('intval', (array) ($preview['product_ids'] ?? []))),
+                (array) ($preview['variation_pairs'] ?? []),
+                !empty($preview['overwrite_owned']),
+            ])) : '';
             $validPreview = is_array($preview)
-                && (int) ($preview['campaign']->id ?? 0) === $id
+                && !empty($preview['in_memory'])
                 && $postedToken !== ''
                 && hash_equals((string) ($preview['token'] ?? ''), $postedToken)
-                && hash_equals(self::previewFingerprint($id), $postedToken);
+                && hash_equals($expectedFingerprint, (string) ($preview['fingerprint'] ?? ''))
+                && (int) ($preview['editing_id'] ?? 0) === $id
+                && ($id <= 0 || (isset($preview['base_fingerprint']) && hash_equals(self::previewFingerprint($id), (string) $preview['base_fingerprint'])));
             delete_transient('osh_campaign_preview_' . get_current_user_id());
             if (!$validPreview) {
                 OSH_Plugin::redirect('osh-campaigns', __('پیش‌نمایش کمپین کهنه یا نامعتبر است؛ دوباره پیش‌نمایش بگیر.', 'omniseller-hub'), 'error');
             }
+            $engineLock = OSH_Campaigns::acquireEngineLock();
+            if ($engineLock === '') {
+                OSH_Plugin::redirect('osh-campaigns', __('عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub'), 'error');
+            }
+            $saved = self::persistCampaign(
+                (array) ($preview['data'] ?? []),
+                array_values(array_map('intval', (array) ($preview['product_ids'] ?? []))),
+                (array) ($preview['variation_pairs'] ?? []),
+                !empty($preview['overwrite_owned']),
+                $id
+            );
+            OSH_Campaigns::releaseEngineLock($engineLock);
+            if (empty($saved['ok'])) {
+                OSH_Plugin::redirect('osh-campaigns', (string) ($saved['error'] ?? __('ذخیره کمپین ناموفق بود.', 'omniseller-hub')), 'error');
+            }
+            $id = (int) $saved['id'];
         } else {
             delete_transient('osh_campaign_preview_' . get_current_user_id());
+        }
+        $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $id));
+        if (!$campaign) {
+            OSH_Plugin::redirect('osh-campaigns', __('کمپین پیدا نشد.', 'omniseller-hub'), 'error');
         }
         $status = OSH_Campaigns::normalizeStatus($campaign->status);
         if (in_array($status, ['COMPLETED', 'CANCELLED'], true)) {
@@ -638,22 +733,41 @@ final class OSH_Admin_Campaigns
         OSH_Plugin::guard('osh_nonce', 'osh_delete_campaign');
         global $wpdb;
         $id = OSH_Plugin::postInt('campaign_id', 0);
+        $engineLock = OSH_Campaigns::acquireEngineLock();
+        if ($engineLock === '') {
+            OSH_Plugin::redirect('osh-campaigns', __('عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن.', 'omniseller-hub'), 'error');
+        }
         $campaign = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $id));
         if (!$campaign) {
+            OSH_Campaigns::releaseEngineLock($engineLock);
             OSH_Plugin::redirect('osh-campaigns', __('کمپین پیدا نشد.', 'omniseller-hub'), 'error');
         }
         $check = OSH_Campaigns::canDelete($id);
         if (!$check['ok']) {
+            OSH_Campaigns::releaseEngineLock($engineLock);
             OSH_Plugin::redirect('osh-campaigns', $check['reason'], 'error');
         }
+        $announcements = $wpdb->get_col($wpdb->prepare('SELECT id FROM ' . OSH_Campaign_Announcements::table() . ' WHERE campaign_id = %d', $id)) ?: [];
+        foreach ($announcements as $announcementId) {
+            $wpdb->delete(OSH_Campaign_Announcements::partsTable(), ['announcement_id' => (int) $announcementId], ['%d']);
+            $wpdb->delete(OSH_Campaign_Announcements::table(), ['id' => (int) $announcementId], ['%d']);
+        }
+        $policyMap = get_option('osh_campaign_ownership_policies', []);
+        if (is_array($policyMap) && array_key_exists($id, $policyMap)) {
+            unset($policyMap[$id]);
+            update_option('osh_campaign_ownership_policies', $policyMap, false);
+        }
         if ($wpdb->delete(OSH_Plugin::table('campaign_products'), ['campaign_id' => $id], ['%d']) === false) {
+            OSH_Campaigns::releaseEngineLock($engineLock);
             OSH_Plugin::redirect('osh-campaigns', __('حذف انتخاب‌های کمپین ناموفق بود.', 'omniseller-hub'), 'error');
         }
         if ($wpdb->delete(OSH_Plugin::table('campaigns'), ['id' => $id], ['%d']) !== 1) {
+            OSH_Campaigns::releaseEngineLock($engineLock);
             OSH_Plugin::redirect('osh-campaigns', __('حذف کمپین ناموفق بود.', 'omniseller-hub'), 'error');
         }
+        OSH_Campaigns::releaseEngineLock($engineLock);
         delete_transient('osh_campaign_preview_' . get_current_user_id());
-        OSH_Plugin::audit('campaign_deleted', 'campaign', $id);
+        OSH_Plugin::audit('campaign_deleted', 'campaign', $id, ['announcements_removed' => count($announcements)]);
         self::rescheduleCampaign($id);
         OSH_Plugin::redirect('osh-campaigns', __('کمپین حذف شد.', 'omniseller-hub'));
     }

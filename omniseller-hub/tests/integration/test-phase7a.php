@@ -622,14 +622,15 @@ try {
     osh_check('wp_mail false is recorded as failed, never accepted', (int) ($runFail['notifications_sent'] ?? -1) === 0 && (int) ($runFail['notifications_failed'] ?? -1) === 1 && ($auditFailDetails['transport_accepted'] ?? true) === false && ($auditFailDetails['delivery_confirmed'] ?? true) === false && ($auditFailDetails['status'] ?? '') === 'failed' && str_contains((string) ($auditFailDetails['error'] ?? ''), 'wp_mail'), [$runFail, $auditFailDetails]);
     remove_filter('pre_wp_mail', $mailFail, 10);
 
+    $wpdb->query($wpdb->prepare('UPDATE ' . OSH_Plugin::table('notifications') . " SET next_attempt_at = %s WHERE rule_id = %d AND product_id = %d AND status = 'pending'", wp_date('Y-m-d H:i:s', time() - 5), $notifyRule, $notifyProduct));
     $mailError = function ($pre, $atts) {
         return $pre !== null ? $pre : new WP_Error('mail_failed', 'SMTP connection refused');
     };
     add_filter('pre_wp_mail', $mailError, 10, 2);
-    $runError = OSH_Automation::run();
+    $runError = OSH_Automation::drainNotificationQueue(20, 15);
     $auditError = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$A} WHERE action = 'automation_notify' AND object_id = %d ORDER BY id DESC LIMIT 1", $notifyProduct));
     $auditErrorDetails = $auditError ? (json_decode((string) $auditError->details, true) ?: []) : [];
-    osh_check('wp_mail WP_Error is recorded as failed with its error', (int) ($runError['notifications_failed'] ?? -1) === 1 && ($auditErrorDetails['transport_accepted'] ?? true) === false && ($auditErrorDetails['delivery_confirmed'] ?? true) === false && str_contains((string) ($auditErrorDetails['error'] ?? ''), 'SMTP connection refused'), [$runError, $auditErrorDetails]);
+    osh_check('wp_mail WP_Error is recorded as failed with its error', (int) ($runError['failed'] ?? -1) === 1 && ($auditErrorDetails['transport_accepted'] ?? true) === false && ($auditErrorDetails['delivery_confirmed'] ?? true) === false && str_contains((string) ($auditErrorDetails['error'] ?? ''), 'SMTP connection refused'), [$runError, $auditErrorDetails]);
     remove_filter('pre_wp_mail', $mailError, 10);
 
     $mails = [];

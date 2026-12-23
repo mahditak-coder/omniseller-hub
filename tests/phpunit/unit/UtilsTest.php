@@ -95,6 +95,24 @@ final class UtilsTest extends TestCase
         $this->assertNull(OSH_Utils::mysqlToJalaliParts('0000-00-00 00:00:00'));
     }
 
+    public function testArabicDigitsManualJalaliInputAndSharedField(): void
+    {
+        $this->assertSame([1405, 10, 5], OSH_Utils::parseJalali('١٤٠٥/١٠/٠٥'));
+        $this->assertSame([1405, 10, 5], OSH_Utils::parseJalali('1405.10.05'));
+        $this->assertSame([1405, 10, 5], OSH_Utils::parseJalali(' ۱۴۰۵/۱۰/۰۵ '));
+        $this->assertNull(OSH_Utils::parseJalali('1404/12/30'));
+        $this->assertNull(OSH_Utils::parseJalali(''));
+
+        $field = OSH_Utils::jalaliField(['name' => 'start_jdate', 'id' => 'start_jdate', 'value' => '1405/10/05', 'required' => true]);
+        $this->assertStringContainsString('name="start_jdate"', $field);
+        $this->assertStringContainsString('value="1405/10/05"', $field);
+        $this->assertStringContainsString('data-osh-jalali="1"', $field);
+        $this->assertStringContainsString('data-osh-jalali-open="start_jdate"', $field);
+        $this->assertStringContainsString('inputmode="numeric"', $field);
+        $this->assertStringContainsString('required', $field);
+        $this->assertStringContainsString('aria-haspopup="dialog"', $field);
+    }
+
     public function testFaDigitsAndTimestamps(): void
     {
         $this->assertSame('۱۴۰۵', OSH_Utils::faDigits('1405'));

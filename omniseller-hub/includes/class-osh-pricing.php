@@ -103,13 +103,15 @@ final class OSH_Pricing
     }
 
     /**
-     * Layered price resolution: campaign > channel > base.
-     * With $requireChannel, the base price is never used as a publishable
-     * channel price (a missing channel price must not silently fall back).
+     * Layered price resolution: campaign > explicit channel price > site
+     * effective price > base. Passing $site (the store's effective price, i.e.
+     * sale price when valid) keeps the default "follow the site price" rule
+     * explicit. With $requireChannel, neither site nor base price is used, so a
+     * missing explicit channel price blocks publication.
      *
      * @return array{effective: float, source: string, publishable: bool}
      */
-    public static function resolvePrice(float $base, ?float $channel, ?float $campaign = null, bool $requireChannel = false): array
+    public static function resolvePrice(float $base, ?float $channel, ?float $campaign = null, bool $requireChannel = false, ?float $site = null): array
     {
         if ($campaign !== null && $campaign > 0) {
             return ['effective' => $campaign, 'source' => 'campaign', 'publishable' => true];
@@ -117,10 +119,26 @@ final class OSH_Pricing
         if ($channel !== null && $channel > 0) {
             return ['effective' => $channel, 'source' => 'channel', 'publishable' => true];
         }
+        if (!$requireChannel && $site !== null && $site > 0) {
+            return ['effective' => $site, 'source' => 'site', 'publishable' => true];
+        }
         if (!$requireChannel && $base > 0) {
             return ['effective' => $base, 'source' => 'base', 'publishable' => true];
         }
         return ['effective' => 0.0, 'source' => 'missing', 'publishable' => false];
+    }
+
+    /** Human label for a price source (UI and templates). */
+    public static function sourceLabel(string $source): string
+    {
+        return match ($source) {
+            'campaign' => esc_html__('قیمت کمپین', 'omniseller-hub'),
+            'channel' => esc_html__('قیمت اختصاصی کانال', 'omniseller-hub'),
+            'rule' => esc_html__('قیمت قاعده کانال', 'omniseller-hub'),
+            'site' => esc_html__('قیمت مؤثر سایت (پیش‌فرض)', 'omniseller-hub'),
+            'base' => esc_html__('قیمت پایه سایت', 'omniseller-hub'),
+            default => esc_html__('بدون قیمت معتبر', 'omniseller-hub'),
+        };
     }
 
     /** Product rules beat category rules, which beat general rules. */

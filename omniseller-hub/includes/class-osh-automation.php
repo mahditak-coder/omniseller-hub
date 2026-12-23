@@ -418,6 +418,32 @@ final class OSH_Automation
         return $ordered;
     }
 
+    /**
+     * Effective stock for low-stock rules: simple products use their own stock;
+     * variable products use the lowest stock-managed variation (or the parent
+     * quantity when variations inherit stock).
+     */
+    private static function effectiveStockForRule($product): ?int
+    {
+        if (!$product instanceof WC_Product) {
+            return null;
+        }
+        if ($product->is_type('variable')) {
+            $stocks = [];
+            foreach ($product->get_children() as $childId) {
+                $child = wc_get_product($childId);
+                if ($child && $child->managing_stock() && $child->get_stock_quantity() !== null) {
+                    $stocks[] = (int) $child->get_stock_quantity();
+                }
+            }
+            if ($stocks) {
+                return (int) min($stocks);
+            }
+        }
+        $quantity = $product->get_stock_quantity();
+        return $quantity === null ? null : (int) $quantity;
+    }
+
     /** Evaluates and applies the block/notify action for one bounded product page. */
     private static function scanProducts(object $rule, string $channel, array $ids, array &$state): void
     {
@@ -426,8 +452,8 @@ final class OSH_Automation
         $connectorExists = in_array($channel, array_keys(OSH_Connector_Registry::all()), true);
         foreach (self::chunkProducts($ids) as $product) {
             $productId = (int) $product->get_id();
-            $stock = $product->get_stock_quantity();
-            if (!self::matches($stock === null ? null : (int) $stock, (string) $rule->operator, (int) $rule->threshold)) {
+            $stock = self::effectiveStockForRule($product);
+            if (!self::matches($stock, (string) $rule->operator, (int) $rule->threshold)) {
                 continue;
             }
             $state['matched']++;
@@ -601,6 +627,34 @@ final class OSH_Automation
         $deadline = microtime(true) + max(1, $maxSeconds);
         $table = OSH_Plugin::table('notifications');
         $cooldown = max(0, (int) apply_filters('osh_notification_cooldown', HOUR_IN_SECONDS));
+        // A worker may have died between claiming "sending" and recording the
+        // transport result. Never resend automatically; mark as failed with an
+        // explicit error and keep the cooldown so a rescan does not duplicate.
+        $stale = wp_date('Y-m-d H:i:s', time() - 900);
+        $staleRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$table} WHERE status = 'sending' AND updated_at < %s",
+            $stale
+        )) ?: [];
+        foreach ($staleRows as $staleRow) {
+            if ($cooldown > 0) {
+                set_transient(self::notificationKey((int) $staleRow->rule_id, (int) $staleRow->product_id, (string) $staleRow->recipient, (string) $staleRow->channel_key), 1, $cooldown);
+            }
+            $claimed = $wpdb->query($wpdb->prepare(
+                "UPDATE {$table} SET status = 'failed', next_attempt_at = NULL, error = %s, active_dedupe_key = NULL, updated_at = %s WHERE id = %d AND status = 'sending'",
+                __('کارگر ارسال ایمیل قطع شد؛ وضعیت تحویل نامشخص است و به‌صورت خودکار دوباره ارسال نمی‌شود.', 'omniseller-hub'),
+                current_time('mysql'),
+                (int) $staleRow->id
+            ));
+            if ($claimed === 1) {
+                OSH_Plugin::audit('automation_notify_recovered', 'product', (int) $staleRow->product_id, [
+                    'notification_id' => (int) $staleRow->id,
+                    'rule' => (int) $staleRow->rule_id,
+                    'channel' => (string) $staleRow->channel_key,
+                    'status' => 'failed',
+                    'error' => 'stale_sending_unknown',
+                ]);
+            }
+        }
         $backoff = array_values((array) apply_filters('osh_notification_backoff', [60, 300, 900, 1800, 3600]));
         $maxAttempts = max(1, (int) apply_filters('osh_notification_max_attempts', 5));
         $accepted = 0;
@@ -707,7 +761,8 @@ final class OSH_Automation
                 'attempts' => $attempts,
                 'next_attempt_at' => $terminal ? null : wp_date('Y-m-d H:i:s', time() + $delay),
                 'error' => $error,
-                'active_dedupe_key' => null,
+                // Keep the dedupe lock while a retry is pending; release only at a terminal state.
+                'active_dedupe_key' => $terminal ? null : $row->active_dedupe_key,
                 'updated_at' => current_time('mysql'),
             ], ['id' => (int) $row->id]);
         }
@@ -720,7 +775,8 @@ final class OSH_Automation
         } else {
             $nextPending = $wpdb->get_var("SELECT MIN(next_attempt_at) FROM {$table} WHERE status = 'pending'");
             if ($nextPending) {
-                self::scheduleNotificationDrain(max(1, (int) strtotime((string) $nextPending) - time()));
+                $nextTs = OSH_Utils::toTimestamp((string) $nextPending);
+                self::scheduleNotificationDrain($nextTs !== null ? max(1, $nextTs - time()) : 60);
             }
         }
         return ['accepted' => $accepted, 'failed' => $failed, 'processed' => $processed, 'results' => $results];
