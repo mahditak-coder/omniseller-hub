@@ -292,7 +292,8 @@ try {
         'r' => ['OSH_PW_MODE' => 'recover_jobs'],
     ]);
     $unknownRow = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$J} WHERE id = %d", $unknownJobId));
-    osh_check('stale running job is recovered as unknown without false success', ($recoverJobsRun['r']['result']['recovered'] ?? 0) >= 1 && $unknownRow && $unknownRow->status === 'unknown' && $unknownRow->active_dedupe_key === 'publish:telegram:' . $unknownProduct && OSH_Channel_State::get($unknownProduct, 0, 'telegram') === null, [$recoverJobsRun, $unknownRow]);
+    $unknownState = OSH_Channel_State::get($unknownProduct, 0, 'telegram');
+    osh_check('stale running job is recovered as unknown without false success', ($recoverJobsRun['r']['result']['recovered'] ?? 0) >= 1 && $unknownRow && $unknownRow->status === 'unknown' && $unknownRow->active_dedupe_key === 'publish:telegram:' . $unknownProduct && $unknownState && $unknownState->state === 'unknown', [$recoverJobsRun, $unknownRow, $unknownState]);
     $retryWhileUnknown = $runWorkers([
         'u' => ['OSH_PW_MODE' => 'job', 'OSH_PW_JOB_ID' => (string) $unknownJobId],
     ]);

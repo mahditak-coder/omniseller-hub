@@ -294,4 +294,173 @@ final class EffectivePriceCampaignTest extends OshIntegrationTestCase
             }
         }
     }
+
+    private function jalaliFields(string $prefix, int $timestamp): array
+    {
+        $parts = OSH_Utils::mysqlToJalaliParts(wp_date('Y-m-d H:i:s', $timestamp, wp_timezone()));
+        $this->assertNotNull($parts);
+        return [
+            $prefix . '_jdate' => sprintf('%04d/%02d/%02d', $parts['jy'], $parts['jm'], $parts['jd']),
+            $prefix . '_hour' => (string) $parts['hour'],
+            $prefix . '_minute' => (string) $parts['minute'],
+        ];
+    }
+
+    public function test_preview_is_read_only_and_apply_from_preview_persists_once(): void
+    {
+        global $wpdb;
+        $oldOwnership = get_option('osh_campaign_ownership_policies', '__missing__');
+        try {
+            $product = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
+            $productId = $product->get_id();
+            $this->productIds[] = $productId;
+            $this->setChannelPrice($productId, 'telegram', 200000);
+            $campaignsTable = OSH_Plugin::table('campaigns');
+            $productsTable = OSH_Plugin::table('campaign_products');
+            $beforeCampaigns = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$campaignsTable}");
+            $beforeSelections = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$productsTable}");
+            $beforeStarts = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}actionscheduler_actions WHERE hook = 'osh_campaign_start'");
+            $start = time() - 60;
+            $end = time() + 3600;
+            $payload = array_merge([
+                'osh_nonce' => wp_create_nonce('osh_save_campaign'),
+                'action' => 'osh_save_campaign',
+                'campaign_id' => '0',
+                'name' => 'OSH Preview Only ' . wp_generate_password(5, false),
+                'description' => 'preview fixture',
+                'type' => 'percent',
+                'amount' => '10',
+                'round_to' => '1000',
+                'channels' => ['woocommerce', 'telegram'],
+                'products' => [$productId],
+                'show_label' => '1',
+                'show_strikethrough' => '1',
+                'overwrite_owned' => '1',
+                'categories_provided' => '1',
+                'phase' => 'preview',
+            ], $this->jalaliFields('start', $start), $this->jalaliFields('end', $end));
+            $response = $this->post([OSH_Plugin::class, 'saveCampaign'], $payload);
+            $this->assertSame('success', $response['type'], $response['notice']);
+            $this->assertStringContainsString('ذخیره یا زمان‌بندی نشده', $response['notice']);
+            $this->assertSame($beforeCampaigns, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$campaignsTable}"), 'preview must not create a campaign row');
+            $this->assertSame($beforeSelections, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$productsTable}"), 'preview must not create selection rows');
+            $this->assertSame($beforeStarts, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}actionscheduler_actions WHERE hook = 'osh_campaign_start'"), 'preview must not schedule the campaign');
+            $this->assertSame('', (string) wc_get_product($productId)->get_sale_price());
+            $this->assertEqualsWithDelta(200000.0, (float) OSH_Plugin::channelPrice($productId, 'telegram'), 0.01);
+
+            $stored = get_transient('osh_campaign_preview_' . get_current_user_id());
+            $this->assertIsArray($stored);
+            $this->assertTrue((bool) ($stored['in_memory'] ?? false));
+            $this->assertSame(0, (int) $stored['campaign']->id);
+            $this->assertNotEmpty($stored['rows']);
+
+            // Confirming the preview is the first moment the campaign is persisted and applied.
+            $confirm = $this->post([OSH_Plugin::class, 'applyCampaignHandler'], [
+                'osh_nonce' => wp_create_nonce('osh_apply_campaign'),
+                'action' => 'osh_apply_campaign',
+                'campaign_id' => '0',
+                'from_preview' => '1',
+                'preview_token' => (string) $stored['token'],
+            ]);
+            $this->assertSame('success', $confirm['type'], $confirm['notice']);
+            $this->assertSame($beforeCampaigns + 1, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$campaignsTable}"));
+            $newCampaignId = (int) $wpdb->get_var("SELECT id FROM {$campaignsTable} ORDER BY id DESC LIMIT 1");
+            $this->campaignIds[] = $newCampaignId;
+            $this->assertSame('ACTIVE', (string) $wpdb->get_var($wpdb->prepare("SELECT status FROM {$campaignsTable} WHERE id = %d", $newCampaignId)));
+            $this->assertSame('180000', (string) wc_get_product($productId)->get_price());
+            $this->assertEqualsWithDelta(180000.0, (float) OSH_Plugin::channelPrice($productId, 'telegram'), 0.01);
+            $this->assertFalse(get_transient('osh_campaign_preview_' . get_current_user_id()));
+        } finally {
+            if ($oldOwnership === '__missing__') {
+                delete_option('osh_campaign_ownership_policies');
+            } else {
+                update_option('osh_campaign_ownership_policies', $oldOwnership, false);
+            }
+        }
+    }
+
+    public function test_stale_rule_prices_are_released_but_campaign_owned_prices_are_never_overwritten(): void
+    {
+        global $wpdb;
+        try {
+            $product = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
+            $productId = $product->get_id();
+            $this->productIds[] = $productId;
+            $now = current_time('mysql');
+            $wpdb->insert(OSH_Plugin::table('price_rules'), [
+                'channel_key' => 'telegram',
+                'category_id' => 0,
+                'product_id' => $productId,
+                'priority' => 10,
+                'mode' => 'percent',
+                'amount' => -10,
+                'round_to' => 1000,
+                'active' => 1,
+                'created_at' => $now,
+            ]);
+            $ruleId = (int) $wpdb->insert_id;
+            $this->ruleIds[] = $ruleId;
+            $applied = OSH_Admin_Products::applyChannelRules(false, 0);
+            $this->assertSame(1, (int) ($applied['updated'] ?? 0), wp_json_encode($applied));
+            $this->assertEqualsWithDelta(180000.0, (float) $this->channelRow($productId, 'telegram')->price, 0.01);
+            $this->assertSame('rule', $this->channelRow($productId, 'telegram')->owner_type);
+
+            // Deleting the rule and re-applying releases the stale rule-owned row.
+            $wpdb->update(OSH_Plugin::table('price_rules'), ['active' => 0], ['id' => $ruleId], ['%d'], ['%d']);
+            $released = OSH_Admin_Products::applyChannelRules(false, 0);
+            $this->assertSame(1, (int) ($released['released'] ?? 0), wp_json_encode($released));
+            $this->assertNull($this->channelRow($productId, 'telegram'));
+            $info = OSH_Admin_Products::effectivePriceInfo(wc_get_product($productId), 'telegram');
+            $this->assertSame('site', $info['source']);
+            $this->assertEqualsWithDelta(200000.0, $info['min'], 0.01);
+
+            // A campaign-owned row is protected even while a rule matches the product.
+            $campaignId = $this->insertCampaign(['status' => 'ACTIVE', 'channels' => 'telegram']);
+            $this->setChannelPrice($productId, 'telegram', 150000, 0, 'campaign', $campaignId);
+            $wpdb->insert(OSH_Plugin::table('price_rules'), [
+                'channel_key' => 'telegram',
+                'category_id' => 0,
+                'product_id' => $productId,
+                'priority' => 10,
+                'mode' => 'percent',
+                'amount' => -10,
+                'round_to' => 1000,
+                'active' => 1,
+                'created_at' => $now,
+            ]);
+            $this->ruleIds[] = (int) $wpdb->insert_id;
+            $protected = OSH_Admin_Products::applyChannelRules(false, 0);
+            $this->assertSame(0, (int) ($protected['updated'] ?? 0), wp_json_encode($protected));
+            $row = $this->channelRow($productId, 'telegram');
+            $this->assertEqualsWithDelta(150000.0, (float) $row->price, 0.01);
+            $this->assertSame('campaign', $row->owner_type);
+            $this->assertSame($campaignId, (int) $row->owner_id);
+        } finally {
+            $taskIds = $wpdb->get_col("SELECT id FROM " . OSH_Plugin::table('tasks') . " WHERE type = 'channel_rules'") ?: [];
+            foreach ($taskIds as $taskId) {
+                $this->taskIds[] = (string) $taskId;
+            }
+        }
+    }
+
+    public function test_conflict_map_never_reports_a_campaign_as_conflicting_with_itself(): void
+    {
+        global $wpdb;
+        $product = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
+        $productId = $product->get_id();
+        $this->productIds[] = $productId;
+        $a = $this->insertCampaign(['status' => 'ACTIVE', 'channels' => 'woocommerce']);
+        $b = $this->insertCampaign(['status' => 'ACTIVE', 'channels' => 'woocommerce']);
+        foreach ([$a, $b] as $campaignId) {
+            $wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $campaignId, 'product_id' => $productId, 'variation_id' => 0]);
+        }
+        OSH_Campaigns::flushTargetCache();
+        $rowA = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $a));
+        $rowB = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . OSH_Plugin::table('campaigns') . ' WHERE id = %d', $b));
+        $map = OSH_Campaigns::conflictMap([$rowA, $rowA, $rowB]);
+        $this->assertArrayNotHasKey($a, array_filter((array) ($map[$a] ?? []), static fn ($item) => (int) $item['id'] === $a));
+        $this->assertArrayNotHasKey($b, array_filter((array) ($map[$b] ?? []), static fn ($item) => (int) $item['id'] === $b));
+        $this->assertSame(1, count(array_filter((array) ($map[$a] ?? []), static fn ($item) => (int) $item['id'] === $b)));
+        $this->assertSame(1, count(array_filter((array) ($map[$b] ?? []), static fn ($item) => (int) $item['id'] === $a)));
+    }
 }

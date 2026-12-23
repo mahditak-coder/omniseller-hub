@@ -1160,6 +1160,128 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
         }
     }
 
+    public function test_pending_job_is_rescheduled_after_plugin_reactivation(): void
+    {
+        $snapshot = $this->channelSnapshot('telegram');
+        $requests = [];
+        $mock = $this->httpMock(200, ['ok' => true, 'result' => ['message_id' => 9700]], $requests);
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-RESCHED', '999');
+            $productId = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $jobId = $this->enqueueTestJob('telegram', 'publish_product', ['product_id' => $productId], 'publish:telegram:' . $productId);
+            $this->assertGreaterThan(0, $jobId);
+            $this->assertTrue(as_has_scheduled_action('osh_process_job', [$jobId], 'omniseller-hub'));
+            OSH_Plugin::deactivate();
+            $this->assertFalse(as_has_scheduled_action('osh_process_job', [$jobId], 'omniseller-hub'), 'deactivation intentionally clears plugin schedules');
+            OSH_Plugin::activate();
+            $this->assertTrue(as_has_scheduled_action('osh_process_job', [$jobId], 'omniseller-hub'), 'activation must re-arm pending jobs');
+            add_filter('pre_http_request', $mock, 10, 3);
+            OSH_Plugin::processJob($jobId);
+            remove_filter('pre_http_request', $mock, 10);
+            $this->assertSame('done', $this->jobRow($jobId)->status);
+            $this->assertSame('published', OSH_Channel_State::get($productId, 0, 'telegram')->state);
+            $this->assertCount(1, $requests);
+        } finally {
+            remove_filter('pre_http_request', $mock, 10);
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_english_locale_rendering_strips_trailing_separators_without_pcre_warning(): void
+    {
+        $oldLocale = get_option('osh_locale', '__missing__');
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+            return true;
+        });
+        try {
+            update_option('osh_locale', 'en_US', false);
+            OSH_Plugin::loadTranslations();
+            $productId = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $template = (object) ['id' => 0, 'name' => 'en', 'body' => "{title} ·\n{price}،", 'channel_key' => ''];
+            $render = OSH_Templates::render($template, wc_get_product($productId), 'telegram', ['has_image' => false]);
+            $this->assertSame([], $warnings, 'English locale must not produce PCRE warnings in template rendering');
+            $this->assertTrue($render['ok'], (string) ($render['error'] ?? ''));
+            $this->assertStringContainsString((string) wc_get_product($productId)->get_name(), $render['text']);
+            $this->assertStringNotContainsString('·', $render['text']);
+            $this->assertStringNotContainsString('،', $render['text']);
+        } finally {
+            restore_error_handler();
+            if ($oldLocale === '__missing__') {
+                delete_option('osh_locale');
+            } else {
+                update_option('osh_locale', $oldLocale, false);
+            }
+            OSH_Plugin::loadTranslations();
+        }
+    }
+
+    public function test_legacy_plaintext_channel_token_is_scrubbed_and_deactivated(): void
+    {
+        $snapshot = $this->channelSnapshot('telegram');
+        $oldVerification = get_option('osh_telegram_verification', '__missing__');
+        $oldCleaned = get_option('osh_legacy_secrets_cleaned', '__missing__');
+        $oldAuditMax = (int) $GLOBALS['wpdb']->get_var('SELECT COALESCE(MAX(id),0) FROM ' . OSH_Plugin::table('audit'));
+        try {
+            OSH_Plugin::updateChannel('telegram', ['token' => 'plain:LEGACY_PLAINTEXT', 'chat_id' => '999'], 'active');
+            update_option('osh_telegram_verification', ['fingerprint' => 'legacy'], false);
+            delete_option('osh_legacy_secrets_cleaned');
+            $cleaned = OSH_Plugin::scrubLegacyChannelSecrets();
+            $row = OSH_Plugin::channel('telegram');
+            $settings = $row ? (json_decode((string) $row->settings, true) ?: []) : [];
+            $this->assertSame(['telegram'], $cleaned);
+            $this->assertArrayNotHasKey('token', $settings);
+            $this->assertSame('inactive', $row->status);
+            $this->assertFalse(get_option('osh_telegram_verification'));
+            $this->assertSame('1', get_option('osh_legacy_secrets_cleaned'));
+            $this->assertSame(0, (int) $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare("SELECT COUNT(*) FROM " . OSH_Plugin::table('channels') . " WHERE channel_key = 'telegram' AND settings LIKE %s", '%plain:%')));
+        } finally {
+            $GLOBALS['wpdb']->query($GLOBALS['wpdb']->prepare('DELETE FROM ' . OSH_Plugin::table('audit') . ' WHERE id > %d', $oldAuditMax));
+            if ($oldCleaned === '__missing__') {
+                delete_option('osh_legacy_secrets_cleaned');
+            } else {
+                update_option('osh_legacy_secrets_cleaned', $oldCleaned, false);
+            }
+            if ($oldVerification === '__missing__') {
+                delete_option('osh_telegram_verification');
+            } else {
+                update_option('osh_telegram_verification', $oldVerification, false);
+            }
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_retry_job_for_publish_uses_full_publish_gate(): void
+    {
+        global $wpdb;
+        $snapshot = $this->channelSnapshot('telegram');
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-RETRYGATE', '999');
+            $productId = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            OSH_Channel_State::record($productId, 0, 'telegram', 'failed', [
+                'remote_id' => '444',
+                'remote_kind' => 'text',
+                'error' => 'old unpublish failure',
+            ]);
+            $jobId = $this->enqueueTestJob('telegram', 'publish_product', ['product_id' => $productId], 'publish:telegram:' . $productId);
+            $wpdb->update(OSH_Plugin::table('jobs'), [
+                'status' => 'failed',
+                'attempts' => 1,
+                'error' => 'old failure',
+                'active_dedupe_key' => null,
+            ], ['id' => $jobId]);
+            $gate = OSH_Admin_Channels::publishGate('telegram', $productId);
+            $this->assertFalse($gate['ok']);
+            $retry = OSH_Queue::retryJob($jobId);
+            $this->assertFalse($retry['ok']);
+            $this->assertSame('failed', $this->jobRow($jobId)->status);
+            $this->assertSame('444', OSH_Channel_State::get($productId, 0, 'telegram')->remote_id);
+        } finally {
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
     public function test_announcement_migration_is_versioned_idempotent_and_rollback_safe(): void
     {
         global $wpdb;

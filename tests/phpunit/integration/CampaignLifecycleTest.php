@@ -230,15 +230,11 @@ final class CampaignLifecycleTest extends OshIntegrationTestCase
         ]);
         $previewResponse = $this->saveCampaign($payload);
         $this->assertSame('success', $previewResponse['type'], $previewResponse['notice']);
-        $campaignId = $this->rememberCampaign($this->latestCampaignId($name));
-        $this->assertGreaterThan(0, $campaignId);
-        $row = $this->campaignRow($campaignId);
-        $this->assertNotNull($row);
-        $this->assertSame('SCHEDULED', $row->status, 'future save must be SCHEDULED, never COMPLETED/ACTIVE');
-        $this->assertSame((string) $catA, (string) $row->category_ids);
+        $this->assertSame(0, $this->latestCampaignId($name), 'preview must not create a campaign row');
         $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
         $this->assertIsArray($preview);
-        $this->assertSame($campaignId, (int) $preview['campaign']->id);
+        $this->assertTrue(!empty($preview['in_memory']));
+        $this->assertSame(0, (int) $preview['campaign']->id);
         $this->assertCount(2, $preview['rows']);
         $rowsByChannel = array_column($preview['rows'], null, 'channel');
         $this->assertArrayHasKey('woocommerce', $rowsByChannel);
@@ -252,6 +248,25 @@ final class CampaignLifecycleTest extends OshIntegrationTestCase
         $this->assertSame('', $rowsByChannel['woocommerce']['skip']);
         $this->assertSame('', $rowsByChannel['telegram']['skip']);
         // Preview changed neither WooCommerce nor channel prices.
+        $this->assertSame('', $this->storedSalePrice($p1));
+        $this->assertEqualsWithDelta(180000.0, (float) $this->channelRow($p1, 'telegram')->price, 0.01);
+        $this->assertSame('manual', $this->channelRow($p1, 'telegram')->owner_type);
+
+        // Confirming the preview is the first write: it persists the future campaign as SCHEDULED.
+        $confirm = $this->post([OSH_Plugin::class, 'applyCampaignHandler'], [
+            'osh_nonce' => wp_create_nonce('osh_apply_campaign'),
+            'action' => 'osh_apply_campaign',
+            'campaign_id' => '0',
+            'from_preview' => '1',
+            'preview_token' => (string) $preview['token'],
+        ]);
+        $this->assertSame('success', $confirm['type'], $confirm['notice']);
+        $campaignId = $this->rememberCampaign($this->latestCampaignId($name));
+        $this->assertGreaterThan(0, $campaignId);
+        $row = $this->campaignRow($campaignId);
+        $this->assertNotNull($row);
+        $this->assertSame('SCHEDULED', $row->status, 'future save must be SCHEDULED, never COMPLETED/ACTIVE');
+        $this->assertSame((string) $catA, (string) $row->category_ids);
         $this->assertSame('', $this->storedSalePrice($p1));
         $this->assertEqualsWithDelta(180000.0, (float) $this->channelRow($p1, 'telegram')->price, 0.01);
         $this->assertSame('manual', $this->channelRow($p1, 'telegram')->owner_type);
@@ -676,35 +691,36 @@ final class CampaignLifecycleTest extends OshIntegrationTestCase
             'phase' => 'preview',
         ]));
         $this->assertSame('success', $save['type'], $save['notice']);
-        $campaignId = $this->rememberCampaign($this->latestCampaignId($name));
+        $this->assertSame(0, $this->latestCampaignId($name), 'preview must not create a campaign row');
         $preview = get_transient('osh_campaign_preview_' . get_current_user_id());
         $this->assertIsArray($preview);
         $this->assertNotEmpty($preview['token'] ?? '');
+        $this->assertTrue(!empty($preview['in_memory']));
         $this->assertCount(1, $preview['rows']);
         $row = $preview['rows'][0];
         $this->assertEqualsWithDelta(200000.0, (float) $row['base'], 0.01);
         $this->assertEqualsWithDelta(175000.0, (float) $row['new'], 0.01);
         $this->assertEqualsWithDelta(-12.5, (float) $row['delta'], 0.01);
         $this->assertSame('', $row['skip']);
-        $this->assertSame('SCHEDULED', $this->campaignRow($campaignId)->status);
 
-        // Simulate the campaign changing after the preview was rendered.
-        $wpdb->update(OSH_Plugin::table('campaigns'), ['amount' => 30000], ['id' => $campaignId]);
+        // Changing the stored preview data without a matching fingerprint is rejected on confirm.
+        $tampered = $preview;
+        $tampered['data']['amount'] = '30000';
+        set_transient('osh_campaign_preview_' . get_current_user_id(), $tampered, 10 * MINUTE_IN_SECONDS);
         $stale = $this->post([OSH_Plugin::class, 'applyCampaignHandler'], [
             'osh_nonce' => wp_create_nonce('osh_apply_campaign'),
             'action' => 'osh_apply_campaign',
-            'campaign_id' => (string) $campaignId,
+            'campaign_id' => '0',
             'from_preview' => '1',
             'preview_token' => (string) $preview['token'],
         ]);
         $this->assertSame('error', $stale['type']);
         $this->assertStringContainsString('کهنه', $stale['notice']);
-        $this->assertSame('SCHEDULED', $this->campaignRow($campaignId)->status);
+        $this->assertSame(0, $this->latestCampaignId($name));
         $this->assertSame('', $this->storedSalePrice($productId));
 
-        // A fresh preview token applies only the current saved campaign and schedules it.
+        // A fresh preview with the new amount persists the campaign as SCHEDULED (future start).
         $fresh = $this->saveCampaign($this->campaignPayload(time() + 3600, time() + 7200, [
-            'campaign_id' => (string) $campaignId,
             'name' => $name,
             'categories' => [$cat],
             'channels' => ['woocommerce'],
@@ -719,11 +735,13 @@ final class CampaignLifecycleTest extends OshIntegrationTestCase
         $applied = $this->post([OSH_Plugin::class, 'applyCampaignHandler'], [
             'osh_nonce' => wp_create_nonce('osh_apply_campaign'),
             'action' => 'osh_apply_campaign',
-            'campaign_id' => (string) $campaignId,
+            'campaign_id' => '0',
             'from_preview' => '1',
             'preview_token' => (string) $freshPreview['token'],
         ]);
         $this->assertSame('success', $applied['type'], $applied['notice']);
+        $campaignId = $this->rememberCampaign($this->latestCampaignId($name));
+        $this->assertGreaterThan(0, $campaignId);
         $this->assertSame('SCHEDULED', $this->campaignRow($campaignId)->status);
         $this->assertSame('', $this->storedSalePrice($productId));
         $this->assertFalse(get_transient('osh_campaign_preview_' . get_current_user_id()));
@@ -803,15 +821,17 @@ final class CampaignLifecycleTest extends OshIntegrationTestCase
         ]);
         $preview = $this->saveCampaign($payload);
         $this->assertSame('success', $preview['type'], $preview['notice']);
-        $campaignId = $this->rememberCampaign($this->latestCampaignId($name));
+        $this->assertSame(0, $this->latestCampaignId($name), 'preview must not create a campaign row');
         $this->assertIsArray(get_transient('osh_campaign_preview_' . get_current_user_id()));
 
-        // Saving the campaign normally must drop the old preview so it can never be applied later.
-        $normal = $this->saveCampaign(array_merge($payload, ['campaign_id' => (string) $campaignId, 'phase' => 'save']));
+        // Saving the campaign normally creates it and drops the old preview so it can never be applied later.
+        $normal = $this->saveCampaign(array_merge($payload, ['phase' => 'save']));
         $this->assertSame('success', $normal['type'], $normal['notice']);
         $this->assertFalse(get_transient('osh_campaign_preview_' . get_current_user_id()));
+        $campaignId = $this->rememberCampaign($this->latestCampaignId($name));
+        $this->assertGreaterThan(0, $campaignId);
 
-        // A preview whose campaign changed in the meantime is not rendered at all.
+        // A preview for an existing campaign whose campaign changed in the meantime is not rendered at all.
         $fresh = $this->saveCampaign(array_merge($payload, ['campaign_id' => (string) $campaignId, 'phase' => 'preview']));
         $this->assertSame('success', $fresh['type'], $fresh['notice']);
         $this->assertIsArray(get_transient('osh_campaign_preview_' . get_current_user_id()));

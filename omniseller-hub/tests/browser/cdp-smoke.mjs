@@ -227,9 +227,10 @@ async function main() {
     expandAll.click();
     const afterExpand = panels.every((p) => !p.classList.contains('is-collapsed'));
     const head = panels[0].firstElementChild;
-    return { panels: panels.length, hidden: tools.hidden, afterCollapse, afterExpand, role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded'), stored: Object.keys(stored).length > 0 };
+    const toggle = head ? head.querySelector('.osh-collapse-toggle') : null;
+    return { panels: panels.length, hidden: tools.hidden, afterCollapse, afterExpand, tag: head ? head.tagName : '', role: head ? head.getAttribute('role') : '', toggle: !!toggle, expanded: toggle ? toggle.getAttribute('aria-expanded') : '', controls: toggle ? toggle.getAttribute('aria-controls') : '', stored: Object.keys(stored).length > 0 };
   })()`);
-  check('پنل‌های جمع‌شونده و دکمه‌های جمع/باز کردن همه کار می‌کنند', collapse.panels > 0 && collapse.hidden === false && collapse.afterCollapse && collapse.afterExpand && collapse.role === 'button' && collapse.tabindex === '0' && collapse.expanded === 'true' && collapse.stored, JSON.stringify(collapse));
+  check('پنل‌های جمع‌شونده و دکمه‌های جمع/باز کردن همه کار می‌کنند', collapse.panels > 0 && collapse.hidden === false && collapse.afterCollapse && collapse.afterExpand && collapse.tag === 'H2' && !collapse.role && collapse.toggle && collapse.expanded === 'true' && !!collapse.controls && collapse.stored, JSON.stringify(collapse));
 
   // Group pricing: multi-category/direction controls, non-mutating preview,
   // default select-all, per-row toggles, count and stale-form invalidation.
