@@ -349,6 +349,11 @@ final class OSH_Campaigns
                 if (!$item) {
                     continue;
                 }
+                if ($variationId === 0 && $item->is_type('variable') && $item->get_children()) {
+                    // Variable products are represented by their variation keys;
+                    // the parent placeholder has no own price history to announce.
+                    continue;
+                }
                 $label = $item->get_name();
                 if ($variationId) {
                     $parent = wc_get_product($productId);

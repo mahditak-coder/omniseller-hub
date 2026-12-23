@@ -68,8 +68,11 @@ final class OSH_Publication
         $error = $state ? trim((string) $state->error) : '';
         $drift = (bool) ($state && $stateName === 'published' && OSH_Channel_State::drifted($state));
         $activeJob = $latest && in_array((string) $latest->status, ['pending', 'running'], true);
-        if ($activeJob || in_array($stateName, ['queued'], true)) {
+        $staleQueued = $stateName === 'queued' && !$activeJob;
+        if ($activeJob) {
             $status = 'pending';
+        } elseif ($staleQueued) {
+            $status = 'needs_review';
         } elseif ($stateName === 'published' && $remoteId === '') {
             $status = 'needs_review';
         } elseif ($stateName === 'unknown' || $stateName === 'blocked' || $drift || ($stateName === 'published' && $error !== '')) {
@@ -83,7 +86,9 @@ final class OSH_Publication
         }
         $reason = '';
         if ($status === 'needs_review') {
-            if ($stateName === 'published' && $remoteId === '') {
+            if ($staleQueued) {
+                $reason = __('کار صف برای وضعیت «در صف» این محصول پیدا نشد؛ وضعیت را بررسی یا دوباره همگام‌سازی کنید.', 'omniseller-hub');
+            } elseif ($stateName === 'published' && $remoteId === '') {
                 $reason = __('شناسهٔ پیام کانال ذخیره نشده است', 'omniseller-hub');
             } elseif ($drift) {
                 $reason = __('محصول در سایت تغییر کرده اما پیام کانال هنوز به‌روز نشده است.', 'omniseller-hub');
@@ -472,10 +477,13 @@ final class OSH_Publication
         if (empty($check['ok'])) {
             return 0;
         }
+        // Write queued state before enqueueing so a fast worker result is never overwritten.
+        OSH_Channel_State::record($productId, 0, $channel, 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, $channel)]);
         $jobId = OSH_Queue::enqueue($channel, 'publish_product', ['product_id' => $productId], 'publish:' . $channel . ':' . $productId);
         if ($jobId > 0) {
-            OSH_Channel_State::record($productId, 0, $channel, 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, $channel)]);
             OSH_Plugin::audit($channel . '_publish_queued', 'product', $productId, ['channel' => $channel, 'product_id' => $productId, 'job' => $jobId, 'source' => 'bulk']);
+        } else {
+            OSH_Channel_State::record($productId, 0, $channel, 'failed', ['remote_id' => '', 'error' => __('صف‌بندی مجدد ناموفق بود یا وضعیت تغییر کرده است.', 'omniseller-hub')]);
         }
         return $jobId;
     }

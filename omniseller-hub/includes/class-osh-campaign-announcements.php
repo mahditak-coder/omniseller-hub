@@ -139,7 +139,7 @@ final class OSH_Campaign_Announcements
                         }
                     }
                 }
-                if ($base <= 0 || $new <= 0 || $base <= $new) {
+                if ($base <= 0 || $new <= 0 || abs($base - $new) <= 0.009) {
                     $warn(sprintf(__('قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)));
                     continue;
                 }
@@ -238,6 +238,13 @@ final class OSH_Campaign_Announcements
         if (in_array((string) $part->status, ['unknown', 'needs_review'], true)) {
             return false;
         }
+        // Write the pending state before enqueueing so a fast worker that
+        // finishes the job immediately can never be overwritten as pending.
+        $wpdb->update(self::partsTable(), [
+            'status' => 'pending',
+            'error' => null,
+            'updated_at' => current_time('mysql'),
+        ], ['id' => $partId], ['%s', '%s', '%s'], ['%d']);
         $jobId = OSH_Queue::enqueue($channel, 'announce_campaign', [
             'announcement_id' => $announcementId,
             'part_no' => $partNo,
@@ -248,12 +255,11 @@ final class OSH_Campaign_Announcements
             $wpdb->update(self::partsTable(), ['status' => 'failed', 'error' => __('صف‌بندی اطلاعیه ناموفق بود.', 'omniseller-hub'), 'updated_at' => current_time('mysql')], ['id' => $partId], ['%s', '%s', '%s'], ['%d']);
             return false;
         }
+        // Only attach the job id; never touch the status a worker may already have set.
         $wpdb->update(self::partsTable(), [
             'job_id' => $jobId,
-            'status' => 'pending',
-            'error' => null,
             'updated_at' => current_time('mysql'),
-        ], ['id' => $partId], ['%d', '%s', '%s', '%s'], ['%d']);
+        ], ['id' => $partId], ['%d', '%s'], ['%d']);
         return true;
     }
 

@@ -536,12 +536,14 @@ final class OSH_Admin_Channels
         if ($caption !== '') {
             $payload['caption'] = $caption;
         }
+        // Record queued before enqueueing so a fast worker result is never overwritten.
+        OSH_Channel_State::record($product->get_id(), 0, $key, 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, $key)]);
         $jobId = OSH_Queue::enqueue($key, 'publish_product', $payload, 'publish:' . $key . ':' . $product->get_id());
         if ($jobId < 1) {
+            OSH_Channel_State::record($product->get_id(), 0, $key, 'failed', ['remote_id' => '', 'error' => __('ثبت انتشار در صف ناموفق بود.', 'omniseller-hub')]);
             OSH_Plugin::audit('channel_publish_failed', 'product', $product->get_id(), ['channel' => $key, 'product_id' => $product->get_id(), 'phase' => 'queue', 'error' => 'enqueue_failed']);
             OSH_Plugin::redirect('osh-channels', __('ثبت انتشار در صف ناموفق بود؛ دوباره تلاش کنید.', 'omniseller-hub'), 'error');
         }
-        OSH_Channel_State::record($product->get_id(), 0, $key, 'queued', ['fingerprint' => OSH_Channel_State::fingerprint($product, $key)]);
         OSH_Plugin::audit($key . '_publish_queued', 'product', $product->get_id(), ['channel' => $key, 'product_id' => $product->get_id(), 'job' => $jobId, 'template_id' => $templateId, 'manual_caption' => $caption !== '']);
         OSH_Plugin::redirect('osh-channels', __('انتشار محصول در ', 'omniseller-hub') . $label . __(' در صف قرار گرفت (شناسه ', 'omniseller-hub') . $jobId . ').');
     }
@@ -599,7 +601,18 @@ final class OSH_Admin_Channels
                     $remoteId !== '' ? ' (' . __('شناسه پیام', 'omniseller-hub') . ' ' . $remoteId . ')' : ''
                 )];
             }
-            if (in_array($stateName, ['queued', 'unknown'], true)) {
+            $blockedState = $stateName === 'unknown';
+            if ($stateName === 'queued') {
+                $activeStateJobs = (int) $wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$jobsTable} WHERE channel_key = %s AND status IN ('pending','running','unknown') AND dedupe_key IN (%s, %s, %s)",
+                    $key,
+                    'publish:' . $key . ':' . $productId,
+                    'sync:' . $key . ':' . $productId,
+                    'unpublish:' . $key . ':' . $productId
+                ));
+                $blockedState = $activeStateJobs > 0;
+            }
+            if ($blockedState) {
                 return ['ok' => false, 'code' => 'publish_pending_or_unknown', 'reason' => sprintf(
                     __('انتشار این محصول در %s در صف است یا نتیجه ارسال قبلی نامشخص است؛ تا تعیین وضعیت یا تطبیق، ارسال دوباره مجاز نیست.', 'omniseller-hub'),
                     $label

@@ -1131,6 +1131,9 @@ msgstr "Publishing failed: "
 msgid "متن نهایی معتبر نیست."
 msgstr "Final text is invalid."
 
+msgid "ثبت انتشار در صف ناموفق بود."
+msgstr "Failed to queue the publication."
+
 msgid "ثبت انتشار در صف ناموفق بود؛ دوباره تلاش کنید."
 msgstr "Failed to queue the publication; please try again."
 
@@ -3675,6 +3678,9 @@ msgstr "Paused"
 msgid "انجام‌شده"
 msgstr "Completed"
 
+msgid "کار صف برای وضعیت «در صف» این محصول پیدا نشد؛ وضعیت را بررسی یا دوباره همگام‌سازی کنید."
+msgstr "No queued job was found for this product's queued state; review the status or sync again."
+
 msgid "محصول در سایت تغییر کرده اما پیام کانال هنوز به‌روز نشده است."
 msgstr "The product changed on the site but the channel message has not been updated yet."
 
@@ -3939,11 +3945,11 @@ msgstr "Send worker was interrupted; send status is unknown. Verify the channel 
 msgid "کارگر ارسال قطع شد؛ وضعیت نامشخص است."
 msgstr "The send worker stopped; the outcome is unknown."
 
-msgid "ارسال در صف لغو شد؛ پیام قبلی در کانال باقی است."
-msgstr "The queued send was cancelled; the previous message remains in the channel."
-
 msgid "ارسال در صف لغو شد."
 msgstr "The queued send was cancelled."
+
+msgid "ارسال در صف لغو شد؛ پیام قبلی در کانال باقی است."
+msgstr "The queued send was cancelled; the previous message remains in the channel."
 
 msgid "نوع کار ناشناخته است"
 msgstr "Unknown job type"

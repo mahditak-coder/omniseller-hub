@@ -761,6 +761,12 @@ final class OSH_Queue
             wp_clear_scheduled_hook('osh_process_job', [$id]);
             if ($job) {
                 $payload = json_decode((string) $job->payload, true) ?: [];
+                if (in_array((string) $job->action, ['announce_campaign', 'announce_campaign_edit'], true)) {
+                    $fullJob = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$jobsTable} WHERE id = %d", $id));
+                    if ($fullJob) {
+                        OSH_Campaign_Announcements::jobFinalized($fullJob, ['error' => __('ارسال در صف لغو شد.', 'omniseller-hub')], 'failed');
+                    }
+                }
                 $productId = (int) ($payload['product_id'] ?? 0);
                 if ($productId > 0 && in_array((string) $job->action, ['publish_product', 'sync_product', 'unpublish_product'], true)) {
                     $channel = (string) $job->channel_key;

@@ -1617,10 +1617,12 @@ final class OSH_Admin_Products
             )) ?: [];
             // A zero/negative row is ignored, matching simple product behavior;
             // only positive variation prices count as explicit channel prices.
+            $childSet = array_fill_keys($children, true);
             $byVariation = [];
             foreach ($rows as $row) {
-                if ((float) $row->price > 0) {
-                    $byVariation[(int) $row->variation_id] = $row;
+                $variationId = (int) $row->variation_id;
+                if (isset($childSet[$variationId]) && (float) $row->price > 0) {
+                    $byVariation[$variationId] = $row;
                 }
             }
             if ($byVariation) {

@@ -27,12 +27,12 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
     /** @var int[] */
     private array $announcementIds = [];
 
-    private function setChannelPrice(int $productId, string $channel, float $price, string $ownerType = 'manual', int $ownerId = 0): void
+    private function setChannelPrice(int $productId, string $channel, float $price, int $variationId = 0, string $ownerType = 'manual', int $ownerId = 0): void
     {
         global $wpdb;
         $wpdb->replace(OSH_Plugin::table('channel_prices'), [
             'product_id' => $productId,
-            'variation_id' => 0,
+            'variation_id' => $variationId,
             'channel_key' => $channel,
             'price' => $price,
             'rule_id' => $ownerType === 'rule' ? $ownerId : 0,
@@ -58,7 +58,7 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
      *
      * @return array{0:int,1:int[]}
      */
-    private function setupCampaign(int $products = 1, float $sitePrice = 200000, float $amount = 10, string $channels = 'woocommerce,telegram'): array
+    private function setupCampaign(int $products = 1, float $sitePrice = 200000, float $amount = 10, string $channels = 'woocommerce,telegram', array $extraProductIds = []): array
     {
         global $wpdb;
         $ids = [];
@@ -71,6 +71,11 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             foreach ($channelKeys as $channelKey) {
                 $this->setChannelPrice($id, $channelKey, $sitePrice);
             }
+        }
+        foreach ($extraProductIds as $extraId) {
+            $extraId = (int) $extraId;
+            $this->productIds[] = $extraId;
+            $ids[] = $extraId;
         }
         $now = current_time('mysql');
         $wpdb->insert(OSH_Plugin::table('campaigns'), [
@@ -103,6 +108,23 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
         $applied = OSH_Campaigns::apply($campaignId);
         $this->assertTrue((bool) ($applied['ok'] ?? false), (string) ($applied['error'] ?? ''));
         return [$campaignId, $ids];
+    }
+
+    private function addPendingHistory(int $campaignId, int $productId): void
+    {
+        global $wpdb;
+        $wpdb->insert(OSH_Plugin::table('price_history'), [
+            'batch_id' => 'cmp_' . $campaignId . '_pending',
+            'created_at' => current_time('mysql'),
+            'user_id' => 1,
+            'channel_key' => 'woocommerce',
+            'rule_id' => $campaignId,
+            'product_id' => $productId,
+            'variation_id' => 0,
+            'old_price' => 0,
+            'new_price' => 180000,
+            'status' => 'pending',
+        ], ['%s', '%s', '%d', '%s', '%d', '%d', '%d', '%f', '%f', '%s']);
     }
 
     private function trackedAnnouncement(array $result): int
@@ -569,38 +591,39 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
         $snapshot = $this->channelSnapshot('telegram');
         try {
             $this->verifyChannel('telegram', '123456:PHPUNIT-ANN7', '@osh_phpunit_channel');
-            [$campaignId, $productIds] = $this->setupCampaign(1, 200000, 10, 'woocommerce');
-            $applied = $productIds[0];
-            OSH_Channel_State::record($applied, 0, 'telegram', 'published', [
-                'remote_id' => '55',
-                'remote_kind' => 'text',
-                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($applied), 'telegram'),
-            ]);
 
-            // A product that already has a non-campaign sale was skipped by apply and has no history.
+            // A product that already has a non-campaign sale is skipped by apply and has no history.
             $existingSale = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
             $skippedId = $existingSale->get_id();
-            $this->productIds[] = $skippedId;
             $existingSale->set_sale_price('50000');
             $existingSale->save();
-            OSH_Channel_State::record($skippedId, 0, 'telegram', 'published', [
-                'remote_id' => '56',
-                'remote_kind' => 'text',
-                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($skippedId), 'telegram'),
-            ]);
-            $wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $campaignId, 'product_id' => $skippedId, 'variation_id' => 0]);
 
-            // Explicit channel price that this site-only campaign did not discount is not announced with site prices.
+            // Explicit channel price is untouched by this site-only campaign, so its site history must not be used.
             $explicit = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
             $explicitId = $explicit->get_id();
-            $this->productIds[] = $explicitId;
             $this->setChannelPrice($explicitId, 'telegram', 190000);
-            OSH_Channel_State::record($explicitId, 0, 'telegram', 'published', [
-                'remote_id' => '57',
+
+            [$campaignId, $productIds] = $this->setupCampaign(1, 200000, 10, 'woocommerce', [$skippedId, $explicitId]);
+            $applied = $productIds[0];
+            foreach ([[$applied, '55'], [$skippedId, '56'], [$explicitId, '57']] as [$pid, $remoteId]) {
+                OSH_Channel_State::record($pid, 0, 'telegram', 'published', [
+                    'remote_id' => $remoteId,
+                    'remote_kind' => 'text',
+                    'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($pid), 'telegram'),
+                ]);
+            }
+
+            // A pending journal row is never treated as an applied campaign price.
+            $pending = $this->makeProduct(['regular_price' => 200000, 'stock' => 5]);
+            $pendingId = $pending->get_id();
+            $this->productIds[] = $pendingId;
+            OSH_Channel_State::record($pendingId, 0, 'telegram', 'published', [
+                'remote_id' => '58',
                 'remote_kind' => 'text',
-                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($explicitId), 'telegram'),
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($pendingId), 'telegram'),
             ]);
-            $wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $campaignId, 'product_id' => $explicitId, 'variation_id' => 0]);
+            $wpdb->insert(OSH_Plugin::table('campaign_products'), ['campaign_id' => $campaignId, 'product_id' => $pendingId, 'variation_id' => 0]);
+            $this->addPendingHistory($campaignId, $pendingId);
             OSH_Campaigns::flushTargetCache();
 
             $result = OSH_Campaign_Announcements::create($campaignId, 'before_after_percent', ['telegram']);
@@ -620,6 +643,7 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertStringNotContainsString($this->expectedMoney(45000), (string) $part->text);
             $this->assertStringNotContainsString((string) wc_get_product($explicitId)->get_name(), (string) $part->text);
             $this->assertStringNotContainsString($this->expectedMoney(190000), (string) $part->text);
+            $this->assertStringNotContainsString((string) wc_get_product($pendingId)->get_name(), (string) $part->text);
 
             // Duplicate channel input is de-duplicated: one part, one job.
             $duplicate = OSH_Campaign_Announcements::create($campaignId, 'price_only', ['telegram', 'telegram']);
@@ -696,6 +720,44 @@ final class CampaignAnnouncementsTest extends OshIntegrationTestCase
             $this->assertSame('failed', $this->jobRow($failedPublish)->status);
         } finally {
             remove_all_filters('pre_http_request');
+            $this->restoreChannel('telegram', $snapshot);
+        }
+    }
+
+    public function test_announcement_for_variable_product_uses_variation_targets_without_parent_warning(): void
+    {
+        $snapshot = $this->channelSnapshot('telegram');
+        try {
+            $this->verifyChannel('telegram', '123456:PHPUNIT-ANN10', '@osh_phpunit_channel');
+            $parent = $this->makeVariableProduct([5, 7]);
+            $parentId = $parent->get_id();
+            $variationIds = array_map('intval', $parent->get_children());
+            sort($variationIds);
+            foreach ($variationIds as $variationId) {
+                $this->setChannelPrice($parentId, 'telegram', 200000, $variationId);
+            }
+            OSH_Channel_State::record($parentId, 0, 'telegram', 'published', [
+                'remote_id' => '55',
+                'remote_kind' => 'text',
+                'fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($parentId), 'telegram'),
+            ]);
+            $variationNames = [];
+            foreach ($variationIds as $variationId) {
+                $variationNames[] = (string) wc_get_product($variationId)->get_name();
+            }
+            [$campaignId] = $this->setupCampaign(0, 200000, 10, 'woocommerce,telegram', [$parentId]);
+            $result = OSH_Campaign_Announcements::create($campaignId, 'before_after_percent', ['telegram']);
+            $this->assertTrue($result['ok'], (string) ($result['error'] ?? ''));
+            $this->assertSame([], $result['warnings'], 'the variable parent placeholder must not create a warning');
+            $announcementId = $this->trackedAnnouncement($result);
+            $text = (string) OSH_Campaign_Announcements::part($announcementId, 'telegram', 1)->text;
+            foreach ($variationNames as $name) {
+                $this->assertStringContainsString($name, $text);
+            }
+            $this->assertSame(2, substr_count($text, 'https://t.me/osh_phpunit_channel/55'));
+            $this->assertStringContainsString($this->expectedMoney(200000), $text);
+            $this->assertStringContainsString($this->expectedMoney(180000), $text);
+        } finally {
             $this->restoreChannel('telegram', $snapshot);
         }
     }

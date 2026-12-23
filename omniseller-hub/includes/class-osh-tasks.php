@@ -175,52 +175,52 @@ final class OSH_Tasks
         }
         $backoff = array_values((array) apply_filters('osh_task_backoff', self::BACKOFF));
         $delay = $retry ? max(1, (int) ($result['delay'] ?? ($backoff[min(max(0, $attempts - 1), count($backoff) - 1)] ?? 60))) : 1;
-        $current = self::get($id);
-        if ($current && in_array((string) $current->status, ['paused', 'cancelled'], true)) {
-            // Paused or cancelled while this chunk was in flight: persist the
-            // chunk result and cursor, but never overwrite the control status
-            // or schedule more work.
-            $status = (string) $current->status;
-            if ($status === 'cancelled') {
-                $done = true;
-            }
-        }
+        // Persist cursor/counters first, without touching status, so a control
+        // operation (pause/cancel) can never be overwritten by this chunk.
         $update = [
-            'status' => $status,
             'cursor_pos' => $cursor,
             'payload' => wp_json_encode($payload, JSON_UNESCAPED_UNICODE),
             'processed' => (int) $task->processed + $processed,
             'success' => (int) $task->success + $success,
             'failed' => (int) $task->failed + $failed,
             'attempts' => $attempts,
-            // Only retry backoff gates the cursor. Normal continuation stays
-            // immediately claimable so inline drain can finish in one request
-            // while the scheduled action resumes it after a request limit.
-            'next_attempt_at' => $retry && $status === 'pending' ? wp_date('Y-m-d H:i:s', time() + $delay) : null,
             'error' => $error !== '' ? mb_substr($error, 0, 300) : null,
             'updated_at' => current_time('mysql'),
         ];
-        $formats = ['%s', '%d', '%s', '%d', '%d', '%d', '%d', '%s', '%s', '%s'];
+        $formats = ['%d', '%s', '%d', '%d', '%d', '%d', '%s', '%s'];
         if (isset($result['total'])) {
             $update['total'] = max((int) $task->total, (int) $result['total']);
             $formats[] = '%d';
         }
         $wpdb->update($table, $update, ['id' => $id], $formats, ['%s']);
-        if ($status === 'pending') {
+        // A pause while this was not the final chunk is preserved; a pause racing
+        // with the final chunk cannot leave a completed task stuck paused, and a
+        // cancel always wins. The condition is evaluated atomically by MySQL.
+        $nextAttempt = $retry && $status === 'pending' ? wp_date('Y-m-d H:i:s', time() + $delay) : null;
+        $statusCondition = $done ? "status <> 'cancelled'" : "status NOT IN ('paused','cancelled')";
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$table} SET status = %s, next_attempt_at = %s WHERE id = %s AND {$statusCondition}",
+            $status,
+            $nextAttempt,
+            $id
+        ));
+        $final = self::get($id);
+        $finalStatus = $final ? (string) $final->status : $status;
+        if ($finalStatus === 'pending') {
             self::schedule($id, $delay);
-        } elseif (!in_array($status, ['paused', 'cancelled'], true)) {
+        } elseif (!in_array($finalStatus, ['paused', 'cancelled'], true)) {
             self::unschedule($id);
         }
         return [
             'ok' => true,
             'task' => $id,
             'type' => (string) $task->type,
-            'status' => $status,
+            'status' => $finalStatus,
             'cursor' => $cursor,
             'processed' => $processed,
             'success' => $success,
             'failed' => $failed,
-            'done' => $done,
+            'done' => $done || $finalStatus === 'cancelled',
             'retry' => $retry,
             'error' => $error,
             'state' => $payload,

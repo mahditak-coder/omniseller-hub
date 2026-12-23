@@ -844,6 +844,12 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
     public function test_variable_price_range_and_mixed_sale_regular_are_not_fabricated(): void
     {
         [$parentId, $variationIds] = $this->makeVariable();
+        // A stale positive row for a deleted variation is ignored, not treated as a partial set.
+        $this->setChannelPrice($parentId, 'telegram', 50000, 999999, 'manual');
+        $orphanInfo = OSH_Admin_Products::effectivePriceInfo(wc_get_product($parentId), 'telegram');
+        $this->assertTrue($orphanInfo['ok'], (string) $orphanInfo['reason']);
+        $this->assertSame('site', $orphanInfo['source']);
+        $this->assertEqualsWithDelta(100000.0, $orphanInfo['min'], 0.01);
         $v1 = wc_get_product($variationIds[0]);
         $v1->set_regular_price('100000');
         $v1->set_sale_price('');
@@ -1024,6 +1030,14 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $this->assertSame('555', $state->remote_id);
             $this->assertStringContainsString('لغو شد', (string) $state->error);
             $this->assertFalse(OSH_Admin_Channels::publishGate('telegram', $productId)['ok'], 'a surviving remote id still blocks duplicate publish');
+
+            // A stale queued state without any active job is reported for review and does not block forever.
+            $staleProduct = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            OSH_Channel_State::record($staleProduct, 0, 'telegram', 'queued', ['fingerprint' => OSH_Channel_State::fingerprint(wc_get_product($staleProduct), 'telegram')]);
+            $staleStatus = OSH_Publication::statusFor($staleProduct, 'telegram');
+            $this->assertSame('needs_review', $staleStatus['status']);
+            $this->assertStringContainsString('کار صف', $staleStatus['error']);
+            $this->assertTrue(OSH_Admin_Channels::publishGate('telegram', $staleProduct)['ok'], 'an orphan queued state must not block publishing forever');
         } finally {
             $this->restoreChannel('telegram', $snapshot);
         }
@@ -1093,17 +1107,36 @@ final class PublishingWorkflowTest extends OshIntegrationTestCase
             $this->assertFalse(OSH_Tasks::resume($cancelledTask)['ok']);
             $this->assertFalse(OSH_Tasks::process($cancelledTask, 1)['ok']);
 
+            // Pausing during the final chunk must not leave a completed task stuck as paused.
+            $p5 = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $p6 = $this->makeTestProduct(['regular_price' => 100000, 'stock' => 5]);
+            $finalTask = OSH_Tasks::enqueue('bulk_publish', $items($p5, $p6), 0);
+            $this->assertNotSame('', $finalTask);
+            $this->taskIds[] = $finalTask;
+            $pauseFinal = static function (string $id) use ($finalTask): void {
+                if ($id === $finalTask) {
+                    OSH_Tasks::pause($finalTask);
+                }
+            };
+            add_action('osh_task_chunk_completed', $pauseFinal, 10, 1);
+            $finalResult = OSH_Tasks::process($finalTask, 10);
+            remove_action('osh_task_chunk_completed', $pauseFinal, 10);
+            $this->assertTrue($finalResult['done']);
+            $this->assertSame('done', OSH_Tasks::get($finalTask)->status, 'a pause during the final chunk must not leave a completed task paused');
+
             $queuedJobs = $wpdb->get_col($wpdb->prepare(
-                "SELECT id FROM {$jobIdsTable} WHERE action = 'publish_product' AND (payload LIKE %s OR payload LIKE %s OR payload LIKE %s OR payload LIKE %s)",
+                "SELECT id FROM {$jobIdsTable} WHERE action = 'publish_product' AND (payload LIKE %s OR payload LIKE %s OR payload LIKE %s OR payload LIKE %s OR payload LIKE %s OR payload LIKE %s)",
                 '%"product_id":' . $p1 . '%',
                 '%"product_id":' . $p2 . '%',
                 '%"product_id":' . $p3 . '%',
-                '%"product_id":' . $p4 . '%'
+                '%"product_id":' . $p4 . '%',
+                '%"product_id":' . $p5 . '%',
+                '%"product_id":' . $p6 . '%'
             )) ?: [];
             foreach ($queuedJobs as $jobId) {
                 $this->jobIds[] = (int) $jobId;
             }
-            $this->assertCount(3, $queuedJobs, 'one job from paused first chunk + one after resume + one from the cancelled chunk');
+            $this->assertCount(5, $queuedJobs, 'one job from paused first chunk + one after resume + one from the cancelled chunk + two from the final chunk');
         } finally {
             $this->restoreChannel('telegram', $snapshot);
         }
