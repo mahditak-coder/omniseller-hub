@@ -15,6 +15,30 @@ msgstr "Bale"
 msgid "دسترسی مجاز نیست."
 msgstr "Access denied."
 
+msgid "موجود"
+msgstr "In stock"
+
+msgid "ناموجود"
+msgstr "Out of stock"
+
+msgid "پیش‌سفارش"
+msgstr "Pre-order"
+
+msgid "منتشرشده"
+msgstr "Published"
+
+msgid "پیش‌نویس"
+msgstr "Draft"
+
+msgid "در انتظار"
+msgstr "Pending"
+
+msgid "خصوصی"
+msgstr "Private"
+
+msgid "زمان‌بندی‌شده"
+msgstr "Scheduled"
+
 msgid "وب‌سایت"
 msgstr "Website"
 
@@ -231,6 +255,9 @@ msgstr "Automatic blocking"
 msgid "اعلان ایمیل خودکار"
 msgstr "Automatic email notification"
 
+msgid "بازیابی اعلان ایمیل نیمه‌کاره"
+msgstr "Recovered incomplete email notification"
+
 msgid "اجرای قواعد خودکار"
 msgstr "Run automation rules"
 
@@ -263,6 +290,9 @@ msgstr "Queued bulk publication"
 
 msgid "اقدام کار انتشار گروهی"
 msgstr "Bulk publication task action"
+
+msgid "حذف توکن‌های قدیمی ناامن کانال‌ها"
+msgstr "Removed insecure legacy channel tokens"
 
 msgid "پایان کمپین"
 msgstr "End campaign"
@@ -341,12 +371,6 @@ msgstr "Create, schedule, and manage named discounts"
 
 msgid "<div class=\"osh-panel\"><div class=\"osh-state is-warning\"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>"
 msgstr "<div class=\"osh-panel\"><div class=\"osh-state is-warning\"><strong>WooCommerce is not active</strong><span>This section requires WooCommerce.</span></div></div>"
-
-msgid "پیش‌نویس"
-msgstr "Draft"
-
-msgid "زمان‌بندی‌شده"
-msgstr "Scheduled"
 
 msgid "فعال"
 msgstr "Active"
@@ -549,8 +573,8 @@ msgstr "Range"
 msgid "تخفیف"
 msgstr "Discount"
 
-msgid "محصولات"
-msgstr "Products"
+msgid "انتخاب‌های صریح"
+msgstr "Explicit selections"
 
 msgid "تداخل"
 msgstr "Conflict"
@@ -564,11 +588,8 @@ msgstr "No campaign created."
 msgid "تا"
 msgstr "To"
 
-msgid " تومان"
-msgstr " Toman"
-
-msgid "قیمت "
-msgstr "Price "
+msgid "قیمت فروش: "
+msgstr "Sale price: "
 
 msgid "، "
 msgstr ", "
@@ -582,11 +603,20 @@ msgstr "Explicit override"
 msgid "حفظ"
 msgstr "Keep"
 
+msgid "این کمپین اعمال شود؟"
+msgstr "Apply this campaign?"
+
 msgid "اعمال"
 msgstr "Apply"
 
+msgid "کمپین پایان یابد و قیمت‌های اعمال‌شده بازگردانی شوند؟"
+msgstr "End the campaign and restore applied prices?"
+
 msgid "پایان و بازگردانی"
 msgstr "End & Rollback"
+
+msgid "این کمپین لغو و قیمت‌های اعمال‌شده بازگردانی شوند؟"
+msgstr "Cancel this campaign and restore applied prices?"
 
 msgid "لغو"
 msgstr "Cancel"
@@ -596,6 +626,9 @@ msgstr "Edit"
 
 msgid "تاریخچه"
 msgstr "History"
+
+msgid "این کمپین حذف شود؟"
+msgstr "Delete this campaign?"
 
 msgid "حذف"
 msgstr "Delete"
@@ -651,11 +684,23 @@ msgstr "Campaign not found for editing."
 msgid "کمپین در حال اجراست؛ اول آن را پایان بده."
 msgstr "Campaign is running; end it first."
 
+msgid "این کمپین قیمت اعمال‌شده دارد؛ ابتدا آن را پایان و بازگردانی کنید و سپس ویرایش کنید."
+msgstr "This campaign has applied prices; end and restore it before editing."
+
 msgid "وضعیت فعلی کمپین اجازه ذخیره دوباره را نمی‌دهد."
 msgstr "The current campaign status does not allow saving again."
 
+msgid "پیش‌نمایش آماده است؛ هنوز هیچ قیمتی تغییر نکرده و کمپین ذخیره یا زمان‌بندی نشده است."
+msgstr "Preview is ready; no price has changed and the campaign has not been saved or scheduled."
+
+msgid "عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن."
+msgstr "A campaign operation is running; try again shortly."
+
 msgid "ذخیره کمپین ناموفق بود."
 msgstr "Failed to save campaign."
+
+msgid "کمپین ذخیره شد."
+msgstr "Campaign saved."
 
 msgid "ثبت کمپین ناموفق بود."
 msgstr "Failed to create campaign."
@@ -669,17 +714,11 @@ msgstr "Failed to save campaign products."
 msgid "ذخیره تنوع‌های کمپین ناموفق بود."
 msgstr "Failed to save campaign variations."
 
-msgid "پیش‌نمایش آماده است."
-msgstr "Preview is ready."
-
-msgid "کمپین ذخیره شد."
-msgstr "Campaign saved."
+msgid "پیش‌نمایش کمپین کهنه یا نامعتبر است؛ دوباره پیش‌نمایش بگیر."
+msgstr "The campaign preview is stale or invalid; run the preview again."
 
 msgid "کمپین پیدا نشد."
 msgstr "Campaign not found."
-
-msgid "پیش‌نمایش کمپین کهنه یا نامعتبر است؛ دوباره پیش‌نمایش بگیر."
-msgstr "The campaign preview is stale or invalid; run the preview again."
 
 msgid "کمپین پایان‌یافته یا لغوشده دوباره اعمال نمی‌شود؛ ویرایش و ذخیره آن را دوباره زمان‌بندی می‌کند."
 msgstr "A completed or cancelled campaign cannot be applied again; editing and saving it reschedules it."
@@ -735,9 +774,6 @@ msgstr "Scheduled end failed."
 msgid "اتصال کامل تلگرام و بله و وضعیت کانال‌های فروش"
 msgstr "Complete Telegram and Bale connection and sales channel status"
 
-msgid "منتشرشده"
-msgstr "Published"
-
 msgid "برداشته‌شده"
 msgstr "Removed"
 
@@ -768,8 +804,8 @@ msgstr "Changed after publishing"
 msgid "هنوز محصولی در کانال ثبت نشده است."
 msgstr "No products have been recorded in any channel yet."
 
-msgid "<span class=\"osh-pill muted\">محتوا تغییر کرده (قیمت/موجودی/رسانه)</span>"
-msgstr "<span class=\"osh-pill muted\">Content changed (price/stock/media)</span>"
+msgid "محتوا تغییر کرده (قیمت/موجودی/رسانه)"
+msgstr "Content changed (price/stock/media)"
 
 msgid "توکن ربات را از <strong>@BotFather</strong> در تلگرام بگیر"
 msgstr "Get the bot token from <strong>@BotFather</strong> in Telegram"
@@ -884,6 +920,12 @@ msgstr "Warning"
 
 msgid "متن نهایی (قابل ویرایش برای همین ارسال)"
 msgstr "Final text (editable for this send only)"
+
+msgid "برای این محصول در این کانال یک متن ذخیره‌شدهٔ اختصاصی وجود دارد و در پیش‌نمایش و ارسال دستی به‌جای قالب کانال استفاده می‌شود (همگام‌سازی خودکار قالب کانال را دوباره می‌سازد)."
+msgstr "This product has a saved custom caption for this channel, used by preview and manual send instead of the channel template (automatic sync re-renders the channel template)."
+
+msgid "حذف متن ذخیره‌شده و بازگشت به قالب کانال"
+msgstr "Remove the saved caption and return to the channel template"
 
 msgid "این متن برای همین محصول ذخیره شود (قالب اصلی تغییر نمی‌کند)"
 msgstr "Save this text for this product (the original template is not changed)"
@@ -1050,6 +1092,9 @@ msgstr "Invalid preview channel."
 msgid "محصول نمونه پیدا نشد."
 msgstr "Sample product not found."
 
+msgid "پیش‌نمایش آماده است."
+msgstr "Preview is ready."
+
 msgid "پیش‌نمایش نیازمند اصلاح است."
 msgstr "Preview needs revision."
 
@@ -1085,6 +1130,9 @@ msgstr "Message preview is ready."
 
 msgid "پیش‌نمایش آماده است، اما چند مورد باید اصلاح شود."
 msgstr "Preview is ready, but some items need fixing."
+
+msgid "ذخیرهٔ امن توکن ممکن نیست؛ کلید امنیتی سایت تنظیم نشده یا افزونهٔ رمزنگاری در دسترس نیست."
+msgstr "The token cannot be stored securely; the site security key is not set or encryption is unavailable."
 
 msgid "تنظیمات "
 msgstr "Settings "
@@ -1227,8 +1275,8 @@ msgstr "Stock: out of stock"
 msgid "لینک عمومی محصول معتبر است"
 msgstr "Product public link is valid"
 
-msgid "نشانی عمومی محصول معتبر نیست (نشانی محلی فقط با گزینه صریح QA مجاز است)"
-msgstr "Product public URL is not valid (local URLs are allowed only with the explicit QA option)"
+msgid "نشانی عمومی محصول معتبر نیست (نشانی محلی فقط با تنظیمات آزمون صریح مجاز است)"
+msgstr "The product public URL is not valid (local URLs are allowed only with explicit test settings)"
 
 msgid "رسانه پیام: "
 msgstr "Message media: "
@@ -1416,11 +1464,20 @@ msgstr "Active reservations"
 msgid "اقدامات امن"
 msgstr "Safe actions"
 
+msgid "مغایرت‌های موجودی و رزرو اصلاح شوند؟"
+msgstr "Repair inventory and reservation mismatches?"
+
 msgid "اصلاح مغایرت موجودی و رزرو"
 msgstr "Fix inventory and reservation discrepancies"
 
+msgid "تلاش مجدد تا ۲۰ ارسال ناموفق در صف قرار بگیرد؟ ممکن است پیام تکراری در کانال ایجاد شود؛ پیش از تأیید وضعیت کانال را بررسی کنید."
+msgstr "Retry up to 20 failed sends? This may create duplicate messages in the channel; check the channel before confirming."
+
 msgid "تلاش مجدد تا ۲۰ ارسال ناموفق"
 msgstr "Retry up to 20 failed deliveries"
+
+msgid "کارگرهای متوقف بازیابی شوند؟ ارسال‌های نامشخص دوباره ارسال نمی‌شوند."
+msgstr "Recover stalled workers? Unknown sends will not be resent automatically."
 
 msgid "بازیابی کارگرهای متوقف"
 msgstr "Recover stuck workers"
@@ -1473,11 +1530,17 @@ msgstr "Bulk"
 msgid "جزئیات"
 msgstr "Details"
 
+msgid "این ارسال ناموفق دوباره در صف قرار بگیرد؟"
+msgstr "Requeue this failed send?"
+
 msgid "تلاش مجدد"
 msgstr "Retry"
 
 msgid "نتیجه ارسال"
 msgstr "Send result"
+
+msgid "انتخاب نتیجه"
+msgstr "Choose an outcome"
 
 msgid "ارسال شده"
 msgstr "Sent"
@@ -1518,8 +1581,8 @@ msgstr "Orders"
 msgid "سفارش‌های ووکامرس در یک نگاه"
 msgstr "WooCommerce orders at a glance"
 
-msgid "\">همه</a>"
-msgstr "\">All</a>"
+msgid "فقط ۱۰۰۰ سفارش اخیر اسکن شد؛ ممکن است سفارش‌های قدیمی‌تر منطبق در این فهرست نباشند. برای گزارش کامل به صفحه گزارش‌ها مراجعه کنید."
+msgstr "Only the latest 1000 orders were scanned; older matching orders may be missing from this list. See the Reports page for the full report."
 
 msgid "منبع سفارش"
 msgstr "Order source"
@@ -1617,6 +1680,15 @@ msgstr "Reconcile stock"
 msgid "هم‌ترازی، موجودی هر قلم را از ووکامرس می‌خواند و رزروهای مصرف‌شده همان سفارش را آزاد می‌کند؛ قیمت‌ها را تغییر نمی‌دهد. بازپرداخت‌ها از پنل ووکامرس انجام می‌شود و در تاریخچه عملیات ثبت می‌شوند."
 msgstr "Reconciliation reads each item's stock from WooCommerce and releases the consumed reservations for that order; it does not change prices. Refunds are processed from the WooCommerce panel and are logged in the operation history."
 
+msgid "صفحه قبل"
+msgstr "Previous page"
+
+msgid "صفحه %1$d از %2$d"
+msgstr "Page %1$d of %2$d"
+
+msgid "صفحه بعد"
+msgstr "Next page"
+
 msgid "اتوماسیون"
 msgstr "Automation"
 
@@ -1709,6 +1781,9 @@ msgstr "Pause publishing"
 
 msgid "ایمیل هشدار"
 msgstr "Alert email"
+
+msgid "این قاعدهٔ اتوماسیون حذف شود؟"
+msgstr "Delete this automation rule?"
 
 msgid "اجرای همه قواعد"
 msgstr "Run all rules"
@@ -1938,6 +2013,9 @@ msgstr "Apply only the selected items?"
 msgid "۳. اعمال موارد انتخاب‌شده"
 msgstr "3. Apply selected items"
 
+msgid "آخرین تغییر قیمت گروهی بازگردانی شود؟"
+msgstr "Undo the last bulk price change?"
+
 msgid "↩ بازگردانی آخرین تغییر قیمت"
 msgstr "↩ Restore last price change"
 
@@ -2007,26 +2085,65 @@ msgstr "Product operations"
 msgid "عملیاتی برای این محصول ثبت نشده است."
 msgstr "No operations recorded for this product."
 
+msgid "جزئیات عملیات گروهی #%s"
+msgstr "Bulk operation details #%s"
+
+msgid "عملیات گروهی با این شناسه پیدا نشد."
+msgstr "No bulk operation was found with this ID."
+
+msgid "انجام‌شده"
+msgstr "Completed"
+
+msgid "کل %1$d · موفق %2$d · ناموفق %3$d"
+msgstr "Total %1$d · Success %2$d · Failed %3$d"
+
+msgid "ایجاد:"
+msgstr "Created:"
+
+msgid "آخرین به‌روزرسانی:"
+msgstr "Last updated:"
+
+msgid "توقف موقت"
+msgstr "Pause"
+
+msgid "ادامه"
+msgstr "Resume"
+
+msgid "بازگردانی تغییرات"
+msgstr "Undo changes"
+
+msgid "عملیات «%s» روی این دسته اجرا شود؟"
+msgstr "Run operation \"%s\" on this batch?"
+
+msgid "موارد ناموفق این دسته دوباره تلاش شوند؟"
+msgstr "Retry failed items in this batch?"
+
+msgid "تلاش مجدد ناموفق‌ها"
+msgstr "Retry failed items"
+
+msgid "بازگشت به فهرست"
+msgstr "Back to list"
+
+msgid "قیمت جدید"
+msgstr "New price"
+
+msgid "تلاش بعدی"
+msgstr "Next attempt"
+
+msgid "ردیفی در این عملیات نیست."
+msgstr "There are no items in this operation."
+
 msgid "کاتالوگ محصولات"
 msgstr "Product catalog"
 
 msgid "جستجوی نام یا SKU"
 msgstr "Search name or SKU"
 
-msgid "نام محصول یا SKU دقیق"
-msgstr "Exact product name or SKU"
+msgid "نام محصول یا SKU"
+msgstr "Product name or SKU"
 
 msgid "همه دسته‌ها"
 msgstr "All categories"
-
-msgid "موجود"
-msgstr "In stock"
-
-msgid "ناموجود"
-msgstr "Out of stock"
-
-msgid "پیش‌سفارش"
-msgstr "Pre-order"
 
 msgid "ساده"
 msgstr "Simple"
@@ -2051,12 +2168,6 @@ msgstr "Select "
 
 msgid " تنوع"
 msgstr " variation"
-
-msgid "در انتظار"
-msgstr "Pending"
-
-msgid "خصوصی"
-msgstr "Private"
 
 msgid "محصول · صفحه"
 msgstr "Product · Page"
@@ -2100,8 +2211,17 @@ msgstr "Fixed"
 msgid "مستقیم"
 msgstr "Direct"
 
+msgid "این قاعدهٔ قیمت کانال حذف شود؟"
+msgstr "Delete this channel price rule?"
+
+msgid "همهٔ قواعد قیمت کانال اعمال شوند؟"
+msgstr "Apply all channel price rules?"
+
 msgid "اعمال همه قواعد روی قیمت کانال‌ها"
 msgstr "Apply all rules to channel prices"
+
+msgid "آخرین تغییر قیمت کانال‌ها بازگردانی شود؟"
+msgstr "Undo the last channel price change?"
 
 msgid "↩ بازگردانی آخرین تغییر قیمت کانال‌ها"
 msgstr "↩ Restore last channel price change"
@@ -2268,6 +2388,9 @@ msgstr "Not synced yet."
 msgid "کم‌موجودها"
 msgstr "Low stock items"
 
+msgid "محصول کم‌موجودی پیدا نشد."
+msgstr "No low-stock products were found."
+
 msgid "گردش اخیر موجودی"
 msgstr "Recent inventory ledger"
 
@@ -2367,8 +2490,8 @@ msgstr "Action cancelled."
 msgid "بازگردانی: %d برگشت، %d رد شد."
 msgstr "Rollback: %d reverted, %d rejected."
 
-msgid "کانال نامعتبر است."
-msgstr "Invalid channel."
+msgid "قاعدهٔ قیمت کانال فقط برای تلگرام یا بله است؛ برای قیمت سایت از قیمت‌گذاری گروهی یا کمپین استفاده کنید."
+msgstr "Channel price rules are only for Telegram or Bale; use bulk pricing or a campaign for site prices."
 
 msgid "مقدار قاعده کانال نامعتبر است."
 msgstr "Invalid channel rule value."
@@ -2388,8 +2511,14 @@ msgstr "Channel rule not found or already deleted."
 msgid "پیش‌نمایش %d ردیف کانال آماده است."
 msgstr "Preview of %d channel rows is ready."
 
+msgid "قسمتی از اعمال قواعد انجام شد و ادامه در پس‌زمینه با شناسه %s ادامه می‌یابد."
+msgstr "Part of the rule application was completed; continuation runs in the background with ID %s."
+
 msgid "%d قیمت کانال از %d قاعده به‌روزرسانی شد."
 msgstr "%d channel prices updated from %d rules."
+
+msgid "%d قیمت کانال بدون قاعدهٔ فعال آزاد شد و %d محصول برای همگام‌سازی صف شد."
+msgstr "%d channel prices without an active rule were released and %d products were queued for sync."
 
 msgid "عملیاتی برای بازگردانی وجود ندارد."
 msgstr "No operations to revert."
@@ -2405,6 +2534,12 @@ msgstr "Failed to schedule rollback job."
 
 msgid "محصول نامعتبر است."
 msgstr "Invalid product."
+
+msgid "تنوع انتخاب‌شده متعلق به این محصول نیست."
+msgstr "The selected variation does not belong to this product."
+
+msgid "محصول انتخاب‌شده تنوع است؛ ابتدا محصول اصلی را انتخاب کنید."
+msgstr "The selected product is a variation; choose the parent product first."
 
 msgid "مقدار تغییر صفر است."
 msgstr "Change amount is zero."
@@ -2454,8 +2589,8 @@ msgstr "The site effective price is not set"
 msgid " تا "
 msgstr " to "
 
-msgid "دسته‌ای برای بازگردانی وجود ندارد."
-msgstr "There is no category to roll back."
+msgid "تغییر قیمت کانالی برای بازگردانی وجود ندارد."
+msgstr "There is no channel price change to undo."
 
 msgid "بازگردانی کانال: %d مورد برگشت، %d مورد رد شد."
 msgstr "Channel rollback: %d reverted, %d rejected."
@@ -2474,6 +2609,12 @@ msgstr "All channels"
 
 msgid "اعمال فیلتر"
 msgstr "Apply filter"
+
+msgid "ورودی‌های تاریخ در این فیلتر میلادی (YYYY-MM-DD) هستند؛ بازهٔ انتخابی برابر است با %1$s تا %2$s."
+msgstr "Date inputs in this filter are Gregorian (YYYY-MM-DD); the selected range is %1$s to %2$s."
+
+msgid "بخش‌های گزارش"
+msgstr "Report sections"
 
 msgid "فروش و منبع"
 msgstr "Sales & Source"
@@ -2517,8 +2658,8 @@ msgstr "No eligible orders found in this range."
 msgid "تعداد سفارش‌ها"
 msgstr "Number of orders"
 
-msgid "سفارش canonical ووکامرس"
-msgstr "WooCommerce canonical orders"
+msgid "سفارش‌های استاندارد ووکامرس"
+msgstr "Standard WooCommerce orders"
 
 msgid "فروش ناخالص ("
 msgstr "Gross sales ("
@@ -2706,23 +2847,26 @@ msgstr "All price changes, channels, and variations"
 msgid "همه وضعیت‌ها"
 msgstr "All statuses"
 
-msgid "اعمال‌شده"
-msgstr "Applied"
-
-msgid "بازگردانده"
-msgstr "Reverted"
-
 msgid "شناسه عملیات"
 msgstr "Operation ID"
 
 msgid "ردیفی با این فیلتر پیدا نشد."
 msgstr "No rows found matching this filter."
 
-msgid "بازگردانی دسته"
-msgstr "Revert batch"
+msgid "این دستهٔ قیمت کانال بازگردانی شود؟"
+msgstr "Undo this channel price batch?"
 
 msgid "بازگردانی کانال"
 msgstr "Revert channel"
+
+msgid "این دسته قیمت بازگردانی شود؟"
+msgstr "Undo this price batch?"
+
+msgid "بازگردانی دسته"
+msgstr "Revert batch"
+
+msgid "غیرقابل بازگردانی"
+msgstr "Not undoable"
 
 msgid "از صفحه کمپین"
 msgstr "From the Campaigns page"
@@ -2741,6 +2885,9 @@ msgstr "Revert %s: %d reverted, %d rejected."
 
 msgid "خانه"
 msgstr "Home"
+
+msgid "محصولات"
+msgstr "Products"
 
 msgid "تخفیف‌ها"
 msgstr "Discounts"
@@ -2937,12 +3084,6 @@ msgstr "Ready"
 msgid "تنظیم نشده"
 msgstr "Not configured"
 
-msgid "حذف داده هنگام حذف افزونه"
-msgstr "Delete data on plugin uninstall"
-
-msgid "غیرفعال‌سازی افزونه داده‌های فروشگاه را حذف نمی‌کند. حذف کامل جدول‌ها و تنظیمات فقط هنگام حذف افزونه و تنها اگر گزینه زیر را صریحاً فعال کنید انجام می‌شود. پیش از فعال‌کردن این گزینه از پایگاه داده پشتیبان کامل بگیرید."
-msgstr "Deactivating the plugin does not delete store data. All tables and settings are only removed upon plugin uninstall if you explicitly enable the option below. Back up your database before enabling this option."
-
 msgid "زبان رابط افزونه"
 msgstr "Plugin interface language"
 
@@ -2952,8 +3093,23 @@ msgstr "Persian"
 msgid "زبان رابط افزونه مستقل از زبان پیش‌فرض سایت است و فقط بر متن‌های خود افزونه اثر می‌گذارد."
 msgstr "The plugin interface language is independent of the site default language and only affects the plugin's own text."
 
+msgid "ذخیره زبان رابط"
+msgstr "Save interface language"
+
+msgid "حذف داده هنگام حذف افزونه"
+msgstr "Delete data on plugin uninstall"
+
+msgid "غیرفعال‌سازی افزونه داده‌های فروشگاه را حذف نمی‌کند. حذف کامل جدول‌ها و تنظیمات فقط هنگام حذف افزونه و تنها اگر گزینه زیر را صریحاً فعال کنید انجام می‌شود. پیش از فعال‌کردن این گزینه از پایگاه داده پشتیبان کامل بگیرید."
+msgstr "Deactivating the plugin does not delete store data. All tables and settings are only removed upon plugin uninstall if you explicitly enable the option below. Back up your database before enabling this option."
+
+msgid "ذخیرهٔ تنظیمات حذف داده انجام شود؟ اگر گزینهٔ حذف کامل فعال باشد، هنگام حذف افزونه همهٔ داده‌ها پاک می‌شوند."
+msgstr "Save the data deletion setting? If full deletion is enabled, all plugin data will be removed on uninstall."
+
 msgid "حذف کامل داده‌های افزونه هنگام حذف افزونه (غیرقابل بازگشت)"
 msgstr "Delete all plugin data on uninstall (irreversible)"
+
+msgid "ذخیره تنظیمات حذف داده"
+msgstr "Save data deletion setting"
 
 msgid "تنظیمات عمومی ذخیره شد."
 msgstr "General settings saved."
@@ -2982,14 +3138,32 @@ msgstr "Telegram Connection"
 msgid "توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود."
 msgstr "Get the bot token from BotFather, enter the destination channel, and click “Test Connection & Channel Access”. This test checks posting access and does not send a test message. The token is stored encrypted."
 
+msgid "وضعیت انتشار و انتشار گروهی"
+msgstr "Publication status and bulk publishing"
+
+msgid "در بخش «کانال‌ها → وضعیت انتشار» وضعیت واقعی هر محصول در هر کانال را ببینید، با فیلتر کانال/دسته/وضعیت جست‌وجو کنید، موارد موردنظر را انتخاب و پیش‌نمایش بگیرید و پس از تأیید، انتشار گروهی را از همان مسیر صف و گیت انتشار تکی اجرا کنید. انتشار خودکار محصول جدید به‌صورت پیش‌فرض برای هر کانال خاموش است."
+msgstr "In \"Channels → Publication status\", view the real status of every product on every channel, filter by channel/category/status, select items and preview them, then confirm to run bulk publishing through the same queue and single-publish gate. Automatic publishing of new products is off by default for each channel."
+
+msgid "انتشار"
+msgstr "Publish"
+
+msgid "صف"
+msgstr "Queue"
+
+msgid "در بخش «محصولات → اطلاعیه کمپین» برای کمپین فعال، قالب قیمت را انتخاب کنید و نوع لینک را صریحاً مشخص کنید: لینک پیام قبلی محصول در همان کانال (پیش‌فرض) یا لینک عمومی سایت محصول. ابتدا پیش‌نمایش متن و دکمه‌ها را ببینید و سپس تأیید کنید. اگر لینک پیام کانال موجود نباشد، محصول با وضعیت مشخص نمایش داده می‌شود و لینک سایت بدون انتخاب صریح استفاده نمی‌شود."
+msgstr "In \"Products → Campaign announcement\", choose an active campaign, pick a price template, and explicitly choose the link type: the product's previous message link in the same channel (default) or the public product site link. Preview the text and buttons before confirming. If the channel message link is unavailable, the product is shown with an explicit status and the site link is never used without your explicit choice."
+
+msgid "اطلاعیه"
+msgstr "Announcement"
+
+msgid "لینک"
+msgstr "Link"
+
 msgid "اتصال بله"
 msgstr "Bale Connection"
 
 msgid "توکن بازو را از @botfather در بله بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. بله از همان قرارداد تلگرام استفاده می‌کند؛ انتشار و ویرایش پیام پشتیبانی می‌شود و توکن رمزنگاری ذخیره می‌شود."
 msgstr "Get the bot token from @botfather in Bale, enter the destination channel, and click “Test Connection & Channel Access”. Bale uses the same Telegram protocol; posting and editing messages is supported and the token is stored encrypted."
-
-msgid "انتشار"
-msgstr "Publish"
 
 msgid "رفع خطاهای رایج"
 msgstr "Common Errors"
@@ -3036,6 +3210,9 @@ msgstr "[%s] Inventory warning: %s"
 msgid "قاعده: %s\nمحصول: %s (#%d)\nکانال: %s\nموجودی فعلی: %s\nشرط: %s %d\n"
 msgstr "Rule: %s\nProduct: %s (#%d)\nChannel: %s\nCurrent inventory: %s\nCondition: %s %d\n"
 
+msgid "کارگر ارسال ایمیل قطع شد؛ وضعیت تحویل نامشخص است و به‌صورت خودکار دوباره ارسال نمی‌شود."
+msgstr "The email worker stopped; delivery state is unknown and it will not be resent automatically."
+
 msgid "wp_mail ارسال را تأیید نکرد"
 msgstr "wp_mail did not confirm sending"
 
@@ -3057,8 +3234,8 @@ msgstr "Operation not found"
 msgid "قفل قیمت محصول ممکن نشد."
 msgstr "Could not lock product price."
 
-msgid "محصول یا Variation پیدا نشد"
-msgstr "Product or variation not found"
+msgid "محصول یا تنوع پیدا نشد"
+msgstr "Product or variation was not found"
 
 msgid "ثبت وضعیت ردیف ناموفق بود."
 msgstr "Failed to save row status."
@@ -3113,9 +3290,6 @@ msgstr "Select at least one enabled messaging channel for this campaign."
 
 msgid "قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد."
 msgstr "No applied campaign price was found for “%1$s” in %2$s; omitted from the announcement."
-
-msgid "قیمت جدید"
-msgstr "New price"
 
 msgid "قبل"
 msgstr "Before"
@@ -3186,6 +3360,9 @@ msgstr "This preview sends nothing; parts are queued only after you confirm."
 msgid "هشدارهای پیش‌نمایش"
 msgstr "Preview warnings"
 
+msgid "هشدارهای پیش‌نمایش (%d مورد)"
+msgstr "Preview warnings (%d items)"
+
 msgid "هیچ موردی برای این کانال نیست."
 msgstr "There are no items for this channel."
 
@@ -3197,6 +3374,9 @@ msgstr "Part %1$d of %2$d — %3$d characters"
 
 msgid "تأیید و ارسال اعلان"
 msgstr "Confirm and send announcement"
+
+msgid "هیچ بخشی برای ارسال آماده نیست؛ لینک پیام کانال یا قیمت‌های اعمال‌شده را بررسی کنید."
+msgstr "No part is ready to send; check the channel message link or applied prices."
 
 msgid "ساخت و انتشار اطلاعیه"
 msgstr "Create and publish announcement"
@@ -3257,6 +3437,9 @@ msgstr "The announcement preview is ready; review the text and buttons, then con
 
 msgid "پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید."
 msgstr "The preview expired or is invalid; request a new preview."
+
+msgid "پیش‌نمایش منقضی یا تغییر کرده است؛ دوباره پیش‌نمایش بگیرید."
+msgstr "The preview has expired or changed; please preview again."
 
 msgid "اطلاعیه #%1$d با %2$d بخش ثبت شد و در صف قرار گرفت."
 msgstr "Announcement #%1$d with %2$d part(s) was created and queued."
@@ -3330,9 +3513,6 @@ msgstr "The campaign status does not allow automatic completion."
 msgid "ثبت وضعیت پایان کمپین ناموفق بود."
 msgstr "Failed to record the campaign completion status."
 
-msgid "عملیات کمپین در حال اجراست؛ کمی بعد دوباره تلاش کن."
-msgstr "A campaign operation is running; try again shortly."
-
 msgid "اعمال کمپین نیمه‌کاره متوقف شد و قابل ازسرگیری است: "
 msgstr "Incomplete campaign apply was stopped and can be resumed: "
 
@@ -3360,8 +3540,8 @@ msgstr "Site changed without updating the channel ad"
 msgid "علت خطا یا تغییر سایت را بررسی و آگهی نیازمند بررسی را همگام‌سازی یا تطبیق کنید."
 msgstr "Inspect the error or site change, then synchronize or reconcile the ad that needs review."
 
-msgid "ارسال‌های ناموفق را از Operation Center بررسی و پس از رفع علت دوباره تلاش کنید."
-msgstr "Inspect failed sends in Operation Center and retry after resolving the cause."
+msgid "ارسال‌های ناموفق را از صفحهٔ «بررسی و تعمیر» بررسی و پس از رفع علت دوباره تلاش کنید."
+msgstr "Review failed sends on the \"Check & repair\" page and retry after fixing the cause."
 
 msgid "صبر کنید تا صف تمام شود؛ در صورت طولانی شدن، لاک‌های کهنه را بازیابی کنید."
 msgstr "Wait for the queue to finish; if it takes too long, recover stale leases."
@@ -3741,9 +3921,6 @@ msgstr "Unpublished"
 msgid "متوقف‌شده"
 msgstr "Paused"
 
-msgid "انجام‌شده"
-msgstr "Completed"
-
 msgid "کار صف برای وضعیت «در صف» این محصول پیدا نشد؛ وضعیت را بررسی یا دوباره همگام‌سازی کنید."
 msgstr "No queued job was found for this product's queued state; review the status or sync again."
 
@@ -3765,14 +3942,14 @@ msgstr "The ad was already removed"
 msgid "هماهنگ است؛ در صورت تغییر سایت، همگام‌سازی خودکار انجام می‌شود."
 msgstr "Coordinated; site changes are synchronized automatically."
 
-msgid "صبر کنید تا صف تمام شود یا در Operation Center وضعیت را ببینید."
-msgstr "Wait for the queue to finish or check the status in Operation Center."
+msgid "صبر کنید تا صف تمام شود یا در صفحهٔ «بررسی و تعمیر» وضعیت را ببینید."
+msgstr "Wait for the queue to finish or check the status on the \"Check & repair\" page."
 
-msgid "خطا را بررسی و از Operation Center ارسال ناموفق را دوباره تلاش کنید."
-msgstr "Inspect the error and retry the failed send from Operation Center."
+msgid "خطا را بررسی و از صفحهٔ «بررسی و تعمیر» ارسال ناموفق را دوباره تلاش کنید."
+msgstr "Review the error and retry the failed send from the \"Check & repair\" page."
 
-msgid "از Operation Center نتیجه واقعی کانال را تطبیق دهید."
-msgstr "Reconcile the real channel outcome in Operation Center."
+msgid "از صفحهٔ «بررسی و تعمیر» نتیجه واقعی کانال را تطبیق دهید."
+msgstr "Reconcile the real channel outcome from the \"Check & repair\" page."
 
 msgid "آگهی را همگام‌سازی کنید تا تغییر سایت اعمال شود."
 msgstr "Synchronize the ad to apply the site change."
@@ -3806,6 +3983,12 @@ msgstr "Failed to create the bulk publication task."
 
 msgid "صف‌بندی مجدد ناموفق بود یا وضعیت تغییر کرده است."
 msgstr "Re-queueing failed or the state has changed."
+
+msgid "فقط کارهای انتشار گروهی قابل توقف هستند."
+msgstr "Only bulk publishing tasks can be paused."
+
+msgid "فقط کارهای انتشار گروهی قابل ادامه هستند."
+msgstr "Only bulk publishing tasks can be resumed."
 
 msgid "کار انتشار گروهی پیدا نشد."
 msgstr "Bulk publication task not found."
@@ -3855,14 +4038,14 @@ msgstr "Reason / next action"
 msgid "موردی با این فیلترها پیدا نشد."
 msgstr "No item matched these filters."
 
+msgid "انتخاب %1$s در %2$s"
+msgstr "Select %1$s on %2$s"
+
 msgid "تغییر سایت"
 msgstr "Site changed"
 
 msgid "پیش‌نمایش موارد انتخاب‌شده"
 msgstr "Preview selected items"
-
-msgid "صفحه %1$d از %2$d"
-msgstr "Page %1$d of %2$d"
 
 msgid "انتشار خودکار محصول جدید"
 msgstr "Automatic publication of new products"
@@ -3879,20 +4062,26 @@ msgstr "Save automatic publication options"
 msgid "وضعیت مستقل سه عملیات هماهنگ"
 msgstr "Independent status of the three coordinated operations"
 
+msgid "اعمال‌شده"
+msgstr "Applied"
+
+msgid "بدون عملیات"
+msgstr "No operations"
+
 msgid "مسیر مستقل"
 msgstr "Independent path"
 
 msgid "اعمال تخفیف سایت"
 msgstr "Apply site discount"
 
-msgid "بدون عملیات"
-msgstr "No operations"
-
 msgid "هماهنگی آگهی‌ها"
 msgstr "Ad coordination"
 
-msgid "Operation Center"
-msgstr "Operation Center"
+msgid "انتشار گروهی"
+msgstr "Bulk publishing"
+
+msgid "همگام‌سازی کمپین"
+msgstr "Campaign synchronization"
 
 msgid "انتشار اطلاعیه"
 msgstr "Publish announcement"
@@ -3915,11 +4104,8 @@ msgstr "%1$d queued · %2$d failed"
 msgid "توقف"
 msgstr "Pause"
 
-msgid "ادامه"
-msgstr "Resume"
-
-msgid "تلاش مجدد ناموفق‌ها"
-msgstr "Retry failed items"
+msgid "عملیات «%s» روی این کار انتشار گروهی اجرا شود؟"
+msgstr "Run operation \"%s\" on this bulk publishing task?"
 
 msgid "هیچ موردی انتخاب نشده است."
 msgstr "No item was selected."
@@ -3963,8 +4149,8 @@ msgstr "This send has been superseded by a newer attempt; retrying is not allowe
 msgid "این بخش اطلاعیه در حال حاضر قابل تلاش مجدد از صف نیست؛ از صفحه اطلاعیه کمپین اقدام کنید."
 msgstr "This announcement part cannot be retried from the queue right now; use the Campaign Announcements page."
 
-msgid "این محصول هم‌اکنون در این کانال منتشر شده است؛ تلاش مجدد پیام جدید نمی‌سازد."
-msgstr "This product is already published on this channel; retrying will not create a new message."
+msgid "انتشار مجدد این محصول در این کانال مجاز نیست."
+msgstr "Republishing this product on this channel is not allowed."
 
 msgid "برای این آیتم کار فعال دیگری در صف است."
 msgstr "Another active job is queued for this item."
@@ -3980,6 +4166,9 @@ msgstr "The operation is in progress; please try again shortly."
 
 msgid "فقط ارسال نامشخص یا کار کامل‌شده با کلید فعال قابل تطبیق است."
 msgstr "Only unknown sends or completed jobs with an active lease can be reconciled."
+
+msgid "برای تأیید «ارسال شده»، شناسهٔ پیام کانال الزامی است."
+msgstr "A channel message ID is required to confirm \"sent\"."
 
 msgid "ثبت تطبیق ناموفق بود."
 msgstr "Failed to record match."
@@ -4031,6 +4220,12 @@ msgstr "Accepted by email transport"
 
 msgid "نامشخص (ثبت قدیمی)"
 msgstr "Unknown (legacy record)"
+
+msgid "در حال پایان"
+msgstr "Ending"
+
+msgid "محصول حذف‌شده"
+msgstr "Deleted product"
 
 msgid "بازه تاریخ گزارش نامعتبر است."
 msgstr "Report date range is invalid."
@@ -4149,6 +4344,9 @@ msgstr "🔥 Special offer: {title}\n\n{short_description}\n\n💳 Discounted pr
 msgid "معرفی کوتاه و تبلیغاتی"
 msgstr "Short promotional introduction"
 
+msgid "⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}"
+msgstr "⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}"
+
 msgid "قالب انتخاب‌شده برای این کانال معتبر یا فعال نیست؛ قالب پیش‌فرض استفاده شد."
 msgstr "The template selected for this channel is invalid or inactive; the default template was used."
 
@@ -4184,6 +4382,9 @@ msgstr "The system default template cannot be deleted; you can edit it or reset 
 
 msgid " (کپی)"
 msgstr " (copy)"
+
+msgid "کانال نامعتبر است."
+msgstr "Invalid channel."
 
 msgid "قالب پیدا نشد یا غیرفعال است."
 msgstr "Template not found or inactive."
@@ -4223,9 +4424,6 @@ msgstr " characters."
 
 msgid "قیمت معتبری برای انتشار این محصول تنظیم نشده است."
 msgstr "No valid price is set for publishing this product."
-
-msgid "/\\s*[·|،,]+$/u"
-msgstr "/\\s*[·|,\\u060C]+$/u"
 
 msgid "نسخه پایگاه داده جدیدتر است. نسخه سازگار افزونه را نصب کنید."
 msgstr "Database version is newer. Install a compatible version of the plugin."
@@ -4289,6 +4487,9 @@ msgstr "Bahman"
 
 msgid "اسفند"
 msgstr "Esfand"
+
+msgid "۱۴۰۵/۰۱/۰۱"
+msgstr "1405/01/01"
 
 msgid "باز کردن تقویم شمسی"
 msgstr "Open Jalali calendar"

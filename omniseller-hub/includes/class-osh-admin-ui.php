@@ -288,6 +288,9 @@ final class OSH_Admin_UI
                     <div class="osh-quick">
                         <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=osh-pricing')); ?>"><span class="dashicons dashicons-tag" aria-hidden="true"></span><?php echo esc_html__('محصولات', 'omniseller-hub'); ?></a>
                         <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=osh-channels')); ?>"><span class="dashicons dashicons-share" aria-hidden="true"></span><?php echo esc_html__('کانال‌ها', 'omniseller-hub'); ?></a>
+                        <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=osh-publication')); ?>"><span class="dashicons dashicons-visibility" aria-hidden="true"></span><?php echo esc_html__('وضعیت انتشار', 'omniseller-hub'); ?></a>
+                        <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=osh-announcements')); ?>"><span class="dashicons dashicons-megaphone" aria-hidden="true"></span><?php echo esc_html__('اطلاعیه کمپین', 'omniseller-hub'); ?></a>
+                        <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=osh-campaigns')); ?>"><span class="dashicons dashicons-tickets-alt" aria-hidden="true"></span><?php echo esc_html__('تخفیف‌ها', 'omniseller-hub'); ?></a>
                         <a class="osh-quick-item" href="<?php echo esc_url(admin_url('admin.php?page=osh-reports')); ?>"><span class="dashicons dashicons-chart-area" aria-hidden="true"></span><?php echo esc_html__('گزارش‌ها', 'omniseller-hub'); ?></a>
                     </div>
                 </section>
@@ -321,10 +324,9 @@ final class OSH_Admin_UI
                 </div>
             </section>
             <section class="osh-panel">
-                <h2><?php echo esc_html__('حذف داده هنگام حذف افزونه', 'omniseller-hub'); ?></h2>
-                <p class="osh-help"><?php echo esc_html__('غیرفعال‌سازی افزونه داده‌های فروشگاه را حذف نمی‌کند. حذف کامل جدول‌ها و تنظیمات فقط هنگام حذف افزونه و تنها اگر گزینه زیر را صریحاً فعال کنید انجام می‌شود. پیش از فعال‌کردن این گزینه از پایگاه داده پشتیبان کامل بگیرید.', 'omniseller-hub'); ?></p>
+                <h2><?php echo esc_html__('زبان رابط افزونه', 'omniseller-hub'); ?></h2>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_save_general', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_save_general'); ?>
                     <input type="hidden" name="action" value="osh_save_general">
                     <label for="osh_locale"><?php echo esc_html__('زبان رابط افزونه', 'omniseller-hub'); ?></label>
                     <select name="osh_locale" id="osh_locale">
@@ -332,9 +334,21 @@ final class OSH_Admin_UI
                         <option value="en_US" <?php selected(OSH_Plugin::pluginLocale(), 'en_US'); ?>>English</option>
                     </select>
                     <p class="osh-help"><?php echo esc_html__('زبان رابط افزونه مستقل از زبان پیش‌فرض سایت است و فقط بر متن‌های خود افزونه اثر می‌گذارد.', 'omniseller-hub'); ?></p>
+                    <div class="osh-inline">
+                        <button class="button button-primary"><?php echo esc_html__('ذخیره زبان رابط', 'omniseller-hub'); ?></button>
+                    </div>
+                </form>
+            </section>
+            <section class="osh-panel">
+                <h2><?php echo esc_html__('حذف داده هنگام حذف افزونه', 'omniseller-hub'); ?></h2>
+                <p class="osh-help"><?php echo esc_html__('غیرفعال‌سازی افزونه داده‌های فروشگاه را حذف نمی‌کند. حذف کامل جدول‌ها و تنظیمات فقط هنگام حذف افزونه و تنها اگر گزینه زیر را صریحاً فعال کنید انجام می‌شود. پیش از فعال‌کردن این گزینه از پایگاه داده پشتیبان کامل بگیرید.', 'omniseller-hub'); ?></p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form" data-osh-confirm="<?php echo esc_attr__('ذخیرهٔ تنظیمات حذف داده انجام شود؟ اگر گزینهٔ حذف کامل فعال باشد، هنگام حذف افزونه همهٔ داده‌ها پاک می‌شوند.', 'omniseller-hub'); ?>">
+                    <?php OSH_Plugin::nonceField('osh_save_general'); ?>
+                    <input type="hidden" name="action" value="osh_save_general">
+                    <input type="hidden" name="delete_data_present" value="1">
                     <label class="osh-check"><input type="checkbox" name="delete_data" value="1" <?php checked(get_option('osh_delete_data_on_uninstall', 'no'), 'yes'); ?>> <?php echo esc_html__('حذف کامل داده‌های افزونه هنگام حذف افزونه (غیرقابل بازگشت)', 'omniseller-hub'); ?></label>
                     <div class="osh-inline">
-                        <button class="button button-primary"><?php echo esc_html__('ذخیره تنظیمات عمومی', 'omniseller-hub'); ?></button>
+                        <button class="button button-primary"><?php echo esc_html__('ذخیره تنظیمات حذف داده', 'omniseller-hub'); ?></button>
                     </div>
                 </form>
             </section>
@@ -345,10 +359,14 @@ final class OSH_Admin_UI
     public static function saveGeneral(): void
     {
         OSH_Plugin::guard('osh_nonce', 'osh_save_general');
-        update_option('osh_delete_data_on_uninstall', OSH_Plugin::postHas('delete_data') ? 'yes' : 'no', false);
-        $locale = OSH_Plugin::postKey('osh_locale');
-        if (in_array($locale, ['fa_IR', 'en_US'], true)) {
-            update_option('osh_locale', $locale, false);
+        if (OSH_Plugin::postHas('delete_data_present') || !OSH_Plugin::postHas('osh_locale')) {
+            update_option('osh_delete_data_on_uninstall', OSH_Plugin::postHas('delete_data') ? 'yes' : 'no', false);
+        }
+        if (OSH_Plugin::postHas('osh_locale')) {
+            $locale = OSH_Plugin::postKey('osh_locale');
+            if (in_array($locale, ['fa_IR', 'en_US'], true)) {
+                update_option('osh_locale', $locale, false);
+            }
         }
         OSH_Plugin::audit('general_saved', 'settings', 0, ['delete_data_on_uninstall' => get_option('osh_delete_data_on_uninstall'), 'plugin_locale' => OSH_Plugin::pluginLocale()]);
         OSH_Plugin::redirect('osh-settings', __('تنظیمات عمومی ذخیره شد.', 'omniseller-hub'));
@@ -361,6 +379,8 @@ final class OSH_Admin_UI
             [__('قیمت‌گذاری گروهی', 'omniseller-hub'), __('در «محصولات و قیمت» دسته‌بندی و نوع تغییر را انتخاب کنید. ابتدا «پیش‌نمایش» بزنید و سپس «اعمال تغییرات». هر تغییر در تاریخچه ثبت می‌شود.', 'omniseller-hub'), [__('قیمت', 'omniseller-hub'), __('تخفیف', 'omniseller-hub')]],
             [__('موجودی', 'omniseller-hub'), __('با دکمه همگام‌سازی، موجودی مرکزی از ووکامرس خوانده و مغایرت‌ها اصلاح می‌شود. ستون رزرو برای سفارش‌های در جریان است.', 'omniseller-hub'), [__('موجودی مرکزی', 'omniseller-hub'), __('ووکامرس', 'omniseller-hub')]],
             [__('اتصال تلگرام', 'omniseller-hub'), __('توکن ربات را از BotFather بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. این آزمایش دسترسی انتشار را بررسی می‌کند و پیام آزمایشی نمی‌فرستد. توکن رمزنگاری ذخیره می‌شود.', 'omniseller-hub'), [__('تلگرام', 'omniseller-hub'), __('کانال', 'omniseller-hub')]],
+            [__('وضعیت انتشار و انتشار گروهی', 'omniseller-hub'), __('در بخش «کانال‌ها → وضعیت انتشار» وضعیت واقعی هر محصول در هر کانال را ببینید، با فیلتر کانال/دسته/وضعیت جست‌وجو کنید، موارد موردنظر را انتخاب و پیش‌نمایش بگیرید و پس از تأیید، انتشار گروهی را از همان مسیر صف و گیت انتشار تکی اجرا کنید. انتشار خودکار محصول جدید به‌صورت پیش‌فرض برای هر کانال خاموش است.', 'omniseller-hub'), [__('انتشار', 'omniseller-hub'), __('صف', 'omniseller-hub'), __('وضعیت انتشار', 'omniseller-hub')]],
+            [__('اطلاعیه کمپین', 'omniseller-hub'), __('در بخش «محصولات → اطلاعیه کمپین» برای کمپین فعال، قالب قیمت را انتخاب کنید و نوع لینک را صریحاً مشخص کنید: لینک پیام قبلی محصول در همان کانال (پیش‌فرض) یا لینک عمومی سایت محصول. ابتدا پیش‌نمایش متن و دکمه‌ها را ببینید و سپس تأیید کنید. اگر لینک پیام کانال موجود نباشد، محصول با وضعیت مشخص نمایش داده می‌شود و لینک سایت بدون انتخاب صریح استفاده نمی‌شود.', 'omniseller-hub'), [__('اطلاعیه', 'omniseller-hub'), __('کمپین', 'omniseller-hub'), __('لینک', 'omniseller-hub')]],
             [__('اتصال بله', 'omniseller-hub'), __('توکن بازو را از @botfather در بله بگیرید، کانال مقصد را وارد کنید و «آزمایش اتصال و دسترسی کانال» را بزنید. بله از همان قرارداد تلگرام استفاده می‌کند؛ انتشار و ویرایش پیام پشتیبانی می‌شود و توکن رمزنگاری ذخیره می‌شود.', 'omniseller-hub'), [__('بله', 'omniseller-hub'), __('کانال', 'omniseller-hub'), __('انتشار', 'omniseller-hub')]],
             [__('رفع خطاهای رایج', 'omniseller-hub'), __('اگر ماژول ووکامرس خطا داد، ووکامرس را فعال کنید. اگر توکن تلگرام رد شد، آن را در BotFather بازتولید کنید.', 'omniseller-hub'), [__('خطا', 'omniseller-hub'), __('پشتیبانی', 'omniseller-hub')]]
         ];

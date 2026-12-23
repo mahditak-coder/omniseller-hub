@@ -102,7 +102,7 @@ final class OSH_Templates
             ],
             'short' => [
                 'name' => __('معرفی کوتاه و تبلیغاتی', 'omniseller-hub'),
-                'body' => "⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}",
+                'body' => __("⚡ {title}\n💳 {price} · {stock_status}\n\n{cta}\n🔗 {link}", 'omniseller-hub'),
             ],
         ];
     }
@@ -195,7 +195,8 @@ final class OSH_Templates
         if ($template && (int) $template->is_active === 1 && ($template->channel_key === '' || $template->channel_key === $channel)) {
             return $template;
         }
-        return self::bySlug('standard', $channel);
+        $fallback = self::bySlug('standard', $channel);
+        return ($fallback && (int) $fallback->is_active === 1) ? $fallback : null;
     }
 
     /** Resolves the template for one product without changing channel defaults. */
@@ -296,7 +297,7 @@ final class OSH_Templates
         foreach (self::CHANNELS as $channel) {
             if ((int) get_option('osh_template_default_' . $channel, 0) === $id) {
                 $standard = self::bySlug('standard', $channel);
-                update_option('osh_template_default_' . $channel, $standard ? (int) $standard->id : 0, false);
+                update_option('osh_template_default_' . $channel, ($standard && (int) $standard->is_active === 1) ? (int) $standard->id : 0, false);
             }
         }
         return ['ok' => true];
@@ -354,7 +355,6 @@ final class OSH_Templates
     /** Plain text only: strips tags, shortcodes and control characters. */
     public static function sanitizeBody(string $body): string
     {
-        $body = wp_unslash($body);
         $body = strip_shortcodes($body);
         $body = wp_strip_all_tags($body);
         $body = str_replace(["\r\n", "\r"], "\n", $body);
@@ -765,7 +765,7 @@ final class OSH_Templates
                 }
             }
             $rendered = rtrim($rendered);
-            $rendered = preg_replace(__('/\\s*[·|،,]+$/u', 'omniseller-hub'), '', $rendered) ?? $rendered;
+            $rendered = preg_replace('/\s*[·|\x{060C},]+$/u', '', $rendered) ?? $rendered;
             $out[] = $rendered;
         }
         $text = implode("\n", $out);

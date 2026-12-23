@@ -323,7 +323,12 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         if ($token === '' || $chat === '' || !$product) {
             return ['ok' => false, 'error' => __('توکن، کانال یا محصول موجود نیست', 'omniseller-hub'), 'retryable' => false];
         }
-        $check = OSH_Plugin::canPublish($productId, $this->key());
+        $check = OSH_Plugin::canPublish(
+            $productId,
+            $this->key(),
+            trim((string) ($payload['caption'] ?? '')) === '',
+            (int) ($payload['template_id'] ?? 0)
+        );
         if (empty($check['ok'])) {
             return ['ok' => false, 'error' => (string) ($check['reason'] ?? __('محصول آماده انتشار نیست.', 'omniseller-hub')), 'retryable' => false];
         }

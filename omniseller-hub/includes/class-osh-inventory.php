@@ -369,6 +369,18 @@ final class OSH_Inventory
      */
     public static function adjustWooStock(int $productId, int $variationId, int $delta, string $reason = ''): array
     {
+        $parent = $productId > 0 ? wc_get_product($productId) : null;
+        if (!$parent) {
+            return ['ok' => false, 'error' => __('محصول نامعتبر است.', 'omniseller-hub')];
+        }
+        if ($variationId > 0) {
+            $variation = wc_get_product($variationId);
+            if (!$variation || !$variation->is_type('variation') || (int) $variation->get_parent_id() !== $productId) {
+                return ['ok' => false, 'error' => __('تنوع انتخاب‌شده متعلق به این محصول نیست.', 'omniseller-hub')];
+            }
+        } elseif ($parent->is_type('variation')) {
+            return ['ok' => false, 'error' => __('محصول انتخاب‌شده تنوع است؛ ابتدا محصول اصلی را انتخاب کنید.', 'omniseller-hub')];
+        }
         $id = $variationId ?: $productId;
         $product = wc_get_product($id);
         if (!self::ownsStock($product) || !$delta || abs($delta) > 2147483647) {

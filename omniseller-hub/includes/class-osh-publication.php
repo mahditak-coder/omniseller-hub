@@ -51,7 +51,7 @@ final class OSH_Publication
     }
 
     /** Classifies one product/channel pair from persisted state and active jobs. */
-    public static function statusFor(int $productId, string $channel): array
+    public static function statusFor(int $productId, string $channel, $product = null): array
     {
         global $wpdb;
         $state = OSH_Channel_State::get($productId, 0, $channel);
@@ -63,10 +63,16 @@ final class OSH_Publication
             'sync:' . $channel . ':' . $productId,
             'unpublish:' . $channel . ':' . $productId
         ));
+        return self::classify($productId, $channel, $state, $latest, $product);
+    }
+
+    /** Classifies a pair from already-loaded state/latest-job rows (or fresh ones). */
+    private static function classify(int $productId, string $channel, ?object $state, ?object $latest, $product = null): array
+    {
         $stateName = $state ? (string) $state->state : '';
         $remoteId = $state ? trim((string) $state->remote_id) : '';
         $error = $state ? trim((string) $state->error) : '';
-        $drift = (bool) ($state && $stateName === 'published' && OSH_Channel_State::drifted($state));
+        $drift = (bool) ($state && $stateName === 'published' && OSH_Channel_State::drifted($state, $product));
         $activeJob = $latest && in_array((string) $latest->status, ['pending', 'running'], true);
         $staleQueued = $stateName === 'queued' && !$activeJob;
         if ($activeJob) {
@@ -125,10 +131,10 @@ final class OSH_Publication
     {
         return match ($status) {
             'published' => ['key' => 'sync', 'label' => __('هماهنگ است؛ در صورت تغییر سایت، همگام‌سازی خودکار انجام می‌شود.', 'omniseller-hub')],
-            'pending' => ['key' => 'wait', 'label' => __('صبر کنید تا صف تمام شود یا در Operation Center وضعیت را ببینید.', 'omniseller-hub')],
-            'failed' => ['key' => 'retry', 'label' => __('خطا را بررسی و از Operation Center ارسال ناموفق را دوباره تلاش کنید.', 'omniseller-hub')],
+            'pending' => ['key' => 'wait', 'label' => __('صبر کنید تا صف تمام شود یا در صفحهٔ «بررسی و تعمیر» وضعیت را ببینید.', 'omniseller-hub')],
+            'failed' => ['key' => 'retry', 'label' => __('خطا را بررسی و از صفحهٔ «بررسی و تعمیر» ارسال ناموفق را دوباره تلاش کنید.', 'omniseller-hub')],
             'needs_review' => ['key' => $stateName === 'unknown' ? 'reconcile' : 'sync', 'label' => $stateName === 'unknown'
-                ? __('از Operation Center نتیجه واقعی کانال را تطبیق دهید.', 'omniseller-hub')
+                ? __('از صفحهٔ «بررسی و تعمیر» نتیجه واقعی کانال را تطبیق دهید.', 'omniseller-hub')
                 : ($drift ? __('آگهی را همگام‌سازی کنید تا تغییر سایت اعمال شود.', 'omniseller-hub') : __('دلیل خطا را بررسی و سپس اقدام مجاز را انجام دهید.', 'omniseller-hub'))],
             default => ['key' => 'publish', 'label' => __('از همین صفحه برای انتشار گروهی یا صفحه کانال‌ها برای انتشار تکی استفاده کنید.', 'omniseller-hub')],
         };
@@ -143,6 +149,63 @@ final class OSH_Publication
             'needs_review' => __('نیازمند بررسی', 'omniseller-hub'),
             default => __('منتشرنشده', 'omniseller-hub'),
         };
+    }
+
+    /**
+     * Bulk loads channel states and latest channel jobs for one product page so
+     * listing does not run two queries per product/channel pair.
+     *
+     * @param int[] $productIds
+     * @param string[] $channels
+     * @return array{states:array<string,object>,jobs:array<string,object>}
+     */
+    private static function preload(array $productIds, array $channels): array
+    {
+        global $wpdb;
+        $productIds = array_values(array_unique(array_map('intval', $productIds)));
+        $channels = array_values(array_unique(array_map('strval', $channels)));
+        if (!$productIds || !$channels) {
+            return ['states' => [], 'jobs' => []];
+        }
+        $statesTable = OSH_Plugin::table('channel_product_state');
+        $jobsTable = OSH_Plugin::table('jobs');
+        $productPlaceholders = implode(',', array_fill(0, count($productIds), '%d'));
+        $channelPlaceholders = implode(',', array_fill(0, count($channels), '%s'));
+        $stateRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$statesTable} WHERE variation_id = 0 AND product_id IN ({$productPlaceholders}) AND channel_key IN ({$channelPlaceholders})",
+            ...array_merge($productIds, $channels)
+        )) ?: [];
+        $states = [];
+        foreach ($stateRows as $row) {
+            $states[(int) $row->product_id . ':' . (string) $row->channel_key] = $row;
+        }
+        $keys = [];
+        foreach ($productIds as $productId) {
+            foreach ($channels as $channel) {
+                foreach (['publish', 'sync', 'unpublish'] as $action) {
+                    $keys[] = $action . ':' . $channel . ':' . $productId;
+                }
+            }
+        }
+        $jobs = [];
+        foreach (array_chunk($keys, 400) as $keyChunk) {
+            $keyPlaceholders = implode(',', array_fill(0, count($keyChunk), '%s'));
+            $jobRows = $wpdb->get_results($wpdb->prepare(
+                "SELECT id, action, status, error, updated_at, dedupe_key FROM {$jobsTable} WHERE dedupe_key IN ({$keyPlaceholders}) ORDER BY id DESC",
+                ...$keyChunk
+            )) ?: [];
+            foreach ($jobRows as $row) {
+                $parts = explode(':', (string) $row->dedupe_key);
+                if (count($parts) !== 3) {
+                    continue;
+                }
+                $mapKey = $parts[2] . ':' . $parts[1];
+                if (!isset($jobs[$mapKey]) || (int) $row->id > (int) $jobs[$mapKey]->id) {
+                    $jobs[$mapKey] = $row;
+                }
+            }
+        }
+        return ['states' => $states, 'jobs' => $jobs];
     }
 
     /**
@@ -187,13 +250,15 @@ final class OSH_Publication
         if ($status === '') {
             $wpQuery = new WP_Query($args);
             $total = (int) $wpQuery->found_posts * max(1, count($channels));
-            foreach ((array) $wpQuery->posts as $productId) {
-                $product = wc_get_product((int) $productId);
+            $pageIds = array_map('intval', (array) $wpQuery->posts);
+            $preloaded = self::preload($pageIds, $channels);
+            foreach ($pageIds as $productId) {
+                $product = wc_get_product($productId);
                 if (!$product) {
                     continue;
                 }
                 foreach ($channels as $channel) {
-                    $rows[] = self::row($product, $channel);
+                    $rows[] = self::row($product, $channel, $preloaded);
                 }
             }
             $pages = (int) $wpQuery->max_num_pages;
@@ -213,13 +278,15 @@ final class OSH_Publication
                 if (!$ids) {
                     break;
                 }
-                foreach ($ids as $productId) {
-                    $product = wc_get_product((int) $productId);
+                $pageIds = array_map('intval', (array) $ids);
+                $preloaded = self::preload($pageIds, $channels);
+                foreach ($pageIds as $productId) {
+                    $product = wc_get_product($productId);
                     if (!$product) {
                         continue;
                     }
                     foreach ($channels as $channel) {
-                        $row = self::row($product, $channel);
+                        $row = self::row($product, $channel, $preloaded);
                         if ($row['status'] !== $status) {
                             continue;
                         }
@@ -240,9 +307,20 @@ final class OSH_Publication
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => max(1, $pages)];
     }
 
-    private static function row($product, string $channel): array
+    private static function row($product, string $channel, ?array $preloaded = null): array
     {
-        $info = self::statusFor((int) $product->get_id(), $channel);
+        $productId = (int) $product->get_id();
+        if ($preloaded !== null) {
+            $info = self::classify(
+                $productId,
+                $channel,
+                $preloaded['states'][$productId . ':' . $channel] ?? null,
+                $preloaded['jobs'][$productId . ':' . $channel] ?? null,
+                $product
+            );
+        } else {
+            $info = self::statusFor($productId, $channel, $product);
+        }
         $connector = OSH_Connector_Registry::get($channel);
         return $info + [
             'product_id' => (int) $product->get_id(),
@@ -260,6 +338,9 @@ final class OSH_Publication
      */
     public static function preview(array $pairs): array
     {
+        if (!OSH_Plugin::wooActive()) {
+            return ['items' => [], 'counts' => ['new' => 0, 'edit' => 0, 'blocked' => 0]];
+        }
         $items = [];
         $counts = ['new' => 0, 'edit' => 0, 'blocked' => 0];
         foreach (self::normalizePairs($pairs) as $pair) {
@@ -490,11 +571,19 @@ final class OSH_Publication
 
     public static function pauseTask(string $taskId): array
     {
+        $task = OSH_Tasks::get($taskId);
+        if (!$task || (string) $task->type !== 'bulk_publish') {
+            return ['ok' => false, 'error' => __('فقط کارهای انتشار گروهی قابل توقف هستند.', 'omniseller-hub')];
+        }
         return OSH_Tasks::pause($taskId);
     }
 
     public static function resumeTask(string $taskId): array
     {
+        $task = OSH_Tasks::get($taskId);
+        if (!$task || (string) $task->type !== 'bulk_publish') {
+            return ['ok' => false, 'error' => __('فقط کارهای انتشار گروهی قابل ادامه هستند.', 'omniseller-hub')];
+        }
         return OSH_Tasks::resume($taskId);
     }
 
@@ -601,6 +690,10 @@ final class OSH_Publication
     public static function page(): void
     {
         OSH_Admin_UI::shell(__('وضعیت انتشار', 'omniseller-hub'), __('وضعیت هر محصول در هر کانال، انتشار گروهی با پیش‌نمایش و ادامه پس از قطع ارتباط', 'omniseller-hub'), static function (): void {
+            if (!OSH_Plugin::wooActive()) {
+                echo wp_kses_post(__('<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>', 'omniseller-hub'));
+                return;
+            }
             $channelFilter = OSH_Plugin::getKey('channel');
             $statusFilter = OSH_Plugin::getKey('status');
             $category = OSH_Plugin::getInt('category', 0);
@@ -645,7 +738,7 @@ final class OSH_Publication
                     </table>
                     <?php if ((int) $preview['counts']['new'] + (int) $preview['counts']['edit'] > 0) : ?>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                            <?php wp_nonce_field('osh_publication_start', 'osh_nonce'); ?>
+                            <?php OSH_Plugin::nonceField('osh_publication_start'); ?>
                             <input type="hidden" name="action" value="osh_publication_start">
                             <input type="hidden" name="preview_token" value="<?php echo esc_attr((string) $preview['token']); ?>">
                             <?php foreach ((array) $preview['pairs'] as $pair) : ?>
@@ -685,7 +778,7 @@ final class OSH_Publication
                     <button class="button"><?php echo esc_html__('اعمال فیلتر', 'omniseller-hub'); ?></button>
                 </form>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                    <?php wp_nonce_field('osh_publication_preview', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_publication_preview'); ?>
                     <input type="hidden" name="action" value="osh_publication_preview">
                     <table class="osh-table">
                         <thead><tr><th><input type="checkbox" aria-label="<?php echo esc_attr__('انتخاب همه', 'omniseller-hub'); ?>" data-osh-check-all="osh-publication-items"></th><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('هماهنگی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('آخرین موفقیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('علت / اقدام بعدی', 'omniseller-hub'); ?></th></tr></thead>
@@ -693,7 +786,7 @@ final class OSH_Publication
                         <?php if (!$result['rows']) : ?><tr class="osh-empty-row"><td colspan="7"><div class="osh-empty is-compact"><?php echo esc_html__('موردی با این فیلترها پیدا نشد.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
                         <?php foreach ($result['rows'] as $row) : ?>
                             <tr>
-                                <td><input type="checkbox" name="pairs[]" value="<?php echo esc_attr($row['product_id'] . ':' . $row['channel']); ?>" data-osh-check-group="osh-publication-items" aria-label="<?php echo esc_attr($row['product_name']); ?>"></td>
+                                <td><input type="checkbox" name="pairs[]" value="<?php echo esc_attr($row['product_id'] . ':' . $row['channel']); ?>" data-osh-check-group="osh-publication-items" aria-label="<?php echo esc_attr(sprintf(__('انتخاب %1$s در %2$s', 'omniseller-hub'), (string) $row['product_name'], (string) $row['channel_label'])); ?>"></td>
                                 <td><a href="<?php echo esc_url((string) get_edit_post_link($row['product_id'])); ?>"><?php echo esc_html($row['product_name']); ?></a></td>
                                 <td><?php echo esc_html($row['channel_label']); ?></td>
                                 <td><span class="osh-pill <?php echo $row['status'] === 'published' ? 'ok' : ($row['status'] === 'unpublished' ? 'muted' : ($row['status'] === 'pending' ? 'muted' : 'danger')); ?>"><?php echo esc_html(self::statusLabel($row['status'])); ?></span></td>
@@ -717,7 +810,7 @@ final class OSH_Publication
                 <h2><?php echo esc_html__('انتشار خودکار محصول جدید', 'omniseller-hub'); ?></h2>
                 <p class="osh-help"><?php echo esc_html__('پیش‌فرض برای همه کانال‌ها خاموش است. فقط با فعال‌سازی صریح هر کانال، محصول تازه‌منتشرشده از همان مسیر گیت و صف ارسال می‌شود.', 'omniseller-hub'); ?></p>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_publication_auto', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_publication_auto'); ?>
                     <input type="hidden" name="action" value="osh_publication_auto">
                     <?php foreach ($channels as $channelKey) : ?>
                         <label class="osh-check"><input type="checkbox" name="auto[<?php echo esc_attr($channelKey); ?>]" value="yes" <?php checked(get_option('osh_auto_publish_new_' . $channelKey, 'no'), 'yes'); ?>> <?php echo esc_html(sprintf(__('انتشار خودکار محصول جدید در %s', 'omniseller-hub'), OSH_Plugin::channelLabel($channelKey))); ?></label>
@@ -731,24 +824,27 @@ final class OSH_Publication
                 <?php
                 global $wpdb;
                 $latestCampaign = $wpdb->get_row('SELECT id, name, status, updated_at FROM ' . OSH_Plugin::table('campaigns') . ' ORDER BY updated_at DESC, id DESC LIMIT 1');
-                $latestSync = $wpdb->get_row("SELECT id, status, updated_at, error FROM " . OSH_Plugin::table('tasks') . " WHERE type = 'campaign_sync' ORDER BY created_at DESC, id DESC LIMIT 1");
-                $latestBulk = $wpdb->get_row("SELECT id, status, updated_at, error FROM " . OSH_Plugin::table('tasks') . " WHERE type = 'bulk_publish' ORDER BY created_at DESC, id DESC LIMIT 1");
+                $latestApply = $wpdb->get_row("SELECT action, created_at, object_id FROM " . OSH_Plugin::table('audit') . " WHERE action IN ('campaign_applied','campaign_ended','campaign_failed') ORDER BY id DESC LIMIT 1");
+                $latestSync = $wpdb->get_row("SELECT id, type, status, updated_at, error FROM " . OSH_Plugin::table('tasks') . " WHERE type IN ('campaign_sync','bulk_publish') ORDER BY updated_at DESC, id DESC LIMIT 1");
                 $latestAnnouncement = $wpdb->get_row('SELECT id, status, updated_at FROM ' . OSH_Plugin::table('campaign_announcements') . ' ORDER BY id DESC LIMIT 1');
+                $applyLabels = ['campaign_applied' => __('اعمال‌شده', 'omniseller-hub'), 'campaign_ended' => __('پایان‌یافته', 'omniseller-hub'), 'campaign_failed' => __('ناموفق', 'omniseller-hub')];
+                $applyStatusLabel = $latestApply && isset($applyLabels[(string) $latestApply->action]) ? $applyLabels[(string) $latestApply->action] : ($latestCampaign ? OSH_Campaign_Announcements::campaignStatusLabel((string) $latestCampaign->status) : __('بدون عملیات', 'omniseller-hub'));
+                $applyUpdatedAt = $latestApply ? (string) $latestApply->created_at : ($latestCampaign ? (string) $latestCampaign->updated_at : '');
                 ?>
                 <table class="osh-table">
                     <thead><tr><th><?php echo esc_html__('عملیات', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('آخرین به‌روزرسانی', 'omniseller-hub'); ?></th><th><?php echo esc_html__('مسیر مستقل', 'omniseller-hub'); ?></th></tr></thead>
                     <tbody>
                         <tr>
                             <td><?php echo esc_html__('اعمال تخفیف سایت', 'omniseller-hub'); ?></td>
-                            <td><span class="osh-pill muted"><?php echo esc_html($latestCampaign ? OSH_Campaign_Announcements::campaignStatusLabel((string) $latestCampaign->status) : __('بدون عملیات', 'omniseller-hub')); ?></span></td>
-                            <td><?php echo esc_html($latestCampaign ? OSH_Utils::jdate((string) $latestCampaign->updated_at) : '—'); ?></td>
+                            <td><span class="osh-pill muted"><?php echo esc_html($applyStatusLabel); ?></span></td>
+                            <td><?php echo esc_html($applyUpdatedAt !== '' ? OSH_Utils::jdate($applyUpdatedAt) : '—'); ?></td>
                             <td><a href="<?php echo esc_url(admin_url('admin.php?page=osh-campaigns')); ?>"><?php echo esc_html__('تخفیف‌ها', 'omniseller-hub'); ?></a></td>
                         </tr>
                         <tr>
                             <td><?php echo esc_html__('هماهنگی آگهی‌ها', 'omniseller-hub'); ?></td>
-                            <td><span class="osh-pill muted"><?php echo esc_html($latestSync ? self::taskStatusLabel((string) $latestSync->status) : ($latestBulk ? self::taskStatusLabel((string) $latestBulk->status) : __('بدون عملیات', 'omniseller-hub'))); ?></span></td>
-                            <td><?php echo esc_html($latestSync ? OSH_Utils::jdate((string) $latestSync->updated_at) : ($latestBulk ? OSH_Utils::jdate((string) $latestBulk->updated_at) : '—')); ?></td>
-                            <td><a href="<?php echo esc_url(admin_url('admin.php?page=osh-sync')); ?>"><?php echo esc_html__('Operation Center', 'omniseller-hub'); ?></a></td>
+                            <td><span class="osh-pill muted"><?php echo esc_html($latestSync ? self::taskStatusLabel((string) $latestSync->status) : __('بدون عملیات', 'omniseller-hub')); ?></span><?php if ($latestSync) : ?> <span class="osh-help"><?php echo esc_html($latestSync->type === 'bulk_publish' ? __('انتشار گروهی', 'omniseller-hub') : __('همگام‌سازی کمپین', 'omniseller-hub')); ?></span><?php endif; ?></td>
+                            <td><?php echo esc_html($latestSync ? OSH_Utils::jdate((string) $latestSync->updated_at) : '—'); ?></td>
+                            <td><a href="<?php echo esc_url(admin_url('admin.php?page=osh-sync')); ?>"><?php echo esc_html__('بررسی و تعمیر', 'omniseller-hub'); ?></a></td>
                         </tr>
                         <tr>
                             <td><?php echo esc_html__('انتشار اطلاعیه', 'omniseller-hub'); ?></td>
@@ -786,8 +882,8 @@ final class OSH_Publication
                                         continue;
                                     }
                                     ?>
-                                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
-                                        <?php wp_nonce_field('osh_publication_task', 'osh_nonce'); ?>
+                                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline" data-osh-confirm="<?php echo esc_attr(sprintf(__('عملیات «%s» روی این کار انتشار گروهی اجرا شود؟', 'omniseller-hub'), $label)); ?>">
+                                        <?php OSH_Plugin::nonceField('osh_publication_task'); ?>
                                         <input type="hidden" name="action" value="osh_publication_task">
                                         <input type="hidden" name="task_id" value="<?php echo esc_attr((string) $task->id); ?>">
                                         <input type="hidden" name="op" value="<?php echo esc_attr($op); ?>">
@@ -859,7 +955,7 @@ final class OSH_Publication
         OSH_Plugin::guard('osh_nonce', 'osh_publication_auto');
         $auto = isset($_POST['auto']) && is_array($_POST['auto']) ? wp_unslash($_POST['auto']) : [];
         foreach (OSH_Plugin::messagingChannelKeys() as $channelKey) {
-            $enabled = isset($auto[$channelKey]) && (string) $auto[$channelKey] === 'yes';
+            $enabled = isset($auto[$channelKey]) && is_scalar($auto[$channelKey]) && (string) $auto[$channelKey] === 'yes';
             update_option('osh_auto_publish_new_' . $channelKey, $enabled ? 'yes' : 'no', false);
         }
         OSH_Plugin::audit('publication_auto_saved', 'settings', 0, [
@@ -879,7 +975,7 @@ final class OSH_Publication
             'resume' => self::resumeTask($taskId),
             'cancel' => (static function () use ($taskId) {
                 $task = OSH_Tasks::get($taskId);
-                if (!$task || !in_array($task->status, ['pending', 'running', 'paused'], true)) {
+                if (!$task || (string) $task->type !== 'bulk_publish' || !in_array($task->status, ['pending', 'running', 'paused'], true)) {
                     return ['ok' => false, 'error' => __('این کار قابل لغو نیست.', 'omniseller-hub')];
                 }
                 OSH_Tasks::cancel($taskId);

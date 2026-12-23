@@ -224,7 +224,7 @@ final class OSH_Utils
         $name = (string) ($args['name'] ?? '');
         $id = (string) ($args['id'] ?? $name);
         $value = (string) ($args['value'] ?? '');
-        $placeholder = (string) ($args['placeholder'] ?? '1405/01/01');
+        $placeholder = (string) ($args['placeholder'] ?? __('۱۴۰۵/۰۱/۰۱', 'omniseller-hub'));
         $required = !empty($args['required']);
         $html = '<span class="osh-jalali">';
         $html .= '<input type="text" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '"'

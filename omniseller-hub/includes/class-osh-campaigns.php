@@ -11,6 +11,9 @@ if (!defined('ABSPATH')) {
 
 final class OSH_Campaigns
 {
+    /** @var array{product_ids:int[], variations:array<int,int[]>}|null */
+    private static ?array $targetOverride = null;
+    private static ?string $ownershipOverride = null;
     public const TYPES = ['percent', 'fixed', 'set'];
     public const STATUSES = ['DRAFT', 'SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'FAILED'];
 
@@ -89,6 +92,9 @@ final class OSH_Campaigns
     /** Explicit per-campaign policy for non-campaign-owned channel prices (default: preserve). */
     public static function ownershipPolicy(int $campaignId): string
     {
+        if (self::$ownershipOverride !== null) {
+            return self::$ownershipOverride;
+        }
         $map = get_option('osh_campaign_ownership_policies', []);
         $policy = is_array($map) ? sanitize_key((string) ($map[$campaignId] ?? 'skip')) : 'skip';
         if (!in_array($policy, self::OWNERSHIP_POLICIES, true)) {
@@ -323,6 +329,36 @@ final class OSH_Campaigns
     }
 
     /**
+     * In-memory preview for an unsaved campaign/selection. Does not write
+     * campaign rows, selections, schedules or prices.
+     *
+     * @param int[] $productIds
+     * @param array<int, array{0:int,1:int}> $variationPairs
+     */
+    public static function previewSelection(object $campaign, array $productIds, array $variationPairs = [], int $limit = 40, ?string $ownershipPolicy = null): array
+    {
+        $previousTargets = self::$targetOverride;
+        $previousOwnership = self::$ownershipOverride;
+        $specific = [];
+        foreach ($variationPairs as $pair) {
+            $specific[(int) $pair[0]][] = (int) $pair[1];
+        }
+        self::$targetOverride = [
+            'product_ids' => array_values(array_unique(array_map('intval', $productIds))),
+            'variations' => $specific,
+        ];
+        if ($ownershipPolicy !== null) {
+            self::$ownershipOverride = $ownershipPolicy;
+        }
+        try {
+            return self::preview($campaign, $limit);
+        } finally {
+            self::$targetOverride = $previousTargets;
+            self::$ownershipOverride = $previousOwnership;
+        }
+    }
+
+    /**
      * Streams campaign target products/variations (id, variation, label,
      * product) without computing channel prices. Used by independent campaign
      * announcements which resolve their own per-channel price history.
@@ -546,12 +582,18 @@ final class OSH_Campaigns
     public static function conflictMap(array $campaigns): array
     {
         $map = [];
-        $active = array_values(array_filter($campaigns, static fn ($campaign) => in_array(self::normalizeStatus($campaign->status), ['ACTIVE', 'SCHEDULED'], true)));
+        $active = [];
+        foreach ($campaigns as $campaign) {
+            if (in_array(self::normalizeStatus($campaign->status), ['ACTIVE', 'SCHEDULED'], true)) {
+                $active[(int) $campaign->id] = $campaign;
+            }
+        }
+        $active = array_values($active);
         for ($i = 0; $i < count($active); $i++) {
             for ($j = $i + 1; $j < count($active); $j++) {
                 $a = $active[$i];
                 $b = $active[$j];
-                if (!self::overlaps($a, $b)) {
+                if ((int) $a->id === (int) $b->id || !self::overlaps($a, $b)) {
                     continue;
                 }
                 $items = count(array_intersect_key(self::targetKeys($a), self::targetKeys($b)));
@@ -563,6 +605,17 @@ final class OSH_Campaigns
             }
         }
         return $map;
+    }
+
+    /** Public engine lock used by campaign save/delete to serialize with apply/end. */
+    public static function acquireEngineLock(int $timeout = 5): string
+    {
+        return self::acquireLock('campaign_engine', $timeout);
+    }
+
+    public static function releaseEngineLock(string $lock): void
+    {
+        self::releaseLock($lock);
     }
 
     /** Acquires a named MySQL advisory lock on this site's connection. */
@@ -681,6 +734,50 @@ final class OSH_Campaigns
     {
         global $wpdb;
         $limit = max(1, min(500, $limit));
+        if (self::$targetOverride !== null) {
+            $selected = array_values(array_unique(array_filter(array_map('intval', self::$targetOverride['product_ids'] ?? []), static fn ($productId) => $productId > 0)));
+            sort($selected);
+            $categoryIds = self::categoryIds($campaign);
+            if (!$selected) {
+                if (!$categoryIds) {
+                    return ['ids' => [], 'cursor' => $cursor, 'more' => false];
+                }
+                $categoryPlaceholders = implode(',', array_fill(0, count($categoryIds), '%d'));
+                $categoryIdsQuery = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+                    "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+                     INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+                     INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+                     WHERE p.post_type = 'product' AND p.post_status = 'publish'
+                       AND tt.taxonomy = 'product_cat' AND tt.term_id IN ({$categoryPlaceholders}) AND p.ID > %d
+                     ORDER BY p.ID ASC LIMIT %d",
+                    ...array_merge($categoryIds, [$cursor, $limit])
+                )));
+                return ['ids' => $categoryIdsQuery, 'cursor' => $categoryIdsQuery ? (int) end($categoryIdsQuery) : $cursor, 'more' => count($categoryIdsQuery) === $limit];
+            }
+            if ($categoryIds) {
+                $placeholders = implode(',', array_fill(0, count($selected), '%d'));
+                $categoryPlaceholders = implode(',', array_fill(0, count($categoryIds), '%d'));
+                $eligible = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+                    "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+                     INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+                     INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+                     WHERE p.post_type = 'product' AND p.post_status = 'publish'
+                       AND p.ID IN ({$placeholders})
+                       AND tt.taxonomy = 'product_cat' AND tt.term_id IN ({$categoryPlaceholders})
+                     ORDER BY p.ID ASC",
+                    ...array_merge($selected, $categoryIds)
+                )));
+            } else {
+                $placeholders = implode(',', array_fill(0, count($selected), '%d'));
+                $eligible = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+                    "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish' AND ID IN ({$placeholders}) ORDER BY ID ASC",
+                    ...$selected
+                )));
+            }
+            $eligible = array_values(array_filter($eligible, static fn ($productId) => $productId > $cursor));
+            $ids = array_slice($eligible, 0, $limit);
+            return ['ids' => $ids, 'cursor' => $ids ? (int) end($ids) : $cursor, 'more' => count($eligible) > $limit];
+        }
         $hasSelection = (int) $wpdb->get_var($wpdb->prepare(
             'SELECT COUNT(*) FROM ' . OSH_Plugin::table('campaign_products') . ' WHERE campaign_id = %d',
             (int) $campaign->id
@@ -741,15 +838,19 @@ final class OSH_Campaigns
         if (!$productIds) {
             return [];
         }
-        $placeholders = implode(',', array_fill(0, count($productIds), '%d'));
-        $selection = $wpdb->get_results($wpdb->prepare(
-            'SELECT product_id, variation_id FROM ' . OSH_Plugin::table('campaign_products') . " WHERE campaign_id = %d AND product_id IN ({$placeholders})",
-            ...array_merge([(int) $campaign->id], $productIds)
-        )) ?: [];
         $specific = [];
-        foreach ($selection as $selectedRow) {
-            if ((int) $selectedRow->variation_id > 0) {
-                $specific[(int) $selectedRow->product_id][] = (int) $selectedRow->variation_id;
+        if (self::$targetOverride !== null) {
+            $specific = self::$targetOverride['variations'] ?? [];
+        } else {
+            $placeholders = implode(',', array_fill(0, count($productIds), '%d'));
+            $selection = $wpdb->get_results($wpdb->prepare(
+                'SELECT product_id, variation_id FROM ' . OSH_Plugin::table('campaign_products') . " WHERE campaign_id = %d AND product_id IN ({$placeholders})",
+                ...array_merge([(int) $campaign->id], $productIds)
+            )) ?: [];
+            foreach ($selection as $selectedRow) {
+                if ((int) $selectedRow->variation_id > 0) {
+                    $specific[(int) $selectedRow->product_id][] = (int) $selectedRow->variation_id;
+                }
             }
         }
         $keys = [];

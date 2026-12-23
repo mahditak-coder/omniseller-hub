@@ -250,13 +250,14 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
 .osh-wrap .osh-panel h4 { margin: var(--osh-space-2) 0; font-size: var(--osh-text-base); font-weight: var(--osh-weight-semibold); }
 .osh-wrap .osh-grid { display: grid; gap: var(--osh-space-4); }
 .osh-wrap .osh-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.osh-wrap .osh-panel.is-collapsible > h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; user-select: none; }
-.osh-wrap .osh-panel.is-collapsible > h2::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--osh-muted); border-bottom: 2px solid var(--osh-muted); transform: rotate(45deg); transition: transform var(--osh-transition); }
-.osh-wrap .osh-panel.is-collapsible.is-collapsed > h2::after { transform: rotate(135deg); }
+.osh-wrap .osh-panel.is-collapsible > h2 { margin: 0; }
+.osh-wrap .osh-panel.is-collapsible > h2 > .osh-collapse-toggle { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; cursor: pointer; font: inherit; color: inherit; user-select: none; }
+.osh-wrap .osh-panel.is-collapsible > h2 > .osh-collapse-toggle::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--osh-muted); border-bottom: 2px solid var(--osh-muted); transform: rotate(45deg); transition: transform var(--osh-transition); }
+.osh-wrap .osh-panel.is-collapsible.is-collapsed > h2 > .osh-collapse-toggle::after { transform: rotate(135deg); }
 .osh-wrap .osh-panel.is-collapsed { padding-block: 11px; }
 .osh-wrap .osh-panel.is-collapsed > h2 { margin-bottom: 0; }
 .osh-wrap .osh-panel.is-collapsed > *:not(h2) { display: none; }
-.osh-wrap .osh-panel.is-collapsible > h2:focus-visible { outline: var(--osh-focus-width) solid var(--osh-accent); outline-offset: 2px; }
+.osh-wrap .osh-panel.is-collapsible > h2 > .osh-collapse-toggle:focus-visible { outline: var(--osh-focus-width) solid var(--osh-accent); outline-offset: 2px; }
 
 /* ---------- stats and alerts ---------- */
 .osh-wrap .osh-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--osh-space-3); margin-bottom: var(--osh-space-4); }
@@ -566,4 +567,24 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
         font-size: 13px;
         padding: 10px;
     }
+}
+
+/* Jalali picker close control and mobile discoverability */
+.osh-wrap .osh-jalali-close { width: 30px; min-height: 30px; padding: 0; border: 1px solid var(--osh-line); border-radius: var(--osh-radius-sm); background: var(--osh-surface); color: var(--osh-ink); font-family: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.osh-wrap .osh-jalali-close:hover, .osh-wrap .osh-jalali-close:focus-visible { border-color: var(--osh-primary); color: var(--osh-primary); }
+@media (max-width: 700px) {
+    .osh-wrap .osh-subtabs { flex-wrap: wrap; overflow-x: visible; white-space: normal; }
+    .osh-wrap .osh-jalali-nav, .osh-wrap .osh-jalali-close { width: 36px; min-height: 36px; }
+    .osh-wrap .osh-jalali-day { min-height: 40px; }
+    .osh-wrap .button-small { min-height: 36px; }
+}
+
+/* Higher-contrast link hover in dark mode */
+:root[data-osh-theme="dark"] .osh-wrap a:hover,
+:root[data-osh-theme="dark"] .osh-wrap .osh-quick-item:hover,
+:root[data-osh-theme="dark"] .osh-wrap .osh-subtab:hover { color: var(--osh-accent); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-osh-theme="light"]) .osh-wrap a:hover,
+    :root:not([data-osh-theme="light"]) .osh-wrap .osh-quick-item:hover,
+    :root:not([data-osh-theme="light"]) .osh-wrap .osh-subtab:hover { color: var(--osh-accent); }
 }

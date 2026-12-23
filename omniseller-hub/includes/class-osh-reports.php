@@ -110,7 +110,21 @@ final class OSH_Reports
             'undone' => __('بازگردانده‌شده', 'omniseller-hub'),
             'skipped' => __('ردشده', 'omniseller-hub'),
             'failed' => __('ناموفق', 'omniseller-hub'),
+            'pending' => __('در انتظار', 'omniseller-hub'),
+            'ending' => __('در حال پایان', 'omniseller-hub'),
+            'missing' => __('محصول حذف‌شده', 'omniseller-hub'),
             default => __('نامشخص', 'omniseller-hub'),
+        };
+    }
+
+    /** Shared color pill class for price history statuses across all screens. */
+    public static function historyStatusClass(string $status): string
+    {
+        return match ($status) {
+            'applied', 'undone' => 'ok',
+            'failed' => 'danger',
+            'skipped', 'pending', 'ending' => 'warn',
+            default => 'muted',
         };
     }
 

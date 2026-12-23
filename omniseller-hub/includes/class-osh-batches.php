@@ -187,6 +187,10 @@ final class OSH_Batches
         $retrying = 0;
         $failed = 0;
         foreach ($rows as $row) {
+            $live = self::get($id);
+            if (!$live || in_array((string) $live->status, ['paused', 'cancelled'], true)) {
+                break;
+            }
             try {
                 $outcome = self::applyItem($row, $id);
             } catch (Throwable $error) {
@@ -221,7 +225,7 @@ final class OSH_Batches
             'updated_at' => current_time('mysql')
         ], ['id' => $id], ['%s', '%d', '%d', '%d', '%s'], ['%s']);
         if ($status === 'pending') {
-            $next = $counts->next_at ? strtotime($counts->next_at) : 0;
+            $next = $counts->next_at ? (OSH_Utils::toTimestamp((string) $counts->next_at) ?? 0) : 0;
             self::schedule($id, $next > time() ? $next - time() : 2);
         }
         return ['ok' => true, 'batch' => $id, 'processed' => count($rows), 'success' => $success, 'retrying' => $retrying, 'failed' => $failed, 'remaining' => (int) $counts->pending, 'status' => $status];
@@ -245,7 +249,7 @@ final class OSH_Batches
             wp_cache_delete($postId, 'post_meta');
             $item = wc_get_product($postId);
             if (!$item) {
-                throw new RuntimeException(esc_html__('محصول یا Variation پیدا نشد', 'omniseller-hub'));
+                throw new RuntimeException(esc_html__('محصول یا تنوع پیدا نشد', 'omniseller-hub'));
             }
             $history = OSH_Plugin::table('price_history');
             $items = OSH_Plugin::table('batch_items');

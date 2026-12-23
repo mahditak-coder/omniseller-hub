@@ -110,6 +110,9 @@
   var boxes = Array.from(document.querySelectorAll('input[name="products[]"][form="osh-bulk-price"]'));
   var selected = new Set();
   try {
+    if (new URLSearchParams(window.location.search).get('selection_cleared') === '1') {
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
     selected = new Set((JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]')).map(String));
   } catch (error) {
     selected = new Set();
@@ -249,6 +252,13 @@
     Array.from(select.options).forEach(function (option) {
       if (option.selected) selectedValues.set(option.value, option.textContent || '');
     });
+    var variationSelect = select.id === 'osh-campaign-products' ? document.querySelector('[data-osh-variations-for="osh-campaign-products"]') : null;
+    var selectedVariations = new Map();
+    if (variationSelect) {
+      Array.from(variationSelect.options).forEach(function (option) {
+        if (option.selected) selectedVariations.set(option.value, option.textContent || '');
+      });
+    }
     select.addEventListener('change', function () {
       Array.from(select.options).forEach(function (option) {
         if (option.selected) selectedValues.set(option.value, option.textContent || '');
@@ -281,6 +291,10 @@
     var timer = null;
     var requestSeq = 0;
     function render(rows) {
+      if (!rows.length) {
+        // Keep the current option list visible when a search has no match.
+        return;
+      }
       var merged = new Map(selectedValues);
       rows.forEach(function (row) { merged.set(String(row.id), String(row.name)); });
       var current = select.value;
@@ -295,6 +309,22 @@
         option.selected = selectedValues.has(option.value) || (!multiple && option.value === current);
       });
       if (!multiple && !select.value && select.options.length) select.options[0].selected = true;
+      if (variationSelect) {
+        var variationMap = new Map(selectedVariations);
+        rows.forEach(function (row) {
+          (row.variations || []).forEach(function (variation) {
+            variationMap.set(String(variation.pair || (row.id + ':' + variation.id)), String(variation.label || ''));
+          });
+        });
+        variationSelect.innerHTML = '';
+        variationMap.forEach(function (label, value) {
+          var option = document.createElement('option');
+          option.value = value;
+          option.textContent = label;
+          if (selectedVariations.has(value)) option.selected = true;
+          variationSelect.appendChild(option);
+        });
+      }
     }
     input.addEventListener('input', function () {
       var query = input.value.trim();
@@ -335,17 +365,39 @@
     });
   });
 
-  // Compact report tabs; without JavaScript every panel stays visible.
+  // Compact report tabs with ARIA tab semantics; without JavaScript every panel stays visible.
   var tabButtons = Array.from(document.querySelectorAll('[data-osh-tabs] [data-osh-tab]'));
   if (tabButtons.length) {
     var main = document.querySelector('.osh-main');
     if (main) main.classList.add('osh-tabs-ready');
-    tabButtons.forEach(function (button) {
-      button.addEventListener('click', function () {
-        tabButtons.forEach(function (other) { other.classList.toggle('is-active', other === button); });
-        document.querySelectorAll('[data-osh-panel]').forEach(function (panel) {
-          panel.classList.toggle('is-active', panel.getAttribute('data-osh-panel') === button.getAttribute('data-osh-tab'));
-        });
+    var activateTab = function (button, focus) {
+      tabButtons.forEach(function (other) {
+        var isActive = other === button;
+        other.classList.toggle('is-active', isActive);
+        other.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        other.setAttribute('tabindex', isActive ? '0' : '-1');
+      });
+      document.querySelectorAll('[data-osh-panel]').forEach(function (panel) {
+        panel.classList.toggle('is-active', panel.getAttribute('data-osh-panel') === button.getAttribute('data-osh-tab'));
+      });
+      if (focus) button.focus();
+    };
+    tabButtons.forEach(function (button, index) {
+      button.addEventListener('click', function () { activateTab(button, false); });
+      button.addEventListener('keydown', function (event) {
+        var nextIndex = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          var step = event.key === 'ArrowRight' ? 1 : -1;
+          nextIndex = (index + step + tabButtons.length) % tabButtons.length;
+        } else if (event.key === 'Home') {
+          nextIndex = 0;
+        } else if (event.key === 'End') {
+          nextIndex = tabButtons.length - 1;
+        }
+        if (nextIndex !== null) {
+          event.preventDefault();
+          activateTab(tabButtons[nextIndex], true);
+        }
       });
     });
   }
@@ -371,7 +423,18 @@
       var back = event.target.closest('[data-osh-wizard-back]');
       var jump = event.target.closest('[data-osh-step]');
       var current = steps.findIndex(function (step) { return step.classList.contains('is-active'); });
-      if (next) show(current + 1);
+      if (next) {
+        var step = steps[current];
+        var invalid = step ? Array.from(step.querySelectorAll('input, select, textarea')).find(function (field) {
+          return field.required && !field.checkValidity();
+        }) : null;
+        if (invalid) {
+          if (typeof invalid.reportValidity === 'function') invalid.reportValidity();
+          invalid.focus();
+          return;
+        }
+        show(current + 1);
+      }
       if (back) show(current - 1);
       if (jump) show(parseInt(jump.getAttribute('data-osh-step'), 10) - 1);
     });
@@ -478,37 +541,37 @@
     } catch (error) {
     }
   }
-  panels.forEach(function (panel) {
+  panels.forEach(function (panel, index) {
     var head = panel.firstElementChild;
     var key = keyFor(panel);
     panel.classList.add('is-collapsible');
-    head.setAttribute('role', 'button');
-    head.setAttribute('tabindex', '0');
+    if (!panel.id) panel.id = 'osh-panel-' + (page || 'page') + '-' + (index + 1);
     var collapsed = store[key] === 1;
     panel.classList.toggle('is-collapsed', collapsed);
-    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    function toggle() {
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'osh-collapse-toggle';
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    toggle.setAttribute('aria-controls', panel.id);
+    while (head.firstChild) toggle.appendChild(head.firstChild);
+    head.appendChild(toggle);
+    function togglePanel() {
       var next = !panel.classList.contains('is-collapsed');
       panel.classList.toggle('is-collapsed', next);
-      head.setAttribute('aria-expanded', next ? 'false' : 'true');
+      toggle.setAttribute('aria-expanded', next ? 'false' : 'true');
       store[key] = next ? 1 : 0;
       save();
     }
-    head.addEventListener('click', toggle);
-    head.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-        if (event.key === ' ' || event.key === 'Spacebar') event.preventDefault();
-        toggle();
-      }
-    });
+    toggle.addEventListener('click', togglePanel);
   });
   var tools = document.querySelector('[data-osh-collapse-tools]');
   if (tools) tools.hidden = false;
   function setAll(collapsed) {
     panels.forEach(function (panel) {
       var head = panel.firstElementChild;
+      var button = head ? head.querySelector('.osh-collapse-toggle') : null;
       panel.classList.toggle('is-collapsed', collapsed);
-      head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      if (button) button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       store[keyFor(panel)] = collapsed ? 1 : 0;
     });
     save();
@@ -690,8 +753,12 @@
     var view = { jy: today.jy, jm: today.jm };
 
     function close() {
+      if (pop.hidden) return;
       pop.hidden = true;
-      if (button) button.setAttribute('aria-expanded', 'false');
+      if (button) {
+        button.setAttribute('aria-expanded', 'false');
+        button.focus();
+      }
     }
     function choose(date) {
       input.value = format(date);
@@ -725,6 +792,8 @@
       var title = document.createElement('strong');
       title.className = 'osh-jalali-title';
       title.textContent = months[view.jm - 1] + ' ' + toPersian(view.jy);
+      title.id = 'osh-jalali-title-' + input.id;
+      pop.setAttribute('aria-labelledby', title.id);
       head.appendChild(title);
       head.appendChild(makeButton('\u203a', 'osh-jalali-nav', l10n.jalaliNextMonth || 'Next month', function () {
         view.jm += 1;
@@ -735,6 +804,7 @@
         view.jy += 1;
         render();
       }));
+      head.appendChild(makeButton('×', 'osh-jalali-close', l10n.jalaliClose || 'Close calendar', close));
       pop.appendChild(head);
 
       var grid = document.createElement('div');
@@ -782,6 +852,8 @@
       render();
       pop.hidden = false;
       if (button) button.setAttribute('aria-expanded', 'true');
+      var first = pop.querySelector('button');
+      if (first) first.focus();
     }
     if (button) {
       button.addEventListener('click', function (event) {
@@ -794,10 +866,9 @@
     input.addEventListener('input', function () {
       if (input.getAttribute('aria-invalid') === 'true') validateInput(input);
     });
-    pop.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') {
+    document.addEventListener('keydown', function (event) {
+      if (!pop.hidden && event.key === 'Escape') {
         close();
-        input.focus();
       }
     });
     document.addEventListener('click', function (event) {

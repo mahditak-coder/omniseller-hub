@@ -109,6 +109,9 @@ final class OSH_Campaign_Announcements
     private static function buildPlan(int $campaignId, string $template, array $channels, string $linkMode): array
     {
         global $wpdb;
+        if (!OSH_Plugin::wooActive()) {
+            return ['ok' => false, 'error' => __('ووکامرس فعال نیست.', 'omniseller-hub')];
+        }
         if (!in_array($template, self::TEMPLATES, true)) {
             return ['ok' => false, 'error' => __('قالب اطلاعیه نامعتبر است.', 'omniseller-hub')];
         }
@@ -212,7 +215,7 @@ final class OSH_Campaign_Announcements
      * Writes nothing and never sends.
      *
      * @param string[] $channels
-     * @return array{ok:bool,error?:string,campaign?:array{id:int,name:string},template?:string,link_mode?:string,channels?:array<string,array<string,mixed>>,warnings?:string[]}
+     * @return array{ok:bool,error?:string,campaign?:array{id:int,name:string},template?:string,link_mode?:string,channels?:array<string,array<string,mixed>>,warnings?:string[],has_ready?:bool}
      */
     public static function preview(int $campaignId, string $template, array $channels, string $linkMode = 'channel'): array
     {
@@ -247,6 +250,13 @@ final class OSH_Campaign_Announcements
                 'empty_reason' => $parts ? '' : __('هیچ محصولی با قیمت اعمال‌شدهٔ کمپین برای این کانال پیدا نشد.', 'omniseller-hub'),
             ];
         }
+        $hasReady = false;
+        foreach ($channelPreviews as $channelPreview) {
+            if (!empty($channelPreview['parts'])) {
+                $hasReady = true;
+                break;
+            }
+        }
         return [
             'ok' => true,
             'campaign' => ['id' => (int) $plan['campaign']->id, 'name' => (string) $plan['campaign']->name],
@@ -254,6 +264,7 @@ final class OSH_Campaign_Announcements
             'link_mode' => (string) $plan['link_mode'],
             'channels' => $channelPreviews,
             'warnings' => $plan['warnings'],
+            'has_ready' => $hasReady,
         ];
     }
 
@@ -674,6 +685,10 @@ final class OSH_Campaign_Announcements
     {
         OSH_Admin_UI::shell(__('اطلاعیه کمپین', 'omniseller-hub'), __('اطلاعیهٔ مستقل از آگهی محصول، با وضعیت مستقل هر کانال و هر بخش', 'omniseller-hub'), static function (): void {
             global $wpdb;
+            if (!OSH_Plugin::wooActive()) {
+                echo wp_kses_post(__('<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>', 'omniseller-hub'));
+                return;
+            }
             $campaigns = $wpdb->get_results('SELECT id, name, status, channels FROM ' . OSH_Plugin::table('campaigns') . ' ORDER BY id DESC LIMIT 100') ?: [];
             $campaigns = array_values(array_filter($campaigns, static fn ($campaign) => OSH_Campaigns::normalizeStatus((string) $campaign->status) === 'ACTIVE'));
             $announcements = self::recent(10);
@@ -691,12 +706,21 @@ final class OSH_Campaign_Announcements
                         self::linkModeLabel((string) ($preview['link_mode'] ?? 'channel'))
                     )); ?></p>
                     <p class="osh-help"><?php echo esc_html__('این پیش‌نمایش چیزی ارسال نمی‌کند؛ فقط پس از دکمهٔ تأیید، بخش‌ها در صف قرار می‌گیرند.', 'omniseller-hub'); ?></p>
-                    <?php if (!empty($preview['warnings'])) : ?>
-                        <div class="osh-state is-warning"><strong><?php echo esc_html__('هشدارهای پیش‌نمایش', 'omniseller-hub'); ?></strong>
-                            <ul>
-                                <?php foreach ((array) $preview['warnings'] as $warning) : ?><li><?php echo esc_html((string) $warning); ?></li><?php endforeach; ?>
-                            </ul>
-                        </div>
+                    <?php if (!empty($preview['warnings'])) : $previewWarnings = (array) $preview['warnings']; ?>
+                        <?php if (count($previewWarnings) <= 5) : ?>
+                            <div class="osh-state is-warning"><strong><?php echo esc_html__('هشدارهای پیش‌نمایش', 'omniseller-hub'); ?></strong>
+                                <ul>
+                                    <?php foreach ($previewWarnings as $warning) : ?><li><?php echo esc_html((string) $warning); ?></li><?php endforeach; ?>
+                                </ul>
+                            </div>
+                        <?php else : ?>
+                            <details class="osh-advanced">
+                                <summary><?php echo esc_html(sprintf(__('هشدارهای پیش‌نمایش (%d مورد)', 'omniseller-hub'), count($previewWarnings))); ?></summary>
+                                <ul class="osh-list">
+                                    <?php foreach ($previewWarnings as $warning) : ?><li><?php echo esc_html((string) $warning); ?></li><?php endforeach; ?>
+                                </ul>
+                            </details>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <?php foreach ((array) ($preview['channels'] ?? []) as $channelKey => $channelPreview) : ?>
                         <div class="osh-subpanel">
@@ -726,12 +750,16 @@ final class OSH_Campaign_Announcements
                             <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                        <?php wp_nonce_field('osh_announcement_publish', 'osh_nonce'); ?>
-                        <input type="hidden" name="action" value="osh_announcement_publish">
-                        <input type="hidden" name="preview_token" value="<?php echo esc_attr((string) ($previewStored['token'] ?? '')); ?>">
-                        <button class="button button-primary"><?php echo esc_html__('تأیید و ارسال اعلان', 'omniseller-hub'); ?></button>
-                    </form>
+                    <?php if (!empty($preview['has_ready'])) : ?>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                            <?php OSH_Plugin::nonceField('osh_announcement_publish'); ?>
+                            <input type="hidden" name="action" value="osh_announcement_publish">
+                            <input type="hidden" name="preview_token" value="<?php echo esc_attr((string) ($previewStored['token'] ?? '')); ?>">
+                            <button class="button button-primary"><?php echo esc_html__('تأیید و ارسال اعلان', 'omniseller-hub'); ?></button>
+                        </form>
+                    <?php else : ?>
+                        <div class="osh-state is-warning"><strong><?php echo esc_html__('هیچ بخشی برای ارسال آماده نیست؛ لینک پیام کانال یا قیمت‌های اعمال‌شده را بررسی کنید.', 'omniseller-hub'); ?></strong></div>
+                    <?php endif; ?>
                 </section>
             <?php endif; ?>
             <section class="osh-panel">
@@ -741,7 +769,7 @@ final class OSH_Campaign_Announcements
                     <div class="osh-empty"><?php echo esc_html__('هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد.', 'omniseller-hub'); ?></div>
                 <?php else : ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                        <?php wp_nonce_field('osh_announcement_preview', 'osh_nonce'); ?>
+                        <?php OSH_Plugin::nonceField('osh_announcement_preview'); ?>
                         <input type="hidden" name="action" value="osh_announcement_preview">
                         <label><?php echo esc_html__('کمپین', 'omniseller-hub'); ?>
                             <select name="campaign_id" required>
@@ -772,7 +800,7 @@ final class OSH_Campaign_Announcements
             <section class="osh-panel">
                 <h2><?php echo esc_html__('سیاست پایان کمپین', 'omniseller-hub'); ?></h2>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                    <?php wp_nonce_field('osh_announcement_policy', 'osh_nonce'); ?>
+                    <?php OSH_Plugin::nonceField('osh_announcement_policy'); ?>
                     <input type="hidden" name="action" value="osh_announcement_policy">
                     <label><?php echo esc_html__('هنگام پایان کمپین', 'omniseller-hub'); ?>
                         <select name="policy">
@@ -809,7 +837,7 @@ final class OSH_Campaign_Announcements
                                         <?php echo esc_html((string) ($part->error ?? '')); ?>
                                         <?php if ((string) $part->status === 'failed' && (string) $part->remote_id === '') : ?>
                                             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
-                                                <?php wp_nonce_field('osh_announcement_retry', 'osh_nonce'); ?>
+                                                <?php OSH_Plugin::nonceField('osh_announcement_retry'); ?>
                                                 <input type="hidden" name="action" value="osh_announcement_retry">
                                                 <input type="hidden" name="part_id" value="<?php echo esc_attr((int) $part->id); ?>">
                                                 <button class="button button-small"><?php echo esc_html__('تلاش مجدد', 'omniseller-hub'); ?></button>
@@ -850,6 +878,7 @@ final class OSH_Campaign_Announcements
             'channels' => $channels,
             'link_mode' => self::normalizeLinkMode($linkMode),
             'preview' => $preview,
+            'fingerprint' => md5((string) wp_json_encode($preview)),
             'created' => time(),
         ], 10 * MINUTE_IN_SECONDS);
         OSH_Plugin::redirect('osh-announcements', __('پیش‌نمایش اعلان آماده شد؛ متن و دکمه‌ها را بررسی و سپس تأیید کنید.', 'omniseller-hub'));
@@ -863,10 +892,19 @@ final class OSH_Campaign_Announcements
         if (!is_array($stored) || $token === '' || !hash_equals((string) ($stored['token'] ?? ''), $token)) {
             OSH_Plugin::redirect('osh-announcements', __('پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید.', 'omniseller-hub'), 'error');
         }
+        if (empty($stored['preview']['has_ready'])) {
+            delete_transient('osh_announcement_preview_' . get_current_user_id());
+            OSH_Plugin::redirect('osh-announcements', __('هیچ بخشی برای ارسال آماده نیست؛ لینک پیام کانال یا قیمت‌های اعمال‌شده را بررسی کنید.', 'omniseller-hub'), 'error');
+        }
         $campaignId = (int) ($stored['campaign_id'] ?? 0);
         $template = (string) ($stored['template'] ?? '');
         $channels = array_values(array_map('strval', (array) ($stored['channels'] ?? [])));
         $linkMode = (string) ($stored['link_mode'] ?? 'channel');
+        $freshPreview = self::preview($campaignId, $template, $channels, $linkMode);
+        if (empty($freshPreview['ok']) || !hash_equals((string) ($stored['fingerprint'] ?? ''), md5((string) wp_json_encode($freshPreview)))) {
+            delete_transient('osh_announcement_preview_' . get_current_user_id());
+            OSH_Plugin::redirect('osh-announcements', __('پیش‌نمایش منقضی یا تغییر کرده است؛ دوباره پیش‌نمایش بگیرید.', 'omniseller-hub'), 'error');
+        }
         delete_transient('osh_announcement_preview_' . get_current_user_id());
         $result = self::create($campaignId, $template, $channels, $linkMode);
         if (empty($result['ok'])) {

@@ -15,6 +15,10 @@ final class OSH_Admin_Reports
     {
         OSH_Admin_UI::shell(__('گزارش‌ها', 'omniseller-hub'), __('تحلیل واقعی داده‌های فروشگاه و عملیات', 'omniseller-hub'), function (): void {
             global $wpdb;
+            if (!OSH_Plugin::wooActive()) {
+                echo wp_kses_post(__('<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>', 'omniseller-hub'));
+                return;
+            }
             [$from, $to, $channelFilterKey, $start, $end] = self::reportFilters($_GET);
             $channelWhere = $channelFilterKey !== '' ? ' AND channel_key = %s' : '';
             $channelArgs = array_merge([$start, $end], $channelFilterKey !== '' ? [$channelFilterKey] : []);
@@ -38,7 +42,7 @@ final class OSH_Admin_Reports
             }
             $channels = $wpdb->get_results('SELECT channel_key, label FROM ' . OSH_Plugin::table('channels') . ' ORDER BY id');
             $auditRows = $wpdb->get_results('SELECT a.id, a.created_at, a.user_id, a.action, a.object_type, a.object_id, a.details, u.display_name FROM ' . OSH_Plugin::table('audit') . " a LEFT JOIN {$wpdb->users} u ON u.ID = a.user_id ORDER BY a.id DESC LIMIT 50") ?: [];
-            $salesReport = OSH_Plugin::wooActive() ? OSH_Reports::salesReport($from, $to) : ['ok' => false, 'error' => __('ووکامرس فعال نیست.', 'omniseller-hub'), 'currencies' => [], 'orders' => 0, 'truncated' => false, 'from' => $from, 'to' => $to, 'timezone' => wp_timezone_string(), 'scanned_pages' => 0, 'max_orders' => OSH_Reports::ORDER_PAGE_SIZE * OSH_Reports::MAX_ORDER_PAGES, 'status_counts' => [], 'sources' => []];
+            $salesReport = OSH_Reports::salesReport($from, $to);
             $campaignReport = OSH_Reports::campaignReport($from, $to, $channelFilterKey);
             $notificationSummary = OSH_Reports::notificationReport(OSH_Reports::MAX_NOTIFICATION_ROWS)['counts'];
             $campaignStatusLabels = ['DRAFT' => __('پیش‌نویس', 'omniseller-hub'), 'SCHEDULED' => __('زمان‌بندی‌شده', 'omniseller-hub'), 'ACTIVE' => __('فعال', 'omniseller-hub'), 'FAILED' => __('ناموفق (تداخل/خطا)', 'omniseller-hub'), 'COMPLETED' => __('پایان‌یافته', 'omniseller-hub'), 'CANCELLED' => __('لغوشده', 'omniseller-hub')];
@@ -50,13 +54,14 @@ final class OSH_Admin_Reports
                 <label><?php echo esc_html__('کانال', 'omniseller-hub'); ?><select name="channel"><option value=""><?php echo esc_html__('همه کانال‌ها', 'omniseller-hub'); ?></option><?php foreach ($channels as $channelRow) : ?><option value="<?php echo esc_attr($channelRow->channel_key); ?>" <?php selected($channelFilterKey, $channelRow->channel_key); ?>><?php echo esc_html($channelRow->label); ?></option><?php endforeach; ?></select></label>
                 <button class="button"><?php echo esc_html__('اعمال فیلتر', 'omniseller-hub'); ?></button>
             </form>
+            <p class="osh-help"><?php echo esc_html(sprintf(__('ورودی‌های تاریخ در این فیلتر میلادی (YYYY-MM-DD) هستند؛ بازهٔ انتخابی برابر است با %1$s تا %2$s.', 'omniseller-hub'), OSH_Utils::jdate($from . ' 00:00:00', false), OSH_Utils::jdate($to . ' 00:00:00', false))); ?></p>
 
-            <div class="osh-tabs-nav" data-osh-tabs>
-                <button type="button" class="osh-tabbtn is-active" data-osh-tab="sales"><?php echo esc_html__('فروش و منبع', 'omniseller-hub'); ?></button>
-                <button type="button" class="osh-tabbtn" data-osh-tab="campaigns"><?php echo esc_html__('کمپین و اعلان', 'omniseller-hub'); ?></button>
-                <button type="button" class="osh-tabbtn" data-osh-tab="prices"><?php echo esc_html__('قیمت و خروجی', 'omniseller-hub'); ?></button>
+            <div class="osh-tabs-nav" data-osh-tabs role="tablist" aria-label="<?php echo esc_attr__('بخش‌های گزارش', 'omniseller-hub'); ?>">
+                <button type="button" id="osh-report-tab-sales" role="tab" aria-selected="true" aria-controls="osh-report-panel-sales" tabindex="0" class="osh-tabbtn is-active" data-osh-tab="sales"><?php echo esc_html__('فروش و منبع', 'omniseller-hub'); ?></button>
+                <button type="button" id="osh-report-tab-campaigns" role="tab" aria-selected="false" aria-controls="osh-report-panel-campaigns" tabindex="-1" class="osh-tabbtn" data-osh-tab="campaigns"><?php echo esc_html__('کمپین و اعلان', 'omniseller-hub'); ?></button>
+                <button type="button" id="osh-report-tab-prices" role="tab" aria-selected="false" aria-controls="osh-report-panel-prices" tabindex="-1" class="osh-tabbtn" data-osh-tab="prices"><?php echo esc_html__('قیمت و خروجی', 'omniseller-hub'); ?></button>
             </div>
-            <div class="osh-tabpanel is-active" data-osh-panel="sales">
+            <div class="osh-tabpanel is-active" id="osh-report-panel-sales" role="tabpanel" aria-labelledby="osh-report-tab-sales" data-osh-panel="sales">
             <section class="osh-panel">
                 <h2><?php echo esc_html__('گزارش فروش ووکامرس (منبع رسمی)', 'omniseller-hub'); ?></h2>
                 <p class="osh-help"><?php echo esc_html__('مبنای تاریخ: تاریخ ایجاد سفارش به وقت سایت (', 'omniseller-hub'); ?><?php echo esc_html($salesReport['timezone']); ?><?php echo esc_html__(') از', 'omniseller-hub'); ?> <?php echo esc_html($from); ?> <?php echo esc_html__('۰۰:۰۰:۰۰ تا پایان', 'omniseller-hub'); ?> <?php echo esc_html($to); ?><?php echo esc_html__('. وضعیت‌های شامل: در حال انجام، تکمیل‌شده، بازپرداخت‌شده (سفارش‌های کاملاً بازپرداخت‌شده حذف نمی‌شوند). خارج از گزارش: در انتظار پرداخت، در انتظار بررسی، ناموفق، لغوشده، پیش‌نویس و زباله. فروش ناخالص مجموع مبلغ اصلی سفارش‌ها، بازپرداخت مجموع بازپرداخت‌های ثبت‌شده روی همان سفارش‌ها تا لحظه گزارش، و فروش خالص = ناخالص − بازپرداخت است. سود، حاشیه و ارزش انبار محاسبه نمی‌شود. انتساب کانال فقط از فیلد منبعِ ثبت‌شده روی خود سفارش خوانده می‌شود و سفارش بدون منبع در ستون «نامشخص» می‌ماند؛ هیچ منبعی حدس زده نمی‌شود.', 'omniseller-hub'); ?></p>
@@ -71,7 +76,7 @@ final class OSH_Admin_Reports
                     <?php endif; ?>
                     <?php if ($salesReport['currencies']) : ?>
                         <div class="osh-stats">
-                            <div class="osh-stat stat-blue"><span><?php echo esc_html__('تعداد سفارش‌ها', 'omniseller-hub'); ?></span><strong><?php echo esc_html(number_format_i18n((int) $salesReport['orders'])); ?></strong><small><?php echo esc_html__('سفارش canonical ووکامرس', 'omniseller-hub'); ?></small></div>
+                            <div class="osh-stat stat-blue"><span><?php echo esc_html__('تعداد سفارش‌ها', 'omniseller-hub'); ?></span><strong><?php echo esc_html(number_format_i18n((int) $salesReport['orders'])); ?></strong><small><?php echo esc_html__('سفارش‌های استاندارد ووکامرس', 'omniseller-hub'); ?></small></div>
                             <?php foreach ($salesReport['currencies'] as $currencyCode => $currencyTotals) : ?>
                                 <div class="osh-stat stat-green"><span><?php echo esc_html__('فروش ناخالص (', 'omniseller-hub'); ?><?php echo esc_html($currencyCode); ?>)</span><strong><?php echo wp_kses_post(wc_price((float) $currencyTotals['gross'], ['currency' => $currencyCode])); ?></strong><small><?php echo esc_html__('پیش از بازپرداخت', 'omniseller-hub'); ?></small></div>
                             <?php endforeach; ?>
@@ -119,7 +124,7 @@ final class OSH_Admin_Reports
                 <?php endif; ?>
             </section>
             </div>
-            <div class="osh-tabpanel" data-osh-panel="campaigns">
+            <div class="osh-tabpanel" id="osh-report-panel-campaigns" role="tabpanel" aria-labelledby="osh-report-tab-campaigns" data-osh-panel="campaigns">
             <section class="osh-panel">
                 <h2><?php echo esc_html__('چرخه کمپین‌ها', 'omniseller-hub'); ?></h2>
                 <p class="osh-help"><?php echo esc_html__('کمپین‌های دارای بازه مشترک با بازه گزارش. «اعمال‌شده فعال» ردیف‌های applied، «بازگردانده‌شده» فقط ردیف‌های undone با شاهد صریح، «ردشده» ردیف‌های skipped، «ردشده هنگام اعمال» از Audit اعمال، و «ناموفق» فقط خطاهای ثبت‌شده است. پایان یا لغو بدون شاهد بازگردانی هرگز موفق گزارش نمی‌شود و در ستون «نیازمند بررسی» با علت مشخص می‌آید. ستون‌های رویداد برای کانال انتخابی فیلتر می‌شوند، اما ستون «نیازمند بررسی» همیشه کل کمپین را در همه کانال‌ها می‌سنجد تا خطای یک کانال پنهان نماند. خطاهای Audit سطح کمپین کانال ندارند و در فیلتر کانال نیز شمرده می‌شوند.', 'omniseller-hub'); ?></p>
@@ -155,9 +160,9 @@ final class OSH_Admin_Reports
                 <p class="osh-help"><?php echo esc_html__('رکوردهای نامشخص قدیمی:', 'omniseller-hub'); ?> <?php echo esc_html(number_format_i18n($notificationSummary['unknown'])); ?> <?php echo esc_html__('· نمای کامل در', 'omniseller-hub'); ?> <a href="<?php echo esc_url(admin_url('admin.php?page=osh-automation')); ?>"><?php echo esc_html__('صفحه اتوماسیون', 'omniseller-hub'); ?></a>.</p>
             </section>
             </div>
-            <div class="osh-tabpanel" data-osh-panel="prices">
+            <div class="osh-tabpanel" id="osh-report-panel-prices" role="tabpanel" aria-labelledby="osh-report-tab-prices" data-osh-panel="prices">
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-inline">
-                <?php wp_nonce_field('osh_export_price_history', 'osh_nonce'); ?>
+                <?php OSH_Plugin::nonceField('osh_export_price_history'); ?>
                 <input type="hidden" name="action" value="osh_export_price_history">
                 <input type="hidden" name="from" value="<?php echo esc_attr($from); ?>">
                 <input type="hidden" name="to" value="<?php echo esc_attr($to); ?>">
@@ -189,7 +194,7 @@ final class OSH_Admin_Reports
                     <h2><?php echo esc_html__('تغییرات قیمت در بازه', 'omniseller-hub'); ?></h2>
                     <table class="osh-table"><thead><tr><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تعداد', 'omniseller-hub'); ?></th></tr></thead><tbody>
                     <?php if (!$changes) : ?><tr class="osh-empty-row"><td colspan="3"><div class="osh-empty is-compact"><?php echo esc_html__('تغییری ثبت نشده است.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
-                    <?php foreach ($changes as $row) : ?><tr><td><?php echo esc_html(OSH_Plugin::channelLabel((string) $row->channel_key)); ?></td><td><span class="osh-pill <?php echo $row->status === 'applied' || $row->status === 'undone' ? 'ok' : ($row->status === 'failed' ? 'danger' : ($row->status === 'skipped' ? 'warn' : 'muted')); ?>"><?php echo esc_html(OSH_Reports::historyStatusLabel((string) $row->status)); ?></span></td><td><?php echo esc_html(number_format_i18n($row->n)); ?></td></tr><?php endforeach; ?>
+                    <?php foreach ($changes as $row) : ?><tr><td><?php echo esc_html(OSH_Plugin::channelLabel((string) $row->channel_key)); ?></td><td><span class="osh-pill <?php echo esc_attr(OSH_Reports::historyStatusClass((string) $row->status)); ?>"><?php echo esc_html(OSH_Reports::historyStatusLabel((string) $row->status)); ?></span></td><td><?php echo esc_html(number_format_i18n($row->n)); ?></td></tr><?php endforeach; ?>
                     </tbody></table>
                 </section>
             </div>
@@ -218,7 +223,7 @@ final class OSH_Admin_Reports
                     <?php if ($failedJobs) : ?>
                         <h3><?php echo esc_html__('خطاهای اخیر', 'omniseller-hub'); ?></h3>
                         <table class="osh-table"><thead><tr><th><?php echo esc_html__('شناسه', 'omniseller-hub'); ?></th><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تلاش', 'omniseller-hub'); ?></th><th><?php echo esc_html__('خطا', 'omniseller-hub'); ?></th><th><?php echo esc_html__('اقدام', 'omniseller-hub'); ?></th></tr></thead><tbody>
-                        <?php foreach ($failedJobs as $job) : ?><tr><td>#<?php echo esc_html($job->id); ?></td><td><?php echo esc_html(OSH_Plugin::channelLabel((string) $job->channel_key)); ?></td><td><?php echo esc_html((int) $job->attempts); ?></td><td><?php echo esc_html(mb_substr((string) $job->error, 0, 120)); ?></td><td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_retry_job', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_retry_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($job->id); ?>"><button class="button"><?php echo esc_html__('تلاش مجدد', 'omniseller-hub'); ?></button></form></td></tr><?php endforeach; ?>
+                        <?php foreach ($failedJobs as $job) : ?><tr><td>#<?php echo esc_html($job->id); ?></td><td><?php echo esc_html(OSH_Plugin::channelLabel((string) $job->channel_key)); ?></td><td><?php echo esc_html((int) $job->attempts); ?></td><td><?php echo esc_html(mb_substr((string) $job->error, 0, 120)); ?></td><td><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این ارسال ناموفق دوباره در صف قرار بگیرد؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_retry_job'); ?><input type="hidden" name="action" value="osh_retry_job"><input type="hidden" name="job_id" value="<?php echo esc_attr($job->id); ?>"><input type="hidden" name="return_to" value="osh-reports"><button class="button"><?php echo esc_html__('تلاش مجدد', 'omniseller-hub'); ?></button></form></td></tr><?php endforeach; ?>
                         </tbody></table>
                     <?php endif; ?>
                 </section>
@@ -364,6 +369,10 @@ final class OSH_Admin_Reports
     {
         OSH_Admin_UI::shell(__('تاریخچه قیمت', 'omniseller-hub'), __('همه تغییرات قیمت، کانال‌ها و تنوع‌ها', 'omniseller-hub'), function (): void {
             global $wpdb;
+            if (!OSH_Plugin::wooActive()) {
+                echo wp_kses_post(__('<div class="osh-panel"><div class="osh-state is-warning"><strong>ووکامرس فعال نیست</strong><span>برای این بخش ووکامرس لازم است.</span></div></div>', 'omniseller-hub'));
+                return;
+            }
             $H = OSH_Plugin::table('price_history');
             $channel = OSH_Plugin::getKey('channel');
             $status = OSH_Plugin::getKey('status');
@@ -399,8 +408,8 @@ final class OSH_Admin_Reports
                     </select></label>
                     <label><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?><select name="status">
                         <option value=""><?php echo esc_html__('همه وضعیت‌ها', 'omniseller-hub'); ?></option>
-                        <?php foreach (['applied' => __('اعمال‌شده', 'omniseller-hub'), 'undone' => __('بازگردانده', 'omniseller-hub'), 'skipped' => __('ردشده', 'omniseller-hub')] as $key => $label) : ?>
-                            <option value="<?php echo esc_attr($key); ?>" <?php selected($status, $key); ?>><?php echo esc_html($label); ?></option>
+                        <?php foreach (['applied', 'pending', 'ending', 'undone', 'skipped', 'failed', 'missing'] as $key) : ?>
+                            <option value="<?php echo esc_attr($key); ?>" <?php selected($status, $key); ?>><?php echo esc_html(OSH_Reports::historyStatusLabel($key)); ?></option>
                         <?php endforeach; ?>
                     </select></label>
                     <label><?php echo esc_html__('شناسه عملیات', 'omniseller-hub'); ?><input type="text" name="batch" value="<?php echo esc_attr($batch); ?>" placeholder="<?php echo esc_attr__('شناسه عملیات', 'omniseller-hub'); ?>"></label>
@@ -409,8 +418,9 @@ final class OSH_Admin_Reports
                 </form>
                 <table class="osh-table"><thead><tr><th><?php echo esc_html__('زمان', 'omniseller-hub'); ?></th><th><?php echo esc_html__('محصول', 'omniseller-hub'); ?></th><th><?php echo esc_html__('تنوع', 'omniseller-hub'); ?></th><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قیمت قبل', 'omniseller-hub'); ?></th><th><?php echo esc_html__('قیمت بعد', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('عملیات', 'omniseller-hub'); ?></th><th></th></tr></thead><tbody>
                 <?php if (!$rows) : ?><tr class="osh-empty-row"><td colspan="9"><div class="osh-empty is-compact"><?php echo esc_html__('ردیفی با این فیلتر پیدا نشد.', 'omniseller-hub'); ?></div></td></tr><?php endif; ?>
-                <?php foreach ($rows as $row) : ?>
+                <?php $seenUndoBatches = []; foreach ($rows as $row) : ?>
                     <?php $title = get_the_title((int) $row->product_id) ?: '#' . $row->product_id; ?>
+                    <?php $canUndo = in_array((string) $row->status, ['applied', 'pending'], true) && !isset($seenUndoBatches[(string) $row->batch_id]) && (str_starts_with($row->batch_id, 'pb_') || str_starts_with($row->batch_id, 'bt_') || str_starts_with($row->batch_id, 'mk_') || str_starts_with($row->batch_id, 'ch_')); if ($canUndo) : $seenUndoBatches[(string) $row->batch_id] = true; endif; ?>
                     <tr>
                         <td><?php echo esc_html(OSH_Utils::jdate($row->created_at)); ?></td>
                         <td><?php echo esc_html($title); ?></td>
@@ -418,13 +428,15 @@ final class OSH_Admin_Reports
                         <td><?php echo esc_html(OSH_Plugin::channelLabel((string) $row->channel_key)); ?></td>
                         <td><?php echo wp_kses_post(wc_price((float) $row->old_price)); ?></td>
                         <td><?php echo wp_kses_post(wc_price((float) $row->new_price)); ?></td>
-                        <td><span class="osh-pill <?php echo $row->status === 'applied' ? 'ok' : 'muted'; ?>"><?php echo esc_html(OSH_Reports::historyStatusLabel((string) $row->status)); ?></span></td>
+                        <td><span class="osh-pill <?php echo esc_attr(OSH_Reports::historyStatusClass((string) $row->status)); ?>"><?php echo esc_html(OSH_Reports::historyStatusLabel((string) $row->status)); ?></span></td>
                         <td><code><?php echo esc_html($row->batch_id); ?></code></td>
                         <td>
-                            <?php if (str_starts_with($row->batch_id, 'pb_') || str_starts_with($row->batch_id, 'bt_') || str_starts_with($row->batch_id, 'mk_')) : ?>
-                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_undo_batch', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_undo_batch"><input type="hidden" name="batch_id" value="<?php echo esc_attr($row->batch_id); ?>"><button class="button"><?php echo esc_html__('بازگردانی دسته', 'omniseller-hub'); ?></button></form>
-                            <?php elseif (str_starts_with($row->batch_id, 'ch_')) : ?>
-                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('osh_undo_batch', 'osh_nonce'); ?><input type="hidden" name="action" value="osh_undo_batch"><input type="hidden" name="batch_id" value="<?php echo esc_attr($row->batch_id); ?>"><button class="button"><?php echo esc_html__('بازگردانی کانال', 'omniseller-hub'); ?></button></form>
+                            <?php if ($canUndo && str_starts_with($row->batch_id, 'ch_')) : ?>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این دستهٔ قیمت کانال بازگردانی شود؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_undo_batch'); ?><input type="hidden" name="action" value="osh_undo_batch"><input type="hidden" name="batch_id" value="<?php echo esc_attr($row->batch_id); ?>"><button class="button"><?php echo esc_html__('بازگردانی کانال', 'omniseller-hub'); ?></button></form>
+                            <?php elseif ($canUndo) : ?>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-osh-confirm="<?php echo esc_attr__('این دسته قیمت بازگردانی شود؟', 'omniseller-hub'); ?>"><?php OSH_Plugin::nonceField('osh_undo_batch'); ?><input type="hidden" name="action" value="osh_undo_batch"><input type="hidden" name="batch_id" value="<?php echo esc_attr($row->batch_id); ?>"><button class="button"><?php echo esc_html__('بازگردانی دسته', 'omniseller-hub'); ?></button></form>
+                            <?php elseif (!in_array((string) $row->status, ['applied', 'pending', 'undone'], true)) : ?>
+                                <span class="muted"><?php echo esc_html__('غیرقابل بازگردانی', 'omniseller-hub'); ?></span>
                             <?php else : ?>
                                 <span class="muted"><?php echo esc_html__('از صفحه کمپین', 'omniseller-hub'); ?></span>
                             <?php endif; ?>

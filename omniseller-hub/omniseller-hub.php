@@ -62,6 +62,9 @@ final class OSH_Plugin
             add_action('admin_notices', [OSH_Upgrades::class, 'notice']);
             return;
         }
+        if (get_option('osh_legacy_secrets_cleaned') !== '1') {
+            self::scrubLegacyChannelSecrets();
+        }
         add_action('admin_menu', [self::class, 'menu']);
         add_filter('parent_file', [self::class, 'menuParent']);
         add_filter('submenu_file', [self::class, 'menuSubmenu']);
@@ -159,12 +162,21 @@ final class OSH_Plugin
         add_action('admin_init', [self::class, 'adminCatchUpCampaigns']);
         add_action('osh_campaign_catchup', [self::class, 'campaignCron']);
         add_action('admin_init', static function (): void {
+            if (!current_user_can(self::CAP)) {
+                return;
+            }
             OSH_Batches::recover();
         });
         add_action('admin_init', static function (): void {
+            if (!current_user_can(self::CAP)) {
+                return;
+            }
             OSH_Tasks::recover();
         });
         add_action('admin_init', static function (): void {
+            if (!current_user_can(self::CAP)) {
+                return;
+            }
             self::recoverJobs();
         });
         add_action('admin_post_osh_save_general', [self::class, 'saveGeneral']);
@@ -225,6 +237,9 @@ final class OSH_Plugin
         if (!OSH_Upgrades::ensure(true)) {
             wp_die(esc_html(OSH_Upgrades::message()));
         }
+        self::scrubLegacyChannelSecrets();
+        OSH_Queue::reschedulePending();
+        OSH_Admin_Operations::scheduleAutomation();
     }
 
     /** Plugin Action Scheduler hooks registered by this plugin. @return string[] */
@@ -858,10 +873,18 @@ final class OSH_Plugin
         if (str_starts_with($stored, 'plain:') || !str_starts_with($stored, 'enc:') || !function_exists('sodium_crypto_secretbox_open') || self::key() === '') {
             return ''; // legacy plaintext tokens are rejected and must be re-entered
         }
-        $raw = (string) base64_decode(substr($stored, 4));
+        $raw = base64_decode(substr($stored, 4), true);
+        $macBytes = defined('SODIUM_CRYPTO_SECRETBOX_MACBYTES') ? (int) SODIUM_CRYPTO_SECRETBOX_MACBYTES : 16;
+        if (!is_string($raw) || strlen($raw) < SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + $macBytes) {
+            return '';
+        }
         $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $box = substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $plain = sodium_crypto_secretbox_open($box, $nonce, self::key());
+        try {
+            $plain = sodium_crypto_secretbox_open($box, $nonce, self::key());
+        } catch (Throwable $error) {
+            return '';
+        }
         return $plain === false ? '' : $plain;
     }
 
@@ -875,6 +898,44 @@ final class OSH_Plugin
     public static function telegramToken(): string
     {
         return self::channelToken('telegram');
+    }
+
+    /**
+     * Removes legacy plaintext or undecryptable channel tokens and deactivates
+     * those channels. Runs once after upgrade/activation.
+     *
+     * @return string[] channel keys that were cleaned
+     */
+    public static function scrubLegacyChannelSecrets(): array
+    {
+        $changed = [];
+        foreach (['telegram', 'bale'] as $key) {
+            $channel = self::channel($key);
+            if (!$channel) {
+                continue;
+            }
+            $settings = json_decode((string) $channel->settings, true);
+            $settings = is_array($settings) ? $settings : [];
+            $token = (string) ($settings['token'] ?? '');
+            if ($token === '') {
+                continue;
+            }
+            $invalid = !str_starts_with($token, 'enc:');
+            if (!$invalid && function_exists('sodium_crypto_secretbox_open') && self::key() !== '') {
+                $invalid = self::decrypt($token) === '';
+            }
+            if ($invalid) {
+                unset($settings['token']);
+                self::updateChannel($key, $settings, 'inactive');
+                delete_option('osh_' . $key . '_verification');
+                $changed[] = $key;
+            }
+        }
+        update_option('osh_legacy_secrets_cleaned', '1', false);
+        if ($changed) {
+            self::audit('legacy_channel_secrets_removed', 'channel', 0, ['channels' => $changed]);
+        }
+        return $changed;
     }
 
     public static function channel(string $key): ?object
@@ -898,6 +959,14 @@ final class OSH_Plugin
     public static function wooActive(): bool
     {
         return class_exists('WooCommerce');
+    }
+
+    /** Outputs a nonce field with a unique DOM id so multiple forms on one page stay valid HTML. */
+    public static function nonceField(string $action, string $name = 'osh_nonce'): void
+    {
+        static $counter = 0;
+        $counter++;
+        echo '<input type="hidden" id="' . esc_attr($name . '_' . $counter) . '" name="' . esc_attr($name) . '" value="' . esc_attr(wp_create_nonce($action)) . '" />';
     }
 
     public static function guard(string $nonce, string $action): void
@@ -925,6 +994,30 @@ final class OSH_Plugin
 
 
     /** Persian label for a channel key shown anywhere in the admin UI. */
+    /** Persian label for a WooCommerce stock status. */
+    public static function stockStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'instock' => __('موجود', 'omniseller-hub'),
+            'outofstock' => __('ناموجود', 'omniseller-hub'),
+            'onbackorder' => __('پیش‌سفارش', 'omniseller-hub'),
+            default => $status,
+        };
+    }
+
+    /** Persian label for a WooCommerce product status. */
+    public static function productStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'publish' => __('منتشرشده', 'omniseller-hub'),
+            'draft' => __('پیش‌نویس', 'omniseller-hub'),
+            'pending' => __('در انتظار', 'omniseller-hub'),
+            'private' => __('خصوصی', 'omniseller-hub'),
+            'future' => __('زمان‌بندی‌شده', 'omniseller-hub'),
+            default => $status,
+        };
+    }
+
     public static function channelLabel(string $key): string
     {
         return [
@@ -1009,6 +1102,7 @@ final class OSH_Plugin
             'allocation_set' => __('ثبت سهم کانال', 'omniseller-hub'),
             'automation_blocked' => __('مسدودسازی خودکار', 'omniseller-hub'),
             'automation_notify' => __('اعلان ایمیل خودکار', 'omniseller-hub'),
+            'automation_notify_recovered' => __('بازیابی اعلان ایمیل نیمه‌کاره', 'omniseller-hub'),
             'automation_run' => __('اجرای قواعد خودکار', 'omniseller-hub'),
             'automation_unblocked' => __('رفع مسدودی خودکار', 'omniseller-hub'),
             'campaign_applied' => __('اعمال کمپین', 'omniseller-hub'),
@@ -1020,6 +1114,7 @@ final class OSH_Plugin
             'publication_auto_saved' => __('ذخیره انتشار خودکار محصول جدید', 'omniseller-hub'),
             'publication_bulk_queued' => __('صف انتشار گروهی', 'omniseller-hub'),
             'publication_task_action' => __('اقدام کار انتشار گروهی', 'omniseller-hub'),
+            'legacy_channel_secrets_removed' => __('حذف توکن‌های قدیمی ناامن کانال‌ها', 'omniseller-hub'),
             'campaign_ended' => __('پایان کمپین', 'omniseller-hub'),
             'stock_sync_failed' => __('خطای همگام‌سازی موجودی', 'omniseller-hub'),
         ];
@@ -1693,14 +1788,14 @@ final class OSH_Plugin
         OSH_Admin_Channels::publishMessagingChannel($key);
     }
 
-    public static function canPublish(int $productId, string $channel, bool $checkTemplate = true): array
+    public static function canPublish(int $productId, string $channel, bool $checkTemplate = true, int $templateId = 0): array
     {
-        return OSH_Admin_Channels::canPublish($productId, $channel, $checkTemplate);
+        return OSH_Admin_Channels::canPublish($productId, $channel, $checkTemplate, $templateId);
     }
 
-    public static function readiness(int $productId, string $channel): array
+    public static function readiness(int $productId, string $channel, int $templateId = 0): array
     {
-        return OSH_Admin_Channels::readiness($productId, $channel);
+        return OSH_Admin_Channels::readiness($productId, $channel, $templateId);
     }
 
     public static function pageSync(): void

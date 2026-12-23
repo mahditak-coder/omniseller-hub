@@ -105,6 +105,21 @@ final class OSH_Channel_State
         $drift = 0;
         $reviewReason = '';
         $failureReason = '';
+        $priceMap = [];
+        if ($rows) {
+            $productIds = array_values(array_unique(array_map(static fn ($row) => (int) ($row->variation_id ?: $row->product_id), $rows)));
+            if (class_exists('OSH_Utils')) {
+                OSH_Utils::primeProductCaches($productIds);
+            }
+            $productPlaceholders = implode(',', array_fill(0, count($productIds), '%d'));
+            $priceRows = $wpdb->get_results($wpdb->prepare(
+                'SELECT product_id, variation_id, price FROM ' . OSH_Plugin::table('channel_prices') . " WHERE channel_key = %s AND product_id IN ({$productPlaceholders})",
+                ...array_merge([$channel], $productIds)
+            )) ?: [];
+            foreach ($priceRows as $priceRow) {
+                $priceMap[(int) $priceRow->product_id . ':' . (int) $priceRow->variation_id] = (float) $priceRow->price;
+            }
+        }
         foreach ($rows as $row) {
             $state = (string) $row->state;
             $error = trim((string) $row->error);
@@ -118,7 +133,7 @@ final class OSH_Channel_State
                     if ($reviewReason === '') {
                         $reviewReason = __('شناسهٔ پیام کانال ذخیره نشده است', 'omniseller-hub');
                     }
-                } elseif (self::drifted($row)) {
+                } elseif (self::drifted($row, null, $priceMap)) {
                     $counts['needs_review']++;
                     $drift++;
                     if ($reviewReason === '') {
@@ -168,7 +183,7 @@ final class OSH_Channel_State
             $next = ['key' => 'review', 'label' => __('علت خطا یا تغییر سایت را بررسی و آگهی نیازمند بررسی را همگام‌سازی یا تطبیق کنید.', 'omniseller-hub')];
         } elseif ($counts['failed'] > 0) {
             $status = 'failed';
-            $next = ['key' => 'retry', 'label' => __('ارسال‌های ناموفق را از Operation Center بررسی و پس از رفع علت دوباره تلاش کنید.', 'omniseller-hub')];
+            $next = ['key' => 'retry', 'label' => __('ارسال‌های ناموفق را از صفحهٔ «بررسی و تعمیر» بررسی و پس از رفع علت دوباره تلاش کنید.', 'omniseller-hub')];
         } elseif ($counts['pending'] > 0 || $activeJobs > 0) {
             $status = 'pending';
             $next = ['key' => 'wait', 'label' => __('صبر کنید تا صف تمام شود؛ در صورت طولانی شدن، لاک‌های کهنه را بازیابی کنید.', 'omniseller-hub')];
@@ -198,12 +213,13 @@ final class OSH_Channel_State
     }
 
     /** Stable fingerprint of what a channel post represents, including price, template and media. */
-    public static function fingerprint($product, string $channel = ''): string
+    public static function fingerprint($product, string $channel = '', ?array $channelPriceMap = null): string
     {
         if (!$product instanceof WC_Product) {
             return '';
         }
-        $channelPrice = $channel !== '' ? OSH_Plugin::channelPrice((int) $product->get_id(), $channel) : null;
+        $productId = (int) $product->get_id();
+        $channelPrice = $channel !== '' ? ($channelPriceMap !== null ? ($channelPriceMap[$productId . ':0'] ?? null) : OSH_Plugin::channelPrice($productId, $channel)) : null;
         $template = $channel !== '' ? (int) get_post_meta((int) $product->get_id(), '_osh_template_' . $channel, true) : 0;
         $caption = $channel !== '' ? (string) get_post_meta((int) $product->get_id(), '_osh_caption_' . $channel, true) : '';
         $media = class_exists('OSH_Media') ? OSH_Media::identity($product) : 'text';
@@ -230,7 +246,7 @@ final class OSH_Channel_State
                     $parts[] = 'v' . $variationId . ':missing';
                     continue;
                 }
-                $variationChannel = $channel !== '' ? OSH_Plugin::channelPrice((int) $product->get_id(), $channel, $variationId) : null;
+                $variationChannel = $channel !== '' ? ($channelPriceMap !== null ? ($channelPriceMap[$productId . ':' . $variationId] ?? null) : OSH_Plugin::channelPrice($productId, $channel, $variationId)) : null;
                 $parts[] = implode(':', [
                     'v' . $variationId,
                     $variation->get_regular_price(),
@@ -247,12 +263,14 @@ final class OSH_Channel_State
     }
 
     /** The product changed after the channel last confirmed this state. */
-    public static function drifted(object $row): bool
+    public static function drifted(object $row, $product = null, ?array $channelPriceMap = null): bool
     {
-        $product = wc_get_product((int) ($row->variation_id ?: $row->product_id));
+        if (!is_object($product)) {
+            $product = wc_get_product((int) ($row->variation_id ?: $row->product_id));
+        }
         if (!$product) {
             return true;
         }
-        return (string) $row->fingerprint !== '' && (string) $row->fingerprint !== self::fingerprint($product, (string) $row->channel_key);
+        return (string) $row->fingerprint !== '' && (string) $row->fingerprint !== self::fingerprint($product, (string) $row->channel_key, $channelPriceMap);
     }
 }
