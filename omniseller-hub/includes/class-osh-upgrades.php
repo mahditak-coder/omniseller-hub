@@ -460,16 +460,16 @@ final class OSH_Upgrades
             } else {
                 foreach (['campaign_announcement_parts', 'campaign_announcements'] as $name) {
                     $table = OSH_Plugin::table($name);
-                    $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
-                    if ($exists) {
-                        if ($wpdb->query("DROP TABLE IF EXISTS `{$table}`") === false) {
-                            throw new RuntimeException('rollback table');
-                        }
+                    $existed = self::tableExists($table);
+                    if ($wpdb->query("DROP TABLE IF EXISTS `{$table}`") === false) {
+                        throw new RuntimeException('rollback table');
+                    }
+                    if ($existed) {
                         $droppedTables[] = $table;
                     }
                 }
                 foreach (['campaign_announcement_parts', 'campaign_announcements'] as $name) {
-                    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table($name)))) {
+                    if (self::tableExists(OSH_Plugin::table($name))) {
                         throw new RuntimeException('rollback table still exists');
                     }
                 }
@@ -486,6 +486,16 @@ final class OSH_Upgrades
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
+    }
+
+    /** Whether a table exists, using SHOW COLUMNS (transaction-safe on MySQL 8). */
+    private static function tableExists(string $table): bool
+    {
+        global $wpdb;
+        $suppress = $wpdb->suppress_errors(true);
+        $columns = $wpdb->get_col('SHOW COLUMNS FROM `' . str_replace('`', '', $table) . '`', 0);
+        $wpdb->suppress_errors($suppress);
+        return !empty($columns);
     }
 
     /** v1.16.0: announcement link mode and stored inline button rows. */
