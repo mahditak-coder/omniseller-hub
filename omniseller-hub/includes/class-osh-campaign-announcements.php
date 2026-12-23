@@ -13,7 +13,9 @@ if (!defined('ABSPATH')) {
 final class OSH_Campaign_Announcements
 {
     public const TEMPLATES = ['price_only', 'before_after', 'before_after_percent'];
+    public const LINK_MODES = ['channel', 'site'];
     public const STATUSES = ['pending', 'done', 'failed', 'unknown', 'needs_review'];
+    private const MAX_BUTTONS_PER_PART = 50;
 
     private static function endMarker(): string
     {
@@ -39,6 +41,29 @@ final class OSH_Campaign_Announcements
             'before_after_percent' => __('قیمت قبل و بعد + درصد', 'omniseller-hub'),
             default => $template,
         };
+    }
+
+    public static function linkModeLabel(string $mode): string
+    {
+        return match ($mode) {
+            'site' => __('لینک عمومی سایت محصول (به‌جای لینک پیام کانال)', 'omniseller-hub'),
+            default => __('لینک پیام قبلی محصول در همان کانال', 'omniseller-hub'),
+        };
+    }
+
+    private static function normalizeLinkMode(string $linkMode): string
+    {
+        $linkMode = sanitize_key($linkMode);
+        return in_array($linkMode, self::LINK_MODES, true) ? $linkMode : 'channel';
+    }
+
+    private static function shortLabel(string $label): string
+    {
+        $label = trim($label);
+        if (mb_strlen($label) <= 30) {
+            return $label;
+        }
+        return mb_substr($label, 0, 29) . '…';
     }
 
     public static function statusLabel(string $status): string
@@ -75,13 +100,13 @@ final class OSH_Campaign_Announcements
     }
 
     /**
-     * Creates one announcement and its per-channel parts, then queues one job
-     * per part. Nothing is sent directly in the request.
+     * Builds per-channel announcement entries from real campaign prices and
+     * links without writing anything. Shared by preview() and create().
      *
      * @param string[] $channels
-     * @return array{ok:bool, id?:int, parts?:int, warnings?:string[], error?:string}
+     * @return array{ok:bool,error?:string,campaign?:object,channels?:string[],entries?:array<string,array<int,array{line:string,button:?array{text:string,url:string},status:string}>>,warnings?:string[],warnings_by_channel?:array<string,string[]>,link_mode?:string,template?:string}
      */
-    public static function create(int $campaignId, string $template, array $channels): array
+    private static function buildPlan(int $campaignId, string $template, array $channels, string $linkMode): array
     {
         global $wpdb;
         if (!in_array($template, self::TEMPLATES, true)) {
@@ -99,24 +124,24 @@ final class OSH_Campaign_Announcements
         if (!$channels) {
             return ['ok' => false, 'error' => __('حداقل یک کانال پیام‌رسان فعال برای این کمپین انتخاب کنید.', 'omniseller-hub')];
         }
-        $linesByChannel = array_fill_keys($channels, []);
-        $history = self::appliedPrices($campaignId);
+        $linkMode = self::normalizeLinkMode($linkMode);
+        $entries = array_fill_keys($channels, []);
         $warnings = [];
-        $warn = static function (string $message) use (&$warnings): void {
-            if (count($warnings) < 50) {
+        $warningsByChannel = array_fill_keys($channels, []);
+        $warn = static function (string $message, string $channel = '') use (&$warnings, &$warningsByChannel): void {
+            if (count($warnings) < 100) {
                 $warnings[] = $message;
             }
+            if ($channel !== '' && isset($warningsByChannel[$channel]) && count($warningsByChannel[$channel]) < 100) {
+                $warningsByChannel[$channel][] = $message;
+            }
         };
-        OSH_Campaigns::streamTargets($campaign, static function (array $target) use (&$linesByChannel, $warn, $channels, $template, $history): void {
+        $history = self::appliedPrices($campaignId);
+        OSH_Campaigns::streamTargets($campaign, static function (array $target) use (&$entries, $warn, $channels, $template, $history, $linkMode, $campaignId): void {
             $productId = (int) $target['product_id'];
             $variationId = (int) $target['variation_id'];
             $label = (string) $target['label'];
             foreach ($channels as $channel) {
-                $link = self::confirmedLink($productId, $channel);
-                if ($link === '') {
-                    $warn(sprintf(__('برای «%1$s» در %2$s آگهی تأییدشده یا نشانی عمومی معتبر پیدا نشد؛ در اطلاعیه نیامد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)));
-                    continue;
-                }
                 $base = 0.0;
                 $new = 0.0;
                 $channelHistory = $history[$productId . ':' . $variationId . ':' . $channel] ?? null;
@@ -140,7 +165,7 @@ final class OSH_Campaign_Announcements
                     }
                 }
                 if ($base <= 0 || $new <= 0 || abs($base - $new) <= 0.009) {
-                    $warn(sprintf(__('قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)));
+                    $warn(sprintf(__('قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)), $channel);
                     continue;
                 }
                 $percent = (int) round(OSH_Pricing::deltaPercent($base, $new));
@@ -149,19 +174,118 @@ final class OSH_Campaign_Announcements
                     'before_after_percent' => sprintf('%s — %s: %s · %s: %s (%d%%)', $label, __('قبل', 'omniseller-hub'), self::money($base), __('بعد', 'omniseller-hub'), self::money($new), $percent),
                     default => sprintf('%s — %s: %s · %s: %s', $label, __('قبل', 'omniseller-hub'), self::money($base), __('بعد', 'omniseller-hub'), self::money($new)),
                 };
-                $linesByChannel[$channel][] = $line . "\n" . $link;
+                $button = null;
+                if ($linkMode === 'site') {
+                    $url = self::publicProductLink($productId, $channel, $campaignId);
+                    if ($url !== '') {
+                        $button = ['text' => sprintf(__('مشاهده محصول «%s» در سایت', 'omniseller-hub'), self::shortLabel($label)), 'url' => $url];
+                    } else {
+                        $line .= "\n⚠️ " . __('نشانی عمومی محصول معتبر نیست؛ لینک سایت برای این محصول ساخته نشد.', 'omniseller-hub');
+                        $warn(sprintf(__('نشانی عمومی محصول «%1$s» در %2$s معتبر نیست؛ بدون دکمه نمایش داده شد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)), $channel);
+                    }
+                } else {
+                    $url = self::confirmedLink($productId, $channel);
+                    if ($url !== '') {
+                        $button = ['text' => sprintf(__('مشاهده آگهی «%s» در کانال', 'omniseller-hub'), self::shortLabel($label)), 'url' => $url];
+                    } else {
+                        $line .= "\n⚠️ " . sprintf(__('وضعیت: لینک پیام قبلی این محصول در کانال %s موجود نیست؛ لینک سایت استفاده نشد.', 'omniseller-hub'), OSH_Plugin::channelLabel($channel));
+                        $warn(sprintf(__('برای «%1$s» در %2$s لینک پیام کانال موجود نیست؛ محصول با وضعیت مشخص نمایش داده شد.', 'omniseller-hub'), $label, OSH_Plugin::channelLabel($channel)), $channel);
+                    }
+                }
+                $entries[$channel][] = ['line' => $line, 'button' => $button, 'status' => $button ? $linkMode : 'missing'];
             }
         });
+        return [
+            'ok' => true,
+            'campaign' => $campaign,
+            'channels' => $channels,
+            'entries' => $entries,
+            'warnings' => $warnings,
+            'warnings_by_channel' => $warningsByChannel,
+            'link_mode' => $linkMode,
+            'template' => $template,
+        ];
+    }
+
+    /**
+     * Server-side preview of the exact text and inline buttons per channel.
+     * Writes nothing and never sends.
+     *
+     * @param string[] $channels
+     * @return array{ok:bool,error?:string,campaign?:array{id:int,name:string},template?:string,link_mode?:string,channels?:array<string,array<string,mixed>>,warnings?:string[]}
+     */
+    public static function preview(int $campaignId, string $template, array $channels, string $linkMode = 'channel'): array
+    {
+        $plan = self::buildPlan($campaignId, $template, $channels, $linkMode);
+        if (empty($plan['ok'])) {
+            return ['ok' => false, 'error' => (string) ($plan['error'] ?? __('پیش‌نمایش اعلان ممکن نشد.', 'omniseller-hub'))];
+        }
+        $channelPreviews = [];
+        foreach ($plan['channels'] as $channel) {
+            $entries = $plan['entries'][$channel] ?? [];
+            $chunks = $entries ? self::splitParts((string) $plan['campaign']->name, $entries) : [];
+            $total = count($chunks);
+            $parts = [];
+            $buttonsCount = 0;
+            foreach ($chunks as $index => $chunk) {
+                $parts[] = [
+                    'part_no' => $index + 1,
+                    'parts_total' => $total,
+                    'text' => (string) $chunk['text'],
+                    'length' => mb_strlen((string) $chunk['text']),
+                    'buttons' => $chunk['buttons'],
+                ];
+                $buttonsCount += count($chunk['buttons']);
+            }
+            $channelPreviews[$channel] = [
+                'label' => OSH_Plugin::channelLabel($channel),
+                'parts' => $parts,
+                'lines' => count($entries),
+                'buttons' => $buttonsCount,
+                'warnings' => $plan['warnings_by_channel'][$channel] ?? [],
+                'status' => $parts ? 'ready' : 'empty',
+                'empty_reason' => $parts ? '' : __('هیچ محصولی با قیمت اعمال‌شدهٔ کمپین برای این کانال پیدا نشد.', 'omniseller-hub'),
+            ];
+        }
+        return [
+            'ok' => true,
+            'campaign' => ['id' => (int) $plan['campaign']->id, 'name' => (string) $plan['campaign']->name],
+            'template' => (string) $plan['template'],
+            'link_mode' => (string) $plan['link_mode'],
+            'channels' => $channelPreviews,
+            'warnings' => $plan['warnings'],
+        ];
+    }
+
+    /**
+     * Creates one announcement and its per-channel parts, then queues one job
+     * per part. Nothing is sent directly in the request.
+     *
+     * @param string[] $channels
+     * @return array{ok:bool, id?:int, parts?:int, queued?:int, warnings?:string[], error?:string, link_mode?:string}
+     */
+    public static function create(int $campaignId, string $template, array $channels, string $linkMode = 'channel'): array
+    {
+        global $wpdb;
+        $plan = self::buildPlan($campaignId, $template, $channels, $linkMode);
+        if (empty($plan['ok'])) {
+            return ['ok' => false, 'error' => (string) ($plan['error'] ?? __('ساخت اطلاعیه ممکن نشد.', 'omniseller-hub'))];
+        }
+        $campaign = $plan['campaign'];
+        $channels = $plan['channels'];
+        $linkMode = (string) $plan['link_mode'];
+        $warnings = $plan['warnings'];
         $now = current_time('mysql');
         $inserted = $wpdb->insert(self::table(), [
             'campaign_id' => $campaignId,
             'template' => $template,
             'channels' => implode(',', $channels),
+            'link_mode' => $linkMode,
             'status' => 'pending',
             'created_by' => get_current_user_id(),
             'created_at' => $now,
             'updated_at' => $now,
-        ], ['%d', '%s', '%s', '%s', '%d', '%s', '%s']);
+        ], ['%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s']);
         if (!$inserted) {
             return ['ok' => false, 'error' => __('ثبت اطلاعیه ناموفق بود.', 'omniseller-hub')];
         }
@@ -169,21 +293,21 @@ final class OSH_Campaign_Announcements
         $partCount = 0;
         $queuedCount = 0;
         foreach ($channels as $channel) {
-            $lines = $linesByChannel[$channel] ?? [];
-            if (!$lines) {
-                $reason = __('هیچ محصول منتشرشده و لینک‌دار برای این کانال در کمپین پیدا نشد.', 'omniseller-hub');
+            $entries = $plan['entries'][$channel] ?? [];
+            if (!$entries) {
+                $reason = __('هیچ محصولی با قیمت اعمال‌شدهٔ کمپین برای این کانال پیدا نشد.', 'omniseller-hub');
                 $warnings[] = OSH_Plugin::channelLabel($channel) . ': ' . $reason;
-                self::insertPart($announcementId, $channel, 1, 1, '', 'failed', $reason);
+                self::insertPart($announcementId, $channel, 1, 1, '', [], 'failed', $reason);
                 $partCount++;
                 continue;
             }
-            $chunks = self::splitMessage((string) $campaign->name, $lines);
+            $chunks = self::splitParts((string) $campaign->name, $entries);
             $total = count($chunks);
-            foreach ($chunks as $index => $text) {
+            foreach ($chunks as $index => $chunk) {
                 $partNo = $index + 1;
-                $partId = self::insertPart($announcementId, $channel, $partNo, $total, $text, 'pending', '');
+                $partId = self::insertPart($announcementId, $channel, $partNo, $total, (string) $chunk['text'], $chunk['buttons'], 'pending', '');
                 $partCount++;
-                if ($partId > 0 && self::enqueuePart($announcementId, $channel, $partNo, $text, $partId)) {
+                if ($partId > 0 && self::enqueuePart($announcementId, $channel, $partNo, (string) $chunk['text'], $partId, $chunk['buttons'])) {
                     $queuedCount++;
                 }
             }
@@ -192,15 +316,16 @@ final class OSH_Campaign_Announcements
         OSH_Plugin::audit('campaign_announcement_created', 'campaign', $campaignId, [
             'announcement_id' => $announcementId,
             'template' => $template,
+            'link_mode' => $linkMode,
             'channels' => $channels,
             'parts' => $partCount,
             'queued' => $queuedCount,
             'warnings' => count($warnings),
         ]);
-        return ['ok' => true, 'id' => $announcementId, 'parts' => $partCount, 'queued' => $queuedCount, 'warnings' => $warnings];
+        return ['ok' => true, 'id' => $announcementId, 'parts' => $partCount, 'queued' => $queuedCount, 'warnings' => $warnings, 'link_mode' => $linkMode];
     }
 
-    private static function insertPart(int $announcementId, string $channel, int $partNo, int $total, string $text, string $status, string $error): int
+    private static function insertPart(int $announcementId, string $channel, int $partNo, int $total, string $text, array $buttons, string $status, string $error): int
     {
         global $wpdb;
         $now = current_time('mysql');
@@ -210,18 +335,19 @@ final class OSH_Campaign_Announcements
             'part_no' => $partNo,
             'parts_total' => $total,
             'text' => $text,
+            'buttons' => $buttons ? wp_json_encode($buttons, JSON_UNESCAPED_UNICODE) : null,
             'status' => $status,
             'remote_id' => '',
             'job_id' => 0,
             'error' => $error !== '' ? mb_substr($error, 0, 300) : null,
             'created_at' => $now,
             'updated_at' => $now,
-        ], ['%d', '%s', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s']);
+        ], ['%d', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s']);
         return $inserted ? (int) $wpdb->insert_id : 0;
     }
 
     /** Queues one part unless a done row with a remote id already exists. */
-    public static function enqueuePart(int $announcementId, string $channel, int $partNo, string $text, int $partId = 0): bool
+    public static function enqueuePart(int $announcementId, string $channel, int $partNo, string $text, int $partId = 0, array $buttons = []): bool
     {
         global $wpdb;
         if ($partId < 1) {
@@ -245,12 +371,16 @@ final class OSH_Campaign_Announcements
             'error' => null,
             'updated_at' => current_time('mysql'),
         ], ['id' => $partId], ['%s', '%s', '%s'], ['%d']);
-        $jobId = OSH_Queue::enqueue($channel, 'announce_campaign', [
+        $payload = [
             'announcement_id' => $announcementId,
             'part_no' => $partNo,
             'channel' => $channel,
             'text' => $text,
-        ], 'announce:' . $announcementId . ':' . $channel . ':' . $partNo);
+        ];
+        if ($buttons) {
+            $payload['buttons'] = array_values($buttons);
+        }
+        $jobId = OSH_Queue::enqueue($channel, 'announce_campaign', $payload, 'announce:' . $announcementId . ':' . $channel . ':' . $partNo);
         if ($jobId < 1) {
             $wpdb->update(self::partsTable(), ['status' => 'failed', 'error' => __('صف‌بندی اطلاعیه ناموفق بود.', 'omniseller-hub'), 'updated_at' => current_time('mysql')], ['id' => $partId], ['%s', '%s', '%s'], ['%d']);
             return false;
@@ -352,7 +482,9 @@ final class OSH_Campaign_Announcements
         if ((string) $part->status !== 'failed' || (string) $part->remote_id !== '') {
             return ['ok' => false, 'error' => __('فقط بخش ناموفقِ بدون پیام ارسال‌شده قابل تلاش مجدد است.', 'omniseller-hub')];
         }
-        $ok = self::enqueuePart((int) $part->announcement_id, (string) $part->channel_key, (int) $part->part_no, (string) $part->text, (int) $part->id);
+        $buttons = json_decode((string) ($part->buttons ?? ''), true);
+        $buttons = is_array($buttons) ? $buttons : [];
+        $ok = self::enqueuePart((int) $part->announcement_id, (string) $part->channel_key, (int) $part->part_no, (string) $part->text, (int) $part->id, $buttons);
         self::refreshStatus((int) $part->announcement_id);
         OSH_Plugin::audit('campaign_announcement_retry', 'campaign', (int) $part->announcement_id, ['part_id' => $partId, 'channel' => (string) $part->channel_key, 'ok' => $ok]);
         return $ok ? ['ok' => true] : ['ok' => false, 'error' => __('تلاش مجدد این بخش ممکن نشد.', 'omniseller-hub')];
@@ -384,12 +516,14 @@ final class OSH_Campaign_Announcements
                     'status' => 'pending',
                     'updated_at' => current_time('mysql'),
                 ], ['id' => (int) $part->id], ['%s', '%s', '%s'], ['%d']);
+                $buttons = json_decode((string) ($part->buttons ?? ''), true);
                 $jobId = OSH_Queue::enqueue((string) $part->channel_key, 'announce_campaign_edit', [
                     'announcement_id' => (int) $announcementId,
                     'part_no' => (int) $part->part_no,
                     'channel' => (string) $part->channel_key,
                     'text' => $text,
                     'remote_id' => (string) $part->remote_id,
+                    'buttons' => is_array($buttons) ? array_values($buttons) : [],
                 ], 'announce-end:' . (int) $announcementId . ':' . (string) $part->channel_key . ':' . (int) $part->part_no);
                 if ($jobId > 0) {
                     $wpdb->update(self::partsTable(), ['job_id' => $jobId], ['id' => (int) $part->id], ['%d'], ['%d']);
@@ -406,7 +540,10 @@ final class OSH_Campaign_Announcements
         OSH_Plugin::audit('campaign_announcement_end_policy', 'campaign', $campaignId, ['policy' => 'notice', 'announcements' => count($announcements)]);
     }
 
-    /** Builds a channel post URL only from a real @username and stored message id; otherwise the product public URL. */
+    /**
+     * Builds a channel post URL only from a real @username and stored message id.
+     * Never falls back to the site product URL; that requires an explicit choice.
+     */
     public static function confirmedLink(int $productId, string $channel): string
     {
         global $wpdb;
@@ -418,23 +555,45 @@ final class OSH_Campaign_Announcements
         $settings = $row ? (json_decode((string) $row->settings, true) ?: []) : [];
         $chat = trim((string) ($settings['chat_id'] ?? ''));
         $remoteId = trim((string) $state->remote_id);
-        if (str_starts_with($chat, '@') && $remoteId !== '') {
-            $username = ltrim($chat, '@');
-            $base = $channel === 'bale' ? 'https://ble.ir/' : 'https://t.me/';
-            $url = $base . rawurlencode($username) . '/' . rawurlencode($remoteId);
-            if (OSH_Tracking::isPublicUrl($url)) {
-                return $url;
-            }
+        if (!str_starts_with($chat, '@') || $remoteId === '') {
+            return '';
         }
+        $username = ltrim($chat, '@');
+        $base = $channel === 'bale' ? 'https://ble.ir/' : 'https://t.me/';
+        $url = $base . rawurlencode($username) . '/' . rawurlencode($remoteId);
+        return OSH_Tracking::isPublicUrl($url) ? $url : '';
+    }
+
+    /** Explicit public site link for a product, with the same channel attribution. */
+    public static function publicProductLink(int $productId, string $channel, int $campaignId = 0): string
+    {
         $product = wc_get_product($productId);
-        return $product ? OSH_Tracking::publicLink($product, $channel) : '';
+        if (!$product) {
+            return '';
+        }
+        return OSH_Tracking::publicLink($product, $channel, $campaignId > 0 ? ['campaign' => $campaignId] : []);
     }
 
     /** @param string[] $lines @return string[] */
     public static function splitMessage(string $campaignName, array $lines): array
     {
-        // Reserve room for the numbered suffix and the optional end marker so
-        // the campaign-end notice edit can never exceed the API limit.
+        $entries = [];
+        foreach ($lines as $line) {
+            $entries[] = ['line' => (string) $line, 'button' => null];
+        }
+        return array_map(static fn (array $part): string => (string) $part['text'], self::splitParts($campaignName, $entries));
+    }
+
+    /**
+     * Splits announcement entries (text + optional inline button) into numbered
+     * parts under the API limit, reserving room for the numbering and the
+     * campaign-end marker.
+     *
+     * @param array<int, array{line:string, button:?array{text:string,url:string}}> $entries
+     * @return array<int, array{text:string, buttons:array<int, array{text:string,url:string}>}>
+     */
+    public static function splitParts(string $campaignName, array $entries): array
+    {
         $reserve = self::CHUNK_RESERVE + 2 + mb_strlen(self::endMarker());
         $limit = OSH_Templates::TEXT_LIMIT - $reserve;
         $name = trim($campaignName);
@@ -444,37 +603,48 @@ final class OSH_Campaign_Announcements
         $header = sprintf(__('📣 اطلاعیه کمپین «%s»', 'omniseller-hub'), $name);
         $headerLen = mb_strlen($header) + 2;
         $lineLimit = max(40, $limit - $headerLen);
-        $chunks = [];
+        $parts = [];
         $current = $header;
+        $buttons = [];
         $hasLine = false;
-        foreach ($lines as $line) {
-            $line = trim(str_replace("\r\n", "\n", (string) $line));
+        foreach ($entries as $entry) {
+            $line = trim(str_replace("\r\n", "\n", (string) ($entry['line'] ?? '')));
             if ($line === '') {
                 continue;
             }
             if (mb_strlen($line) > $lineLimit) {
                 $line = mb_substr($line, 0, max(1, $lineLimit - 1)) . '…';
             }
+            $button = is_array($entry['button'] ?? null)
+                && trim((string) ($entry['button']['text'] ?? '')) !== ''
+                && trim((string) ($entry['button']['url'] ?? '')) !== ''
+                ? $entry['button']
+                : null;
             $candidate = $current . "\n\n" . $line;
-            if ($hasLine && mb_strlen($candidate) > $limit) {
-                $chunks[] = $current;
+            $overButtons = $button !== null && count($buttons) >= self::MAX_BUTTONS_PER_PART;
+            if ($hasLine && (mb_strlen($candidate) > $limit || $overButtons)) {
+                $parts[] = ['text' => $current, 'buttons' => $buttons];
                 $current = $header . "\n\n" . $line;
+                $buttons = [];
             } else {
                 $current = $candidate;
+            }
+            if ($button !== null) {
+                $buttons[] = $button;
             }
             $hasLine = true;
         }
         if ($hasLine) {
-            $chunks[] = $current;
+            $parts[] = ['text' => $current, 'buttons' => $buttons];
         }
-        $total = count($chunks);
+        $total = count($parts);
         if ($total === 0) {
             return [];
         }
-        foreach ($chunks as $index => $chunk) {
-            $chunks[$index] = $chunk . "\n\n(" . ($index + 1) . '/' . $total . ')';
+        foreach ($parts as $index => $part) {
+            $parts[$index]['text'] = $part['text'] . "\n\n(" . ($index + 1) . '/' . $total . ')';
         }
-        return $chunks;
+        return $parts;
     }
 
     private static function money(float $value): string
@@ -508,16 +678,71 @@ final class OSH_Campaign_Announcements
             $campaigns = array_values(array_filter($campaigns, static fn ($campaign) => OSH_Campaigns::normalizeStatus((string) $campaign->status) === 'ACTIVE'));
             $announcements = self::recent(10);
             $channelKeys = OSH_Plugin::messagingChannelKeys();
+            $previewStored = get_transient('osh_announcement_preview_' . get_current_user_id());
+            $previewStored = is_array($previewStored) && isset($previewStored['preview']) && is_array($previewStored['preview']) ? $previewStored : null;
             ?>
+            <?php if ($previewStored) : $preview = $previewStored['preview']; ?>
+                <section class="osh-panel" id="osh-announcement-preview">
+                    <h2><?php echo esc_html__('پیش‌نمایش اعلان کمپین قبل از ارسال', 'omniseller-hub'); ?></h2>
+                    <p class="osh-help"><?php echo esc_html(sprintf(
+                        __('کمپین «%1$s» · قالب: %2$s · لینک: %3$s', 'omniseller-hub'),
+                        (string) ($preview['campaign']['name'] ?? ''),
+                        self::templateLabel((string) ($preview['template'] ?? 'before_after')),
+                        self::linkModeLabel((string) ($preview['link_mode'] ?? 'channel'))
+                    )); ?></p>
+                    <p class="osh-help"><?php echo esc_html__('این پیش‌نمایش چیزی ارسال نمی‌کند؛ فقط پس از دکمهٔ تأیید، بخش‌ها در صف قرار می‌گیرند.', 'omniseller-hub'); ?></p>
+                    <?php if (!empty($preview['warnings'])) : ?>
+                        <div class="osh-state is-warning"><strong><?php echo esc_html__('هشدارهای پیش‌نمایش', 'omniseller-hub'); ?></strong>
+                            <ul>
+                                <?php foreach ((array) $preview['warnings'] as $warning) : ?><li><?php echo esc_html((string) $warning); ?></li><?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
+                    <?php foreach ((array) ($preview['channels'] ?? []) as $channelKey => $channelPreview) : ?>
+                        <div class="osh-subpanel">
+                            <div class="osh-inline">
+                                <strong><?php echo esc_html((string) ($channelPreview['label'] ?? $channelKey)); ?></strong>
+                                <?php if ((string) ($channelPreview['status'] ?? '') === 'empty') : ?>
+                                    <span class="osh-pill danger"><?php echo esc_html((string) ($channelPreview['empty_reason'] ?? __('هیچ موردی برای این کانال نیست.', 'omniseller-hub'))); ?></span>
+                                <?php else : ?>
+                                    <span class="osh-pill ok"><?php echo esc_html(sprintf(__('%1$d محصول · %2$d بخش · %3$d دکمه', 'omniseller-hub'), (int) $channelPreview['lines'], count((array) $channelPreview['parts']), (int) $channelPreview['buttons'])); ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <?php foreach ((array) ($channelPreview['parts'] ?? []) as $part) : ?>
+                                <div class="osh-subpanel">
+                                    <div class="osh-help"><?php echo esc_html(sprintf(__('بخش %1$d از %2$d — %3$d کاراکتر', 'omniseller-hub'), (int) $part['part_no'], (int) $part['parts_total'], (int) $part['length'])); ?></div>
+                                    <pre class="osh-preview-text"><?php echo esc_html((string) $part['text']); ?></pre>
+                                    <?php if (!empty($part['buttons'])) : ?>
+                                        <ul class="osh-preview-buttons">
+                                            <?php foreach ((array) $part['buttons'] as $button) : ?>
+                                                <li><strong><?php echo esc_html((string) $button['text']); ?></strong> — <a href="<?php echo esc_url((string) $button['url']); ?>" target="_blank" rel="noopener"><?php echo esc_html((string) $button['url']); ?></a></li>
+                                            <?php endforeach; ?>
+                                        </ul>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                            <?php if (!empty($channelPreview['warnings'])) : ?>
+                                <ul class="osh-help"><?php foreach ((array) $channelPreview['warnings'] as $warning) : ?><li><?php echo esc_html((string) $warning); ?></li><?php endforeach; ?></ul>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
+                        <?php wp_nonce_field('osh_announcement_publish', 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_announcement_publish">
+                        <input type="hidden" name="preview_token" value="<?php echo esc_attr((string) ($previewStored['token'] ?? '')); ?>">
+                        <button class="button button-primary"><?php echo esc_html__('تأیید و ارسال اعلان', 'omniseller-hub'); ?></button>
+                    </form>
+                </section>
+            <?php endif; ?>
             <section class="osh-panel">
                 <h2><?php echo esc_html__('ساخت و انتشار اطلاعیه', 'omniseller-hub'); ?></h2>
-                <p class="osh-help"><?php echo esc_html__('اطلاعیه فقط برای محصولاتی ساخته می‌شود که آگهی آن‌ها در همان کانال تأییدشده است. این عملیات از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند.', 'omniseller-hub'); ?></p>
+                <p class="osh-help"><?php echo esc_html__('اطلاعیه از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند. ابتدا پیش‌نمایش متن و دکمه‌ها را ببینید و سپس تأیید کنید.', 'omniseller-hub'); ?></p>
                 <?php if (!$campaigns) : ?>
                     <div class="osh-empty"><?php echo esc_html__('هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد.', 'omniseller-hub'); ?></div>
                 <?php else : ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="osh-form">
-                        <?php wp_nonce_field('osh_announcement_publish', 'osh_nonce'); ?>
-                        <input type="hidden" name="action" value="osh_announcement_publish">
+                        <?php wp_nonce_field('osh_announcement_preview', 'osh_nonce'); ?>
+                        <input type="hidden" name="action" value="osh_announcement_preview">
                         <label><?php echo esc_html__('کمپین', 'omniseller-hub'); ?>
                             <select name="campaign_id" required>
                                 <?php foreach ($campaigns as $campaign) : ?>
@@ -530,10 +755,16 @@ final class OSH_Campaign_Announcements
                                 <?php foreach (self::TEMPLATES as $template) : ?><option value="<?php echo esc_attr($template); ?>"><?php echo esc_html(self::templateLabel($template)); ?></option><?php endforeach; ?>
                             </select>
                         </label>
+                        <label><?php echo esc_html__('لینک محصول در اعلان', 'omniseller-hub'); ?>
+                            <select name="link_mode">
+                                <?php foreach (self::LINK_MODES as $mode) : ?><option value="<?php echo esc_attr($mode); ?>"><?php echo esc_html(self::linkModeLabel($mode)); ?></option><?php endforeach; ?>
+                            </select>
+                        </label>
+                        <p class="osh-help"><?php echo esc_html__('پیش‌فرض، هر محصول به پیام قبلی همان محصول در همان کانال لینک می‌شود و در صورت نبود لینک، محصول با وضعیت مشخص نمایش داده می‌شود. استفاده از لینک عمومی سایت به‌جای لینک پیام کانال فقط با انتخاب صریح گزینهٔ «لینک عمومی سایت محصول» انجام می‌شود و لینک هر محصول به‌صورت دکمهٔ Inline زیر پیام قرار می‌گیرد.', 'omniseller-hub'); ?></p>
                         <fieldset class="osh-fields"><legend><?php echo esc_html__('کانال‌ها', 'omniseller-hub'); ?></legend>
                             <?php foreach ($channelKeys as $channelKey) : ?><label class="osh-check"><input type="checkbox" name="channels[]" value="<?php echo esc_attr($channelKey); ?>"> <?php echo esc_html(OSH_Plugin::channelLabel($channelKey)); ?></label><?php endforeach; ?>
                         </fieldset>
-                        <button class="button button-primary"><?php echo esc_html__('ثبت و صف‌بندی اطلاعیه', 'omniseller-hub'); ?></button>
+                        <button class="button button-primary"><?php echo esc_html__('پیش‌نمایش اعلان', 'omniseller-hub'); ?></button>
                     </form>
                 <?php endif; ?>
             </section>
@@ -561,16 +792,17 @@ final class OSH_Campaign_Announcements
                         <div class="osh-inline">
                             <strong>#<?php echo esc_html((string) $announcement->id); ?> · <?php echo esc_html((string) ($announcement->campaign_name ?? '')); ?></strong>
                             <span class="osh-pill muted"><?php echo esc_html(self::templateLabel((string) $announcement->template)); ?></span>
+                            <span class="osh-pill muted"><?php echo esc_html(self::linkModeLabel((string) ($announcement->link_mode ?? 'channel'))); ?></span>
                             <span class="osh-pill <?php echo $announcement->status === 'done' ? 'ok' : ($announcement->status === 'pending' ? 'muted' : 'danger'); ?>"><?php echo esc_html(self::statusLabel((string) $announcement->status)); ?></span>
                             <span class="osh-help"><?php echo esc_html(OSH_Utils::jdate((string) $announcement->created_at)); ?></span>
                         </div>
                         <table class="osh-table">
                             <thead><tr><th><?php echo esc_html__('کانال', 'omniseller-hub'); ?></th><th><?php echo esc_html__('بخش', 'omniseller-hub'); ?></th><th><?php echo esc_html__('وضعیت', 'omniseller-hub'); ?></th><th><?php echo esc_html__('شناسه پیام', 'omniseller-hub'); ?></th><th><?php echo esc_html__('خطا / اقدام', 'omniseller-hub'); ?></th></tr></thead>
                             <tbody>
-                            <?php foreach ($parts as $part) : ?>
+                            <?php foreach ($parts as $part) : $partButtons = json_decode((string) ($part->buttons ?? ''), true); ?>
                                 <tr>
                                     <td><?php echo esc_html(OSH_Plugin::channelLabel((string) $part->channel_key)); ?></td>
-                                    <td><?php echo esc_html((int) $part->part_no . ' / ' . (int) $part->parts_total); ?></td>
+                                    <td><?php echo esc_html((int) $part->part_no . ' / ' . (int) $part->parts_total . (is_array($partButtons) && $partButtons ? ' · ' . count($partButtons) . ' ' . __('دکمه', 'omniseller-hub') : '')); ?></td>
                                     <td><span class="osh-pill <?php echo $part->status === 'done' ? 'ok' : ($part->status === 'pending' ? 'muted' : 'danger'); ?>"><?php echo esc_html(self::statusLabel((string) $part->status)); ?></span></td>
                                     <td><?php echo esc_html((string) $part->remote_id !== '' ? (string) $part->remote_id : '—'); ?></td>
                                     <td>
@@ -597,13 +829,46 @@ final class OSH_Campaign_Announcements
         });
     }
 
+    public static function previewHandler(): void
+    {
+        OSH_Plugin::guard('osh_nonce', 'osh_announcement_preview');
+        $campaignId = OSH_Plugin::postInt('campaign_id', 0);
+        $template = OSH_Plugin::postKey('template');
+        $linkMode = OSH_Plugin::postKey('link_mode', 'channel');
+        $channels = isset($_POST['channels']) && is_array($_POST['channels'])
+            ? array_values(array_unique(array_map('sanitize_key', wp_unslash($_POST['channels']))))
+            : [];
+        $preview = self::preview($campaignId, $template, $channels, $linkMode);
+        if (empty($preview['ok'])) {
+            OSH_Plugin::redirect('osh-announcements', (string) ($preview['error'] ?? __('پیش‌نمایش اعلان ممکن نشد.', 'omniseller-hub')), 'error');
+        }
+        $token = wp_generate_password(20, false);
+        set_transient('osh_announcement_preview_' . get_current_user_id(), [
+            'token' => $token,
+            'campaign_id' => $campaignId,
+            'template' => $template,
+            'channels' => $channels,
+            'link_mode' => self::normalizeLinkMode($linkMode),
+            'preview' => $preview,
+            'created' => time(),
+        ], 10 * MINUTE_IN_SECONDS);
+        OSH_Plugin::redirect('osh-announcements', __('پیش‌نمایش اعلان آماده شد؛ متن و دکمه‌ها را بررسی و سپس تأیید کنید.', 'omniseller-hub'));
+    }
+
     public static function publishHandler(): void
     {
         OSH_Plugin::guard('osh_nonce', 'osh_announcement_publish');
-        $campaignId = OSH_Plugin::postInt('campaign_id', 0);
-        $template = OSH_Plugin::postKey('template');
-        $channels = isset($_POST['channels']) && is_array($_POST['channels']) ? array_map('sanitize_key', wp_unslash($_POST['channels'])) : [];
-        $result = self::create($campaignId, $template, $channels);
+        $token = OSH_Plugin::postText('preview_token');
+        $stored = get_transient('osh_announcement_preview_' . get_current_user_id());
+        if (!is_array($stored) || $token === '' || !hash_equals((string) ($stored['token'] ?? ''), $token)) {
+            OSH_Plugin::redirect('osh-announcements', __('پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید.', 'omniseller-hub'), 'error');
+        }
+        $campaignId = (int) ($stored['campaign_id'] ?? 0);
+        $template = (string) ($stored['template'] ?? '');
+        $channels = array_values(array_map('strval', (array) ($stored['channels'] ?? [])));
+        $linkMode = (string) ($stored['link_mode'] ?? 'channel');
+        delete_transient('osh_announcement_preview_' . get_current_user_id());
+        $result = self::create($campaignId, $template, $channels, $linkMode);
         if (empty($result['ok'])) {
             OSH_Plugin::redirect('osh-announcements', (string) ($result['error'] ?? __('ثبت اطلاعیه ناموفق بود.', 'omniseller-hub')), 'error');
         }

@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
 msgstr ""
-"Project-Id-Version: OmniSeller Hub 1.16.4\n"
+"Project-Id-Version: OmniSeller Hub 1.17.0\n"
 "Report-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\n"
 "POT-Creation-Date: 2026-12-18 00:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -15,13 +15,13 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Domain: omniseller-hub\n"
 
-#: omniseller-hub/omniseller-hub.php:589
+#: omniseller-hub/omniseller-hub.php:592
 #: omniseller-hub/includes/class-osh-connectors.php:63
 msgid "ووکامرس (بومی)"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:589
-#: omniseller-hub/omniseller-hub.php:928
+#: omniseller-hub/omniseller-hub.php:592
+#: omniseller-hub/omniseller-hub.php:931
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-channels.php:210
 #: omniseller-hub/includes/class-osh-admin-channels.php:219
@@ -29,13 +29,13 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-products.php:301
 #: omniseller-hub/includes/class-osh-admin-reports.php:396
 #: omniseller-hub/includes/class-osh-admin-ui.php:363
-#: omniseller-hub/includes/class-osh-connectors.php:733
+#: omniseller-hub/includes/class-osh-connectors.php:782
 #: omniseller-hub/includes/class-osh-orders.php:31
 msgid "تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:589
-#: omniseller-hub/omniseller-hub.php:929
+#: omniseller-hub/omniseller-hub.php:592
+#: omniseller-hub/omniseller-hub.php:932
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-channels.php:210
 #: omniseller-hub/includes/class-osh-admin-channels.php:219
@@ -43,370 +43,370 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-products.php:301
 #: omniseller-hub/includes/class-osh-admin-reports.php:396
 #: omniseller-hub/includes/class-osh-admin-ui.php:364
-#: omniseller-hub/includes/class-osh-connectors.php:758
+#: omniseller-hub/includes/class-osh-connectors.php:807
 #: omniseller-hub/includes/class-osh-orders.php:32
 msgid "بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:903
+#: omniseller-hub/omniseller-hub.php:906
 #: omniseller-hub/includes/class-osh-admin-ui.php:155
 msgid "دسترسی مجاز نیست."
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:930
+#: omniseller-hub/omniseller-hub.php:933
 #: omniseller-hub/includes/class-osh-orders.php:28
 msgid "وب‌سایت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:931
+#: omniseller-hub/omniseller-hub.php:934
 msgid "قیمت بازار (حذف‌شده)"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:939
+#: omniseller-hub/omniseller-hub.php:942
 msgid "ذخیره زمان‌بندی اتوماسیون"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:940
+#: omniseller-hub/omniseller-hub.php:943
 msgid "اقدام عملیات گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:941
+#: omniseller-hub/omniseller-hub.php:944
 msgid "تلاش مجدد عملیات گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:942
+#: omniseller-hub/omniseller-hub.php:945
 msgid "تلاش مجدد کمپین مسدود"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:943
+#: omniseller-hub/omniseller-hub.php:946
 msgid "اعمال کمپین جامانده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:944
+#: omniseller-hub/omniseller-hub.php:947
 msgid "پایان کمپین جامانده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:945
+#: omniseller-hub/omniseller-hub.php:948
 msgid "انقضای کمپین جامانده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:946
+#: omniseller-hub/omniseller-hub.php:949
 msgid "حذف کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:947
+#: omniseller-hub/omniseller-hub.php:950
 msgid "نادیده‌گرفتن پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:948
+#: omniseller-hub/omniseller-hub.php:951
 msgid "زمان‌بندی پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:949
+#: omniseller-hub/omniseller-hub.php:952
 msgid "خطای کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:950
+#: omniseller-hub/omniseller-hub.php:953
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:161
 msgid "ذخیره کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:951
+#: omniseller-hub/omniseller-hub.php:954
 msgid "نادیده‌گرفتن شروع کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:952
+#: omniseller-hub/omniseller-hub.php:955
 msgid "شروع کمپین زمان‌بندی‌شده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:953
+#: omniseller-hub/omniseller-hub.php:956
 msgid "بازگردانی قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:954
+#: omniseller-hub/omniseller-hub.php:957
 msgid "حذف قاعده قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:955
+#: omniseller-hub/omniseller-hub.php:958
 msgid "ذخیره قاعده قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:956
+#: omniseller-hub/omniseller-hub.php:959
 msgid "اعمال قواعد قیمت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:957
+#: omniseller-hub/omniseller-hub.php:960
 msgid "انتشار در کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:958
+#: omniseller-hub/omniseller-hub.php:961
 msgid "خطای انتشار در کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:959
+#: omniseller-hub/omniseller-hub.php:962
 msgid "همگام‌سازی پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:960
+#: omniseller-hub/omniseller-hub.php:963
 msgid "خطای همگام‌سازی کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:961
+#: omniseller-hub/omniseller-hub.php:964
 msgid "حذف پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:962
+#: omniseller-hub/omniseller-hub.php:965
 msgid "خطای حذف پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:963
+#: omniseller-hub/omniseller-hub.php:966
 msgid "تغییر وضعیت کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:964
+#: omniseller-hub/omniseller-hub.php:967
 msgid "صف حذف پیام کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:965
+#: omniseller-hub/omniseller-hub.php:968
 msgid "لغو ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:966
+#: omniseller-hub/omniseller-hub.php:969
 msgid "نامشخص‌شدن ارسال‌های ناتمام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:967
+#: omniseller-hub/omniseller-hub.php:970
 msgid "ذخیره تنظیمات تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:968
+#: omniseller-hub/omniseller-hub.php:971
 msgid "ذخیره تنظیمات بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:969
+#: omniseller-hub/omniseller-hub.php:972
 msgid "آزمایش اتصال تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:970
+#: omniseller-hub/omniseller-hub.php:973
 msgid "آزمایش اتصال بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:971
+#: omniseller-hub/omniseller-hub.php:974
 msgid "صف انتشار در تلگرام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:972
+#: omniseller-hub/omniseller-hub.php:975
 msgid "صف انتشار در بله"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:973
+#: omniseller-hub/omniseller-hub.php:976
 msgid "ذخیره رسانه محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:974
+#: omniseller-hub/omniseller-hub.php:977
 msgid "رد رسانه محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:975
+#: omniseller-hub/omniseller-hub.php:978
 #: omniseller-hub/includes/class-osh-admin-ui.php:337
 msgid "ذخیره تنظیمات عمومی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:976
+#: omniseller-hub/omniseller-hub.php:979
 msgid "بازگردانی دسته قیمت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:977
+#: omniseller-hub/omniseller-hub.php:980
 msgid "تعدیل موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:978
-#: omniseller-hub/omniseller-hub.php:1063
+#: omniseller-hub/omniseller-hub.php:981
+#: omniseller-hub/omniseller-hub.php:1066
 msgid "همگام‌سازی موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:979
+#: omniseller-hub/omniseller-hub.php:982
 msgid "پردازش ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:980
+#: omniseller-hub/omniseller-hub.php:983
 msgid "هشدار تکمیل رزرو ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:981
+#: omniseller-hub/omniseller-hub.php:984
 msgid "تطبیق ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:982
+#: omniseller-hub/omniseller-hub.php:985
 msgid "تلاش مجدد ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:983
+#: omniseller-hub/omniseller-hub.php:986
 #: omniseller-hub/includes/class-osh-admin-operations.php:339
 msgid "ثبت سفارش دستی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:984
+#: omniseller-hub/omniseller-hub.php:987
 msgid "هم‌ترازی موجودی سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:985
+#: omniseller-hub/omniseller-hub.php:988
 msgid "بازپرداخت سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:986
+#: omniseller-hub/omniseller-hub.php:989
 msgid "آزادسازی رزرو سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:987
+#: omniseller-hub/omniseller-hub.php:990
 msgid "تسویه موجودی سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:988
+#: omniseller-hub/omniseller-hub.php:991
 msgid "تغییر وضعیت سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:989
+#: omniseller-hub/omniseller-hub.php:992
 msgid "بازگردانی موجودی سفارش"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:990
+#: omniseller-hub/omniseller-hub.php:993
 msgid "خروجی تاریخچه قیمت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:991
+#: omniseller-hub/omniseller-hub.php:994
 msgid "اعمال قیمت گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:992
+#: omniseller-hub/omniseller-hub.php:995
 msgid "بازگردانی قیمت گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:993
+#: omniseller-hub/omniseller-hub.php:996
 msgid "حذف قاعده خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:994
+#: omniseller-hub/omniseller-hub.php:997
 msgid "ذخیره قاعده خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:995
+#: omniseller-hub/omniseller-hub.php:998
 msgid "فعال یا غیرفعال کردن قاعده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:996
+#: omniseller-hub/omniseller-hub.php:999
 msgid "تلاش مجدد ارسال‌های ناموفق"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:997
+#: omniseller-hub/omniseller-hub.php:1000
 msgid "بازیابی عملیات متوقف"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:998
+#: omniseller-hub/omniseller-hub.php:1001
 msgid "اصلاح مغایرت داده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:999
+#: omniseller-hub/omniseller-hub.php:1002
 msgid "تعیین قالب پیش‌فرض"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1000
+#: omniseller-hub/omniseller-hub.php:1003
 msgid "حذف قالب"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1001
+#: omniseller-hub/omniseller-hub.php:1004
 msgid "کپی قالب"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1002
+#: omniseller-hub/omniseller-hub.php:1005
 #: omniseller-hub/includes/class-osh-admin-channels.php:213
 msgid "ذخیره قالب"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1003
+#: omniseller-hub/omniseller-hub.php:1006
 msgid "ذخیره متن دعوت به خرید"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1004
+#: omniseller-hub/omniseller-hub.php:1007
 #: omniseller-hub/includes/class-osh-admin-channels.php:190
 msgid "بازیابی قالب‌های پیش‌فرض"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1005
+#: omniseller-hub/omniseller-hub.php:1008
 msgid "حذف سهم کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1006
+#: omniseller-hub/omniseller-hub.php:1009
 msgid "ثبت سهم کانال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1007
+#: omniseller-hub/omniseller-hub.php:1010
 msgid "مسدودسازی خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1008
+#: omniseller-hub/omniseller-hub.php:1011
 msgid "اعلان ایمیل خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1009
+#: omniseller-hub/omniseller-hub.php:1012
 msgid "اجرای قواعد خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1010
+#: omniseller-hub/omniseller-hub.php:1013
 msgid "رفع مسدودی خودکار"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1011
+#: omniseller-hub/omniseller-hub.php:1014
 msgid "اعمال کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1012
+#: omniseller-hub/omniseller-hub.php:1015
 msgid "ایجاد اطلاعیه کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1013
+#: omniseller-hub/omniseller-hub.php:1016
 msgid "خطای پایان اطلاعیه کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1014
+#: omniseller-hub/omniseller-hub.php:1017
 msgid "اعمال سیاست پایان اطلاعیه"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1015
+#: omniseller-hub/omniseller-hub.php:1018
 msgid "ذخیره سیاست اطلاعیه کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1016
+#: omniseller-hub/omniseller-hub.php:1019
 msgid "تلاش مجدد اطلاعیه کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1017
+#: omniseller-hub/omniseller-hub.php:1020
 msgid "ذخیره انتشار خودکار محصول جدید"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1018
+#: omniseller-hub/omniseller-hub.php:1021
 msgid "صف انتشار گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1019
+#: omniseller-hub/omniseller-hub.php:1022
 msgid "اقدام کار انتشار گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1020
+#: omniseller-hub/omniseller-hub.php:1023
 #: omniseller-hub/includes/class-osh-admin-channels.php:150
 msgid "پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1021
+#: omniseller-hub/omniseller-hub.php:1024
 msgid "خطای همگام‌سازی موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1023
+#: omniseller-hub/omniseller-hub.php:1026
 msgid "فعالیت سیستم"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1030
-#: omniseller-hub/omniseller-hub.php:1043
+#: omniseller-hub/omniseller-hub.php:1033
+#: omniseller-hub/omniseller-hub.php:1046
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-operations.php:74
 #: omniseller-hub/includes/class-osh-admin-products.php:152
@@ -415,18 +415,18 @@ msgstr ""
 msgid "در صف"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1031
+#: omniseller-hub/omniseller-hub.php:1034
 msgid "در حال ارسال"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1032
+#: omniseller-hub/omniseller-hub.php:1035
 #: omniseller-hub/includes/class-osh-admin-reports.php:200
 #: omniseller-hub/includes/class-osh-operations.php:20
 msgid "موفق"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1033
-#: omniseller-hub/omniseller-hub.php:1048
+#: omniseller-hub/omniseller-hub.php:1036
+#: omniseller-hub/omniseller-hub.php:1051
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-operations.php:74
 #: omniseller-hub/includes/class-osh-admin-operations.php:464
@@ -435,8 +435,8 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-reports.php:152
 #: omniseller-hub/includes/class-osh-admin-reports.php:200
 #: omniseller-hub/includes/class-osh-admin-reports.php:206
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:48
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:326
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:73
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:456
 #: omniseller-hub/includes/class-osh-channel-state.php:185
 #: omniseller-hub/includes/class-osh-operations.php:22
 #: omniseller-hub/includes/class-osh-publication.php:24
@@ -447,87 +447,87 @@ msgstr ""
 msgid "ناموفق"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1034
+#: omniseller-hub/omniseller-hub.php:1037
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-operations.php:74
 #: omniseller-hub/includes/class-osh-admin-products.php:152
 #: omniseller-hub/includes/class-osh-admin-products.php:192
 #: omniseller-hub/includes/class-osh-admin-reports.php:100
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:49
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:74
 #: omniseller-hub/includes/class-osh-connectors.php:202
 #: omniseller-hub/includes/class-osh-operations.php:23
 #: omniseller-hub/includes/class-osh-reports.php:113
 msgid "نامشخص"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1035
-#: omniseller-hub/omniseller-hub.php:1047
+#: omniseller-hub/omniseller-hub.php:1038
+#: omniseller-hub/omniseller-hub.php:1050
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:83
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:328
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:458
 #: omniseller-hub/includes/class-osh-operations.php:24
 #: omniseller-hub/includes/class-osh-publication.php:38
 msgid "لغوشده"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1044
+#: omniseller-hub/omniseller-hub.php:1047
 #: omniseller-hub/includes/class-osh-operations.php:19
 #: omniseller-hub/includes/class-osh-publication.php:34
 msgid "در حال اجرا"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1045
+#: omniseller-hub/omniseller-hub.php:1048
 #: omniseller-hub/includes/class-osh-operations.php:25
 msgid "متوقف"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1046
+#: omniseller-hub/omniseller-hub.php:1049
 msgid "کامل"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1056
+#: omniseller-hub/omniseller-hub.php:1059
 msgid "انتشار محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1057
+#: omniseller-hub/omniseller-hub.php:1060
 msgid "برداشتن پیام"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1058
+#: omniseller-hub/omniseller-hub.php:1061
 msgid "به‌روزرسانی محصول"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1059
-#: omniseller-hub/omniseller-hub.php:1060
+#: omniseller-hub/omniseller-hub.php:1062
+#: omniseller-hub/omniseller-hub.php:1063
 msgid "ارسال قیمت"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1061
-#: omniseller-hub/omniseller-hub.php:1062
+#: omniseller-hub/omniseller-hub.php:1064
+#: omniseller-hub/omniseller-hub.php:1065
 msgid "ارسال موجودی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1064
+#: omniseller-hub/omniseller-hub.php:1067
 msgid "انتشار اطلاعیه کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1065
+#: omniseller-hub/omniseller-hub.php:1068
 msgid "ویرایش اطلاعیه کمپین"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1066
+#: omniseller-hub/omniseller-hub.php:1069
 msgid "آزمایشی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1073
+#: omniseller-hub/omniseller-hub.php:1076
 msgid "قیمت گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1073
+#: omniseller-hub/omniseller-hub.php:1076
 msgid "موجودی گروهی"
 msgstr ""
 
-#: omniseller-hub/omniseller-hub.php:1073
+#: omniseller-hub/omniseller-hub.php:1076
 #: omniseller-hub/includes/class-osh-admin-operations.php:153
 #: omniseller-hub/includes/class-osh-admin-reports.php:170
 #: omniseller-hub/includes/class-osh-admin-reports.php:199
@@ -555,13 +555,13 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-products.php:152
 #: omniseller-hub/includes/class-osh-admin-products.php:276
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:323
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:453
 msgid "پیش‌نویس"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:80
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:324
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:454
 msgid "زمان‌بندی‌شده"
 msgstr ""
 
@@ -570,13 +570,13 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-operations.php:445
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
 #: omniseller-hub/includes/class-osh-admin-ui.php:311
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:325
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:455
 msgid "فعال"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:82
 #: omniseller-hub/includes/class-osh-admin-reports.php:44
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:327
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:457
 msgid "پایان‌یافته"
 msgstr ""
 
@@ -707,7 +707,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-ui.php:21
 #: omniseller-hub/includes/class-osh-admin-ui.php:64
 #: omniseller-hub/includes/class-osh-admin-ui.php:290
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:533
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:764
 msgid "کانال‌ها"
 msgstr ""
 
@@ -806,7 +806,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-ui.php:251
 #: omniseller-hub/includes/class-osh-admin-ui.php:363
 #: omniseller-hub/includes/class-osh-admin-ui.php:364
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:568
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:800
 #: omniseller-hub/includes/class-osh-publication.php:634
 #: omniseller-hub/includes/class-osh-publication.php:665
 #: omniseller-hub/includes/class-osh-publication.php:691
@@ -854,7 +854,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-reports.php:214
 #: omniseller-hub/includes/class-osh-admin-reports.php:400
 #: omniseller-hub/includes/class-osh-admin-reports.php:410
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:568
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:800
 #: omniseller-hub/includes/class-osh-publication.php:677
 #: omniseller-hub/includes/class-osh-publication.php:691
 #: omniseller-hub/includes/class-osh-publication.php:739
@@ -1167,7 +1167,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:550
 #: omniseller-hub/includes/class-osh-admin-campaigns.php:643
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:92
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:117
 #: omniseller-hub/includes/class-osh-campaigns.php:612
 msgid "کمپین پیدا نشد."
 msgstr ""
@@ -1258,7 +1258,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-channels.php:19
 #: omniseller-hub/includes/class-osh-admin-products.php:152
 #: omniseller-hub/includes/class-osh-admin-products.php:276
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:47
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:72
 #: omniseller-hub/includes/class-osh-publication.php:22
 msgid "منتشرشده"
 msgstr ""
@@ -1296,7 +1296,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-channels.php:27
 #: omniseller-hub/includes/class-osh-admin-channels.php:601
 #: omniseller-hub/includes/class-osh-admin-operations.php:179
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:568
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:800
 msgid "شناسه پیام"
 msgstr ""
 
@@ -1793,7 +1793,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:472
 #: omniseller-hub/includes/class-osh-batches.php:293
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:297
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:427
 #: omniseller-hub/includes/class-osh-queue.php:182
 msgid "خطای نامشخص"
 msgstr ""
@@ -1880,7 +1880,7 @@ msgid "لینک مستقیم محصول معتبر نیست"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-channels.php:640
-#: omniseller-hub/includes/class-osh-connectors.php:523
+#: omniseller-hub/includes/class-osh-connectors.php:572
 msgid "نشانی عمومی محصول معتبر نیست؛ در محیط واقعی بدون نشانی عمومی قابل انتشار، ارسال متوقف می‌شود."
 msgstr ""
 
@@ -2180,7 +2180,7 @@ msgstr ""
 #: omniseller-hub/includes/class-osh-admin-reports.php:127
 #: omniseller-hub/includes/class-osh-admin-reports.php:140
 #: omniseller-hub/includes/class-osh-admin-ui.php:252
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:50
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:75
 #: omniseller-hub/includes/class-osh-channel-state.php:186
 #: omniseller-hub/includes/class-osh-publication.php:25
 #: omniseller-hub/includes/class-osh-publication.php:143
@@ -2346,7 +2346,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-operations.php:177
 #: omniseller-hub/includes/class-osh-admin-reports.php:221
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:583
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:815
 msgid "تلاش مجدد"
 msgstr ""
 
@@ -3081,7 +3081,7 @@ msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-products.php:189
 #: omniseller-hub/includes/class-osh-admin-reports.php:127
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:521
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:746
 msgid "کمپین"
 msgstr ""
 
@@ -3186,7 +3186,7 @@ msgid " تنوع"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-products.php:276
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:51
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:76
 #: omniseller-hub/includes/class-osh-channel-state.php:184
 #: omniseller-hub/includes/class-osh-publication.php:23
 #: omniseller-hub/includes/class-osh-publication.php:33
@@ -3596,7 +3596,7 @@ msgid "دسته‌بندی انتخاب‌شده وجود ندارد یا از �
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-products.php:1175
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:623
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:888
 msgid "تلاش مجدد ناموفق بود."
 msgstr ""
 
@@ -4157,7 +4157,7 @@ msgid "تخفیف‌ها"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-admin-ui.php:19
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:505
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:675
 #: omniseller-hub/includes/class-osh-publication.php:757
 msgid "اطلاعیه کمپین"
 msgstr ""
@@ -4619,162 +4619,253 @@ msgstr ""
 msgid "ساخت دسته نیمه‌کاره ماند؛ دوباره اجرا کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:20
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:22
 msgid "⏹ پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:37
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:39
 msgid "فقط قیمت جدید"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:38
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:40
 msgid "قیمت قبل و بعد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:39
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:41
 msgid "قیمت قبل و بعد + درصد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:88
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:49
+msgid "لینک عمومی سایت محصول (به‌جای لینک پیام کانال)"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:50
+msgid "لینک پیام قبلی محصول در همان کانال"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:113
 msgid "قالب اطلاعیه نامعتبر است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:95
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:120
 msgid "فقط کمپین فعال قابل ارسال اطلاعیه است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:100
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:125
 msgid "حداقل یک کانال پیام‌رسان فعال برای این کمپین انتخاب کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:117
-msgid "برای «%1$s» در %2$s آگهی تأییدشده یا نشانی عمومی معتبر پیدا نشد؛ در اطلاعیه نیامد."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:143
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:168
 msgid "قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:148
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:173
 msgid "قیمت جدید"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:149
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:150
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:174
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:175
 msgid "قبل"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:149
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:150
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:174
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:175
 msgid "بعد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:166
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:608
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:181
+msgid "مشاهده محصول «%s» در سایت"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:183
+msgid "نشانی عمومی محصول معتبر نیست؛ لینک سایت برای این محصول ساخته نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:184
+msgid "نشانی عمومی محصول «%1$s» در %2$s معتبر نیست؛ بدون دکمه نمایش داده شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:189
+msgid "مشاهده آگهی «%s» در کانال"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:191
+msgid "وضعیت: لینک پیام قبلی این محصول در کانال %s موجود نیست؛ لینک سایت استفاده نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:192
+msgid "برای «%1$s» در %2$s لینک پیام کانال موجود نیست؛ محصول با وضعیت مشخص نمایش داده شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:221
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:843
+msgid "پیش‌نمایش اعلان ممکن نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:247
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:298
+msgid "هیچ محصولی با قیمت اعمال‌شدهٔ کمپین برای این کانال پیدا نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:272
+msgid "ساخت اطلاعیه ممکن نشد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:290
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:873
 msgid "ثبت اطلاعیه ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:174
-msgid "هیچ محصول منتشرشده و لینک‌دار برای این کانال در کمپین پیدا نشد."
-msgstr ""
-
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:255
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:385
 msgid "صف‌بندی اطلاعیه ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:350
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:480
 msgid "بخش اطلاعیه پیدا نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:353
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:483
 msgid "فقط بخش ناموفقِ بدون پیام ارسال‌شده قابل تلاش مجدد است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:358
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:490
 msgid "تلاش مجدد این بخش ممکن نشد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:399
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:533
 msgid "ثبت ویرایش پایان کمپین ناموفق بود."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:444
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:603
 msgid "📣 اطلاعیه کمپین «%s»"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:505
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:675
 msgid "اطلاعیهٔ مستقل از آگهی محصول، با وضعیت مستقل هر کانال و هر بخش"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:513
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:686
+msgid "پیش‌نمایش اعلان کمپین قبل از ارسال"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:688
+msgid "کمپین «%1$s» · قالب: %2$s · لینک: %3$s"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:693
+msgid "این پیش‌نمایش چیزی ارسال نمی‌کند؛ فقط پس از دکمهٔ تأیید، بخش‌ها در صف قرار می‌گیرند."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:695
+msgid "هشدارهای پیش‌نمایش"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:706
+msgid "هیچ موردی برای این کانال نیست."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:708
+msgid "%1$d محصول · %2$d بخش · %3$d دکمه"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:713
+msgid "بخش %1$d از %2$d — %3$d کاراکتر"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:733
+msgid "تأیید و ارسال اعلان"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:738
 msgid "ساخت و انتشار اطلاعیه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:514
-msgid "اطلاعیه فقط برای محصولاتی ساخته می‌شود که آگهی آن‌ها در همان کانال تأییدشده است. این عملیات از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند."
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:739
+msgid "اطلاعیه از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند. ابتدا پیش‌نمایش متن و دکمه‌ها را ببینید و سپس تأیید کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:516
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:741
 msgid "هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:528
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:753
 msgid "قالب اطلاعیه"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:536
-msgid "ثبت و صف‌بندی اطلاعیه"
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:758
+msgid "لینک محصول در اعلان"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:542
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:763
+msgid "پیش‌فرض، هر محصول به پیام قبلی همان محصول در همان کانال لینک می‌شود و در صورت نبود لینک، محصول با وضعیت مشخص نمایش داده می‌شود. استفاده از لینک عمومی سایت به‌جای لینک پیام کانال فقط با انتخاب صریح گزینهٔ «لینک عمومی سایت محصول» انجام می‌شود و لینک هر محصول به‌صورت دکمهٔ Inline زیر پیام قرار می‌گیرد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:767
+msgid "پیش‌نمایش اعلان"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:773
 msgid "سیاست پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:546
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:777
 msgid "هنگام پایان کمپین"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:548
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:779
 msgid "اطلاعیه بدون تغییر بماند"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:549
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:780
 msgid "همان پیام با «پایان کمپین» ویرایش شود (بدون پیام جدید)"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:552
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:783
 msgid "ذخیره سیاست"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:557
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:788
 msgid "اطلاعیه‌های اخیر"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:558
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:789
 msgid "هنوز اطلاعیه‌ای ثبت نشده است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:568
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:800
 msgid "بخش"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:568
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:800
 msgid "خطا / اقدام"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:586
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:805
+msgid "دکمه"
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:818
 msgid "تطبیق دستی لازم است؛ پیام جدید ساخته نمی‌شود"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:610
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:855
+msgid "پیش‌نمایش اعلان آماده شد؛ متن و دکمه‌ها را بررسی و سپس تأیید کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:864
+#: omniseller-hub/includes/class-osh-publication.php:844
+msgid "پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:875
 msgid "اطلاعیه #%1$d با %2$d بخش ثبت شد و در صف قرار گرفت."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:623
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:888
 msgid "بخش اطلاعیه برای تلاش مجدد در صف قرار گرفت."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-campaign-announcements.php:634
+#: omniseller-hub/includes/class-osh-campaign-announcements.php:899
 msgid "سیاست پایان کمپین ذخیره شد."
 msgstr ""
 
@@ -5055,7 +5146,7 @@ msgid "پاسخ خالی یا نامعتبر"
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-connectors.php:324
-#: omniseller-hub/includes/class-osh-connectors.php:509
+#: omniseller-hub/includes/class-osh-connectors.php:558
 msgid "توکن، کانال یا محصول موجود نیست"
 msgstr ""
 
@@ -5063,64 +5154,65 @@ msgstr ""
 msgid "محصول آماده انتشار نیست."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:387
+#: omniseller-hub/includes/class-osh-connectors.php:386
+#: omniseller-hub/includes/class-osh-connectors.php:483
 msgid "مشاهده محصول و ثبت سفارش"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:440
+#: omniseller-hub/includes/class-osh-connectors.php:472
 msgid "توکن یا کانال مقصد موجود نیست"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:443
+#: omniseller-hub/includes/class-osh-connectors.php:475
 msgid "متن اطلاعیه خالی است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:446
-#: omniseller-hub/includes/class-osh-connectors.php:479
+#: omniseller-hub/includes/class-osh-connectors.php:478
+#: omniseller-hub/includes/class-osh-connectors.php:511
 msgid "متن اطلاعیه از محدودیت مجاز بیشتر است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:473
+#: omniseller-hub/includes/class-osh-connectors.php:505
 msgid "پیام موجود یا مقصد برای ویرایش پیدا نشد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:476
+#: omniseller-hub/includes/class-osh-connectors.php:508
 msgid "متن ویرایش خالی است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:512
+#: omniseller-hub/includes/class-osh-connectors.php:561
 msgid "ابتدا محصول را منتشر کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:545
+#: omniseller-hub/includes/class-osh-connectors.php:594
 msgid "رسانه پیام منتشرشده ("
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:545
+#: omniseller-hub/includes/class-osh-connectors.php:594
 msgid ") با رسانه فعلی محصول ("
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:545
+#: omniseller-hub/includes/class-osh-connectors.php:594
 msgid ") یکی نیست. ویرایش کپشن عکس یا ویدیو را عوض نمی‌کند؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:554
+#: omniseller-hub/includes/class-osh-connectors.php:603
 msgid "عکس یا ویدیوی محصول بعد از انتشار عوض شده است. ویرایش کپشن رسانه پیام قبلی را تغییر نمی‌دهد؛ ابتدا پیام قبلی را از کانال بردار و بعد محصول را دوباره منتشر کن."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:595
+#: omniseller-hub/includes/class-osh-connectors.php:644
 msgid "پیام منتشرشده یا اتصال کانال برای برداشتن پیام موجود نیست."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:687
+#: omniseller-hub/includes/class-osh-connectors.php:736
 msgid "پاسخ رد شد"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:698
+#: omniseller-hub/includes/class-osh-connectors.php:747
 msgid "HTTP 200 پاسخ خالی یا نامعتبر؛ نتیجه ارسال نامشخص است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-connectors.php:712
+#: omniseller-hub/includes/class-osh-connectors.php:761
 msgid "پاسخ خالی یا نامعتبر از کانال؛ نتیجه ارسال نامشخص است."
 msgstr ""
 
@@ -5679,10 +5771,6 @@ msgstr ""
 msgid "پیش‌نمایش آماده شد؛ برای شروع، تأیید مدیر لازم است."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-publication.php:844
-msgid "پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید."
-msgstr ""
-
 #: omniseller-hub/includes/class-osh-publication.php:851
 msgid "کار انتشار گروهی ثبت شد (شناسه %s) و در پس‌زمینه ادامه می‌یابد."
 msgstr ""
@@ -6096,20 +6184,40 @@ msgstr ""
 msgid "/\\s*[·|،,]+$/u"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-upgrades.php:69
+#: omniseller-hub/includes/class-osh-upgrades.php:72
 msgid "نسخه پایگاه داده جدیدتر است. نسخه سازگار افزونه را نصب کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-upgrades.php:71
+#: omniseller-hub/includes/class-osh-upgrades.php:74
 msgid "ارتقای پایگاه داده اُمنی‌سلر کامل نشده و عملیات افزونه متوقف است. دسترسی ساخت و تغییر جدول، موتور InnoDB و کلیدهای تکراری را بررسی کنید. پس از یک دقیقه صفحه را دوباره باز کنید."
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-upgrades.php:223
+#: omniseller-hub/includes/class-osh-upgrades.php:226
 msgid "به‌روزرسانی: نتیجه مبهم بود و نیازمند تطبیق دستی است"
 msgstr ""
 
-#: omniseller-hub/includes/class-osh-upgrades.php:313
+#: omniseller-hub/includes/class-osh-upgrades.php:316
 msgid "ردیف تکراری صف در ارتقا لغو شد."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:420
+msgid "نسخهٔ هدف بازگشت اسکیما پشتیبانی نمی‌شود."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:426
+msgid "بازگشت اسکیما عملیات بازیابی مخرب است؛ ابتدا از پایگاه داده بکاپ بگیرید و سپس با تأیید صریح اجرا کنید. جدول‌های محصول، سفارش و تنظیمات دست‌نخورده می‌مانند اما داده‌های اطلاعیه‌های کمپین از بین می‌روند."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:431
+msgid "عملیات پایگاه داده در حال اجراست؛ کمی بعد دوباره تلاش کنید."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:441
+msgid "بازگشت اسکیما فقط به نسخهٔ پایین‌تر مجاز است؛ در حال حاضر نسخهٔ پایگاه داده پایین‌تر از هدف است."
+msgstr ""
+
+#: omniseller-hub/includes/class-osh-upgrades.php:485
+msgid "بازگشت اسکیما کامل نشد: "
 msgstr ""
 
 #: omniseller-hub/includes/class-osh-utils.php:18

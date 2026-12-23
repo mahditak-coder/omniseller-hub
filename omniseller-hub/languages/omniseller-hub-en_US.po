@@ -1,7 +1,7 @@
 # Copyright (C) 2026 AI Product Company
 # This file is distributed under the same license as the OmniSeller Hub plugin (GPL-2.0-or-later).
 msgid ""
-msgstr "Project-Id-Version: OmniSeller Hub 1.16.4\nReport-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\nPOT-Creation-Date: 2026-12-20 00:00+0000\nPO-Revision-Date: 2026-12-20 00:00+0000\nLast-Translator: OmniSeller Hub\nLanguage-Team: English\nLanguage: en_US\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\nX-Domain: omniseller-hub\n"
+msgstr "Project-Id-Version: OmniSeller Hub 1.17.0\nReport-Msgid-Bugs-To: https://github.com/mahditak-coder/omniseller-hub/issues\nPOT-Creation-Date: 2026-12-20 00:00+0000\nPO-Revision-Date: 2026-12-20 00:00+0000\nLast-Translator: OmniSeller Hub\nLanguage-Team: English\nLanguage: en_US\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\nX-Domain: omniseller-hub\n"
 
 msgid "ووکامرس (بومی)"
 msgstr "WooCommerce (native)"
@@ -3096,6 +3096,12 @@ msgstr "Before and after price"
 msgid "قیمت قبل و بعد + درصد"
 msgstr "Before and after price + percent"
 
+msgid "لینک عمومی سایت محصول (به‌جای لینک پیام کانال)"
+msgstr "Public product site link (instead of the channel message link)"
+
+msgid "لینک پیام قبلی محصول در همان کانال"
+msgstr "Link to the product's previous message in the same channel"
+
 msgid "قالب اطلاعیه نامعتبر است."
 msgstr "The announcement template is invalid."
 
@@ -3104,9 +3110,6 @@ msgstr "Only an active campaign can be announced."
 
 msgid "حداقل یک کانال پیام‌رسان فعال برای این کمپین انتخاب کنید."
 msgstr "Select at least one enabled messaging channel for this campaign."
-
-msgid "برای «%1$s» در %2$s آگهی تأییدشده یا نشانی عمومی معتبر پیدا نشد؛ در اطلاعیه نیامد."
-msgstr "No confirmed ad or valid public URL was found for «%1$s» on %2$s; it was omitted from the announcement."
 
 msgid "قیمت اعمال‌شدهٔ کمپین برای «%1$s» در %2$s پیدا نشد؛ در اطلاعیه نیامد."
 msgstr "No applied campaign price was found for “%1$s” in %2$s; omitted from the announcement."
@@ -3120,11 +3123,35 @@ msgstr "Before"
 msgid "بعد"
 msgstr "After"
 
+msgid "مشاهده محصول «%s» در سایت"
+msgstr "View product “%s” on site"
+
+msgid "نشانی عمومی محصول معتبر نیست؛ لینک سایت برای این محصول ساخته نشد."
+msgstr "The product public URL is not valid; no site link was created for this product."
+
+msgid "نشانی عمومی محصول «%1$s» در %2$s معتبر نیست؛ بدون دکمه نمایش داده شد."
+msgstr "The public URL for “%1$s” in %2$s is not valid; shown without a button."
+
+msgid "مشاهده آگهی «%s» در کانال"
+msgstr "View post “%s” in the channel"
+
+msgid "وضعیت: لینک پیام قبلی این محصول در کانال %s موجود نیست؛ لینک سایت استفاده نشد."
+msgstr "Status: no link to this product's previous message was found in %s; the site link was not used."
+
+msgid "برای «%1$s» در %2$s لینک پیام کانال موجود نیست؛ محصول با وضعیت مشخص نمایش داده شد."
+msgstr "No channel message link exists for “%1$s” in %2$s; the product was shown with its status."
+
+msgid "پیش‌نمایش اعلان ممکن نشد."
+msgstr "The announcement preview could not be built."
+
+msgid "هیچ محصولی با قیمت اعمال‌شدهٔ کمپین برای این کانال پیدا نشد."
+msgstr "No product with an applied campaign price was found for this channel."
+
+msgid "ساخت اطلاعیه ممکن نشد."
+msgstr "The announcement could not be created."
+
 msgid "ثبت اطلاعیه ناموفق بود."
 msgstr "Failed to save the announcement."
-
-msgid "هیچ محصول منتشرشده و لینک‌دار برای این کانال در کمپین پیدا نشد."
-msgstr "No published, linked product was found for this channel in the campaign."
 
 msgid "صف‌بندی اطلاعیه ناموفق بود."
 msgstr "Failed to queue the announcement."
@@ -3147,11 +3174,35 @@ msgstr "📣 Campaign announcement: %s"
 msgid "اطلاعیهٔ مستقل از آگهی محصول، با وضعیت مستقل هر کانال و هر بخش"
 msgstr "Independent from product ads, with independent status for every channel and message part"
 
+msgid "پیش‌نمایش اعلان کمپین قبل از ارسال"
+msgstr "Campaign announcement preview before sending"
+
+msgid "کمپین «%1$s» · قالب: %2$s · لینک: %3$s"
+msgstr "Campaign “%1$s” · Template: %2$s · Link: %3$s"
+
+msgid "این پیش‌نمایش چیزی ارسال نمی‌کند؛ فقط پس از دکمهٔ تأیید، بخش‌ها در صف قرار می‌گیرند."
+msgstr "This preview sends nothing; parts are queued only after you confirm."
+
+msgid "هشدارهای پیش‌نمایش"
+msgstr "Preview warnings"
+
+msgid "هیچ موردی برای این کانال نیست."
+msgstr "There are no items for this channel."
+
+msgid "%1$d محصول · %2$d بخش · %3$d دکمه"
+msgstr "%1$d products · %2$d parts · %3$d buttons"
+
+msgid "بخش %1$d از %2$d — %3$d کاراکتر"
+msgstr "Part %1$d of %2$d — %3$d characters"
+
+msgid "تأیید و ارسال اعلان"
+msgstr "Confirm and send announcement"
+
 msgid "ساخت و انتشار اطلاعیه"
 msgstr "Create and publish announcement"
 
-msgid "اطلاعیه فقط برای محصولاتی ساخته می‌شود که آگهی آن‌ها در همان کانال تأییدشده است. این عملیات از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند."
-msgstr "Announcements include only products whose ad is confirmed on the same channel. This operation is independent from site discount application and ad coordination, and failure of one part does not revert the others."
+msgid "اطلاعیه از «اعمال تخفیف سایت» و «هماهنگی آگهی‌ها» مستقل است و شکست هر بخش، بخش دیگر را برنمی‌گرداند. ابتدا پیش‌نمایش متن و دکمه‌ها را ببینید و سپس تأیید کنید."
+msgstr "The announcement is independent from \"Apply site discount\" and \"Channel synchronization\"; failure of one part never reverts another. Preview the text and buttons first, then confirm."
 
 msgid "هیچ کمپین فعالی برای ارسال اطلاعیه وجود ندارد."
 msgstr "There is no active campaign to announce."
@@ -3159,8 +3210,14 @@ msgstr "There is no active campaign to announce."
 msgid "قالب اطلاعیه"
 msgstr "Announcement template"
 
-msgid "ثبت و صف‌بندی اطلاعیه"
-msgstr "Create and queue announcement"
+msgid "لینک محصول در اعلان"
+msgstr "Product link in announcement"
+
+msgid "پیش‌فرض، هر محصول به پیام قبلی همان محصول در همان کانال لینک می‌شود و در صورت نبود لینک، محصول با وضعیت مشخص نمایش داده می‌شود. استفاده از لینک عمومی سایت به‌جای لینک پیام کانال فقط با انتخاب صریح گزینهٔ «لینک عمومی سایت محصول» انجام می‌شود و لینک هر محصول به‌صورت دکمهٔ Inline زیر پیام قرار می‌گیرد."
+msgstr "By default, each product links to its previous message in the same channel; when that link is unavailable, the product is shown with an explicit status. Using the public site link instead requires explicitly choosing \"Public product site link\"; each product link is placed in an inline button under the message."
+
+msgid "پیش‌نمایش اعلان"
+msgstr "Preview announcement"
 
 msgid "سیاست پایان کمپین"
 msgstr "Campaign end policy"
@@ -3189,8 +3246,17 @@ msgstr "Part"
 msgid "خطا / اقدام"
 msgstr "Error / action"
 
+msgid "دکمه"
+msgstr "button"
+
 msgid "تطبیق دستی لازم است؛ پیام جدید ساخته نمی‌شود"
 msgstr "Manual reconciliation required; no new message will be created"
+
+msgid "پیش‌نمایش اعلان آماده شد؛ متن و دکمه‌ها را بررسی و سپس تأیید کنید."
+msgstr "The announcement preview is ready; review the text and buttons, then confirm."
+
+msgid "پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید."
+msgstr "The preview expired or is invalid; request a new preview."
 
 msgid "اطلاعیه #%1$d با %2$d بخش ثبت شد و در صف قرار گرفت."
 msgstr "Announcement #%1$d with %2$d part(s) was created and queued."
@@ -3861,9 +3927,6 @@ msgstr "No item was selected."
 msgid "پیش‌نمایش آماده شد؛ برای شروع، تأیید مدیر لازم است."
 msgstr "Preview is ready; manager approval is required to start."
 
-msgid "پیش‌نمایش منقضی یا نامعتبر است؛ دوباره پیش‌نمایش بگیرید."
-msgstr "The preview expired or is invalid; request a new preview."
-
 msgid "کار انتشار گروهی ثبت شد (شناسه %s) و در پس‌زمینه ادامه می‌یابد."
 msgstr "Bulk publication task created (ID %s) and continues in the background."
 
@@ -4175,6 +4238,21 @@ msgstr "Update: result was ambiguous and requires manual reconciliation"
 
 msgid "ردیف تکراری صف در ارتقا لغو شد."
 msgstr "Duplicate queue row was cancelled during upgrade."
+
+msgid "نسخهٔ هدف بازگشت اسکیما پشتیبانی نمی‌شود."
+msgstr "The target schema rollback version is not supported."
+
+msgid "بازگشت اسکیما عملیات بازیابی مخرب است؛ ابتدا از پایگاه داده بکاپ بگیرید و سپس با تأیید صریح اجرا کنید. جدول‌های محصول، سفارش و تنظیمات دست‌نخورده می‌مانند اما داده‌های اطلاعیه‌های کمپین از بین می‌روند."
+msgstr "Schema rollback is a destructive recovery operation; back up the database first and run only with explicit confirmation. Product, order and settings tables remain untouched, but campaign announcement data will be deleted."
+
+msgid "عملیات پایگاه داده در حال اجراست؛ کمی بعد دوباره تلاش کنید."
+msgstr "A database operation is in progress; please try again shortly."
+
+msgid "بازگشت اسکیما فقط به نسخهٔ پایین‌تر مجاز است؛ در حال حاضر نسخهٔ پایگاه داده پایین‌تر از هدف است."
+msgstr "Schema rollback is only allowed to a lower version; the database version is already lower than the target."
+
+msgid "بازگشت اسکیما کامل نشد: "
+msgstr "Schema rollback did not complete: "
 
 msgid "فروردین"
 msgstr "Farvardin"

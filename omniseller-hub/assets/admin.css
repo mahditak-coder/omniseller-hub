@@ -535,3 +535,35 @@ body.osh-admin-page #wpbody-content { background: var(--osh-bg); color: var(--os
 .osh-wrap [data-osh-price-preview].is-stale [data-osh-price-apply] { opacity: 0.55; }
 .osh-wrap .osh-price-step { border: 0; margin: 0; padding: 0; }
 .osh-wrap .osh-price-step legend { font-weight: var(--osh-weight-bold); margin-bottom: 10px; }
+
+/* Campaign announcement preview (text and inline buttons before sending). */
+.osh-wrap .osh-preview-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 8px 0;
+    padding: 12px;
+    border: 1px solid var(--osh-line);
+    border-radius: 8px;
+    background: var(--osh-surface);
+    font-family: inherit;
+    line-height: 1.9;
+}
+.osh-wrap .osh-preview-buttons {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+}
+.osh-wrap .osh-preview-buttons li {
+    padding: 8px 10px;
+    border: 1px solid var(--osh-line);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 782px) {
+    .osh-wrap .osh-preview-text {
+        font-size: 13px;
+        padding: 10px;
+    }
+}

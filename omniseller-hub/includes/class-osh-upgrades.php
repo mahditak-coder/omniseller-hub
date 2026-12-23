@@ -4,16 +4,19 @@ defined('ABSPATH') || exit;
 
 final class OSH_Upgrades
 {
-    public const VERSION = '1.15.0';
+    /** Database schema revision, independent from the plugin release version. */
+    public const SCHEMA_VERSION = '1.16.0';
+    /** Backward-compatible alias used by existing callers/tests. */
+    public const VERSION = '1.16.0';
 
     public static function ensure(bool $force = false): bool
     {
         global $wpdb;
         $version = (string) get_option('osh_db_version', '0');
-        if ($version === self::VERSION && !$force) {
+        if ($version === self::SCHEMA_VERSION && !$force) {
             return true;
         }
-        if (version_compare($version, self::VERSION, '>')) {
+        if (version_compare($version, self::SCHEMA_VERSION, '>')) {
             return false;
         }
         $failure = get_option('osh_upgrade_failure', []);
@@ -28,12 +31,12 @@ final class OSH_Upgrades
         $previous = $wpdb->suppress_errors();
         try {
             $version = (string) $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'osh_db_version'");
-            if ($wpdb->last_error || version_compare($version, self::VERSION, '>')) {
+            if ($wpdb->last_error || version_compare($version, self::SCHEMA_VERSION, '>')) {
                 return false;
             }
             // Legacy versions used the plugin version as a marker even if DDL failed.
             // Reconcile the baseline before the first managed upgrade, including 1.3.18.
-            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue', '1.13.0' => 'queryPerformance', '1.14.0' => 'canonicalCampaignStatuses', '1.15.0' => 'campaignAnnouncements'];
+            $steps = ['1.3.19' => 'inventoryLedger', '1.3.20' => 'batchQueue', '1.3.21' => 'jobQueue', '1.3.30' => 'channelAllocations', '1.4.0' => 'channelProductState', '1.5.0' => 'operationCenter', '1.6.0' => 'channelSync', '1.9.0' => 'channelPriceOwnership', '1.10.0' => 'removeRetiredChannel', '1.11.0' => 'publishTemplates', '1.11.1' => 'dedupeActiveJobs', '1.12.0' => 'taskQueue', '1.13.0' => 'queryPerformance', '1.14.0' => 'canonicalCampaignStatuses', '1.15.0' => 'campaignAnnouncements', '1.16.0' => 'announcementLinks'];
             foreach ($steps as $target => $method) {
                 if (version_compare($version, $target, '>=')) {
                     continue;
@@ -45,17 +48,17 @@ final class OSH_Upgrades
                 }
                 $version = $target;
             }
-            if ($version !== self::VERSION) {
+            if ($version !== self::SCHEMA_VERSION) {
                 // A release without schema changes still needs a checkpoint.
-                update_option('osh_db_version', self::VERSION, false);
-                if (get_option('osh_db_version') !== self::VERSION) {
+                update_option('osh_db_version', self::SCHEMA_VERSION, false);
+                if (get_option('osh_db_version') !== self::SCHEMA_VERSION) {
                     throw new RuntimeException('version');
                 }
             }
             delete_option('osh_upgrade_failure');
             return true;
         } catch (Throwable $e) {
-            update_option('osh_upgrade_failure', ['step' => $target ?? self::VERSION, 'retry_at' => time() + 60], false);
+            update_option('osh_upgrade_failure', ['step' => $target ?? self::SCHEMA_VERSION, 'retry_at' => time() + 60], false);
             return false;
         } finally {
             $wpdb->suppress_errors($previous);
@@ -65,7 +68,7 @@ final class OSH_Upgrades
 
     public static function message(): string
     {
-        if (version_compare((string) get_option('osh_db_version', '0'), self::VERSION, '>')) {
+        if (version_compare((string) get_option('osh_db_version', '0'), self::SCHEMA_VERSION, '>')) {
             return __('نسخه پایگاه داده جدیدتر است. نسخه سازگار افزونه را نصب کنید.', 'omniseller-hub');
         }
         return __('ارتقای پایگاه داده اُمنی‌سلر کامل نشده و عملیات افزونه متوقف است. دسترسی ساخت و تغییر جدول، موتور InnoDB و کلیدهای تکراری را بررسی کنید. پس از یک دقیقه صفحه را دوباره باز کنید.', 'omniseller-hub');
@@ -398,6 +401,102 @@ final class OSH_Upgrades
         }
         if ($wpdb->query("UPDATE {$table} SET category_ids = CAST(category_id AS CHAR) WHERE category_ids = '' AND category_id > 0") === false) {
             throw new RuntimeException('campaign category backfill');
+        }
+    }
+
+    /**
+     * Reverts only the schema objects introduced after $targetVersion.
+     * Refuses to run without explicit confirmation because it drops the new
+     * announcement tables/columns; existing product/order/settings tables are
+     * never touched. Restore the previous plugin files together with this.
+     *
+     * @return array{ok:bool, from?:string, to?:string, changed?:bool, dropped_tables?:string[], dropped_columns?:string[], error?:string, needs_confirmation?:bool}
+     */
+    public static function rollbackSchema(string $targetVersion = '1.14.0', bool $confirm = false): array
+    {
+        global $wpdb;
+        $supported = ['1.15.0', '1.14.0'];
+        if (!in_array($targetVersion, $supported, true)) {
+            return ['ok' => false, 'error' => __('نسخهٔ هدف بازگشت اسکیما پشتیبانی نمی‌شود.', 'omniseller-hub')];
+        }
+        if (!$confirm) {
+            return [
+                'ok' => false,
+                'needs_confirmation' => true,
+                'error' => __('بازگشت اسکیما عملیات بازیابی مخرب است؛ ابتدا از پایگاه داده بکاپ بگیرید و سپس با تأیید صریح اجرا کنید. جدول‌های محصول، سفارش و تنظیمات دست‌نخورده می‌مانند اما داده‌های اطلاعیه‌های کمپین از بین می‌روند.', 'omniseller-hub'),
+            ];
+        }
+        $lock = 'osh_' . md5(DB_NAME . ':' . $wpdb->prefix);
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock)) !== 1) {
+            return ['ok' => false, 'error' => __('عملیات پایگاه داده در حال اجراست؛ کمی بعد دوباره تلاش کنید.', 'omniseller-hub')];
+        }
+        $droppedTables = [];
+        $droppedColumns = [];
+        try {
+            $version = (string) $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'osh_db_version'");
+            if ($version === '') {
+                $version = '0';
+            }
+            if (version_compare($version, $targetVersion, '<')) {
+                return ['ok' => false, 'error' => __('بازگشت اسکیما فقط به نسخهٔ پایین‌تر مجاز است؛ در حال حاضر نسخهٔ پایگاه داده پایین‌تر از هدف است.', 'omniseller-hub'), 'from' => $version];
+            }
+            if (version_compare($version, $targetVersion, '==')) {
+                return ['ok' => true, 'from' => $version, 'to' => $targetVersion, 'changed' => false, 'dropped_tables' => [], 'dropped_columns' => []];
+            }
+            if ($targetVersion === '1.15.0') {
+                $annTable = OSH_Plugin::table('campaign_announcements');
+                $partsTable = OSH_Plugin::table('campaign_announcement_parts');
+                foreach ([[$annTable, 'link_mode'], [$partsTable, 'buttons']] as [$table, $column]) {
+                    $exists = $wpdb->get_var($wpdb->prepare('SHOW COLUMNS FROM `' . esc_sql($table) . '` LIKE %s', $column));
+                    if ($exists && $wpdb->query("ALTER TABLE `{$table}` DROP COLUMN `{$column}`") !== false) {
+                        $droppedColumns[] = $table . '.' . $column;
+                    }
+                }
+                $annColumns = $wpdb->get_col('SHOW COLUMNS FROM ' . $annTable, 0);
+                $partColumns = $wpdb->get_col('SHOW COLUMNS FROM ' . $partsTable, 0);
+                if (in_array('link_mode', $annColumns, true) || in_array('buttons', $partColumns, true)) {
+                    throw new RuntimeException('rollback columns');
+                }
+            } else {
+                foreach (['campaign_announcement_parts', 'campaign_announcements'] as $name) {
+                    $table = OSH_Plugin::table($name);
+                    $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
+                    if ($exists) {
+                        if ($wpdb->query("DROP TABLE IF EXISTS `{$table}`") === false) {
+                            throw new RuntimeException('rollback table');
+                        }
+                        $droppedTables[] = $table;
+                    }
+                }
+                foreach (['campaign_announcement_parts', 'campaign_announcements'] as $name) {
+                    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', OSH_Plugin::table($name)))) {
+                        throw new RuntimeException('rollback table still exists');
+                    }
+                }
+            }
+            update_option('osh_db_version', $targetVersion, false);
+            $after = (string) $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'osh_db_version'");
+            if ($after !== $targetVersion) {
+                throw new RuntimeException('rollback version');
+            }
+            delete_option('osh_upgrade_failure');
+            return ['ok' => true, 'from' => $version, 'to' => $targetVersion, 'changed' => true, 'dropped_tables' => $droppedTables, 'dropped_columns' => $droppedColumns];
+        } catch (Throwable $error) {
+            return ['ok' => false, 'error' => __('بازگشت اسکیما کامل نشد: ', 'omniseller-hub') . $error->getMessage()];
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    /** v1.16.0: announcement link mode and stored inline button rows. */
+    private static function announcementLinks(): void
+    {
+        global $wpdb;
+        OSH_Plugin::installBase();
+        $annColumns = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcements'), 0);
+        $partColumns = $wpdb->get_col('SHOW COLUMNS FROM ' . OSH_Plugin::table('campaign_announcement_parts'), 0);
+        if (!in_array('link_mode', $annColumns, true) || !in_array('buttons', $partColumns, true)) {
+            throw new RuntimeException('announcement link columns');
         }
     }
 

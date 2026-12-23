@@ -3,7 +3,7 @@
  * Plugin Name: OmniSeller Hub
  * Plugin URI:  https://github.com/mahditak-coder
  * Description: مرکز فرماندهی چندکاناله برای مدیریت محصول، قیمت، موجودی، انتشار و سفارش‌های ووکامرس همراه با اتصال تلگرام و بله.
- * Version:     1.16.4
+ * Version:     1.17.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OSH_VERSION', '1.16.4');
+define('OSH_VERSION', '1.17.0');
 define('OSH_FILE', __FILE__);
 define('OSH_DIR', plugin_dir_path(__FILE__));
 define('OSH_URL', plugin_dir_url(__FILE__));
@@ -137,6 +137,7 @@ final class OSH_Plugin
         add_action('admin_post_osh_publication_start', [OSH_Publication::class, 'startHandler']);
         add_action('admin_post_osh_publication_auto', [OSH_Publication::class, 'autoHandler']);
         add_action('admin_post_osh_publication_task', [OSH_Publication::class, 'taskHandler']);
+        add_action('admin_post_osh_announcement_preview', [OSH_Campaign_Announcements::class, 'previewHandler']);
         add_action('admin_post_osh_announcement_publish', [OSH_Campaign_Announcements::class, 'publishHandler']);
         add_action('admin_post_osh_announcement_retry', [OSH_Campaign_Announcements::class, 'retryHandler']);
         add_action('admin_post_osh_announcement_policy', [OSH_Campaign_Announcements::class, 'policyHandler']);
@@ -546,6 +547,7 @@ final class OSH_Plugin
             campaign_id bigint(20) unsigned NOT NULL,
             template varchar(32) NOT NULL DEFAULT 'before_after',
             channels varchar(190) NOT NULL DEFAULT '',
+            link_mode varchar(20) NOT NULL DEFAULT 'channel',
             status varchar(20) NOT NULL DEFAULT 'pending',
             created_by bigint(20) unsigned NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
@@ -561,6 +563,7 @@ final class OSH_Plugin
             part_no int(11) NOT NULL DEFAULT 1,
             parts_total int(11) NOT NULL DEFAULT 1,
             text longtext NULL,
+            buttons longtext NULL,
             status varchar(20) NOT NULL DEFAULT 'pending',
             remote_id varchar(190) NOT NULL DEFAULT '',
             job_id bigint(20) unsigned NOT NULL DEFAULT 0,

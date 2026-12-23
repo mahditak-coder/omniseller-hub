@@ -382,19 +382,51 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
     /** Inline URL button payload shared by Telegram and Bale. */
     protected function replyMarkup(string $url): string
     {
-        return (string) wp_json_encode([
-            'inline_keyboard' => [[
-                ['text' => __('مشاهده محصول و ثبت سفارش', 'omniseller-hub'), 'url' => $url],
-            ]],
-        ], JSON_UNESCAPED_UNICODE);
+        return $this->replyMarkupButtons([[
+            'text' => __('مشاهده محصول و ثبت سفارش', 'omniseller-hub'),
+            'url' => $url,
+        ]]);
     }
 
-    /** Sends the rendered caption with the chosen media mode and optional URL button. */
-    protected function sendDelivery(string $mode, array $media, string $token, string $chat, string $caption, string $buttonUrl = '')
+    /**
+     * Builds one inline-keyboard row per button. Only absolute public URLs are
+     * accepted; invalid buttons are dropped instead of sending a broken link.
+     *
+     * @param array<int, array{text?:string, url?:string}> $buttons
+     */
+    protected function replyMarkupButtons(array $buttons): string
     {
-        $markup = $buttonUrl !== '' && in_array('inline_link_button', $this->capabilities(), true)
-            ? $this->replyMarkup($buttonUrl)
-            : '';
+        $rows = [];
+        foreach ($buttons as $button) {
+            if (!is_array($button)) {
+                continue;
+            }
+            $text = trim((string) ($button['text'] ?? ''));
+            $url = trim((string) ($button['url'] ?? ''));
+            if ($text === '' || $url === '' || !OSH_Tracking::isPublicUrl($url)) {
+                continue;
+            }
+            $rows[] = [[
+                'text' => mb_substr($text, 0, 64),
+                'url' => $url,
+            ]];
+        }
+        if (!$rows) {
+            return '';
+        }
+        return (string) wp_json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);
+    }
+
+    /** Sends the rendered caption with the chosen media mode and optional URL button/markup. */
+    protected function sendDelivery(string $mode, array $media, string $token, string $chat, string $caption, string $buttonUrl = '', string $markupOverride = '')
+    {
+        $canButton = in_array('inline_link_button', $this->capabilities(), true);
+        $markup = '';
+        if ($canButton) {
+            $markup = $markupOverride !== ''
+                ? $markupOverride
+                : ($buttonUrl !== '' ? $this->replyMarkup($buttonUrl) : '');
+        }
         $extra = $markup !== '' ? ['reply_markup' => $markup] : [];
         if ($mode === 'video' && !empty($media['video']['ok'])) {
             return wp_remote_post($this->apiBase() . '/bot' . $token . '/sendVideo', [
@@ -445,18 +477,18 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         if (mb_strlen($text) > OSH_Templates::TEXT_LIMIT) {
             return ['ok' => false, 'error' => __('متن اطلاعیه از محدودیت مجاز بیشتر است', 'omniseller-hub'), 'retryable' => false];
         }
+        $buttons = is_array($payload['buttons'] ?? null) ? $payload['buttons'] : [];
         $buttonUrl = trim((string) ($payload['button_url'] ?? ''));
-        if ($buttonUrl !== '' && !OSH_Tracking::isPublicUrl($buttonUrl)) {
-            $buttonUrl = '';
+        if (!$buttons && $buttonUrl !== '') {
+            $buttons = [['text' => __('مشاهده محصول و ثبت سفارش', 'omniseller-hub'), 'url' => $buttonUrl]];
         }
-        $buttonFallback = false;
-        $response = $this->sendDelivery('text', [], $token, $chat, $text, $buttonUrl);
+        $markup = in_array('inline_link_button', $this->capabilities(), true) ? $this->replyMarkupButtons($buttons) : '';
+        $response = $this->sendDelivery('text', [], $token, $chat, $text, '', $markup);
         $result = $this->classify($response, false, '', '', 'text', '', $token);
-        if (empty($result['ok']) && $buttonUrl !== '' && $this->definitiveButtonFailure($result)) {
-            $response = $this->sendDelivery('text', [], $token, $chat, $text, '');
+        if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
+            $response = $this->sendDelivery('text', [], $token, $chat, $text, '', '');
             $result = $this->classify($response, false, '', '', 'text', '', $token);
-            $buttonFallback = !empty($result['ok']);
-            if ($buttonFallback) {
+            if (!empty($result['ok'])) {
                 $result['button_fallback'] = true;
             }
         }
@@ -478,11 +510,28 @@ abstract class OSH_Messaging_Connector extends OSH_Connector_Base
         if (mb_strlen($text) > OSH_Templates::TEXT_LIMIT) {
             return ['ok' => false, 'error' => __('متن اطلاعیه از محدودیت مجاز بیشتر است', 'omniseller-hub'), 'retryable' => false];
         }
+        $buttons = is_array($payload['buttons'] ?? null) ? $payload['buttons'] : [];
+        $markup = in_array('inline_link_button', $this->capabilities(), true) ? $this->replyMarkupButtons($buttons) : '';
+        $body = ['chat_id' => $chat, 'message_id' => $remoteId, 'text' => $text, 'disable_web_page_preview' => false];
+        if ($markup !== '') {
+            $body['reply_markup'] = $markup;
+        }
         $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/editMessageText', [
             'timeout' => 20,
-            'body' => ['chat_id' => $chat, 'message_id' => $remoteId, 'text' => $text, 'disable_web_page_preview' => false],
+            'body' => $body,
         ]);
         $result = $this->classify($response, true, $remoteId, 'text', 'text', '', $token);
+        if (empty($result['ok']) && $markup !== '' && $this->definitiveButtonFailure($result)) {
+            unset($body['reply_markup']);
+            $response = wp_remote_post($this->apiBase() . '/bot' . $token . '/editMessageText', [
+                'timeout' => 20,
+                'body' => $body,
+            ]);
+            $result = $this->classify($response, true, $remoteId, 'text', 'text', '', $token);
+            if (!empty($result['ok'])) {
+                $result['button_fallback'] = true;
+            }
+        }
         if (!empty($result['ok'])) {
             $result['external_id'] = $remoteId;
         }
